@@ -192,26 +192,3 @@ func TestReentryHandoffDriftNotesMatchStatus(t *testing.T) {
 		})
 	}
 }
-
-// TestNudgeReentryCarriesHandoffMarker: the context nudge's re-entry is the
-// whole next: tail of the reentry line, so a stale handoff marker rides into
-// it ahead of the debug segment — a nudge that cuts the marker off or diverges
-// from the SessionStart line fails.
-func TestNudgeReentryCarriesHandoffMarker(t *testing.T) {
-	dir := handoffGitRepo(t)
-	recorded := mustGit(t, dir, "rev-parse", "HEAD")
-	commitN(t, dir, 10)
-	debugSessionFile(t, dir, "flaky-login", "open", nil)
-	recordHandoff(t, recorded, "main")
-	_, want, ok := strings.Cut(runReentry(t), " — next: ")
-	if !ok {
-		t.Fatal("the reentry line has no next: segment")
-	}
-	marker := handoffMarker("10 commit(s) since ⚠ stale handoff")
-	if !strings.Contains(want, marker+" · debug: flaky-login") {
-		t.Fatalf("fixture: the next: tail lacks the marker before the debug segment: %q", want)
-	}
-	if got := (nudgeEnv{}).Reentry(dir); got != want {
-		t.Errorf("nudge re-entry:\n got %q\nwant %q", got, want)
-	}
-}

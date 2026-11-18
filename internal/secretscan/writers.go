@@ -238,10 +238,6 @@ var writers = []Writer{
 		Path: "gate/green.json", Also: []string{"gate/scoped.json", "gate/execute.json", "gate/approval.json", "gate/review.json", "gate/quick.json", "gate/review-context.md", "gate/reply.json", "gate/writer.json", "gate/show/<name>"}, IgnoreSeed: GateIgnoreSeed,
 		Why: "tool-gate records (green tree, scoped green, execute mode, task approval, solo review ledger, quick mode, reply approval, solo writer record, the show-once records of rule/interaction show) and the review context the reviewer reads; a committed copy would let a clone arrive pre-approved or pre-reviewed",
 	}},
-	{File: "internal/gatestate/nudge.go", MachineLocal: &MachineLocal{
-		Path: "gate/nudge/<name>", IgnoreSeed: GateIgnoreSeed,
-		Why: "empty per-session context-nudge claims (a hashed session key and a band, no content); machine-local because a session exists only on this machine",
-	}},
 	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
 		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,
 		Why: "per-host mutation throughput samples (run ids, timings, counts); machine-local because a rate measured on one host is wrong for every other (locked throughput_store)",
