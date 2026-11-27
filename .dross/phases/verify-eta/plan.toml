@@ -5,35 +5,12 @@
   id = "t-1"
   wave = 1
   title = '''Record gremlins oracle reports for site fixtures'''
-  files = [
-    "internal/mutation/testdata/sitecount/go.mod",
-    "internal/mutation/testdata/sitecount/parity/parity.go",
-    "internal/mutation/testdata/sitecount/parity/parity_test.go",
-    "internal/mutation/testdata/sitecount/edges/edges.go",
-    "internal/mutation/testdata/sitecount/edges/edges_test.go",
-    "internal/mutation/testdata/sitecount/edges/sub/sub.go",
-    "internal/mutation/testdata/sitecount/edges/testdata/skipped.go",
-    "internal/mutation/testdata/sitecount/edges/tagged.go",
-    "internal/mutation/testdata/sitecount/edges/gen.go",
-    "internal/mutation/testdata/sitecount/edges/nested/go.mod",
-    "internal/mutation/testdata/sitecount/edges/nested/nested.go",
-    "internal/mutation/testdata/sitecount/parity.gremlins.json",
-    "internal/mutation/testdata/sitecount/edges.gremlins.json",
-    "internal/mutation/testdata/sitecount/OPERATORS",
-    "internal/mutation/testdata/sitecount/SOURCES.sha256",
-    "internal/mutation/sitecount_oracle_test.go",
-  ]
+  files = ["internal/mutation/testdata/sitecount/go.mod", "internal/mutation/testdata/sitecount/parity/parity.go", "internal/mutation/testdata/sitecount/parity/parity_test.go", "internal/mutation/testdata/sitecount/edges/edges.go", "internal/mutation/testdata/sitecount/edges/edges_test.go", "internal/mutation/testdata/sitecount/edges/sub/sub.go", "internal/mutation/testdata/sitecount/edges/testdata/skipped.go", "internal/mutation/testdata/sitecount/edges/tagged.go", "internal/mutation/testdata/sitecount/edges/gen.go", "internal/mutation/testdata/sitecount/edges/nested/go.mod", "internal/mutation/testdata/sitecount/edges/nested/nested.go", "internal/mutation/testdata/sitecount/parity.gremlins.json", "internal/mutation/testdata/sitecount/edges.gremlins.json", "internal/mutation/testdata/sitecount/OPERATORS", "internal/mutation/testdata/sitecount/SOURCES.sha256", "internal/mutation/testdata/sitecount/GREMLINS_VERSION", "internal/mutation/sitecount_oracle_test.go"]
   description = '''
 Standalone fixture module. parity/ exercises every default-enabled gremlins operator and is 100% covered (no switch-case conditions, no const arithmetic — both land NOT COVERED). edges/ holds the walk edge cases (subpackage, testdata dir, build-tagged file, generated file, nested module, string `+`, unary `-`, `++`/`--`) plus disabled-operator negatives (`x+=1`, `a&&b`, `!x`, `a&b`, `^x`). Run REAL gremlins once per package and commit both reports, OPERATORS (from `gremlins unleash --help`) and a sha256 of the sources. The local gremlins reports `dev`, so record on helicon (pin v0.6.0) and fetch the reports back; say which in the commit body. Confirm `go test -cover ./parity` = 100.0% before recording. No expected counts written from memory.
 '''
   covers = ["c-5"]
-  test_contract = [
-    '''parity.gremlins.json mutator_statistics keys differ from the OPERATORS set, or any key is 0 → TestSiteOracleCoversEveryDefaultOperator fails''',
-    '''parity report mutants_not_covered > 0, mutants_not_viable > 0, or rows != mutants_total → TestSiteOracleParityFullyCovered fails''',
-    '''a fixture .go file edited without regenerating (sha256 != SOURCES.sha256) → TestSiteOracleFresh fails naming the file''',
-    '''edges report holds a row on any disabled-operator negative line → the oracle test fails''',
-    '''fixture test names unique repo-wide (TestNoTestLost) and the fixture is gofmt-clean''',
-  ]
+  test_contract = ["parity.gremlins.json mutator_statistics keys differ from the OPERATORS set, or any key is 0 → TestSiteOracleCoversEveryDefaultOperator fails", "parity report mutants_not_covered > 0, mutants_not_viable > 0, or rows != mutants_total → TestSiteOracleParityFullyCovered fails", "a fixture .go file edited without regenerating (sha256 != SOURCES.sha256) → TestSiteOracleFresh fails naming the file", "edges report holds a row on any disabled-operator negative line → the oracle test fails", "fixture test names unique repo-wide (TestNoTestLost) and the fixture is gofmt-clean", "GREMLINS_VERSION holds the verbatim `gremlins --version` output of the recording binary; anything other than v0.6.0 (e.g. \"dev\") → TestSiteOracleRecordedWithPinnedGremlins fails"]
   status = "pending"
 
 [[task]]
@@ -118,9 +95,9 @@ Launcher stamps hold-granted time. Stryker and StrykerNet implement LegTimer.Leg
     "internal/mutationtiming/store_test.go",
     "internal/cmd/testdata/pathfence_scan/not_paths.txt",
   ]
-  description = "Exported const File = \".dross/mutation-timing.json\". Shape {version:1, hosts:{<host>:{packages:{<pkg>:[Sample]}, legs:{\"<tool>:<dir>\":[LegSample]}}}}. Load returns history + condition (absent/corrupt/newer/tracked/ok). Before any write, if git does not ignore File (`git check-ignore` exit 1), append it to .git/info/exclude (machine-local, tree untouched) — so repos onboarded before this phase never commit the store; outside a git work tree, skip the check. RecordPackages/RecordLeg dedupe on (host, key, run id), cap 20 newest per key, write temp+rename. Record refuses a newer-version or git-tracked file; a corrupt file resets on the next write. File each new string field in not_paths.txt."
+  description = "Exported const File = \".dross/mutation-timing.json\". Shape {version:1, hosts:{<host>:{packages:{<pkg>:[Sample]}, legs:{\"<tool>:<dir>\":[LegSample]}}}}. Load returns history + condition (absent/corrupt/newer/tracked/ok). Write order: (1) refuse if File is git-tracked or a newer version; (2) only then, if `git check-ignore` exits 1, append File to the path `git rev-parse --git-path info/exclude` returns (worktree-safe; machine-local, tree untouched); (3) write. A check-ignore error (exit 128) or a failed append skips the write with one note — the store is never written un-ignored. Outside a git work tree, skip the ignore check. RecordPackages/RecordLeg dedupe on (host, key, run id), cap 20 newest per key, write temp+rename. A corrupt file resets on the next write. File each new string field in not_paths.txt."
   covers = ["c-3", "c-6", "c-9"]
-  test_contract = ["RecordPackages for r-1 twice → one sample per package; then r-2 → two", "r-1 saved, store reloaded from disk, r-1 recorded again → still one (TestStoreDedupSurvivesReload)", "25 samples → the 20 newest by At retained", "truncated JSON → empty history + corrupt condition, no panic; the next Record resets it", "version 2 file → newer condition; Record refuses and the file's sha256 is unchanged", "file tracked in git → Record refuses, file unchanged, Load still reads", "absent file → empty history, no error", "injected write failure → original bytes intact, no *.tmp left behind", "helicon and local samples round-trip without bleeding across hosts; stryker:web not returned for \".\" or stryker-net:web", "TestEveryPathShapedFieldIsDeclared stays green with the new fields filed in not_paths.txt", "repo whose .gitignore does not cover the store: first Record appends \".dross/mutation-timing.json\" to .git/info/exclude, then `git check-ignore -q` exits 0 and `git status --porcelain` is empty; tracked files (incl. .gitignore) byte-identical", "second Record in that repo leaves .git/info/exclude byte-identical (no duplicate line); a repo whose .gitignore already ignores it gets no exclude write"]
+  test_contract = ["RecordPackages for r-1 twice → one sample per package; then r-2 → two", "r-1 saved, store reloaded from disk, r-1 recorded again → still one (TestStoreDedupSurvivesReload)", "25 samples → the 20 newest by At retained", "truncated JSON → empty history + corrupt condition, no panic; the next Record resets it", "version 2 file → newer condition; Record refuses and the file's sha256 is unchanged", "file tracked in git → Record refuses, file unchanged, Load still reads", "absent file → empty history, no error", "injected write failure → original bytes intact, no *.tmp left behind", "helicon and local samples round-trip without bleeding across hosts; stryker:web not returned for \".\" or stryker-net:web", "TestEveryPathShapedFieldIsDeclared stays green with the new fields filed in not_paths.txt", "repo whose .gitignore does not cover the store: first Record appends \".dross/mutation-timing.json\" to .git/info/exclude, then `git check-ignore -q` exits 0 and `git status --porcelain` is empty; tracked files (incl. .gitignore) byte-identical", "second Record in that repo leaves .git/info/exclude byte-identical (no duplicate line); a repo whose .gitignore already ignores it gets no exclude write", "linked worktree (`git worktree add`, .git is a file): first Record writes the exclude line to the path `git rev-parse --git-path info/exclude` names, and `git check-ignore -q` then exits 0 — a literal .git/info/exclude write fails it", "tracked store file: Record refuses BEFORE any exclude write — .git/info/exclude byte-identical across three Records (no duplicate lines)", "check-ignore stubbed to exit 128, or exclude file unwritable → no store file created, one note returned, no error that changes an exit code"]
   status = "pending"
 
 [[task]]
@@ -266,23 +243,10 @@ Under --skip-mutation, resolve adapters via configuredAdaptersFn(skip=false) onl
   wave = 4
   depends_on = ["t-9"]
   title = '''Show elapsed beside dispatch ETA in status'''
-  files = [
-    "internal/cmd/verify.go",
-    "internal/cmd/verify_status_test.go",
-    "internal/localstore/detached_test.go",
-  ]
-  description = '''
-Add a statusNow seam (none exists today). printDetachedStatus prints "elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)" from the record. Elapsed = statusNow − max(DispatchedAt, past ScheduledFor), on the laptop clock. Also printed when the host does not answer, labelled recorded. Scoped `-run 'VerifyStatus'` locally, full internal/cmd via remote `dross test`.
-'''
+  files = ["internal/remote/remote.go", "internal/remote/remote_test.go", "internal/cmd/verify.go", "internal/cmd/verify_status_test.go", "internal/localstore/detached_test.go"]
+  description = "Host side: the detached job writes `started=<epoch>` beside `running` (after the lock is granted), and StatusScript reports `started` plus the host `now` in the same round trip; RunStatus gains Started/Now. printDetachedStatus prints \"elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)\" with elapsed = host now − host started, so lock wait and laptop/host skew are excluded. A still-scheduled run (waiting on the lock or an --at) prints the ETA but no elapsed. A run with no started stamp (dispatched before this phase) falls back to statusNow − DispatchedAt, labelled \"since dispatch\". Host unreachable → recorded ETA only. Scoped `-run` locally, full internal/cmd via remote `dross test`."
   covers = ["c-7"]
-  test_contract = [
-    '''running run, DispatchedAt = now−47m, eta 100 → output contains "elapsed 47m" and "ETA ~1h40m"''',
-    '''elapsed > ETA → "past ETA ~1h40m"''',
-    '''host unreachable → ETA + elapsed printed beside "(recorded — … did not answer)"''',
-    '''pre-phase record TOML (no eta fields) → "no ETA was stated at dispatch", no panic''',
-    '''future --at → no elapsed line; first-run record → "no ETA (first run on <host>)"''',
-    '''a finished run prints no ETA line''',
-  ]
+  test_contract = ["running run, host started = host now − 47m, eta 100 → \"elapsed 47m\" and \"ETA ~1h40m\"; DispatchedAt 2h earlier does not change it (lock wait excluded)", "host started = now − 2h, eta 100 → \"past ETA ~1h40m\"", "state scheduled (waiting on the lock) → ETA printed, no elapsed and no \"past ETA\", however old DispatchedAt is", "ParseStatus reads started/now; a status output without them (older job) → zero values, and status falls back to \"elapsed <d> since dispatch\"", "DetachScript writes the started stamp in the same branch that writes running, after the lock — a stamp before the lock is taken fails the script-shape test", "host unreachable → recorded ETA printed beside \"(recorded — … did not answer)\", no elapsed", "pre-phase record TOML (no eta fields) → \"no ETA was stated at dispatch\", no panic; first-run record → \"no ETA (first run on <host>)\"; a finished run prints no ETA line"]
   status = "pending"
 
 [[task]]
@@ -319,13 +283,7 @@ The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed h
     "assets/prompts/_verify.detached.md",
     "internal/cmd/verify_prompt_test.go",
   ]
-  description = '''
-verify.md's leg=detached condition reads the counts and ETA from `dross verify --skip-mutation` instead of a hand estimate from the mutant-site count. The detached partial tells the agent to compare `verify status` elapsed against the dispatch ETA. Run `make install` after the edit (rule r-01).
-'''
+  description = "verify.md's leg=detached condition reads the counts and ETA from `dross verify --skip-mutation` instead of a hand estimate from the mutant-site count. The detached partial tells the agent to compare `verify status` elapsed against the dispatch ETA. Budget: verify.md has ~191 bytes of headroom under the 15,000-byte cap (assets/budget_test.go) — keep the verify.md edit net-neutral and put new wording in the exempt _verify.detached.md partial. Run `make install` after the edit (rule r-01)."
   covers = ["c-8", "c-7"]
-  test_contract = [
-    '''verify.md still contains "estimate it from the mutant-site count" or lacks a reference to `dross verify --skip-mutation` → TestVerifyPromptReadsPrintedETA fails''',
-    '''_verify.detached.md lacks the elapsed-vs-ETA instruction for `dross verify status` → TestVerifyPromptReadsPrintedETA fails''',
-    '''prompt budget and allowlist tests stay green''',
-  ]
+  test_contract = ["verify.md still contains \"estimate it from the mutant-site count\" or lacks a reference to `dross verify --skip-mutation` → TestVerifyPromptReadsPrintedETA fails", "_verify.detached.md lacks the elapsed-vs-ETA instruction for `dross verify status` → TestVerifyPromptReadsPrintedETA fails", "prompt budget and allowlist tests stay green", "verify.md stays under the assets/budget_test.go cap after the edit"]
   status = "pending"
