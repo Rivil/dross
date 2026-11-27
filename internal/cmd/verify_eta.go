@@ -3,8 +3,11 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
@@ -180,4 +183,119 @@ func (e gremlinsETA) stamp(rec *localstore.DetachedRun) {
 		return
 	}
 	rec.ETABasis = b.NoETA
+}
+
+// The Stryker legs' lines. Stryker mutants cannot be counted before a run, so
+// each leg gets a duration-only line instead of a block: the median of the
+// wall times recorded for the same tool and project dir on the host it runs
+// on (the locked stryker_legs decision), or "no ETA" when there are none.
+// Recording is the other half: each leg that finished is one sample.
+
+// strykerTools are the legs estimated by recorded wall time, matched by name
+// because that is how RunScoped groups files into legs.
+var strykerTools = map[string]bool{"stryker": true, "stryker-net": true}
+
+// strykerLegDir is the project dir a Stryker-family leg runs in, repo-relative
+// and slash-separated: its Workdir, or "." for the repo root and for an
+// adapter that carries no Workdir at all.
+func strykerLegDir(a mutation.Adapter) string {
+	w := ""
+	switch v := a.(type) {
+	case *mutation.Stryker:
+		w = v.Workdir
+	case *mutation.StrykerNet:
+		w = v.Workdir
+	}
+	return path.Clean(filepath.ToSlash(w))
+}
+
+// strykerLegKey is the leg's history key, "<tool>:<dir>". The tool is part of
+// it, so a Stryker.NET leg and a Stryker leg in the same dir never read each
+// other's wall times.
+func strykerLegKey(a mutation.Adapter) string {
+	return a.Name() + ":" + strykerLegDir(a)
+}
+
+// reusesReport reports whether the leg will parse a report already on disk
+// rather than launch a run: its wall time is not a run's, so it is neither
+// estimated nor recorded.
+func reusesReport(a mutation.Adapter) bool {
+	s, ok := a.(*mutation.Stryker)
+	return ok && s.ReuseReport
+}
+
+// strykerLegs is every Stryker-family leg the run dispatches files to, picked
+// out with mutation.Dispatch as RunScoped does, in the sorted-name order it
+// runs them.
+func strykerLegs(files []string, adapters []mutation.Adapter) []mutation.Adapter {
+	byName := map[string]mutation.Adapter{}
+	for _, f := range files {
+		if a := mutation.Dispatch(f, adapters); a != nil && strykerTools[a.Name()] {
+			byName[a.Name()] = a
+		}
+	}
+	names := make([]string, 0, len(byName))
+	for n := range byName {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	legs := make([]mutation.Adapter, len(names))
+	for i, n := range names {
+		legs[i] = byName[n]
+	}
+	return legs
+}
+
+// strykerETALine is one leg's line, labelled with its tool, dir and the host
+// it runs on — read off the adapter, as the gremlins block's is.
+func strykerETALine(a mutation.Adapter, h mutationtiming.History) string {
+	host := timingHost(a)
+	label := fmt.Sprintf("%s (%s) on %s", a.Name(), strykerLegDir(a), host)
+	if reusesReport(a) {
+		return label + ": no ETA - reuses the report on disk, nothing is launched\n"
+	}
+	return mutationtiming.EstimateLeg(host, strykerLegKey(a), h).Render(label)
+}
+
+// announceStrykerETAs prints one line per Stryker leg before the run
+// dispatches. historyNoted says the gremlins block above already printed the
+// store's condition note, so an unreadable history is noted once per run.
+func announceStrykerETAs(repoDir string, files []string, adapters []mutation.Adapter, historyNoted bool) {
+	legs := strykerLegs(files, adapters)
+	if len(legs) == 0 {
+		return
+	}
+	history, cond := mutationtiming.Load(repoDir)
+	for _, a := range legs {
+		Printf("%s", strykerETALine(a, history))
+	}
+	if n := cond.Note(); n != "" && !historyNoted {
+		Printf("note: %s\n", strings.ReplaceAll(n, "\n", "; "))
+	}
+}
+
+// recordStrykerLegs records each finished Stryker leg's wall time under the
+// host it ran on and its "<tool>:<dir>" key. A leg that failed, reused a
+// report, or could not time itself has no Wall worth keeping: a leg that
+// measured nothing is not a leg time. An attached run has no dispatch record,
+// so it is given a run id of its own.
+func recordStrykerLegs(repoDir string, adapters []mutation.Adapter, t *verify.Tests) {
+	byName := map[string]mutation.Adapter{}
+	for _, a := range adapters {
+		if strykerTools[a.Name()] {
+			byName[a.Name()] = a
+		}
+	}
+	now := time.Now()
+	run := newRunID(now)
+	for _, l := range t.Languages {
+		a, ok := byName[l.Tool]
+		if !ok || l.Wall <= 0 || l.Error != "" || reusesReport(a) {
+			continue
+		}
+		s := mutationtiming.LegSample{Run: run, At: now.UTC(), WallSec: l.Wall.Seconds()}
+		if note := mutationtiming.RecordLeg(repoDir, timingHost(a), strykerLegKey(a), s); note != "" {
+			Printf("note: %s\n", strings.ReplaceAll(note, "\n", "; "))
+		}
+	}
 }

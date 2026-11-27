@@ -191,7 +191,8 @@ func Verify() *cobra.Command {
 			if skipMutation {
 				previewGremlinsETA(proj, root, phaseID, wait, files)
 			} else {
-				announceGremlinsETA(filepath.Dir(root), files, adapters)
+				g := announceGremlinsETA(filepath.Dir(root), files, adapters)
+				announceStrykerETAs(filepath.Dir(root), files, adapters, g != nil)
 			}
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
 			t, err := verify.RunScoped(phaseID, files, adapters, scope)
@@ -209,6 +210,7 @@ func Verify() *cobra.Command {
 				return err
 			}
 			recordAttachedTimings(filepath.Dir(root), adapters)
+			recordStrykerLegs(filepath.Dir(root), adapters, t)
 			t.MeasuredCommit, t.MeasuredTree = measured.Commit, measured.Tree
 			// Stamped from the adapters the run actually used, not from the
 			// grant on disk: a --local run has a grant and ignores it, and a
