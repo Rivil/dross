@@ -226,6 +226,10 @@ mutation.strykerMutant.Status status
 mutation.strykerMutant.StatusReason statusreason
 mutation.strykerReport.SchemaVersion schemaversion
 
+# ---- mutationtiming — the machine-local timing store's run ids
+mutationtiming.legDoc.Run run
+mutationtiming.sampleDoc.Run run
+
 # ---- phase — spec and plan ids, the prose the fact check does not scan (decision whys, reversibility tags and confirmation hashes, edge records, deferred items, task reasons, precondition whys), titles, statuses, precondition COMMANDS and timeouts; the scanned prose is in pathfence.Fields()
 phase.Criterion.Deferred deferred
 phase.Criterion.ID id

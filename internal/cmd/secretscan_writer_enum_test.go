@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Rivil/dross/internal/debugsession"
 	"github.com/Rivil/dross/internal/gatestate"
+	"github.com/Rivil/dross/internal/mutationtiming"
 	"github.com/Rivil/dross/internal/runlog"
 	"github.com/Rivil/dross/internal/secretscan"
 )
@@ -221,6 +223,14 @@ func TestMachineLocalWritersAreReallyIgnored(t *testing.T) {
 			_, err := debugsession.Create(dir, "seed", time.Now())
 			return err
 		},
+		// The timing store's seed is the info/exclude line its first record
+		// adds before the store itself.
+		secretscan.TimingIgnoreSeed: func(dir string) error {
+			if note := mutationtiming.RecordLeg(dir, "seed", "stryker:.", mutationtiming.LegSample{Run: "seed", At: time.Now(), WallSec: 1}); note != "" {
+				return errors.New(note)
+			}
+			return nil
+		},
 		// The run log's seed is the .gitignore its first Write lays down
 		// before the log itself.
 		secretscan.RunlogIgnoreSeed: func(dir string) error {
@@ -386,7 +396,9 @@ func TestEveryFileConstIsDeclared(t *testing.T) {
 					if !ok || lit.Kind != token.STRING || !strings.Contains(lit.Value, ".") {
 						continue
 					}
-					val := strings.Trim(lit.Value, "`\"")
+					// Registry paths are .dross-relative, so a const that spells
+					// the root-relative path names the same artifact.
+					val := strings.TrimPrefix(strings.Trim(lit.Value, "`\""), ".dross/")
 					found++
 					if !names[val] {
 						t.Errorf("%s: const %s = %q names a persisted file no Writers() entry declares", rel, id.Name, val)

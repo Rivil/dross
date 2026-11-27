@@ -178,6 +178,11 @@ const DebugIgnoreSeed = "debugsession.Create (.dross/debug/.gitignore)"
 // writes before its own file on the first Write.
 const RunlogIgnoreSeed = "runlog.Log.Write (.dross/logs/.gitignore)"
 
+// TimingIgnoreSeed is the info/exclude line the mutation-timing store adds —
+// and proves with git check-ignore — before its first write, when the repo's
+// own ignores do not already cover it.
+const TimingIgnoreSeed = "mutationtiming.ensureIgnored (info/exclude)"
+
 // userSettings is the Claude user-level settings file several writers merge
 // into.
 const userSettings = "~/.claude/settings.json"
@@ -236,6 +241,10 @@ var writers = []Writer{
 	{File: "internal/gatestate/nudge.go", MachineLocal: &MachineLocal{
 		Path: "gate/nudge/<name>", IgnoreSeed: GateIgnoreSeed,
 		Why: "empty per-session context-nudge claims (a hashed session key and a band, no content); machine-local because a session exists only on this machine",
+	}},
+	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
+		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,
+		Why: "per-host mutation throughput samples (run ids, timings, counts); machine-local because a rate measured on one host is wrong for every other (locked throughput_store)",
 	}},
 	{File: "internal/debugsession/store.go", MachineLocal: &MachineLocal{
 		Path: "debug/<name>.md", Also: []string{"debug/.gitignore"}, IgnoreSeed: DebugIgnoreSeed,
