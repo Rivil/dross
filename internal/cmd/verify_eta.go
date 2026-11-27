@@ -3,11 +3,14 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationtiming"
+	"github.com/Rivil/dross/internal/project"
+	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/verify"
 )
 
@@ -129,6 +132,39 @@ func announceGremlinsETA(repoDir string, files []string, adapters []mutation.Ada
 	}
 	e.print("will mutate")
 	return &e
+}
+
+// unresolvedGremlins stands in for the gremlins leg when its adapters could
+// not be resolved: it picks out the leg's files as gremlins would, and nothing
+// more. It wraps the adapter as the bare interface, so it carries no host (the
+// block reads local) and no worker count (the header names none, and no
+// worker mismatch is claimed against a number nobody resolved).
+type unresolvedGremlins struct{ mutation.Adapter }
+
+// previewGremlinsETA is --skip-mutation's block: what the gremlins leg would
+// mutate and how long it would take, printed and nothing dispatched.
+//
+// The skip run's own adapters are none at all, so the leg is resolved here a
+// second time, as an unskipped run would resolve it, only to name the host and
+// workers the estimate is for. Those adapters are read and dropped — never
+// Run. A resolution that fails is one note and an estimate on local: a skip
+// run has never needed a reachable host, and the block must not start to.
+func previewGremlinsETA(proj *project.Project, root, phaseID string, wait remote.WaitPolicy, files []string) {
+	repoDir := filepath.Dir(root)
+	adapters, _, err := configuredAdaptersFn(proj, root, false, phaseID, wait)
+	var resolveNote string
+	if err != nil {
+		adapters = []mutation.Adapter{unresolvedGremlins{&mutation.Gremlins{ProjectRoot: repoDir}}}
+		resolveNote = fmt.Sprintf("could not resolve the mutation adapters (%v); estimated on %s", err, timingHostLocal)
+	}
+	e, ok := buildGremlinsETA(repoDir, files, adapters)
+	if !ok {
+		return
+	}
+	if resolveNote != "" {
+		e.Notes = append([]string{resolveNote}, e.Notes...)
+	}
+	e.print("would mutate")
 }
 
 // stamp copies the estimate printed at dispatch onto the run's record: the

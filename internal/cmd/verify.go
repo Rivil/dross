@@ -187,7 +187,11 @@ func Verify() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			announceGremlinsETA(filepath.Dir(root), files, adapters)
+			if skipMutation {
+				previewGremlinsETA(proj, root, phaseID, wait, files)
+			} else {
+				announceGremlinsETA(filepath.Dir(root), files, adapters)
+			}
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
 			t, err := verify.RunScoped(phaseID, files, adapters, scope)
 			legsDone()
