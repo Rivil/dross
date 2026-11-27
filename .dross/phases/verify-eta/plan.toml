@@ -118,22 +118,9 @@ Launcher stamps hold-granted time. Stryker and StrykerNet implement LegTimer.Leg
     "internal/mutationtiming/store_test.go",
     "internal/cmd/testdata/pathfence_scan/not_paths.txt",
   ]
-  description = '''
-Exported const File = ".dross/mutation-timing.json". Shape {version:1, hosts:{<host>:{packages:{<pkg>:[Sample]}, legs:{"<tool>:<dir>":[LegSample]}}}}. Load returns history + condition (absent/corrupt/newer/tracked/ok). RecordPackages/RecordLeg dedupe on (host, key, run id), cap 20 newest per key, write temp+rename. Record refuses a newer-version or git-tracked file; a corrupt file resets on the next write. File each new string field in not_paths.txt.
-'''
+  description = "Exported const File = \".dross/mutation-timing.json\". Shape {version:1, hosts:{<host>:{packages:{<pkg>:[Sample]}, legs:{\"<tool>:<dir>\":[LegSample]}}}}. Load returns history + condition (absent/corrupt/newer/tracked/ok). Before any write, if git does not ignore File (`git check-ignore` exit 1), append it to .git/info/exclude (machine-local, tree untouched) — so repos onboarded before this phase never commit the store; outside a git work tree, skip the check. RecordPackages/RecordLeg dedupe on (host, key, run id), cap 20 newest per key, write temp+rename. Record refuses a newer-version or git-tracked file; a corrupt file resets on the next write. File each new string field in not_paths.txt."
   covers = ["c-3", "c-6", "c-9"]
-  test_contract = [
-    '''RecordPackages for r-1 twice → one sample per package; then r-2 → two''',
-    '''r-1 saved, store reloaded from disk, r-1 recorded again → still one (TestStoreDedupSurvivesReload)''',
-    '''25 samples → the 20 newest by At retained''',
-    '''truncated JSON → empty history + corrupt condition, no panic; the next Record resets it''',
-    '''version 2 file → newer condition; Record refuses and the file's sha256 is unchanged''',
-    '''file tracked in git → Record refuses, file unchanged, Load still reads''',
-    '''absent file → empty history, no error''',
-    '''injected write failure → original bytes intact, no *.tmp left behind''',
-    '''helicon and local samples round-trip without bleeding across hosts; stryker:web not returned for "." or stryker-net:web''',
-    '''TestEveryPathShapedFieldIsDeclared stays green with the new fields filed in not_paths.txt''',
-  ]
+  test_contract = ["RecordPackages for r-1 twice → one sample per package; then r-2 → two", "r-1 saved, store reloaded from disk, r-1 recorded again → still one (TestStoreDedupSurvivesReload)", "25 samples → the 20 newest by At retained", "truncated JSON → empty history + corrupt condition, no panic; the next Record resets it", "version 2 file → newer condition; Record refuses and the file's sha256 is unchanged", "file tracked in git → Record refuses, file unchanged, Load still reads", "absent file → empty history, no error", "injected write failure → original bytes intact, no *.tmp left behind", "helicon and local samples round-trip without bleeding across hosts; stryker:web not returned for \".\" or stryker-net:web", "TestEveryPathShapedFieldIsDeclared stays green with the new fields filed in not_paths.txt", "repo whose .gitignore does not cover the store: first Record appends \".dross/mutation-timing.json\" to .git/info/exclude, then `git check-ignore -q` exits 0 and `git status --porcelain` is empty; tracked files (incl. .gitignore) byte-identical", "second Record in that repo leaves .git/info/exclude byte-identical (no duplicate line); a repo whose .gitignore already ignores it gets no exclude write"]
   status = "pending"
 
 [[task]]
@@ -324,7 +311,7 @@ The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed h
 
 [[task]]
   id = "t-14"
-  wave = 4
+  wave = 5
   depends_on = ["t-11", "t-12"]
   title = '''Point verify prompts at printed ETA block'''
   files = [
