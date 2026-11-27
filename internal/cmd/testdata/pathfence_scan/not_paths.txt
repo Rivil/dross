@@ -174,7 +174,8 @@ gatestate.Writer.Task task
 hooks.hookCommand.Command command
 hooks.hookCommand.Type type
 
-# ---- localstore — local.toml's machine-local settings and detached-run records: hosts, env-var names, worker counts, ids, states
+# ---- localstore — local.toml's machine-local settings and detached-run records: hosts, env-var names, worker counts, ids, states, dispatch ETA bases
+localstore.DetachedRun.ETABasis eta_basis
 localstore.DetachedRun.Host host
 localstore.DetachedRun.MeasuredCommit measured_commit
 localstore.DetachedRun.MeasuredTree measured_tree

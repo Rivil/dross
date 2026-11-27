@@ -201,3 +201,81 @@ func TestDetachedRunReadsRefuseATrackedStore(t *testing.T) {
 		t.Error("ClearDetachedRun wrote into a tracked local.toml")
 	}
 }
+
+// TestDetachedRunETAFieldsRoundTrip: the estimate stated at dispatch is what
+// `verify status` sets the elapsed time beside, in a later session, so it has
+// to come back as it went in. Each field holds a distinct value, so one read
+// from another's key fails.
+func TestDetachedRunETAFieldsRoundTrip(t *testing.T) {
+	root := storeRoot(t)
+	repoDir := filepath.Dir(root)
+	rec := sampleDetachedRun()
+	rec.ETAMinutes = 100
+	rec.ETABasis = "helicon, per-package history, 3 prior runs"
+	rec.Workers = 6
+
+	if err := RecordDetachedRun(root, repoDir, rec); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	got, err := FindDetachedRun(root, repoDir, rec.Phase)
+	if err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	if got == nil {
+		t.Fatal("the recorded run was not found")
+	}
+	if got.ETAMinutes != 100 {
+		t.Errorf("eta_minutes = %d, want 100", got.ETAMinutes)
+	}
+	if got.ETABasis != rec.ETABasis {
+		t.Errorf("eta_basis = %q, want %q", got.ETABasis, rec.ETABasis)
+	}
+	if got.Workers != 6 {
+		t.Errorf("workers = %d, want 6", got.Workers)
+	}
+}
+
+// TestDetachedRunWithoutETALoadsZero: a record written before the estimate
+// existed carries none of its keys, and loads with zero values rather than
+// failing; a record with no ETA writes none of them either.
+func TestDetachedRunWithoutETALoadsZero(t *testing.T) {
+	root := storeRoot(t)
+	repoDir := filepath.Dir(root)
+	writeLocalStore(t, root, `[[detached_run]]
+  phase = "remote-run-detach"
+  run_id = "r-20260830-2201"
+  host = "helicon"
+  workdir = "/var/lib/buildcache/src/dross"
+  run_dir = "/var/lib/buildcache/src/dross/.dross-runs/r-20260830-2201"
+  dispatched_at = 2026-08-30T22:01:05Z
+  state = "scheduled"
+`)
+	got, err := FindDetachedRun(root, repoDir, "remote-run-detach")
+	if err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	if got == nil {
+		t.Fatal("the pre-estimate record was not found")
+	}
+	if got.ETAMinutes != 0 || got.ETABasis != "" || got.Workers != 0 {
+		t.Errorf("a record with no ETA keys loaded %d / %q / %d", got.ETAMinutes, got.ETABasis, got.Workers)
+	}
+
+	other := sampleDetachedRun()
+	other.Phase = "lane-host-affinity"
+	other.RunID = "r-other"
+	if err := RecordDetachedRun(root, repoDir, other); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, File))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		for _, key := range []string{"eta_minutes", "eta_basis", "workers"} {
+			if strings.HasPrefix(strings.TrimSpace(line), key+" ") {
+				t.Errorf("a record with no ETA wrote %s:\n%s", key, b)
+			}
+		}
+	}
+}

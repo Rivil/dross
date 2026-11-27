@@ -171,7 +171,8 @@ func Verify() *cobra.Command {
 				if len(steps) == 0 {
 					return fmt.Errorf("nothing to mutate for phase %s — no Go packages in scope", phaseID)
 				}
-				return dispatchDetached(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore)
+				eta := announceGremlinsETA(filepath.Dir(root), files, adapters)
+				return dispatchDetachedETA(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore, eta)
 			}
 
 			if tuning.FellBackFrom != "" {
@@ -186,6 +187,7 @@ func Verify() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			announceGremlinsETA(filepath.Dir(root), files, adapters)
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
 			t, err := verify.RunScoped(phaseID, files, adapters, scope)
 			legsDone()
@@ -358,6 +360,12 @@ func detachSequence(steps []mutation.PackageStep) string {
 // and DetachScript refuses an anonymous holder, so the stamp and its only
 // caller land together.
 func dispatchDetached(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time) error {
+	return dispatchDetachedETA(root, projectName, phaseID, steps, target, notBefore, nil)
+}
+
+// dispatchDetachedETA is dispatchDetached carrying the estimate printed before
+// it, which the record keeps for `verify status`. A nil eta records none.
+func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, eta *gremlinsETA) error {
 	repoDir := filepath.Dir(root)
 
 	// Checked before the push, which is the expensive part: a phase that
@@ -438,6 +446,9 @@ func dispatchDetached(root, projectName, phaseID string, steps []mutation.Packag
 		State:          state,
 		MeasuredCommit: measured.Commit,
 		MeasuredTree:   measured.Tree,
+	}
+	if eta != nil {
+		eta.stamp(&rec)
 	}
 	if err := localstore.RecordDetachedRun(root, repoDir, rec); err != nil {
 		return err
