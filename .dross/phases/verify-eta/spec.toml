@@ -1,3 +1,5 @@
+new = [".dross/mutation-timing.json", "parity.gremlins.json", "_test.go", "edges.gremlins.json", "x_test.go", "assets/prompts/x.md", "a/x_test.go", "b/y.go", ".gremlins.yaml", "verify_eta.go", "mutation-timing.json", "verify_timing.go"]
+
 [phase]
   id = "verify-eta"
   title = "verify-eta"

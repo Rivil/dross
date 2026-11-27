@@ -1,0 +1,344 @@
+[phase]
+  id = "verify-eta"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = '''Record gremlins oracle reports for site fixtures'''
+  files = [
+    "internal/mutation/testdata/sitecount/go.mod",
+    "internal/mutation/testdata/sitecount/parity/parity.go",
+    "internal/mutation/testdata/sitecount/parity/parity_test.go",
+    "internal/mutation/testdata/sitecount/edges/edges.go",
+    "internal/mutation/testdata/sitecount/edges/edges_test.go",
+    "internal/mutation/testdata/sitecount/edges/sub/sub.go",
+    "internal/mutation/testdata/sitecount/edges/testdata/skipped.go",
+    "internal/mutation/testdata/sitecount/edges/tagged.go",
+    "internal/mutation/testdata/sitecount/edges/gen.go",
+    "internal/mutation/testdata/sitecount/edges/nested/go.mod",
+    "internal/mutation/testdata/sitecount/edges/nested/nested.go",
+    "internal/mutation/testdata/sitecount/parity.gremlins.json",
+    "internal/mutation/testdata/sitecount/edges.gremlins.json",
+    "internal/mutation/testdata/sitecount/OPERATORS",
+    "internal/mutation/testdata/sitecount/SOURCES.sha256",
+    "internal/mutation/sitecount_oracle_test.go",
+  ]
+  description = '''
+Standalone fixture module. parity/ exercises every default-enabled gremlins operator and is 100% covered (no switch-case conditions, no const arithmetic — both land NOT COVERED). edges/ holds the walk edge cases (subpackage, testdata dir, build-tagged file, generated file, nested module, string `+`, unary `-`, `++`/`--`) plus disabled-operator negatives (`x+=1`, `a&&b`, `!x`, `a&b`, `^x`). Run REAL gremlins once per package and commit both reports, OPERATORS (from `gremlins unleash --help`) and a sha256 of the sources. The local gremlins reports `dev`, so record on helicon (pin v0.6.0) and fetch the reports back; say which in the commit body. Confirm `go test -cover ./parity` = 100.0% before recording. No expected counts written from memory.
+'''
+  covers = ["c-5"]
+  test_contract = [
+    '''parity.gremlins.json mutator_statistics keys differ from the OPERATORS set, or any key is 0 → TestSiteOracleCoversEveryDefaultOperator fails''',
+    '''parity report mutants_not_covered > 0, mutants_not_viable > 0, or rows != mutants_total → TestSiteOracleParityFullyCovered fails''',
+    '''a fixture .go file edited without regenerating (sha256 != SOURCES.sha256) → TestSiteOracleFresh fails naming the file''',
+    '''edges report holds a row on any disabled-operator negative line → the oracle test fails''',
+    '''fixture test names unique repo-wide (TestNoTestLost) and the fixture is gofmt-clean''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-2"
+  wave = 1
+  title = '''Add rate model and ETA estimator'''
+  files = [
+    "internal/mutationtiming/estimate.go",
+    "internal/mutationtiming/estimate_test.go",
+  ]
+  description = '''
+Pure, no I/O. Sample{Run, At, ElapsedSec, Mutants, Workers}, LegSample{Run, At, WallSec}. EstimateGremlins(host, workers, []PackageSites, history) → per-package lines + total + ETA (rounded to 5 min) + basis, always travelling together. EstimateLeg(host, legKey, history) → Stryker duration-only ETA. Render() emits the block.
+'''
+  covers = ["c-2", "c-4", "c-10", "c-11"]
+  test_contract = [
+    '''rate = median mutants/min of the LAST 5 valid samples ordered by At: 6 samples with the oldest a 1000/min outlier → outlier ignored; shuffled input → same rate; [10,20] → 15; [10,10,100] → 10, not the mean''',
+    '''ElapsedSec <= 0 or Mutants <= 0 is never a rate: a package with only such samples → basis "host-wide rate, no history for <pkg>", never Inf/NaN/0-min''',
+    '''pooled fallback = Σmutants/Σminutes over each package's last-5 valid samples (2-package fixture → exact rate)''',
+    '''host with zero valid samples → HasETA=false, "no ETA - first run on <host>", counts still rendered; another host's samples are never borrowed''',
+    '''property: every rendered line containing "ETA ~" also contains "basis:" naming host, rate source and prior-run count; runs r-1..r-3 across two packages → "3 prior runs", not the sample count''',
+    '''a Block with minutes > 0 and an empty basis renders no "ETA ~" line (TestRenderNeverPrintsETAWithoutBasis)''',
+    '''golden render: one line per package, a total line, then the ETA+basis line''',
+    '''0-site package renders "0 sites", adds 0, triggers no fallback note''',
+    '''total = Σ unrounded minutes rounded once (3 × 1.4 min → ~5, not ~15); 7 → 5, 8 → 10, 12.4 → 10, 12.6 → 15; non-zero total < 2.5 → ~5''',
+    '''sample Workers 6 vs run 8 → basis names both; equal → no mention; Workers 0 excluded from comparison; minutes equal the unscaled estimate''',
+    '''package with a count error is excluded from the total, basis "excludes 1 uncounted package"''',
+    '''EstimateLeg = median of last 5 walls: 40m, 44m, 90m → ~45m, basis "<host>, 3 prior legs, no site count"; zero valid → "no ETA"''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-3"
+  wave = 1
+  title = '''Expose gremlins per-package timings and workers'''
+  files = [
+    "internal/mutation/gremlins.go",
+    "internal/mutation/gremlins_test.go",
+  ]
+  description = '''
+Gremlins.Timings []PackageTiming{Package, ElapsedSec, Rows}: rows of every status counted before DropInapplicable. Run and Collect set it through one helper and clear it at the top, like Unmeasured. EffectiveWorkers() returns the value buildUnleashArgs passes as --workers.
+'''
+  covers = ["c-3"]
+  test_contract = [
+    '''TestCollectMatchesRunForTheSameReports extended: identical reports → identical Timings from Run and Collect''',
+    '''gremlins_pkg_report.json → ElapsedSec 0.932070875 and Rows 3 (not mutants_total 2)''',
+    '''one NOT VIABLE row + one DropInapplicable row → both counted in Rows''',
+    '''missing/unreadable report → no Timing for that package; an all-NOT-COVERED package still yields one''',
+    '''a second call over fewer packages leaves no stale Timing''',
+    '''Remote Cores=12 → EffectiveWorkers 6 == argv --workers; Workers=3 → 3 in both''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-4"
+  wave = 1
+  title = '''Measure Stryker leg wall time excluding lock wait'''
+  files = [
+    "internal/mutation/launcher.go",
+    "internal/mutation/stryker.go",
+    "internal/mutation/stryker_net.go",
+    "internal/mutation/launcher_lock_test.go",
+    "internal/mutation/stryker_test.go",
+  ]
+  description = '''
+Launcher stamps hold-granted time. Stryker and StrykerNet implement LegTimer.LegWall() (time.Duration, bool) = return − max(run start, hold granted), behind a clock seam. ok=false for ReuseReport, an error return, and before any Run.
+'''
+  covers = ["c-11"]
+  test_contract = [
+    '''fake hold blocks 3600 s then grants, tool runs 120 s → LegWall == 120 s, not 3720 s''',
+    '''ReuseReport=true → ok=false; Run error → ok=false; local run (no hold) → tool time''',
+    '''table test runs every case over both Stryker and StrykerNet''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-5"
+  wave = 2
+  depends_on = ["t-2"]
+  title = '''Add per-host timing store with degradation'''
+  files = [
+    "internal/mutationtiming/store.go",
+    "internal/mutationtiming/store_test.go",
+    "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+  ]
+  description = '''
+Exported const File = ".dross/mutation-timing.json". Shape {version:1, hosts:{<host>:{packages:{<pkg>:[Sample]}, legs:{"<tool>:<dir>":[LegSample]}}}}. Load returns history + condition (absent/corrupt/newer/tracked/ok). RecordPackages/RecordLeg dedupe on (host, key, run id), cap 20 newest per key, write temp+rename. Record refuses a newer-version or git-tracked file; a corrupt file resets on the next write. File each new string field in not_paths.txt.
+'''
+  covers = ["c-3", "c-6", "c-9"]
+  test_contract = [
+    '''RecordPackages for r-1 twice → one sample per package; then r-2 → two''',
+    '''r-1 saved, store reloaded from disk, r-1 recorded again → still one (TestStoreDedupSurvivesReload)''',
+    '''25 samples → the 20 newest by At retained''',
+    '''truncated JSON → empty history + corrupt condition, no panic; the next Record resets it''',
+    '''version 2 file → newer condition; Record refuses and the file's sha256 is unchanged''',
+    '''file tracked in git → Record refuses, file unchanged, Load still reads''',
+    '''absent file → empty history, no error''',
+    '''injected write failure → original bytes intact, no *.tmp left behind''',
+    '''helicon and local samples round-trip without bleeding across hosts; stryker:web not returned for "." or stryker-net:web''',
+    '''TestEveryPathShapedFieldIsDeclared stays green with the new fields filed in not_paths.txt''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-6"
+  wave = 2
+  depends_on = ["t-1"]
+  title = '''Count gremlins mutant sites with go/ast'''
+  files = [
+    "internal/mutation/sitecount.go",
+    "internal/mutation/sitecount_test.go",
+  ]
+  description = '''
+CountSites(projectRoot, pkg) walks pkg the way t-1's oracle shows gremlins does: skips _test.go, testdata/, vendor/, _/. dirs and nested modules; follows the oracle on build-tagged and generated files; counts `+` syntactically (strings included). Returns sites, per-op counts and positions, or a file:line error — never a partial count. GremlinsPackages(files) wraps packagesFromFilesFn. A project .gremlins.yaml/.yml/.toml → note "site count assumes gremlins default operators".
+'''
+  covers = ["c-1", "c-5", "c-6", "c-10"]
+  test_contract = [
+    '''CountSites(./parity).Sites == parity.gremlins.json mutants_total (c-5)''',
+    '''(file, line, col, op) set for ./edges == edges.gremlins.json rows exactly; a testdata/nested-module site counted, a missing operator, or unary `-` as ARITHMETIC_BASE shows as a named diff, not just a count mismatch''',
+    '''dropping the second site a `<` yields (BOUNDARY + NEGATION) fails even if totals match''',
+    '''one syntactically broken file → error naming file:line, Sites unknown''',
+    '''operators only in x_test.go → 0 sites''',
+    '''empty / type-decls-only package → 0 sites, nil error (c-10)''',
+    '''GremlinsPackages([README.md, assets/prompts/x.md, a/x_test.go, b/y.go]) == DetachSteps' packages for the same list''',
+    '''.gremlins.yaml at root → note returned; absent → none''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-7"
+  wave = 2
+  depends_on = ["t-4"]
+  title = '''Carry leg wall time onto LanguageRun'''
+  files = [
+    "internal/verify/verify.go",
+    "internal/verify/legwall_test.go",
+  ]
+  description = '''
+RunScoped copies a LegTimer adapter's LegWall onto LanguageRun.Wall (time.Duration, json:"-") on success only. tests.json schema unchanged.
+'''
+  covers = ["c-11"]
+  test_contract = [
+    '''stub LegTimer reporting 754 s on a successful leg → that leg's Wall == 754 s; a second leg gets its own value''',
+    '''ok=false or Error set → Wall zero''',
+    '''Save/Load of Tests has no "wall" key (TestLegWallNotSerialized) and existing tests.json goldens stay byte-identical''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-8"
+  wave = 3
+  depends_on = ["t-5"]
+  title = '''Gitignore the mutation-timing store'''
+  files = [
+    "internal/cmd/gitignore.go",
+    "internal/cmd/gitignore_test.go",
+    ".gitignore",
+  ]
+  description = '''
+Add mutationtiming.File to drossIgnoreEntries with its reason, and the same line to the repo's .gitignore.
+'''
+  covers = ["c-3"]
+  test_contract = [
+    '''ensureDrossGitignore on a fresh repo → `git check-ignore -q .dross/mutation-timing.json` exits 0; a second call leaves .gitignore byte-identical''',
+    '''the repo's own .gitignore covers the path''',
+    '''the entry equals mutationtiming.File, so renaming the store without the ignore fails TestTimingIgnoreEntryMatchesStoreFile''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-9"
+  wave = 3
+  depends_on = ["t-2", "t-3", "t-5", "t-6"]
+  title = '''Print ETA block before gremlins dispatch'''
+  files = [
+    "internal/cmd/verify_eta.go",
+    "internal/cmd/verify_eta_test.go",
+    "internal/cmd/verify.go",
+    "internal/localstore/store.go",
+    "internal/localstore/detached_test.go",
+    "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+  ]
+  description = '''
+Before RunScoped (attached) and before dispatchDetached (--detach), build the block: packages from GremlinsPackages, counts from CountSites, history from Load; host = AdapterHost(gremlins) or "local"; workers = EffectiveWorkers. Every degradation is one `note:` line. dispatchDetached stores eta_minutes, eta_basis and workers on DetachedRun (omitempty). File eta_basis in not_paths.txt. verify.go gets call sites only; logic lives in verify_eta.go. New test names unique repo-wide (TestNoTestLost); run scoped `-run 'VerifyETA'` locally, full internal/cmd via remote `dross test`.
+'''
+  covers = ["c-1", "c-2", "c-4", "c-6", "c-7"]
+  test_contract = [
+    '''attached: the block's lines are already in the output when the fake adapter's Run is entered''',
+    '''--detach: the block is printed before the detachSpawn seam is called; the record carries eta_minutes/eta_basis equal to the printed ones and workers == argv --workers (TestDispatchStampsETAOnRecord); a first-run estimate stores no eta_minutes''',
+    '''localstore: ETA fields survive Record/Find; a record without them loads with zero values''',
+    '''unparseable source file → exactly one `note:` naming file:line, adapter still invoked, RunE error/exit identical to a parseable tree''',
+    '''corrupt mutation-timing.json → one note, counts printed, dispatch proceeds, exit unchanged''',
+    '''FellBackFrom="helicon" (adapters local) → basis names local, helicon history unused; history only on helicon with the run local → "no ETA - first run on local"''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-10"
+  wave = 4
+  depends_on = ["t-3", "t-5", "t-9"]
+  title = '''Record gremlins timings after run and collect'''
+  files = [
+    "internal/cmd/verify_timing.go",
+    "internal/cmd/verify_timing_test.go",
+    "internal/cmd/verify.go",
+  ]
+  description = '''
+After a successful attached RunScoped, RecordPackages(Timings) under AdapterHost/"local" with a minted run id and EffectiveWorkers. In collectDetachedFrom, record AFTER the exit≠0/no-report refusal and BEFORE finishVerify, under rec.Host, rec.RunID, rec.Workers. A store error is one note line, never an exit code. verify.go gets call sites only; logic lives in verify_timing.go. Test names unique; scoped `-run` locally, full internal/cmd via remote `dross test`.
+'''
+  covers = ["c-3", "c-6", "c-9"]
+  test_contract = [
+    '''attached run with fake Timings → samples under the adapter's host; the next verify's block shows "1 prior run" for that package''',
+    '''collect of r-7 on helicon (elapsed 120 s, 240 rows) → one helicon sample, Mutants 240, workers == rec.Workers, even when today's grant points elsewhere; the next block for helicon prints "per-package history, 1 prior run"''',
+    '''collect, re-insert the same DetachedRun, collect again → one sample per package (c-9)''',
+    '''exitResultsFailed collect → zero samples recorded''',
+    '''store unwritable (newer-version file, read-only .dross, or path is a directory) → one note line; exit code, tests.json and record clearing unchanged''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-11"
+  wave = 4
+  depends_on = ["t-9"]
+  title = '''Print ETA block under --skip-mutation'''
+  files = [
+    "internal/cmd/verify_eta_skip_test.go",
+    "internal/cmd/verify.go",
+    "internal/cmd/verify_eta.go",
+  ]
+  description = '''
+Under --skip-mutation, resolve adapters via configuredAdaptersFn(skip=false) only to name host and workers — never Run (resolution failure → one note, host "local"). Print the same block with a "would mutate" header. Dispatch nothing. verify.go gets call sites only. Test names unique; scoped `-run` locally, full internal/cmd via remote `dross test`.
+'''
+  covers = ["c-8", "c-6"]
+  test_contract = [
+    '''--skip-mutation over the same tree, store and host renders the same package / sites / ETA lines as the --detach block (line compare, header excepted)''',
+    '''detachSpawn and every adapter Run are stubbed to t.Fatal and never fire''',
+    '''corrupt store + parse-broken package → returns nil and still writes verify.toml (TestVerifyCorruptTimingKeepsExitCode)''',
+    '''adapter resolution error → one note, host local; tests.json still lists the files as skipped''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-12"
+  wave = 4
+  depends_on = ["t-9"]
+  title = '''Show elapsed beside dispatch ETA in status'''
+  files = [
+    "internal/cmd/verify.go",
+    "internal/cmd/verify_status_test.go",
+    "internal/localstore/detached_test.go",
+  ]
+  description = '''
+Add a statusNow seam (none exists today). printDetachedStatus prints "elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)" from the record. Elapsed = statusNow − max(DispatchedAt, past ScheduledFor), on the laptop clock. Also printed when the host does not answer, labelled recorded. Scoped `-run 'VerifyStatus'` locally, full internal/cmd via remote `dross test`.
+'''
+  covers = ["c-7"]
+  test_contract = [
+    '''running run, DispatchedAt = now−47m, eta 100 → output contains "elapsed 47m" and "ETA ~1h40m"''',
+    '''elapsed > ETA → "past ETA ~1h40m"''',
+    '''host unreachable → ETA + elapsed printed beside "(recorded — … did not answer)"''',
+    '''pre-phase record TOML (no eta fields) → "no ETA was stated at dispatch", no panic''',
+    '''future --at → no elapsed line; first-run record → "no ETA (first run on <host>)"''',
+    '''a finished run prints no ETA line''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-13"
+  wave = 4
+  depends_on = ["t-2", "t-5", "t-7", "t-9"]
+  title = '''Estimate and record Stryker leg wall times'''
+  files = [
+    "internal/cmd/verify_eta.go",
+    "internal/cmd/verify_eta_stryker_test.go",
+    "internal/cmd/verify.go",
+  ]
+  description = '''
+The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed host → "<tool>:<workdir or .>". After RunScoped, RecordLeg for each leg with Wall > 0 and no Error. verify.go gets call sites only. Test names unique; scoped `-run` locally, full internal/cmd via remote `dross test`.
+'''
+  covers = ["c-11"]
+  test_contract = [
+    '''3 recorded legs for helicon/stryker:web → "stryker (web) on helicon: ETA ~… basis: helicon, 3 prior legs, no site count"; none → "no ETA"''',
+    '''stryker:api or another host's history is not used for stryker:web''',
+    '''the Stryker ETA line precedes that leg's Run marker''',
+    '''Error set → nothing recorded; --reuse-report → nothing recorded and its line says it reuses a report''',
+    '''Wall 45m → one LegSample 2700 s under helicon / stryker:web''',
+    '''stryker-net keyed apart from stryker for the same workdir''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-14"
+  wave = 4
+  depends_on = ["t-11", "t-12"]
+  title = '''Point verify prompts at printed ETA block'''
+  files = [
+    "assets/prompts/verify.md",
+    "assets/prompts/_verify.detached.md",
+    "internal/cmd/verify_prompt_test.go",
+  ]
+  description = '''
+verify.md's leg=detached condition reads the counts and ETA from `dross verify --skip-mutation` instead of a hand estimate from the mutant-site count. The detached partial tells the agent to compare `verify status` elapsed against the dispatch ETA. Run `make install` after the edit (rule r-01).
+'''
+  covers = ["c-8", "c-7"]
+  test_contract = [
+    '''verify.md still contains "estimate it from the mutant-site count" or lacks a reference to `dross verify --skip-mutation` → TestVerifyPromptReadsPrintedETA fails''',
+    '''_verify.detached.md lacks the elapsed-vs-ETA instruction for `dross verify status` → TestVerifyPromptReadsPrintedETA fails''',
+    '''prompt budget and allowlist tests stay green''',
+  ]
+  status = "pending"
