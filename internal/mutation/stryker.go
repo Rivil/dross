@@ -67,11 +67,20 @@ type Stryker struct {
 	// stream receives the tool's output; nil sends it to stderr, as before
 	// run logs existed.
 	stream *runlog.Log
+
+	// leg times the last RunRanges for LegWall.
+	leg legClock
 }
+
+var _ LegTimer = (*Stryker)(nil)
 
 // SetStream routes the tool's stream to l (nil: back to stderr). The bounded
 // failure head stays on stderr either way.
 func (s *Stryker) SetStream(l *runlog.Log) { s.stream = l }
+
+// LegWall reports how long the last RunRanges worked, net of any wait for the
+// host lock. See LegTimer for when ok is false.
+func (s *Stryker) LegWall() (time.Duration, bool) { return s.leg.wall() }
 
 func (s *Stryker) Name() string { return "stryker" }
 
@@ -102,7 +111,19 @@ func (s *Stryker) Run(files []string) (*Report, error) {
 // measured nothing.
 //
 // A .svelte's ranges narrow the report, not the argv: see svelteRanges.
+//
+// The leg is timed from here to the return, past the launcher's Close, so the
+// scratch wipe and the lock release count as part of it.
 func (s *Stryker) RunRanges(files []string, ranges map[string][]Range) (*Report, error) {
+	s.leg.begin()
+	report, err := s.runRanges(files, ranges)
+	s.leg.finish(err)
+	return report, err
+}
+
+// runRanges is RunRanges' body, split out so every return — the early ones
+// included — passes through the one leg.finish.
+func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report, error) {
 	if len(files) == 0 {
 		return &Report{Tool: s.Name()}, nil
 	}
@@ -127,6 +148,8 @@ func (s *Stryker) RunRanges(files []string, ranges map[string][]Range) (*Report,
 	}
 
 	defer func() { _ = lr.Close() }()
+	// Registered after the Close so it runs before it; heldAt survives Close.
+	defer func() { s.leg.held = lr.heldAt }()
 	lr.PackageManager = s.PackageManager
 	// Resolved BEFORE anything is spawned. An unset or unrecognised package
 	// manager is a refusal the user can act on; discovering it after the tree
@@ -171,6 +194,7 @@ func (s *Stryker) RunRanges(files []string, ranges map[string][]Range) (*Report,
 	sink := io.MultiWriter(out, head)
 	cmd.Stdout = sink
 	cmd.Stderr = sink
+	s.leg.ran = true
 	// Retained past the branch below: the exit status is the one fact about a
 	// reportless run worth recording, and it is only available here.
 	runErr := cmd.Run()

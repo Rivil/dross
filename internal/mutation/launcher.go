@@ -103,6 +103,11 @@ type Launcher struct {
 	// locked lock_granularity decision). Nil until taken, and nil again once
 	// released, so a second Close releases nothing twice.
 	hold hostHold
+	// heldAt is when that hold was granted: the moment the run stopped waiting
+	// on another and started working. A leg's wall time is measured from here
+	// (see legClock), so an hour queued behind someone else's run is not
+	// recorded as an hour of this one. Zero for a local run, which never waits.
+	heldAt time.Time
 }
 
 // hostHold is the part of a remote.Hold the launcher uses. An interface so a
@@ -130,6 +135,65 @@ var launcherLog io.Writer = os.Stderr
 // another run holds the host: the locked attached_busy_policy's "one-line
 // heartbeat every few minutes".
 var launcherHeartbeat = 5 * time.Minute
+
+// launcherNow is the clock leg timing reads — the hold-granted stamp and the
+// Stryker adapters' start and return stamps alike. One seam, so a test can
+// script a lock wait and a tool run without sleeping through either.
+var launcherNow = time.Now
+
+// LegTimer is implemented by an adapter that can report its last leg's wall
+// time, for a duration-only ETA where mutants cannot be counted before a run
+// (the locked stryker_legs decision).
+//
+// ok is false when there is nothing honest to report: before any Run, after
+// a Run that returned an error, and after a run that launched no tool (a
+// reused report, an empty file list). A zero there would be recorded as a
+// sample, and a leg that measured nothing is not a leg time.
+type LegTimer interface {
+	LegWall() (time.Duration, bool)
+}
+
+// legClock is one leg's timing, held by each adapter that implements
+// LegTimer.
+//
+// The wall is return − max(run start, hold granted). For a remote run the
+// launcher's heldAt is later than the start by however long another run held
+// the host; for a local run it is zero and the start wins. Either way the
+// figure is how long THIS leg worked, which is what predicts the next one.
+type legClock struct {
+	start time.Time // the adapter's Run was entered
+	held  time.Time // the host lock was granted; zero for a local run
+	ran   bool      // the tool was launched
+	end   time.Time // Run returned without error
+	ok    bool
+}
+
+// begin resets the clock and stamps the run start, so nothing from an earlier
+// Run on the same adapter can leak into this one.
+func (c *legClock) begin() { *c = legClock{start: launcherNow()} }
+
+// finish stamps the return, or clears the clock when the run failed or never
+// launched the tool.
+func (c *legClock) finish(err error) {
+	if err != nil || !c.ran {
+		*c = legClock{}
+		return
+	}
+	c.end = launcherNow()
+	c.ok = true
+}
+
+// wall is LegWall's answer for this clock.
+func (c *legClock) wall() (time.Duration, bool) {
+	if !c.ok {
+		return 0, false
+	}
+	from := c.start
+	if c.held.After(from) {
+		from = c.held
+	}
+	return c.end.Sub(from), true
+}
 
 // remoteRestores is the CLOSED table of how each adapter restores its language's
 // dependencies on the remote, before the tool runs.
@@ -381,6 +445,9 @@ func (l *Launcher) ensureHeld() error {
 		return err
 	}
 	l.hold = h
+	// Stamped AFTER the grant, never before the call: Acquire is what blocks
+	// while another run holds the host, and the wait is the part to exclude.
+	l.heldAt = launcherNow()
 	return nil
 }
 

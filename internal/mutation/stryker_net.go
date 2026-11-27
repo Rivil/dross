@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Rivil/dross/internal/argfence"
 	"github.com/Rivil/dross/internal/remote"
@@ -59,11 +60,20 @@ type StrykerNet struct {
 	// stream receives the tool's output; nil sends it to stderr, as before
 	// run logs existed.
 	stream *runlog.Log
+
+	// leg times the last Run for LegWall.
+	leg legClock
 }
+
+var _ LegTimer = (*StrykerNet)(nil)
 
 // SetStream routes the tool's stream to l (nil: back to stderr). The bounded
 // failure head stays on stderr either way.
 func (s *StrykerNet) SetStream(l *runlog.Log) { s.stream = l }
+
+// LegWall reports how long the last Run worked, net of any wait for the host
+// lock. See LegTimer for when ok is false.
+func (s *StrykerNet) LegWall() (time.Duration, bool) { return s.leg.wall() }
 
 // strykerNetRoot picks out the one top-level field ParseStrykerJSON ignores.
 //
@@ -90,7 +100,18 @@ func (s *StrykerNet) Supports(file string) bool {
 // granular); instead, the adapter shells out and lets Stryker discover
 // the project layout. The verify caller decides whether files in this
 // phase warrant a full project-scope run.
+//
+// The leg is timed from here to the return, past the launcher's Close, the
+// same as Stryker.RunRanges.
 func (s *StrykerNet) Run(files []string) (*Report, error) {
+	s.leg.begin()
+	report, err := s.run(files)
+	s.leg.finish(err)
+	return report, err
+}
+
+// run is Run's body, split out so every return passes through leg.finish.
+func (s *StrykerNet) run(files []string) (*Report, error) {
 	if len(files) == 0 {
 		return &Report{Tool: s.Name()}, nil
 	}
@@ -111,6 +132,8 @@ func (s *StrykerNet) Run(files []string) (*Report, error) {
 	}
 
 	defer func() { _ = lr.Close() }()
+	// Registered after the Close so it runs before it; heldAt survives Close.
+	defer func() { s.leg.held = lr.heldAt }()
 	// .NET's restore is `dotnet restore` regardless of any package manager, so
 	// this cannot refuse — resolved early anyway so every adapter's remote
 	// pre-flight has the same shape.
@@ -168,6 +191,7 @@ func (s *StrykerNet) Run(files []string) (*Report, error) {
 	sink := io.MultiWriter(out, head)
 	cmd.Stdout = sink
 	cmd.Stderr = sink
+	s.leg.ran = true
 	// Retained past the branch: the exit status is what tells a reportless run
 	// apart from a clean one, and findReport cannot see it.
 	exitStatus := 0
