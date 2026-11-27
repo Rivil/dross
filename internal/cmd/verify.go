@@ -203,6 +203,7 @@ func Verify() *cobra.Command {
 				}
 				return err
 			}
+			recordAttachedTimings(filepath.Dir(root), adapters)
 			t.MeasuredCommit, t.MeasuredTree = measured.Commit, measured.Tree
 			// Stamped from the adapters the run actually used, not from the
 			// grant on disk: a --local run has a grant and ignores it, and a
@@ -797,6 +798,8 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			"run %s on %s exited %d and produced no measurable report — nothing was collected",
 			rec.RunID, rec.Host, st.ExitCode)}
 	}
+	// After the refusal, so a run that measured nothing records nothing.
+	recordCollectedTimings(repoDir, *rec, g.Timings)
 
 	t := &verify.Tests{
 		Phase:       phaseID,
