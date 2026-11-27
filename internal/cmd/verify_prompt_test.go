@@ -5,9 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/assets"
+	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
+	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/verify"
 )
 
@@ -608,5 +611,72 @@ func TestVerifyPromptKeepsSurvivorRecords(t *testing.T) {
 	const line = "Leave every `[[survivor]]` record exactly as written"
 	if !strings.Contains(verifyUpdateSection(t), line) {
 		t.Errorf("verify.md §3 must tell the agent to leave the survivor records alone — missing %q", line)
+	}
+}
+
+// TestVerifyPromptReadsPrintedETA (verify-eta c-7/c-8): `dross verify` now
+// prints the leg's counts and ETA itself, so the prompt must send the agent to
+// that block — not have it estimate by hand from the mutant-site count — and
+// the detached partial must teach the elapsed-vs-ETA reading of `dross verify
+// status`, quoting the very fragments runningETALine prints.
+func TestVerifyPromptReadsPrintedETA(t *testing.T) {
+	points, err := assets.FetchPoints(assets.FS, "verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := assets.FS.ReadFile("prompts/verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "estimate it from the mutant-site count") {
+		t.Error("verify.md still has the agent estimate the leg by hand; it reads the printed ETA now")
+	}
+	lines := strings.Split(string(raw), "\n")
+	found := false
+	for _, p := range points {
+		if p.Partial != "detached" || p.Refetch {
+			continue
+		}
+		found = true
+		if line := lines[p.Line-1]; !strings.Contains(line, "`dross verify <phase> --skip-mutation`") {
+			t.Errorf("verify.md:%d decides leg=detached without the ETA `dross verify <phase> --skip-mutation` prints:\n%s", p.Line, line)
+		}
+	}
+	if !found {
+		t.Fatal("verify.md has no When line fetching the detached partial")
+	}
+
+	part, err := assets.FS.ReadFile("prompts/_verify.detached.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	detached := strings.Join(strings.Fields(string(part)), " ")
+	for _, want := range []string{
+		"**Judge a running run by `dross verify status`, not by the clock.**",
+		"`elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`",
+		"compare elapsed against the ETA stated at dispatch",
+		"`past ETA` means the run is taking longer than its basis predicted, not that it failed",
+		"`since dispatch` includes any lock wait and is never judged late",
+	} {
+		if !strings.Contains(detached, want) {
+			t.Errorf("_verify.detached.md lost the elapsed-vs-ETA instruction %q", want)
+		}
+	}
+
+	// The quoted fragments must be what status really prints.
+	r := localstore.DetachedRun{ETAMinutes: 30, ETABasis: "basis", DispatchedAt: time.Unix(0, 0)}
+	start := time.Unix(1_000_000, 0)
+	for _, c := range []struct {
+		st   remote.RunStatus
+		want string
+	}{
+		{remote.RunStatus{Started: start, Now: start.Add(10 * time.Minute)}, " of ETA ~"},
+		{remote.RunStatus{Started: start, Now: start.Add(10 * time.Minute)}, ", stated at dispatch)"},
+		{remote.RunStatus{Started: start, Now: start.Add(60 * time.Minute)}, ", past ETA ~"},
+		{remote.RunStatus{}, " since dispatch"},
+	} {
+		if got := runningETALine(r, c.st, start.Add(time.Hour)); !strings.Contains(got, c.want) {
+			t.Errorf("runningETALine no longer prints %q, which _verify.detached.md quotes:\n%s", c.want, got)
+		}
 	}
 }
