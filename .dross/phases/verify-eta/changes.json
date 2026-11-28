@@ -136,6 +136,22 @@
         }
       ]
     },
+    "t-16": {
+      "files": [
+        "internal/mutationtiming/store.go",
+        "internal/mutationtiming/store_test.go"
+      ],
+      "commit": "7c7f62fe",
+      "completed_at": "2026-11-28T18:25:18.86273Z",
+      "landmarks": [
+        {
+          "feature": "mutation timing store",
+          "symbol": "excludePath",
+          "loc": "internal/mutationtiming/store.go:350",
+          "what": "info/exclude lookup is a test seam so every record() refusal path (lookup, append, marshal) is reachable and asserted"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/mutationtiming/estimate.go",
@@ -443,6 +459,28 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "goIgnoredDir checks every path element, so files nested at any depth below a testdata/vendor/_/. element are dropped (internal/mutation/gremlins.go:779-789); the negative case for names that only contain those words guards against over-matching.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "excludePath is now a function variable that tests can swap, following the existing checkIgnore/writeTemp pattern with t.Cleanup restore; store tests do not use t.Parallel, so the package-level swap is safe",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "the 'exclude path unknown' test comment says git 'cannot start'; git actually starts and exits 128 because it cannot change into the missing directory. The assertion is still correct",
           "resolution": "non-blocking, left"
         }
       ]
