@@ -3769,6 +3769,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "verify-eta/t-15": {
+      "issue": "DRO-1219",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "verify-eta/t-2": {
       "issue": "DRO-1206",
       "plan_status": "done",

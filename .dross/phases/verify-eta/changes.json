@@ -120,6 +120,22 @@
         }
       ]
     },
+    "t-15": {
+      "files": [
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_test.go"
+      ],
+      "commit": "0f2af585",
+      "completed_at": "2026-11-28T12:59:58.858906Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "goIgnoredDir",
+          "loc": "internal/mutation/gremlins.go:779",
+          "what": "packagesFromFiles drops testdata/vendor/_/. dirs so gremlins never gets an unmatched fixture package"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/mutationtiming/estimate.go",
@@ -414,6 +430,19 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The verify.md replacement is about 4 bytes shorter than the text it replaces, so the edit is net-neutral against the assets/budget_test.go cap as the task asked.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "goIgnoredDir checks every path element, so files nested at any depth below a testdata/vendor/_/. element are dropped (internal/mutation/gremlins.go:779-789); the negative case for names that only contain those words guards against over-matching.",
           "resolution": "non-blocking, left"
         }
       ]
