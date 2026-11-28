@@ -1,4 +1,4 @@
-task_seq = 15
+task_seq = 16
 [phase]
   id = "verify-eta"
 
@@ -295,3 +295,14 @@ The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed h
   test_contract = ["packagesFromFiles still emits a package for a dir with a testdata path element (e.g. internal/mutation/testdata/sitecount/edges/testdata/skipped.go) → a packagesFromFiles test fails", "packagesFromFiles still emits a package for a vendor/, _-prefixed or .-prefixed dir → the same test fails", "packagesFromFiles drops a normal package such as internal/mutation/sitecount.go → the same test fails", "TestGremlinsPackagesMatchesDetachSteps stays green"]
   status = "done"
   depends_on = ["t-14"]
+
+[[task]]
+  id = "t-16"
+  wave = 7
+  title = "Kill store.go error-path survivors"
+  files = ["internal/mutationtiming/store.go", "internal/mutationtiming/store_test.go"]
+  description = "verify-eta mutation run r-20261128-140023 left 5 in-hunk NOT COVERED survivors in internal/mutationtiming/store.go: :299 (ARITHMETIC_BASE on the MarshalIndent-error note), :337 (excludePath-error note), :340 x3 (appendLine-failure note). TestStoreUnprovableIgnoreWritesNothing/'exclude unwritable' puts a directory at .git/info/exclude, but git check-ignore then exits 128 ('cannot use .git/info/exclude as an exclude file'), so record() returns via the check-ignore arm and never reaches appendLine. Make each error path reachable from a test (a seam where none exists, e.g. for excludePath/appendLine/marshal) and assert the exact one-line note and that no store file is written. Production behaviour unchanged."
+  covers = ["c-6"]
+  test_contract = ["the 'exclude unwritable' case must fail inside appendLine (note contains \"cannot add .dross/mutation-timing.json to git's info/exclude\"), not via check-ignore exit 128 → the subtest fails", "excludePath erroring → note starts \"timings not recorded: cannot locate git's info/exclude\", no store file → a store test fails", "marshal failure → note \"timings not recorded: <err>\", no store file → a store test fails", "go test -coverprofile shows count >= 1 on store.go:299, :337 and :340"]
+  status = "pending"
+  depends_on = ["t-15"]
