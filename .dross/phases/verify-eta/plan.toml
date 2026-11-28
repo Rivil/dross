@@ -1,3 +1,4 @@
+task_seq = 15
 [phase]
   id = "verify-eta"
 
@@ -283,3 +284,14 @@ The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed h
   covers = ["c-8", "c-7"]
   test_contract = ["verify.md still contains \"estimate it from the mutant-site count\" or lacks a reference to `dross verify --skip-mutation` → TestVerifyPromptReadsPrintedETA fails", "_verify.detached.md lacks the elapsed-vs-ETA instruction for `dross verify status` → TestVerifyPromptReadsPrintedETA fails", "prompt budget and allowlist tests stay green", "verify.md stays under the assets/budget_test.go cap after the edit"]
   status = "done"
+
+[[task]]
+  id = "t-15"
+  wave = 6
+  title = "Skip Go-ignored dirs when deriving gremlins packages"
+  files = ["internal/mutation/gremlins.go", "internal/mutation/gremlins_test.go"]
+  description = "packagesFromFiles (internal/mutation/gremlins.go) turns every dir holding a changed .go file into a gremlins package, including dirs the go tool ignores: any path element named testdata or vendor, or starting with _ or . (see sitecount.go's own rule). This phase's fixtures under internal/mutation/testdata/sitecount/ made the verify-eta detached leg send ./internal/mutation/testdata/sitecount/edges/testdata to gremlins, which exited 1 with no report (\"matched no packages\") — ReportlessExit then refused the whole collect after a 4h run. Drop such dirs in packagesFromFiles; GremlinsPackages, Run and DetachSteps all read it, so the pre-dispatch c-1 block stops counting fixture sites too. Do not loosen ReportlessExit — it is correct."
+  covers = ["c-1"]
+  test_contract = ["packagesFromFiles still emits a package for a dir with a testdata path element (e.g. internal/mutation/testdata/sitecount/edges/testdata/skipped.go) → a packagesFromFiles test fails", "packagesFromFiles still emits a package for a vendor/, _-prefixed or .-prefixed dir → the same test fails", "packagesFromFiles drops a normal package such as internal/mutation/sitecount.go → the same test fails", "TestGremlinsPackagesMatchesDetachSteps stays green"]
+  status = "pending"
+  depends_on = ["t-14"]
