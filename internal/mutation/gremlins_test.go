@@ -515,6 +515,37 @@ func TestPackagesFromFiles(t *testing.T) {
 			in:   []string{"internal/cmd/verify_status_test.go"},
 			want: []string{"./internal/cmd"},
 		},
+		// --- Go-ignored directories yield no package ---
+		//
+		// gremlins resolves each argument as a Go package pattern, so a dir
+		// the go tool ignores "matched no packages" and gremlins exits 1 with
+		// no report — which refused the collect of a whole detached run.
+		{
+			name: "a fixture under testdata is dropped, its real package kept",
+			in: []string{
+				"internal/mutation/testdata/sitecount/edges/testdata/skipped.go",
+				"internal/mutation/testdata/sitecount/edges/edges.go",
+				"internal/mutation/sitecount.go",
+			},
+			want: []string{"./internal/mutation"},
+		},
+		{
+			name: "vendor, _-prefixed and .-prefixed elements are dropped at any depth",
+			in: []string{
+				"vendor/x/y.go",
+				"internal/vendor/z.go",
+				"_scratch/a.go",
+				"internal/_old/b.go",
+				".hidden/c.go",
+				"internal/.cache/d.go",
+			},
+			want: nil,
+		},
+		{
+			name: "an element only containing the ignored names is kept",
+			in:   []string{"internal/mytestdata/a.go", "internal/vendored/b.go", "internal/x_y/c.go"},
+			want: []string{"./internal/mytestdata", "./internal/vendored", "./internal/x_y"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

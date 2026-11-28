@@ -739,6 +739,11 @@ func (g *Gremlins) buildCmd(args []string) *exec.Cmd {
 //
 // Test sources count. A task that only adds _test.go files still owes its
 // package a run — those tests are what kill its mutants.
+//
+// Directories the go tool ignores yield no package either (see goIgnoredDir):
+// gremlins resolves its argument as a Go package pattern, so a fixture dir
+// under testdata/ "matched no packages" and gremlins exited 1 without a
+// report. That reportless exit refused the collect of a whole 4h detached run.
 func packagesFromFiles(files []string) []string {
 	if len(files) == 0 {
 		return nil
@@ -750,6 +755,9 @@ func packagesFromFiles(files []string) []string {
 			continue
 		}
 		dir := filepath.ToSlash(filepath.Dir(f))
+		if goIgnoredDir(dir) {
+			continue
+		}
 		pkg := "."
 		if dir != "" && dir != "." {
 			pkg = "./" + dir
@@ -761,6 +769,23 @@ func packagesFromFiles(files []string) []string {
 	}
 	sort.Strings(pkgs)
 	return pkgs
+}
+
+// goIgnoredDir reports whether the go tool skips the slash-separated,
+// project-relative dir when matching packages: any path element named
+// testdata or vendor, or starting with _ or . — the root dir "." itself
+// excepted. Every dir beneath such an element is skipped too, which is why
+// the whole path is checked rather than its last element.
+func goIgnoredDir(dir string) bool {
+	if dir == "" || dir == "." {
+		return false
+	}
+	for _, elem := range strings.Split(dir, "/") {
+		if elem == "testdata" || elem == "vendor" || strings.HasPrefix(elem, "_") || strings.HasPrefix(elem, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // gremlinsReport mirrors the JSON schema from
