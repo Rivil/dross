@@ -3,7 +3,9 @@ package mutationtiming
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -356,17 +358,42 @@ func TestStoreUnprovableIgnoreWritesNothing(t *testing.T) {
 		}
 	})
 	t.Run("exclude unwritable", func(t *testing.T) {
+		// A directory where the exclude file goes. Pointed at through the
+		// seam, not by replacing .git/info/exclude: git check-ignore exits 128
+		// on a directory there, so record would refuse before appendLine.
 		root := storeRepo(t, "")
-		exclude := filepath.Join(root, ".git", "info", "exclude")
-		if err := os.RemoveAll(exclude); err != nil {
+		dir := filepath.Join(t.TempDir(), "exclude")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.MkdirAll(exclude, 0o755); err != nil { // a directory where the file goes
-			t.Fatal(err)
+		_, readErr := os.ReadFile(dir)
+		if readErr == nil {
+			t.Fatal("reading a directory succeeded; the case cannot fail appendLine")
 		}
+		prev := excludePath
+		excludePath = func(string) (string, error) { return dir, nil }
+		t.Cleanup(func() { excludePath = prev })
+
 		note := RecordLeg(root, "helicon", "stryker:web", LegSample{Run: "r-1", At: at(1), WallSec: 60})
-		if note == "" || strings.Contains(note, "\n") {
-			t.Errorf("note = %q, want one line", note)
+		want := "timings not recorded: cannot add " + File + " to git's info/exclude: " + unwrapPath(readErr).Error()
+		if note != want {
+			t.Errorf("note = %q, want %q", note, want)
+		}
+		if _, err := os.Stat(storePath(root)); !errors.Is(err, os.ErrNotExist) {
+			t.Error("store written un-ignored")
+		}
+	})
+	t.Run("exclude path unknown", func(t *testing.T) {
+		// The real lookup, run where git cannot start: its error is the note.
+		root := storeRepo(t, "")
+		gone := filepath.Join(t.TempDir(), "gone")
+		prev := excludePath
+		excludePath = func(string) (string, error) { return prev(gone) }
+		t.Cleanup(func() { excludePath = prev })
+
+		note := RecordLeg(root, "helicon", "stryker:web", LegSample{Run: "r-1", At: at(1), WallSec: 60})
+		if !strings.HasPrefix(note, "timings not recorded: cannot locate git's info/exclude") || strings.Contains(note, "\n") {
+			t.Errorf("note = %q, want one line naming the failed lookup", note)
 		}
 		if _, err := os.Stat(storePath(root)); !errors.Is(err, os.ErrNotExist) {
 			t.Error("store written un-ignored")
@@ -382,6 +409,21 @@ func TestStoreUnprovableIgnoreWritesNothing(t *testing.T) {
 			t.Error("store written un-ignored")
 		}
 	})
+}
+
+func TestStoreUnmarshalableSampleWritesNothing(t *testing.T) {
+	root := storeRepo(t, "")
+	_, merr := json.Marshal(math.NaN())
+	if merr == nil {
+		t.Fatal("json marshalled NaN; the case cannot fail the encode")
+	}
+	note := RecordLeg(root, "helicon", "stryker:web", LegSample{Run: "r-1", At: at(1), WallSec: math.NaN()})
+	if want := "timings not recorded: " + merr.Error(); note != want {
+		t.Errorf("note = %q, want %q", note, want)
+	}
+	if _, err := os.Stat(storePath(root)); !errors.Is(err, os.ErrNotExist) {
+		t.Error("store written from a history that would not encode")
+	}
 }
 
 func TestStoreOutsideGitSkipsIgnoreCheck(t *testing.T) {

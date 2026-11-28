@@ -345,8 +345,9 @@ func ensureIgnored(root string) string {
 	return ""
 }
 
-// excludePath is the info/exclude file git reads for the work tree at root.
-func excludePath(root string) (string, error) {
+// excludePath is the info/exclude file git reads for the work tree at root; a
+// seam so a test can fail the lookup or point the append at an unwritable path.
+var excludePath = func(root string) (string, error) {
 	out, err := gitrun.Read(root, "rev-parse", "--git-path", "info/exclude")
 	if err != nil {
 		return "", fmt.Errorf("cannot locate git's info/exclude: %w", err)
