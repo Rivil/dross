@@ -1,0 +1,866 @@
+{
+  "phase": "verify-eta",
+  "pr": 248,
+  "base": "milestone/v1.9",
+  "base_commit": "625c57ae3fe5f2f78dc3fd01f3c1cb1f6047ece3",
+  "status": "shipped",
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/mutation/testdata/sitecount/go.mod",
+        "internal/mutation/testdata/sitecount/parity/parity.go",
+        "internal/mutation/testdata/sitecount/parity/parity_test.go",
+        "internal/mutation/testdata/sitecount/edges/edges.go",
+        "internal/mutation/testdata/sitecount/edges/edges_test.go",
+        "internal/mutation/testdata/sitecount/edges/sub/sub.go",
+        "internal/mutation/testdata/sitecount/edges/testdata/skipped.go",
+        "internal/mutation/testdata/sitecount/edges/tagged.go",
+        "internal/mutation/testdata/sitecount/edges/gen.go",
+        "internal/mutation/testdata/sitecount/edges/nested/go.mod",
+        "internal/mutation/testdata/sitecount/edges/nested/nested.go",
+        "internal/mutation/testdata/sitecount/parity.gremlins.json",
+        "internal/mutation/testdata/sitecount/edges.gremlins.json",
+        "internal/mutation/testdata/sitecount/OPERATORS",
+        "internal/mutation/testdata/sitecount/SOURCES.sha256",
+        "internal/mutation/testdata/sitecount/GREMLINS_VERSION",
+        "internal/mutation/sitecount_oracle_test.go"
+      ],
+      "commit": "da07d025",
+      "completed_at": "2026-11-27T13:33:08.016486Z",
+      "landmarks": [
+        {
+          "feature": "mutation site counting",
+          "symbol": "TestSiteOracleCoversEveryDefaultOperator",
+          "loc": "internal/mutation/sitecount_oracle_test.go:121",
+          "what": "committed real-gremlins 0.6.0 reports over a standalone fixture module are the oracle the go/ast site counter is held to"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/cmd/verify_timing.go",
+        "internal/cmd/verify_timing_test.go",
+        "internal/cmd/verify.go"
+      ],
+      "commit": "48b22c0a",
+      "completed_at": "2026-11-27T17:15:21.361357Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "recordAttachedTimings",
+          "loc": "internal/cmd/verify_timing.go:74",
+          "what": "attached runs and collected detached runs record per-package throughput under their host, once per run"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_eta_skip_test.go"
+      ],
+      "commit": "492e8526",
+      "completed_at": "2026-11-27T17:29:47.485941Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "previewGremlinsETA",
+          "loc": "internal/cmd/verify_eta.go:152",
+          "what": "verify --skip-mutation prints the same counts-and-ETA block as a dispatch would, without dispatching"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/remote/remote.go",
+        "internal/remote/remote_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go"
+      ],
+      "commit": "03baa436",
+      "completed_at": "2026-11-27T17:44:19.765524Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "printDetachedStatus",
+          "loc": "internal/cmd/verify.go:923",
+          "what": "verify status shows host-clock elapsed time beside the ETA stated at dispatch, excluding lock wait"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_eta_stryker_test.go",
+        "internal/cmd/verify.go"
+      ],
+      "commit": "f90a9a65",
+      "completed_at": "2026-11-27T17:56:08.128498Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "strykerETALine",
+          "loc": "internal/cmd/verify_eta.go:251",
+          "what": "attached Stryker legs print a duration-only ETA from recorded per-host leg wall times and record each finished leg"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "assets/prompts/verify.md",
+        "assets/prompts/_verify.detached.md",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "afc6304b",
+      "completed_at": "2026-11-27T18:08:17.392445Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "TestVerifyPromptReadsPrintedETA",
+          "loc": "internal/cmd/verify_prompt_test.go:622",
+          "what": "/dross-verify reads the printed ETA to choose a detached leg and compares status elapsed against the dispatch ETA"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_test.go"
+      ],
+      "commit": "0f2af585",
+      "completed_at": "2026-11-28T12:59:58.858906Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "goIgnoredDir",
+          "loc": "internal/mutation/gremlins.go:779",
+          "what": "packagesFromFiles drops testdata/vendor/_/. dirs so gremlins never gets an unmatched fixture package"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/mutationtiming/store.go",
+        "internal/mutationtiming/store_test.go"
+      ],
+      "commit": "7c7f62fe",
+      "completed_at": "2026-11-28T18:25:18.86273Z",
+      "landmarks": [
+        {
+          "feature": "mutation timing store",
+          "symbol": "excludePath",
+          "loc": "internal/mutationtiming/store.go:350",
+          "what": "info/exclude lookup is a test seam so every record() refusal path (lookup, append, marshal) is reachable and asserted"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "assets/prompts/verify.md",
+        "internal/cmd/verify_prompt_test.go",
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go"
+      ],
+      "commit": "3ecf9d60",
+      "completed_at": "2026-11-29T08:12:31.13228Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA estimation",
+          "symbol": "previewGremlinsETA",
+          "loc": "internal/cmd/verify_eta.go:161",
+          "what": "skip-mutation gremlins ETA only when the project runs a gremlins leg; status prints stated ETA only when scheduled; prompt reads ETA from --detach"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/mutationtiming/estimate.go",
+        "internal/mutationtiming/estimate_test.go"
+      ],
+      "commit": "4f89e7e3",
+      "completed_at": "2026-11-27T13:58:25.092363Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "EstimateGremlins",
+          "loc": "internal/mutationtiming/estimate.go:180",
+          "what": "per-host median-rate estimate whose per-package counts, total, rounded ETA and basis travel together; host-wide fallback, counts-only first run"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_test.go"
+      ],
+      "commit": "e74d2f2a",
+      "completed_at": "2026-11-27T14:07:10.648835Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "PackageTiming",
+          "loc": "internal/mutation/gremlins.go:149",
+          "what": "gremlins Run/Collect expose per-package elapsed time and row counts plus EffectiveWorkers, the inputs to timing history"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/mutation/launcher.go",
+        "internal/mutation/stryker.go",
+        "internal/mutation/stryker_net.go",
+        "internal/mutation/launcher_lock_test.go",
+        "internal/mutation/stryker_test.go"
+      ],
+      "commit": "23e4f1d8",
+      "completed_at": "2026-11-27T14:18:51.373872Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "LegTimer",
+          "loc": "internal/mutation/launcher.go:152",
+          "what": "Stryker/StrykerNet report a leg's wall time measured from the later of run start and host-lock grant"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/mutationtiming/store.go",
+        "internal/mutationtiming/store_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/secretscan/writers.go",
+        "internal/cmd/secretscan_writer_enum_test.go"
+      ],
+      "commit": "ada57e64",
+      "completed_at": "2026-11-27T16:14:31.881699Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "RecordPackages",
+          "loc": "internal/mutationtiming/store.go:214",
+          "what": "machine-local per-host timing store deduped by run id that proves itself git-ignored before its first write and degrades to one-line notes"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/mutation/sitecount.go",
+        "internal/mutation/sitecount_test.go"
+      ],
+      "commit": "93640aee",
+      "completed_at": "2026-11-27T16:25:16.879601Z",
+      "landmarks": [
+        {
+          "feature": "mutation site counting",
+          "symbol": "CountSites",
+          "loc": "internal/mutation/sitecount.go:74",
+          "what": "go/ast prediction of gremlins' per-package mutant rows that matches the recorded oracle row for row"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/legwall_test.go"
+      ],
+      "commit": "986ff378",
+      "completed_at": "2026-11-27T16:36:27.449078Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "legWall",
+          "loc": "internal/verify/verify.go:814",
+          "what": "a successful leg's measured wall time rides on LanguageRun.Wall without changing tests.json"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/gitignore.go",
+        "internal/cmd/gitignore_test.go",
+        ".gitignore"
+      ],
+      "commit": "b884339c",
+      "completed_at": "2026-11-27T16:45:06.571424Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "drossTimingIgnorePath",
+          "loc": "internal/cmd/gitignore.go:29",
+          "what": "init/onboard seed the mutation-timing store into .gitignore, bound to the store's own constant"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_eta_test.go",
+        "internal/cmd/verify.go",
+        "internal/localstore/store.go",
+        "internal/localstore/detached_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "2e57eb71",
+      "completed_at": "2026-11-27T17:03:42.982428Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA",
+          "symbol": "buildGremlinsETA",
+          "loc": "internal/cmd/verify_eta.go:61",
+          "what": "verify prints per-package site counts and a basis-stated ETA before an attached or detached gremlins leg, stamped on the detached record"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "The 'fixture test names unique repo-wide (TestNoTestLost)' contract line is true today (grep finds each TestSiteFixture*/TestSiteOracle* name once), but nothing enforces it. TestNoTestLost in /Users/rivil/Development/dross/internal/cmd/boundary_test.go only walks names already in tests_before.txt, so if one of these new names were later copied into another package, no test would fail.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "edges.gremlins.json has NOT COVERED rows for sub/sub.go, testdata/skipped.go, nested/nested.go, tagged.go and gen.go, plus const-arithmetic and switch-case rows in edges.go. So gremlins visits all of these files, but its mutants_total (11) counts only covered mutants. The downstream counter tasks have to read the edges oracle with that in mind.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "I checked the line and column of every row in parity.gremlins.json and edges.gremlins.json against parity.go and edges.go, and checked that the mutator_statistics totals match the row counts. All consistent.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "timedLeg interface in internal/cmd/verify_timing.go has no production implementer; only the test fake timedETALeg uses it",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "collect-path timings are recorded before finishVerify, so a board failure or other finishVerify error still leaves the sample recorded; consistent with the run having been measured",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/verify_eta.go:157 — when adapter resolution fails, the fallback always uses a gremlins adapter, even if the project's [mutation] adapters list leaves gremlins out. A failed --skip-mutation run on such a project can then print a 'gremlins would mutate' block for a leg that would never run.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/verify_eta.go:154 — the real configuredAdaptersFor with skip=false runs ResolveTuning, which walks the remote host pool and prints which hosts it skipped. --skip-mutation now does network probes and prints that pool output, which it never did before. If resolution falls back to local, FellBackFrom/FallbackWhy are thrown away (the tuning value is discarded), so the header just says local and gives no reason.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "In TestVerifySkipMutationETAMatchesDetach, the --detach half targets helicon but uses a local Gremlins at 3 workers, so both blocks are estimated on local. Header-excepted parity is tested for that host only, not for a remote-hosted estimate.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "In printDetachedStatus (internal/cmd/verify.go, the default switch arm), a host state other than running or scheduled still prints the ETA from the run's record. That covers state \"finished\" when no exit file was read, and an empty state when the run dir exists but has no state file. The function comment says a finished run prints no ETA line. DetachScript writes the exit file before \"finished\", so this should rarely happen, but nothing tests it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When the host wrote no start time, elapsed falls back to the laptop clock minus DispatchedAt and is never judged past the ETA. That is deliberate and tested (TestVerifyStatusETAFallsBackToDispatch), but an old job that really is late will still show as on time.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The task lists internal/localstore/detached_test.go, but the diff does not touch it. Its existing tests already cover records that have no ETA fields.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "recordStrykerLegs gives each run an id from newRunID, which only goes down to the second, and RecordLeg skips a sample whose Run id is already stored. Two attached runs in the same second would therefore record only one leg sample. That is very unlikely and harmless for an advisory ETA.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "In the reused-report case of TestStrykerLegNotRecordedWhenFailedOrReused, the Wall is set by hand. A real Stryker with ReuseReport already reports LegWall ok=false, so the reusesReport check in recordStrykerLegs is a second guard. The test pins that guard on purpose.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "assets/prompts/verify.md:40 sends the agent to the ETA that `dross verify \u003cphase\u003e --skip-mutation` prints, but in internal/cmd/verify.go:187-219 --skip-mutation still runs the whole test suite and writes the verify output through finishVerify. Using it only to decide leg=detached costs a full test pass and writes verify artefacts before the real run. The wording does not say whether the agent should run it or reuse output it already has.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "TestVerifyPromptReadsPrintedETA checks each fragment the partial quotes against the real runningETALine output (' of ETA ~', ', stated at dispatch)', ', past ETA ~', ' since dispatch'), so the prompt and the code cannot drift apart without a test failing.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The verify.md replacement is about 4 bytes shorter than the text it replaces, so the edit is net-neutral against the assets/budget_test.go cap as the task asked.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "goIgnoredDir checks every path element, so files nested at any depth below a testdata/vendor/_/. element are dropped (internal/mutation/gremlins.go:779-789); the negative case for names that only contain those words guards against over-matching.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "excludePath is now a function variable that tests can swap, following the existing checkIgnore/writeTemp pattern with t.Cleanup restore; store tests do not use t.Parallel, so the package-level swap is safe",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "the 'exclude path unknown' test comment says git 'cannot start'; git actually starts and exits 128 because it cannot change into the missing directory. The assertion is still correct",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The two resolve-failure notes in internal/cmd/verify_eta.go:167 and :171 are formatted differently. The no-gremlins path replaces newlines with \"; \" and the gremlins path uses a raw %v. The no-gremlins note also drops the 'estimated on local' suffix, which is correct because it prints no block.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Rule r-01 (make install after a prompt or Go edit) can't be checked from the diff. The author has to run it before relying on the new verify.md text.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The status test's ETA check is a case-sensitive Contains(\"ETA\"). The fixture's phase and run names (verify-eta, r-eta) are lowercase, so they don't trip it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "estimate.go EstimateGremlins: when the host has history but every package is 0-site or uncounted, HasETA is true and Render prints 'ETA ~0m  basis: \u003chost\u003e, per-package history, 0 prior runs' -- an ETA whose basis draws on nothing; consider treating zero drawn samples as no ETA or a distinct 'nothing to mutate' line",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "estimate.go prior-run count keys on Sample.Run; samples with an empty Run collapse into one 'prior run', which would understate the count if the store ever writes unnamed samples",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Render prints an uncounted package's error with %v on one line; a multi-line error (e.g. a list of parse errors) would break the block's one-line-per-package layout",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "pooled-fallback test deliberately adds a second fixture where Σmutants/Σminutes (20) differs from the mean of rates (17.5), so the contract's exact-rate check is not vacuous",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "TestEstimateLeg tests 'zero valid → no ETA' only with a key that has no samples at all (stryker-net:web). No test uses a key whose samples all have WallSec \u003c= 0. The WallSec \u003e 0 filter is still covered indirectly: the 0-wall sample in stryker:web would change the median if it were counted.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In EstimateGremlins (estimate.go), the prior-run count keys on Sample.Run. Samples with an empty Run would all count as one prior run, so the count depends on the store always setting Run.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When the host-wide fallback is used, every package's window on the host is drawn: the pooled samples feed both the prior-run count and the worker-mismatch check, including packages not in this run. This matches the pooled-rate definition.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Collect clears Timings up front but still does not clear Unmeasured up front (this predates the diff), so a failed Collect resets one field and leaves the other; the new comment saying it is 'as Run does' is only true for Timings",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the missing/unreadable and all-NOT-COVERED timing cases are driven only through Run; Collect gets the same behaviour only because it calls the same parsePackageReport and skip structure, not because a test checks it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "The 'ReuseReport launches nothing' case is t.Skip for stryker-net because StrykerNet has no ReuseReport field; the rest of the table runs over both adapters as the test_contract asks",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "The leg wall time includes the report fetch, the parse and the launcher's Close (remote scratch wipe and lock release). The code comments say this on purpose; it makes the recorded time slightly longer than the tool's own run time",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-6",
+          "text": "Uncommented discarded errors in writeAtomic (internal/mutationtiming/store.go:372-373, 377, 381): f.Close() and os.Remove(tmp) results are dropped with no stated reason. A failed os.Remove silently leaves a *.tmp behind, which the doc comment says cannot happen. Add a comment giving the reason (best-effort cleanup, primary error already returned) or surface the failure.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-6",
+          "text": "Uncommented discarded error in appendLine (internal/mutationtiming/store.go:347): f.Close() is dropped on the WriteString failure path with no stated reason. Add a comment or join the error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "ensureIgnored (store.go:283) treats any `git rev-parse --is-inside-work-tree` failure as 'outside a work tree' and skips the ignore check. A real repo where rev-parse fails for another reason (for example, the safe.directory dubious-ownership check, which exits 128) would get the store written without proof it is ignored, which goes against 'the store is never written un-ignored'. Telling 'not a repo' apart from other failures would close this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "isTracked (store.go) maps any git failure to 'not tracked', and that is commented only as the outside-git case. A git error inside a repo would let record() go on to the ignore and write steps.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestStoreHostsAndLegKeysStayApart discards RecordLeg's note (`_ = RecordLeg(...)`), and its loop lists the same {helicon, stryker:web} pair twice, which looks like a copy slip. The EstimateLeg assertion would still catch a failed write, so the test is not vacuous.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "record()'s switch on Condition handles Newer, Unreadable and Corrupt. Absent and OK fall through to the write as intended, and read() never returns Tracked. Condition.Note returns \"\" for Absent and OK, as its doc comment says. No partial-set problem.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "record() reads, changes and writes the file with no lock, so two concurrent collects could drop one run's samples. The task does not claim concurrency safety.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEveryFileConstIsDeclared now strips a leading .dross/ so that the root-relative File const matches the registry's .dross-relative Path. The change is small and well commented.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "store_test.go TestStoreExcludeInLinkedWorktree discards gitrun.Raw's error in `if out, _ := gitrun.Raw(wt, \"status\", \"--porcelain\"); out != \"\"` — if git fails, out is empty and the clean-status assertion passes vacuously (the check-ignore assertion beside it is strict, so the contract line is still covered)",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "store.go record(): the switch on read()'s Condition handles only Newer/Unreadable/Corrupt; Absent and OK fall through to the write as intended, and Tracked cannot come from read() (tracked() was already checked), so nothing slips through today",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "record() rewrites the store even when change() was a dedupe no-op (same run recorded again); the bytes are unchanged but the write still happens. RecordLeg also repeats capNewest's sort-and-trim inline instead of sharing it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-1",
+          "text": "internal/mutation/sitecount.go SiteCountConfigNote: os.Stat errors other than success are silently discarded (only err == nil is checked); a permission/IO error on an existing .gremlins.yaml/.yml/.toml quietly reads as 'no config' and the default-operators caveat is dropped, with no comment justifying the discard. Distinguish errors.Is(err, fs.ErrNotExist) and surface anything else.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "The task description says the walk skips testdata/, vendor/, _/. dirs and nested modules, but CountSites skips none of them. The edges oracle proves gremlins v0.6.0 does count testdata/ and nested-module files, so the code is right there; no fixture covers vendor/ or _/. dirs, so the claim that gremlins counts those too is unverified.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GremlinsPackages calls packagesFromFilesFn without the argfence.Fence check DetachSteps applies; the lists match, but a dash-led package would only be refused later at dispatch.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Tokens not in siteOps (\u0026\u0026, ||, !, \u0026, |, ^, \u003c\u003c, \u003e\u003e, \u0026^, op-assign, break/continue) produce no sites by design (default-disabled operators); documented in the header comment and enforced by the edges exact-row test plus the oracle's negative-line check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "The task description says CountSites skips testdata/, vendor/, _/. dirs and nested modules; sitecount.go:147-153 skips none of them. testdata/ and nested modules are backed by edges.gremlins.json (it reports testdata/skipped.go and nested/nested.go). vendor/ and _- or .-prefixed directories have no oracle fixture, so their inclusion is untested either way.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "The 'drop the second site of \u003c' contract is tested on the siteDiff helper with synthetic data (TestSiteDiffNamesASwappedSite), not on CountSites output. That still shows the oracle comparison names the dropped site even when totals match.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "SiteCountConfigNote checks only .gremlins.yaml/.yml/.toml at the project root, as the task specifies. Gremlins may also read other formats or a per-user config, which this would not catch.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Checked by hand: the siteOps token table reproduces both oracle reports exactly (parity: 20 sites with matching per-op counts; edges: 22 rows, including unary minus/plus, a negative literal, const arithmetic and string concatenation).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "test_contract's 'existing tests.json goldens stay byte-identical' is covered by a new inline golden (legWallGolden) plus a with/without-wall byte comparison, not by re-checking golden files already in the repo; json:\"-\" makes that equivalent",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "adapters reach RunScoped unwrapped (AdapterHost type-switches on *mutation.Stryker/*mutation.StrykerNet directly), so the LegTimer type assertion in legWall also works for remote Stryker legs",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "TestTimingIgnoreEntryMatchesStoreFile (internal/cmd/gitignore_test.go) cannot fail on a store rename: drossTimingIgnorePath is bound to mutationtiming.File, so a rename follows automatically and the test passes. It only fails if the entry is removed or replaced with a literal. The ignoresPath(e.path, mutationtiming.File) conjunct is redundant once e.path == mutationtiming.File.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "TestRepoGitignoreCoversTimingStore uses git check-ignore, which also honours .git/info/exclude. mutationtiming adds .dross/mutation-timing.json there on its first record, so on a checkout that has run verify, the test passes even without the repo .gitignore line. It does not isolate the 'repo's own .gitignore covers the path' contract line.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The rewrapped comment in TestEnsureDrossGitignoreRespectsBroaderPattern now has one line much longer than its neighbours. Cosmetic only.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "On --detach, the block's packages come from Dispatch-filtered files via GremlinsPackages, while the dispatched steps come from g.DetachSteps(files) over all files. These agree as long as every .go file dispatches to gremlins. A mixed-adapter phase could make the printed list differ from the steps actually dispatched.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "buildGremlinsETA leaves workers at 0 and drops the '(N workers)' header suffix when the leg does not implement EffectiveWorkers. Every real gremlins adapter implements it, so this only happens with test doubles.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestVerifyETAFallbackEstimatesOnLocal uses a non-*Gremlins etaLeg, so AdapterHost returns \"\" by type. It shows that tuning.FellBackFrom is not consulted, but not that a fallen-back *mutation.Gremlins has a nil Remote. The latter belongs to configuredAdaptersFor.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

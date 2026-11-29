@@ -1,0 +1,109 @@
+new = [".dross/mutation-timing.json", "parity.gremlins.json", "_test.go", "edges.gremlins.json", "x_test.go", "assets/prompts/x.md", "a/x_test.go", "b/y.go", ".gremlins.yaml", "verify_eta.go", "mutation-timing.json", "verify_timing.go"]
+
+[phase]
+  id = "verify-eta"
+  title = "verify-eta"
+  milestone = "v1.9"
+
+[[criteria]]
+  id = "c-1"
+  text = "Before an attached or --detach gremlins leg dispatches, `dross verify` prints each package it will mutate with its whole-package go/ast mutant-site count, plus a total."
+  deferred = ["3d561e984ebf0d4e"]
+
+[[criteria]]
+  id = "c-2"
+  text = "The pre-dispatch block prints an ETA for the leg with its basis stated: the host, the rate source (per-package history or fallback) and how many prior runs it draws on."
+
+[[criteria]]
+  id = "c-3"
+  text = "After a run is collected (attached finish or `verify results`), each package's elapsed time and mutant count are recorded keyed by host, and the next estimate on that host reads them back."
+
+[[criteria]]
+  id = "c-4"
+  text = "A package with no recorded throughput on the dispatch host is estimated by decision `no_history_fallback` and the basis line says it is a fallback; no ETA is ever printed without a basis."
+
+[[criteria]]
+  id = "c-5"
+  text = "On a fixture package exercising every gremlins-enabled operator, the go/ast site count equals gremlins' own mutants_total for that package."
+
+[[criteria]]
+  id = "c-6"
+  text = "A package whose sources fail to parse, or an unreadable/corrupt throughput history, degrades to a one-line note; dispatch proceeds and verify's exit code is unchanged."
+
+[[criteria]]
+  id = "c-7"
+  text = "`dross verify status` on a running detached run prints elapsed time beside the ETA stated at dispatch."
+
+[[criteria]]
+  id = "c-8"
+  text = "`dross verify --skip-mutation` prints the same per-package counts and ETA block, without dispatching."
+
+[[criteria]]
+  id = "c-9"
+  text = "Collecting the same run twice records its per-package timings once (keyed by run), never a second sample."
+
+[[criteria]]
+  id = "c-10"
+  text = "A zero-site package shows 0 sites and adds 0 to the ETA; a recorded sample with zero elapsed time or zero mutants is never used as a rate."
+
+[[criteria]]
+  id = "c-11"
+  text = "Before a Stryker leg dispatches, the block prints an ETA from that host's recorded Stryker leg wall times for the same project dir, basis \"N prior legs, no site count\"; with none recorded it prints \"no ETA\". Each finished Stryker leg's wall time is recorded."
+
+[[decisions]]
+  key = "throughput_store"
+  choice = "Per-host, per-package timing samples live in a new gitignored `.dross/mutation-timing.json`, keyed host -> package -> samples."
+  why = "Machine-local like state.json; no bookkeeping commit after every verify; nothing dragged forward by phase squashes; keeps high-churn data out of tamper-guarded local.toml."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:5e7c4fdf32d646550cc78e952f7737b15bc2a0de140ec9c62060c7fa5bac512e"
+
+[[decisions]]
+  key = "no_history_fallback"
+  choice = "A package with no samples on the host uses the host's pooled rate across its recorded packages, basis \"host-wide rate, no history for <pkg>\". A host with no history at all prints counts only and \"no ETA - first run on <host>\"."
+  why = "Extrapolates from the same machine instead of a constant that is wrong for every other host; never invents a number from nothing."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "stryker_legs"
+  choice = "Stryker legs get a duration-only ETA from recorded leg wall times per host and project dir, in the same store; no site count."
+  why = "Stryker mutants cannot be counted cheaply before a run, but barktime and FeastAhead still need a basis-stated estimate."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "rate_model"
+  choice = "A package's rate is the median mutants/min of its last 5 samples on that host."
+  why = "One noisy or contended run must not swing the estimate; 5 samples track a package that grows."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "worker_mismatch"
+  choice = "Each sample records the gremlins worker count; when the samples' count differs from this run's, the basis line says so. No scaling."
+  why = "Throughput is not linear in workers on a self-contended host; naming the mismatch is honest, scaling would be a guess."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "eta_display"
+  choice = "The ETA is a single point estimate rounded to 5 minutes; no range."
+  why = "The figure is for planning a window, not a deadline; a range adds noise without changing the decision."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-9"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-4", "c-6"]

@@ -244,6 +244,13 @@ type LanguageRun struct {
 	// measured whole files must never read as a ranged one, so the fallback
 	// is a named fact here, not an absence in Ranges.
 	WholeFile map[string]string `json:"whole_file,omitempty"`
+	// Wall is how long this leg's tool worked, net of any wait for the host
+	// lock, as its adapter's mutation.LegTimer reported it. It is carried for
+	// the caller to record as a timing sample, never persisted: tests.json is
+	// a record of what was measured, and a leg time is a fact about the
+	// machine, not the phase. Zero on a failed leg and on any leg whose
+	// adapter cannot time itself or had nothing honest to report.
+	Wall time.Duration `json:"-"`
 }
 
 type SkippedFile struct {
@@ -793,10 +800,26 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 			Mutation:   kept,
 			Ranges:     plan.Ranges,
 			WholeFile:  plan.WholeFile,
+			Wall:       legWall(a),
 		})
 	}
 
 	return t, nil
+}
+
+// legWall is a successful leg's wall time, read from its adapter when that
+// adapter is a mutation.LegTimer. Only the success arm asks: a failed leg's
+// clock is cleared by the adapter anyway, and a time for a run that produced
+// no report would be a sample of nothing.
+func legWall(a mutation.Adapter) time.Duration {
+	lt, ok := a.(mutation.LegTimer)
+	if !ok {
+		return 0
+	}
+	if d, ok := lt.LegWall(); ok {
+		return d
+	}
+	return 0
 }
 
 // adapterLanguage maps adapter names to the language label users see.

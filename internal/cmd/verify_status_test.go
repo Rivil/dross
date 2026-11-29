@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -456,5 +457,231 @@ func TestLockReadErrorKeepsStatusUseful(t *testing.T) {
 	out := statusOut(t)
 	if !strings.Contains(out, "state    scheduled") || !strings.Contains(out, "(could not read the host lock)") {
 		t.Errorf("an unreadable lock did not keep the listing useful:\n%s", out)
+	}
+}
+
+// --- elapsed beside the ETA stated at dispatch (c-7) ---------------------------
+
+// etaBasis is the basis a fixture's record carries, distinct enough that
+// finding it in the output proves it came from the record.
+const etaBasis = "helicon, per-package history, 3 prior runs"
+
+// stubStatusNow pins the laptop clock status reads.
+func stubStatusNow(t *testing.T, now time.Time) {
+	t.Helper()
+	orig := statusNow
+	t.Cleanup(func() { statusNow = orig })
+	statusNow = func() time.Time { return now }
+}
+
+// etaFixture records one run dispatched at dispatched, stating an ETA of
+// etaMinutes with basis (zero / "" for none), and returns the root.
+func etaFixture(t *testing.T, dispatched time.Time, etaMinutes int, basis string) string {
+	t.Helper()
+	root := chdirDross(t)
+	if err := recordDetachedRun(root, filepath.Dir(root), detachedRun{
+		Phase: "verify-eta", RunID: "r-eta", Host: "helicon", Workdir: "/srv/x",
+		RunDir: ".dross-runs/r-eta", DispatchedAt: dispatched, State: "scheduled",
+		ETAMinutes: etaMinutes, ETABasis: basis, Workers: 4,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// TestVerifyStatusETAElapsedIsHostClockOnly: elapsed is host now − host
+// started. The dispatch two hours ago is not in it (the run queued for the
+// lock), and nor is the laptop's clock, which here disagrees with the host's
+// by days — any mix of the two would print something other than 47m.
+func TestVerifyStatusETAElapsedIsHostClockOnly(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-2*time.Hour), 100, etaBasis)
+	host := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running",
+		Started: host.Add(-47 * time.Minute), Now: host}, nil)
+
+	out := statusOut(t)
+	want := "state    running\n  elapsed 47m of ETA ~1h40m (" + etaBasis + ", stated at dispatch)\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("status does not set host elapsed beside the stated ETA; want %q in:\n%s", want, out)
+	}
+	if strings.Contains(out, "past ETA") || strings.Contains(out, "since dispatch") {
+		t.Errorf("a run inside its ETA, with a host stamp, read as late or fell back:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAPastIsSaid: a run beyond its stated figure says so,
+// rather than printing "2h of ~1h40m" for the reader to subtract.
+func TestVerifyStatusETAPastIsSaid(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-3*time.Hour), 100, etaBasis)
+	host := time.Date(2026, 11, 27, 12, 0, 30, 0, time.UTC)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running",
+		Started: host.Add(-2 * time.Hour), Now: host}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "elapsed 2h, past ETA ~1h40m ("+etaBasis+", stated at dispatch)") {
+		t.Errorf("a run beyond its ETA does not say it is past it:\n%s", out)
+	}
+	if strings.Contains(out, " of ETA") {
+		t.Errorf("a late run also reads as inside its ETA:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAScheduledHasNoElapsed: a run still waiting — on the lock
+// or an --at — has not started, so it has no elapsed time however long ago it
+// was dispatched, and cannot be past its ETA.
+func TestVerifyStatusETAScheduledHasNoElapsed(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-10*time.Hour), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+		Lock: remote.LockStatus{Held: true, Holder: otherHolder()}, Now: laptop}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "  ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
+		t.Errorf("a scheduled run does not carry its stated ETA:\n%s", out)
+	}
+	if strings.Contains(out, "elapsed") || strings.Contains(out, "past ETA") {
+		t.Errorf("a run that has not started printed elapsed time:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAFallsBackToDispatch: a run whose host wrote no started
+// stamp (a job from before it existed) is timed from the dispatch on this
+// machine's clock and labelled so. That figure includes any lock wait, so it
+// is never called past the ETA.
+func TestVerifyStatusETAFallsBackToDispatch(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-47*time.Minute), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "  elapsed 47m since dispatch, ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
+		t.Errorf("a run with no host stamp is not timed from dispatch:\n%s", out)
+	}
+
+	etaFixture(t, laptop.Add(-2*time.Hour), 100, etaBasis)
+	out = statusOut(t)
+	if !strings.Contains(out, "elapsed 2h since dispatch") {
+		t.Errorf("the fallback did not track the dispatch time:\n%s", out)
+	}
+	if strings.Contains(out, "past ETA") {
+		t.Errorf("a dispatch-timed figure, which includes the lock wait, was judged late:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAUnreachableHostKeepsTheRecordedETA: the ETA is the
+// record's, so it is printed with the host down; elapsed needs the host's
+// clock, so it is not.
+func TestVerifyStatusETAUnreachableHostKeepsTheRecordedETA(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-47*time.Minute), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{}, errors.New("no route to host"))
+
+	out := statusOut(t)
+	want := "(recorded — helicon did not answer)\n  ETA ~1h40m (" + etaBasis + ", stated at dispatch)\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("an unreachable host lost the recorded ETA; want %q in:\n%s", want, out)
+	}
+	if strings.Contains(out, "elapsed") {
+		t.Errorf("elapsed was printed without the host's clock:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAPrePhaseRecord: a record written before the estimate
+// existed has no eta keys at all. It lists without panicking and says no ETA
+// was stated — not "first run", which would claim a reason nobody recorded.
+func TestVerifyStatusETAPrePhaseRecord(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	root := chdirDross(t)
+	if err := os.WriteFile(filepath.Join(root, LocalFile), []byte(`[[detached_run]]
+  phase = "remote-run-detach"
+  run_id = "r-20260830-2201"
+  host = "helicon"
+  workdir = "/srv/x"
+  run_dir = ".dross-runs/r-20260830-2201"
+  dispatched_at = 2026-11-27T11:13:00Z
+  state = "scheduled"
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "  elapsed 47m since dispatch; no ETA was stated at dispatch\n") {
+		t.Errorf("a pre-estimate record does not say no ETA was stated:\n%s", out)
+	}
+	if strings.Contains(out, "first run") || strings.Contains(out, "ETA ~") {
+		t.Errorf("a pre-estimate record invented an estimate or a reason:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAFirstRunNamesItsReason: a dispatch that stated no ETA
+// because the host had no history kept the reason, and status repeats it.
+func TestVerifyStatusETAFirstRunNamesItsReason(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-time.Hour), 0, "first run on helicon")
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+		Lock: remote.LockStatus{Held: false}}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "  no ETA (first run on helicon)\n") {
+		t.Errorf("a first-run record does not name why it has no ETA:\n%s", out)
+	}
+	if strings.Contains(out, "ETA ~") {
+		t.Errorf("a first-run record printed a figure:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAFinishedRunHasNone: once the run has an exit code there
+// is nothing left to plan around; the line is the collect hint alone.
+func TestVerifyStatusETAFinishedRunHasNone(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	etaFixture(t, laptop.Add(-3*time.Hour), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true,
+		Started: laptop.Add(-2 * time.Hour), Now: laptop}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "dross verify results verify-eta") {
+		t.Fatalf("the finished run was not listed:\n%s", out)
+	}
+	if strings.Contains(out, "ETA") || strings.Contains(out, "elapsed") {
+		t.Errorf("a finished run printed an ETA line:\n%s", out)
+	}
+}
+
+// TestVerifyStatusETAOnlyRunningOrScheduledStatesIt: a state that is neither
+// running nor scheduled — "finished" before the exit file is read, or an empty
+// state file — is not a run anyone plans around, so it prints no stated ETA.
+// A scheduled run, the one still waiting to start, keeps it.
+func TestVerifyStatusETAOnlyRunningOrScheduledStatesIt(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	for _, state := range []string{"finished", ""} {
+		etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+		stubStatus(t, remote.RunStatus{DirExists: true, State: state, Now: laptop}, nil)
+
+		out := statusOut(t)
+		if !strings.Contains(out, "state    "+state+"\n") {
+			t.Fatalf("state %q was not listed:\n%s", state, out)
+		}
+		if strings.Contains(out, "ETA") || strings.Contains(out, "elapsed") {
+			t.Errorf("state %q printed the dispatch ETA:\n%s", state, out)
+		}
+	}
+
+	etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Now: laptop}, nil)
+	out := statusOut(t)
+	if !strings.Contains(out, "  ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
+		t.Errorf("a scheduled run lost its stated ETA:\n%s", out)
 	}
 }

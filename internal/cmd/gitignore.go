@@ -10,6 +10,7 @@ import (
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/memadvise"
+	"github.com/Rivil/dross/internal/mutationtiming"
 )
 
 // drossStateIgnorePath is the path the ignore rule has to cover. It is also
@@ -22,6 +23,10 @@ const drossLocalIgnorePath = ".dross/" + localstore.File
 // drossMemoryIgnorePath is the memory-prune advisor's state dir — its turn
 // cache and apply snapshots — named as a directory so one line covers both.
 const drossMemoryIgnorePath = memadvise.StateDir + "/"
+
+// drossTimingIgnorePath is the mutation-timing store, named by the store's own
+// constant so a renamed store cannot slip out from under its ignore.
+const drossTimingIgnorePath = mutationtiming.File
 
 // ignoreEntry is one path the seeded block covers, with the reason it is
 // untracked kept next to it. The comment is not decoration — someone will find
@@ -83,6 +88,18 @@ var drossIgnoreEntries = []ignoreEntry{
 		comment: "# dross memory-advisor state — the turn cache, and the memory-dir snapshot taken\n" +
 			"# before each applied prune. Machine-local: it mirrors this machine's\n" +
 			"# ~/.claude, and a snapshot is a copy of private memory.",
+	},
+	{
+		path: drossTimingIgnorePath,
+		// Every verify records per-host throughput here. Tracked, it would
+		// dirty the tree after each run and ride the squash into every later
+		// tree — and a rate measured on one machine is wrong on any other
+		// (locked throughput_store). The store also adds itself to
+		// info/exclude before its first write, which is what covers repos
+		// onboarded before this line existed.
+		comment: "# dross mutation-timing history — per-host mutation throughput behind the\n" +
+			"# verify ETA. Machine-local: a rate measured on one host is wrong on another,\n" +
+			"# and every verify rewrites it.",
 	},
 	{
 		path: mutationReportDirs[0],

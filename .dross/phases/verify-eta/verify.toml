@@ -1,0 +1,117 @@
+[verify]
+  phase = "verify-eta"
+  generated_at = 2026-11-29T13:18:27.819727Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-11-29T13:20:03.220878Z
+  measured_commit = "28e6bf9f594d06b20b287f32ad8e7103eaec579a"
+  measured_tree = "bd3b3d3dcf1633d931e9f823929f44364e55e2b3"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.935933147632312
+  mutants_killed = 1008
+  mutants_survived = 69
+  mutants_not_covered = 69
+  mutants_no_block = 62
+  mutants_test_gap = 7
+  mutants_in_scope = 1077
+  unclassified_in_scope = 0
+  criteria_total = 11
+  criteria_covered = 11
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1008
+    survived = 69
+    timeout = 0
+    in_scope = 1077
+    score = 0.935933147632312
+    file_count = 42
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/gitignore.go — adapter-lacks-range-runner", "internal/cmd/gitignore_test.go — adapter-lacks-range-runner", "internal/cmd/secretscan_writer_enum_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_eta.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_skip_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_stryker_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_test.go — adapter-lacks-range-runner", "internal/cmd/verify_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/verify_status_test.go — adapter-lacks-range-runner", "internal/cmd/verify_timing.go — adapter-lacks-range-runner", "internal/cmd/verify_timing_test.go — adapter-lacks-range-runner", "internal/localstore/detached_test.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/gremlins.go — adapter-lacks-range-runner", "internal/mutation/gremlins_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/launcher_lock_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount.go — adapter-lacks-range-runner", "internal/mutation/sitecount_oracle_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount_test.go — adapter-lacks-range-runner", "internal/mutation/stryker.go — adapter-lacks-range-runner", "internal/mutation/stryker_net.go — adapter-lacks-range-runner", "internal/mutation/stryker_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/gen.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/nested/nested.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/sub/sub.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/tagged.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/testdata/skipped.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity_test.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate_test.go — adapter-lacks-range-runner", "internal/mutationtiming/store.go — adapter-lacks-range-runner", "internal/mutationtiming/store_test.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/remote_test.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner", "internal/verify/legwall_test.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAPrintedBeforeAttachedRun", "internal/cmd/verify_eta_test.go:TestDispatchStampsETAOnRecord", "internal/mutation/sitecount_test.go:TestCountSitesMatchesGremlinsTotal"]
+  notes = "Package lines + total asserted in output captured before the leg's Run / before detachSpawn; counts checked against the gremlins oracle. This run's own --detach printed 7 packages / 5854 sites + total before dispatch."
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/mutationtiming/estimate_test.go:TestEveryRenderedETANamesItsBasis", "internal/mutationtiming/estimate_test.go:TestRenderGolden"]
+  notes = "Every 'ETA ~' line must name host, rate source and prior-run count across history/fallback/mixed/errored scenarios; golden pins the block. Live: 'ETA ~3h50m  basis: helicon, per-package history, 2 prior runs'."
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/verify_timing_test.go:TestVerifyTimingAttachedRunRecordsUnderAdapterHost", "internal/cmd/verify_timing_test.go:TestVerifyTimingCollectRecordsUnderTheRecordedRun"]
+  notes = "Attached run and collect both record under the right host/workers and the next block reads '1 prior run'. Live: the 2 prior helicon runs fed this dispatch's estimate."
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/mutationtiming/estimate_test.go:TestInvalidSamplesAreNeverARate", "internal/mutationtiming/estimate_test.go:TestPooledFallbackIsTotalMutantsOverTotalMinutes", "internal/mutationtiming/estimate_test.go:TestFirstRunOnHostHasNoETA", "internal/mutationtiming/estimate_test.go:TestRenderNeverPrintsETAWithoutBasis"]
+  notes = "Basis 'host-wide rate, no history for <pkg>' with exact pooled rate; host with no history prints counts + 'no ETA - first run'; empty basis never renders an ETA."
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/mutation/sitecount_test.go:TestCountSitesMatchesGremlinsTotal", "internal/mutation/sitecount_oracle_test.go:TestSiteOracleCoversEveryDefaultOperator", "internal/mutation/sitecount_oracle_test.go:TestSiteOracleRecordedWithPinnedGremlins"]
+  notes = "Sites, per-op counts and positions equal gremlins v0.6.0 mutants_total on a fixture exercising every default operator; oracle freshness + pinned version enforced."
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAUnparseablePackageIsOneNote", "internal/cmd/verify_eta_test.go:TestVerifyETACorruptHistoryStillDispatches", "internal/cmd/verify_eta_skip_test.go:TestVerifyCorruptTimingKeepsExitCode", "internal/mutationtiming/store_test.go:TestStoreUnreadable", "internal/mutationtiming/store_test.go:TestStoreUnmarshalableSampleWritesNothing"]
+  notes = "One note naming file:line, leg still runs, RunE error identical to a parseable tree; corrupt history one note, same exit, attached and --skip-mutation. Store error paths reachable via seams (t-16)."
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/verify_status_test.go:TestVerifyStatusETAElapsedIsHostClockOnly", "internal/cmd/verify_status_test.go:TestVerifyStatusETAPastIsSaid", "internal/cmd/verify_status_test.go:TestVerifyStatusETAScheduledHasNoElapsed", "internal/cmd/verify_status_test.go:TestVerifyStatusETAOnlyRunningOrScheduledStatesIt"]
+  notes = "Exact 'elapsed 47m of ETA ~1h40m (<basis>, stated at dispatch)' on host clock; past-ETA and scheduled arms pinned; t-17 pins that finished/empty states print no ETA. Live: status read 'elapsed 3h of ETA ~3h50m' mid-run and dropped it at 'finished'."
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/verify_eta_skip_test.go:TestVerifySkipMutationETAMatchesDetach", "internal/cmd/verify_eta_skip_test.go:TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock"]
+  notes = "--skip-mutation block line-equal to the --detach block (header excepted), no dispatch; t-17: a resolve failure on a project without gremlins prints one note and no gremlins block."
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/verify_timing_test.go:TestVerifyTimingCollectTwiceRecordsOnce", "internal/mutationtiming/store_test.go:TestStoreDedupSurvivesReload"]
+  notes = "Same run collected twice → one sample per package; dedupe survives a reload."
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/mutationtiming/estimate_test.go:TestZeroSitePackageAddsNothing", "internal/mutationtiming/estimate_test.go:TestInvalidSamplesAreNeverARate", "internal/mutationtiming/estimate_test.go:TestNothingToTimeHasNoETA"]
+  notes = "0-site package renders '0 sites', adds 0, no fallback note; zero/negative elapsed or zero mutants never a rate (no Inf/NaN)."
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/cmd/verify_eta_stryker_test.go:TestStrykerETAFromThreePriorLegs", "internal/cmd/verify_eta_stryker_test.go:TestStrykerETAPrintedBeforeLegRunAndRecordedAfter", "internal/cmd/verify_eta_stryker_test.go:TestStrykerLegNotRecordedWhenFailedOrReused", "internal/mutation/stryker_test.go:TestStrykerLegWallExcludesLockWait"]
+  notes = "Exact basis 'helicon, 3 prior legs, no site count', 'no ETA' with none; printed before Run, wall recorded after (lock wait excluded); failed/reused legs not recorded."
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-17 closed the prior run's three solo-review FLAGs: verify.md now points at the --detach ETA block and warns against --skip-mutation (TestVerifyPromptReadsPrintedETA); a resolve failure on a gremlins-less project prints no block (TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock); status prints no ETA for finished/empty states (TestVerifyStatusETAOnlyRunningOrScheduledStatesIt)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Accepted (user, 2026-11-29): --skip-mutation runs ResolveTuning (remote pool probe) to name the ETA host; intentional and documented in verify_eta.go, failure falls back to local."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Accepted (user, 2026-11-29): t-8 guard tests TestTimingIgnoreEntryMatchesStoreFile / TestRepoGitignoreCoversTimingStore are weak (rename-following, info/exclude satisfies them); belt-and-braces guard, no criterion depends on them."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Mutation: 0.94 over 1077 in-scope; 62 uncoverable by construction (efficacy 0.99 over 1015 reachable). All 69 in-scope survivors (25 in-hunk, 44 inherited) carry an accepted disposition (switch-case/const-initializer attribution ceiling, process-construction seams); none land in t-17's hunks; 0 unclassified. 242 out-of-scope survivors filtered."

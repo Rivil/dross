@@ -83,6 +83,7 @@
     "tool-gate-hooks": "DRO-787",
     "tool-output-not-persisted": "DRO-378",
     "tracked-path-containment": "DRO-355",
+    "verify-eta": "DRO-1204",
     "verify-staleness": "DRO-873",
     "watch-bot-prs": "DRO-761"
   },
@@ -3737,6 +3738,91 @@
       "issue": "DRO-370",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "verify-eta/t-1": {
+      "issue": "DRO-1205",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-10": {
+      "issue": "DRO-1214",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-11": {
+      "issue": "DRO-1215",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-12": {
+      "issue": "DRO-1216",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-13": {
+      "issue": "DRO-1217",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-14": {
+      "issue": "DRO-1218",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-15": {
+      "issue": "DRO-1219",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-16": {
+      "issue": "DRO-1220",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-17": {
+      "issue": "DRO-1221",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-2": {
+      "issue": "DRO-1206",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-3": {
+      "issue": "DRO-1207",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-4": {
+      "issue": "DRO-1208",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-5": {
+      "issue": "DRO-1209",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-6": {
+      "issue": "DRO-1210",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-7": {
+      "issue": "DRO-1211",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-8": {
+      "issue": "DRO-1212",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "verify-eta/t-9": {
+      "issue": "DRO-1213",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "verify-staleness/t-1": {
       "issue": "DRO-874",

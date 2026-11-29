@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Rivil/dross/internal/remote"
 )
 
 // fixtureGremlins is the gremlins testdata/normal_output.json payload,
@@ -513,6 +515,37 @@ func TestPackagesFromFiles(t *testing.T) {
 			in:   []string{"internal/cmd/verify_status_test.go"},
 			want: []string{"./internal/cmd"},
 		},
+		// --- Go-ignored directories yield no package ---
+		//
+		// gremlins resolves each argument as a Go package pattern, so a dir
+		// the go tool ignores "matched no packages" and gremlins exits 1 with
+		// no report — which refused the collect of a whole detached run.
+		{
+			name: "a fixture under testdata is dropped, its real package kept",
+			in: []string{
+				"internal/mutation/testdata/sitecount/edges/testdata/skipped.go",
+				"internal/mutation/testdata/sitecount/edges/edges.go",
+				"internal/mutation/sitecount.go",
+			},
+			want: []string{"./internal/mutation"},
+		},
+		{
+			name: "vendor, _-prefixed and .-prefixed elements are dropped at any depth",
+			in: []string{
+				"vendor/x/y.go",
+				"internal/vendor/z.go",
+				"_scratch/a.go",
+				"internal/_old/b.go",
+				".hidden/c.go",
+				"internal/.cache/d.go",
+			},
+			want: nil,
+		},
+		{
+			name: "an element only containing the ignored names is kept",
+			in:   []string{"internal/mytestdata/a.go", "internal/vendored/b.go", "internal/x_y/c.go"},
+			want: []string{"./internal/mytestdata", "./internal/vendored", "./internal/x_y"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -974,6 +1007,16 @@ func TestCollectMatchesRunForTheSameReports(t *testing.T) {
 	if !reflect.DeepEqual(byKey(fromCollect), byKey(fromRun)) {
 		t.Errorf("surviving rows differ:\n Collect=%v\n Run=%v", byKey(fromCollect), byKey(fromRun))
 	}
+
+	// The timings an ETA learns from must not depend on which path collected
+	// the run either: a detached run recording different durations from an
+	// attached one would teach the estimator two rates for the same work.
+	if len(viaRun.Timings) != len(files) {
+		t.Fatalf("Run recorded %d timings, want one per package: %+v", len(viaRun.Timings), viaRun.Timings)
+	}
+	if !reflect.DeepEqual(viaCollect.Timings, viaRun.Timings) {
+		t.Errorf("timings differ:\n Collect=%+v\n Run=%+v", viaCollect.Timings, viaRun.Timings)
+	}
 }
 
 // TestCollectSkipsAMissingReportRatherThanFailing mirrors Run's reading: a
@@ -1264,5 +1307,176 @@ func TestCollectClassifiesAnUnreadableReport(t *testing.T) {
 	}
 	if !strings.Contains(g.Unmeasured[0].Message, "unreadable") {
 		t.Errorf("the message does not say why: %q", g.Unmeasured[0].Message)
+	}
+}
+
+// TestGremlinsTimingFromPkgReportFixture pins what a timing is read FROM, on a
+// real gremlins payload: elapsed_time as written, and every mutation row. The
+// fixture's mutants_total is 2 while it carries 3 rows — gremlins leaves its
+// NOT COVERED row out of that total — so a timing built on mutants_total would
+// fail here rather than quietly understate the work behind the duration.
+func TestGremlinsTimingFromPkgReportFixture(t *testing.T) {
+	payload, err := os.ReadFile(filepath.Join("testdata", "gremlins_pkg_report.json"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	defer fakeGremlins(t, payload)()
+
+	g := &Gremlins{ProjectRoot: t.TempDir()}
+	if _, err := g.Run([]string{"internal/argfence/argfence.go"}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []PackageTiming{{Package: "./internal/argfence", ElapsedSec: 0.932070875, Rows: 3}}
+	if !reflect.DeepEqual(g.Timings, want) {
+		t.Errorf("Timings = %+v, want %+v", g.Timings, want)
+	}
+}
+
+// TestGremlinsTimingCountsNotViableAndInapplicableRows: Rows is counted before
+// any scoring filter. Gremlins spent time on a NOT VIABLE mutant and on one
+// DropInapplicable later removes, so both belong in the work a duration is
+// divided by even though neither reaches the score.
+func TestGremlinsTimingCountsNotViableAndInapplicableRows(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Line 3 is a const initializer: an ARITHMETIC_BASE mutant there is the one
+	// DropInapplicable removes.
+	if err := os.WriteFile(filepath.Join(root, "a", "a.go"), []byte("package a\n\nconst x = 1 + 2\n\nfunc f() int { return x }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defer fakeGremlinsPerPackage(t, map[string]string{"./a": `{
+  "elapsed_time": 4.5,
+  "files": [
+    {
+      "file_name": "a.go",
+      "mutations": [
+        {"line":3,"column":13,"type":"ARITHMETIC_BASE","status":"NOT COVERED"},
+        {"line":5,"column":1,"type":"INVERT_NEGATIVES","status":"NOT VIABLE"},
+        {"line":5,"column":16,"type":"CONDITIONALS_NEGATION","status":"KILLED"}
+      ]
+    }
+  ]
+}`})()
+
+	g := &Gremlins{ProjectRoot: root}
+	rep, err := g.Run([]string{"a/a.go"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	// Proof the inapplicable row really was dropped from the score — without
+	// it, this test would not be exercising the filter it claims to precede.
+	if rep.Survived != 0 || rep.NotCovered != 0 {
+		t.Fatalf("the const-line mutant was not dropped (Survived=%d NotCovered=%d), so the fixture does not exercise DropInapplicable", rep.Survived, rep.NotCovered)
+	}
+	want := []PackageTiming{{Package: "./a", ElapsedSec: 4.5, Rows: 3}}
+	if !reflect.DeepEqual(g.Timings, want) {
+		t.Errorf("Timings = %+v, want %+v", g.Timings, want)
+	}
+}
+
+// TestGremlinsTimingSkipsMissingAndUnreadable: a package with no report or an
+// unreadable one measured nothing anyone can see, so it yields no timing —
+// recording a zero there would read as a free package. A package whose every
+// mutant is NOT COVERED was measured, though, and still yields one.
+func TestGremlinsTimingSkipsMissingAndUnreadable(t *testing.T) {
+	defer fakeGremlinsPerPackage(t, map[string]string{
+		"./a": "{not json at all",
+		"./b": gremlinsAllNotCovered,
+		"./c": gremlinsCovered,
+		// "./d" is absent: gremlins writes nothing for it.
+	})()
+
+	g := &Gremlins{ProjectRoot: t.TempDir()}
+	if _, err := g.Run([]string{"a/x.go", "b/x.go", "c/x.go", "d/x.go"}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []PackageTiming{{Package: "./b", Rows: 2}, {Package: "./c", Rows: 2}}
+	if !reflect.DeepEqual(g.Timings, want) {
+		t.Errorf("Timings = %+v, want %+v", g.Timings, want)
+	}
+}
+
+// TestGremlinsTimingsArePerCall: Timings describes the latest Run or Collect
+// only. A stale entry from an earlier, wider call would be recorded as a sample
+// of a run that never measured that package.
+func TestGremlinsTimingsArePerCall(t *testing.T) {
+	defer fakeGremlinsPerPackage(t, map[string]string{
+		"./a": gremlinsCovered,
+		"./b": gremlinsCovered,
+	})()
+	root := t.TempDir()
+	g := &Gremlins{ProjectRoot: root}
+
+	if _, err := g.Run([]string{"a/x.go", "b/x.go"}); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	if len(g.Timings) != 2 {
+		t.Fatalf("first Run: Timings = %+v, want 2 entries", g.Timings)
+	}
+	if _, err := g.Run([]string{"a/x.go"}); err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	if want := []PackageTiming{{Package: "./a", Rows: 2}}; !reflect.DeepEqual(g.Timings, want) {
+		t.Errorf("second Run left stale timings: %+v, want %+v", g.Timings, want)
+	}
+
+	// Collect over fewer packages than the Run before it: same rule.
+	if _, err := g.Run([]string{"a/x.go", "b/x.go"}); err != nil {
+		t.Fatalf("third Run: %v", err)
+	}
+	steps, err := g.DetachSteps([]string{"b/x.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Collect(steps, "helicon"); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if want := []PackageTiming{{Package: "./b", Rows: 2}}; !reflect.DeepEqual(g.Timings, want) {
+		t.Errorf("Collect left stale timings: %+v, want %+v", g.Timings, want)
+	}
+
+	// And a Collect that fails leaves none at all, not the previous call's.
+	csteps, err := g.DetachSteps([]string{"c/x.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, csteps[0].ExitRel), []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Collect(csteps, "helicon"); err == nil {
+		t.Fatal("Collect accepted a package that exited 1 without a report")
+	}
+	if g.Timings != nil {
+		t.Errorf("a failed Collect left an earlier call's timings behind: %+v", g.Timings)
+	}
+}
+
+// TestGremlinsEffectiveWorkersMatchesArgv: the worker count a timing sample is
+// labelled with is the one gremlins was actually given. A remote run halves the
+// HOST's cores, never this machine's; an explicit Workers wins over both.
+func TestGremlinsEffectiveWorkersMatchesArgv(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		g    *Gremlins
+		want int
+	}{
+		{"remote default halves host cores", &Gremlins{Remote: &remote.Target{Host: "helicon", Cores: 12}}, 6},
+		{"explicit workers on a remote", &Gremlins{Workers: 3, Remote: &remote.Target{Host: "helicon", Cores: 12}}, 3},
+		{"explicit workers locally", &Gremlins{Workers: 3}, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.g.EffectiveWorkers(); got != tc.want {
+				t.Errorf("EffectiveWorkers() = %d, want %d", got, tc.want)
+			}
+			args, err := tc.g.buildUnleashArgs("r.json", []string{"./x"})
+			if err != nil {
+				t.Fatalf("buildUnleashArgs: %v", err)
+			}
+			if !argHasFlag(args, "--workers", strconv.Itoa(tc.want)) {
+				t.Errorf("argv --workers disagrees with EffectiveWorkers %d: %v", tc.want, args)
+			}
+		})
 	}
 }

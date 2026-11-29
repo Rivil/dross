@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/pathfence"
+	"github.com/Rivil/dross/internal/remote"
 )
 
 // realistic Stryker output: 1 file, 5 mutants — 3 killed, 1 survived,
@@ -1272,5 +1274,195 @@ func TestInapplicableCeilingReadIsContained(t *testing.T) {
 	c := &constLineCache{root: root}
 	if c.isConstLine("../outside.go", 3) {
 		t.Error("the cache read a file outside the repo root")
+	}
+}
+
+// --- leg wall time (c-11) ---------------------------------------------------
+
+// legRunner is the surface both Stryker adapters share for leg timing.
+type legRunner interface {
+	LegTimer
+	Run(files []string) (*Report, error)
+}
+
+// legRig adapts one Stryker adapter to the leg-timing table, so every case
+// runs over both and neither can drift from the other.
+type legRig struct {
+	name string
+	// make builds the adapter at root; tgt nil is a local run.
+	make func(root string, tgt *remote.Target) legRunner
+	// local swaps the adapter's local process seam for one that "runs" for
+	// took on clk and, when report is set, leaves a report behind.
+	local func(t *testing.T, clk *fakeClock, took time.Duration, report bool)
+	// fetched is where a fake fetch to dest materialises the report.
+	fetched func(dest string) string
+	// isTool tells the tool's own remote command from the restore.
+	isTool func(script string) bool
+	// reuse switches the adapter to reading the report already on disk, or
+	// is nil where the adapter has no such knob.
+	reuse func(legRunner)
+	files []string
+}
+
+var legRigs = []legRig{
+	{
+		name: "stryker",
+		make: func(root string, tgt *remote.Target) legRunner {
+			return &Stryker{ProjectRoot: root, PackageManager: "pnpm", Remote: tgt}
+		},
+		local: func(t *testing.T, clk *fakeClock, took time.Duration, report bool) {
+			orig := strykerBuildCmd
+			strykerBuildCmd = func(s *Stryker, _ []string) *exec.Cmd {
+				clk.advance(took)
+				if report {
+					writeLegReport(t, s.reportPath())
+				}
+				return exec.Command("true")
+			}
+			t.Cleanup(func() { strykerBuildCmd = orig })
+		},
+		fetched: func(dest string) string { return dest },
+		isTool:  func(script string) bool { return strings.Contains(script, strykerPin) },
+		reuse:   func(r legRunner) { r.(*Stryker).ReuseReport = true },
+		files:   []string{"src/a.ts"},
+	},
+	{
+		name: "stryker-net",
+		make: func(root string, tgt *remote.Target) legRunner {
+			return &StrykerNet{ProjectRoot: root, Remote: tgt}
+		},
+		local: func(t *testing.T, clk *fakeClock, took time.Duration, report bool) {
+			orig := strykerNetBuildCmd
+			strykerNetBuildCmd = func(s *StrykerNet, _ []string) *exec.Cmd {
+				clk.advance(took)
+				if report {
+					writeLegReport(t, filepath.Join(s.outputDir(), "reports", "mutation-report.json"))
+				}
+				return exec.Command("true")
+			}
+			t.Cleanup(func() { strykerNetBuildCmd = orig })
+		},
+		// The fetch lands in the output dir's PARENT and rsync recreates the
+		// tree by name under it — see StrykerNet.Run.
+		fetched: func(dest string) string {
+			return filepath.Join(dest, "StrykerOutput", "reports", "mutation-report.json")
+		},
+		isTool: func(script string) bool { return strings.Contains(script, "'stryker'") },
+		files:  []string{"src/A.cs"},
+	},
+}
+
+// writeLegReport drops strykerPayload at path, creating its directory.
+func writeLegReport(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strykerPayload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// remoteLeg fakes a remote run of rig: the hold blocks for wait, the tool's
+// own command runs for took, and the fetch brings a report back.
+func remoteLeg(t *testing.T, rig legRig, clk *fakeClock, wait, took time.Duration) {
+	t.Helper()
+	failLocalSpawns(t)
+	blockingHold(t, clk, wait)
+	recordRemote(t, func(argv []string) {
+		switch {
+		case isFetch(argv):
+			writeLegReport(t, rig.fetched(argv[3]))
+		case argv[0] == "ssh" && rig.isTool(remoteScript(argv)):
+			clk.advance(took)
+		}
+	})
+}
+
+// legWall runs files through r and returns its LegWall, failing on a Run
+// error unless wantErr.
+func legWall(t *testing.T, r legRunner, files []string, wantErr bool) (time.Duration, bool) {
+	t.Helper()
+	_, err := r.Run(files)
+	if (err != nil) != wantErr {
+		t.Fatalf("Run error = %v, want error %v", err, wantErr)
+	}
+	return r.LegWall()
+}
+
+// TestStrykerLegWallExcludesLockWait is c-11's measurement, over both
+// Stryker adapters: a leg's wall time is how long it WORKED — return minus
+// the later of its start and its hold grant — and it is reported only for a
+// run that launched the tool and returned cleanly.
+func TestStrykerLegWallExcludesLockWait(t *testing.T) {
+	const took = 120 * time.Second
+	cases := []struct {
+		name string
+		run  func(t *testing.T, rig legRig, clk *fakeClock)
+	}{
+		{"before any Run", func(t *testing.T, rig legRig, _ *fakeClock) {
+			if d, ok := rig.make(t.TempDir(), nil).LegWall(); ok {
+				t.Errorf("LegWall before any Run = %v, true; want ok=false", d)
+			}
+		}},
+		{"local run is the tool time", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			d, ok := legWall(t, rig.make(t.TempDir(), nil), rig.files, false)
+			if !ok || d != took {
+				t.Errorf("LegWall = %v, %v; want %v, true", d, ok, took)
+			}
+		}},
+		{"remote run excludes an hour's lock wait", func(t *testing.T, rig legRig, clk *fakeClock) {
+			remoteLeg(t, rig, clk, 3600*time.Second, took)
+			d, ok := legWall(t, rig.make(t.TempDir(), helicon("/srv/dross")), rig.files, false)
+			if !ok || d != took {
+				t.Errorf("LegWall = %v, %v; want %v, true (not %v — the wait is not the leg)",
+					d, ok, took, 3600*time.Second+took)
+			}
+		}},
+		{"an error return clears a good leg", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			// The next run writes no report, so Run errors after the tool ran.
+			rig.local(t, clk, took, false)
+			if d, ok := legWall(t, r, rig.files, true); ok {
+				t.Errorf("LegWall after a Run error = %v, true; want ok=false", d)
+			}
+		}},
+		{"an empty file list launches nothing", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			if d, ok := legWall(t, r, nil, false); ok {
+				t.Errorf("LegWall after an empty Run = %v, true; want ok=false", d)
+			}
+		}},
+		{"ReuseReport launches nothing", func(t *testing.T, rig legRig, clk *fakeClock) {
+			if rig.reuse == nil {
+				t.Skipf("%s has no ReuseReport knob", rig.name)
+			}
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			// The good run left its report on disk; reuse it.
+			rig.reuse(r)
+			if d, ok := legWall(t, r, rig.files, false); ok {
+				t.Errorf("LegWall after ReuseReport = %v, true; want ok=false", d)
+			}
+		}},
+	}
+	for _, rig := range legRigs {
+		for _, c := range cases {
+			t.Run(rig.name+"/"+c.name, func(t *testing.T) {
+				c.run(t, rig, installClock(t))
+			})
+		}
 	}
 }

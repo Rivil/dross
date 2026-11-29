@@ -28,6 +28,15 @@ and none of them is a red suite — a run that **did not report** says nothing
 about the tests. On `10` or `11` the run is alive and fine: wait and collect
 again. Never fill in verify.toml from a run you did not collect.
 
+**Judge a running run by `dross verify status`, not by the clock.** It prints
+`elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`: compare elapsed against
+the ETA stated at dispatch to decide whether to wait now or come back later —
+never re-estimate from a past duration. Elapsed counts from when the host started
+the run, so a wait on the host lock is not in it. `past ETA` means the run is
+taking longer than its basis predicted, not that it failed: it is still running,
+so keep waiting and collect it. A figure labelled `since dispatch` includes any
+lock wait and is never judged late; `no ETA` means there was no basis to plan on.
+
 **A `scheduled` run naming a holder is waiting its turn, not stalled.** Every
 remote mutation leg takes the host lock (`/tmp/dross-host.lock`) before it runs,
 so a run dispatched while another repo's leg holds the host reads as `scheduled`

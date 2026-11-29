@@ -89,6 +89,17 @@ type Gremlins struct {
 	// of each other, so the distinction has to survive the call.
 	Unmeasured []Unmeasured
 
+	// Timings records what each package with a readable report cost to
+	// measure: gremlins' own elapsed time and how many mutant rows it wrote.
+	// Like Unmeasured it is cleared at the top of every Run and Collect and
+	// set at the end, so it always describes the most recent invocation and
+	// never carries a package the latest call did not read.
+	//
+	// It is the only place a package's duration survives the call. The merged
+	// Report has no per-package identity left, and the throughput an ETA is
+	// built from has to be measured per package to be reused per package.
+	Timings []PackageTiming
+
 	// stream receives gremlins' per-mutant output and the per-package
 	// invocation echo; nil sends them to stderr, as before run logs existed.
 	stream *runlog.Log
@@ -133,6 +144,20 @@ type Unmeasured struct {
 
 // String renders the entry as it is printed to stderr.
 func (u Unmeasured) String() string { return u.Message }
+
+// PackageTiming is one package's measured cost in a gremlins run.
+type PackageTiming struct {
+	// Package is the gremlins package path the run invoked, e.g. "./internal/cmd".
+	Package string
+	// ElapsedSec is the report's own elapsed_time, in seconds.
+	ElapsedSec float64
+	// Rows counts every mutation row in the raw report, whatever its status,
+	// counted before DropInapplicable. It describes the report as gremlins
+	// wrote it, so no dross scoring filter — the NOT VIABLE exclusion, the
+	// inapplicable drop — can shrink the work a duration is divided by. It is
+	// not mutants_total, which gremlins computes without its NOT COVERED rows.
+	Rows int
+}
 
 func (g *Gremlins) Name() string { return "gremlins" }
 
@@ -193,9 +218,11 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 	// PREVIOUS run's exclusions behind. A caller reading Unmeasured after a
 	// failed Run would otherwise be reading a different run's answer.
 	g.Unmeasured = nil
+	g.Timings = nil
 
 	merged := &Report{Tool: g.Name()}
 	var unmeasured []Unmeasured
+	var timings []PackageTiming
 	skip := func(pkg string, kind UnmeasuredKind, why string) {
 		unmeasured = append(unmeasured, Unmeasured{Package: pkg, Kind: kind, Message: pkg + " (" + why + ")"})
 	}
@@ -309,11 +336,14 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 			skip(pkg, UnmeasuredMissing, "no report — gremlins gathered no covered mutants")
 			continue
 		}
-		rep, err := ParseGremlinsJSON(b)
+		rep, timing, err := parsePackageReport(pkg, b)
 		if err != nil {
 			skip(pkg, UnmeasuredUnreadable, "unreadable report: "+err.Error())
 			continue
 		}
+		// Kept before the coverage rule below: a zero-coverage package was
+		// still measured, and its duration is as real as any other's.
+		timings = append(timings, timing)
 		// The package identity exists only here, in the loop — the payload
 		// itself names files by bare basename. Re-prefix before merging so
 		// every path downstream is repo-relative.
@@ -337,6 +367,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 	}
 
 	g.Unmeasured = unmeasured
+	g.Timings = timings
 	for _, u := range unmeasured {
 		fmt.Fprintf(os.Stderr, "gremlins: skipped %s\n", u)
 	}
@@ -459,12 +490,7 @@ func (g *Gremlins) buildUnleashArgs(reportRel string, pkgs []string) ([]string, 
 	if coef <= 0 {
 		coef = DefaultTimeoutCoefficient
 	}
-	workers := g.Workers
-	if workers <= 0 {
-		// Derived from the machine the run happens ON. For a remote run that is
-		// the probed host, not this laptop — see launcherWorkers.
-		workers = launcherWorkers(g.Remote)
-	}
+	workers := g.EffectiveWorkers()
 	testCPU := g.TestCPU
 	if testCPU <= 0 {
 		testCPU = DefaultTestCPU
@@ -477,6 +503,20 @@ func (g *Gremlins) buildUnleashArgs(reportRel string, pkgs []string) ([]string, 
 		"--test-cpu", strconv.Itoa(testCPU),
 	}
 	return append(args, fenced...), nil
+}
+
+// EffectiveWorkers is the worker count this adapter passes gremlins as
+// --workers: Workers when set, otherwise half the cores of the machine the run
+// happens ON — for a remote run the probed host, not this laptop (see
+// launcherWorkers).
+//
+// buildUnleashArgs reads it rather than restating the rule, so a timing sample
+// labelled with this number names the parallelism the run actually used.
+func (g *Gremlins) EffectiveWorkers() int {
+	if g.Workers > 0 {
+		return g.Workers
+	}
+	return launcherWorkers(g.Remote)
 }
 
 // PackageStep is one package's share of a run: the report it writes, and the
@@ -571,8 +611,13 @@ func (g *Gremlins) DetachSteps(files []string) ([]PackageStep, error) {
 // name the host recorded at dispatch, not whatever today's grant resolves to.
 // Reaching for an ambient host here would quietly undo c-5.
 func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
+	// Cleared up front, as Run does: a Collect that returns an error must not
+	// leave an earlier call's timings to be recorded as this run's.
+	g.Timings = nil
+
 	merged := &Report{Tool: g.Name()}
 	var unmeasured []Unmeasured
+	var timings []PackageTiming
 	skip := func(pkg string, kind UnmeasuredKind, why string) {
 		unmeasured = append(unmeasured, Unmeasured{Package: pkg, Kind: kind, Message: pkg + " (" + why + ")"})
 	}
@@ -606,11 +651,12 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 			skip(s.Package, UnmeasuredMissing, "no report — gremlins gathered no covered mutants")
 			continue
 		}
-		rep, err := ParseGremlinsJSON(b)
+		rep, timing, err := parsePackageReport(s.Package, b)
 		if err != nil {
 			skip(s.Package, UnmeasuredUnreadable, "unreadable report: "+err.Error())
 			continue
 		}
+		timings = append(timings, timing)
 		RePrefixGremlinsFiles(rep, s.Package)
 		DropInapplicable(rep, g.ProjectRoot)
 		if !hasCoverage(rep) {
@@ -621,6 +667,7 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 	}
 
 	g.Unmeasured = unmeasured
+	g.Timings = timings
 	return merged, nil
 }
 
@@ -692,6 +739,11 @@ func (g *Gremlins) buildCmd(args []string) *exec.Cmd {
 //
 // Test sources count. A task that only adds _test.go files still owes its
 // package a run — those tests are what kill its mutants.
+//
+// Directories the go tool ignores yield no package either (see goIgnoredDir):
+// gremlins resolves its argument as a Go package pattern, so a fixture dir
+// under testdata/ "matched no packages" and gremlins exited 1 without a
+// report. That reportless exit refused the collect of a whole 4h detached run.
 func packagesFromFiles(files []string) []string {
 	if len(files) == 0 {
 		return nil
@@ -703,6 +755,9 @@ func packagesFromFiles(files []string) []string {
 			continue
 		}
 		dir := filepath.ToSlash(filepath.Dir(f))
+		if goIgnoredDir(dir) {
+			continue
+		}
 		pkg := "."
 		if dir != "" && dir != "." {
 			pkg = "./" + dir
@@ -714,6 +769,23 @@ func packagesFromFiles(files []string) []string {
 	}
 	sort.Strings(pkgs)
 	return pkgs
+}
+
+// goIgnoredDir reports whether the go tool skips the slash-separated,
+// project-relative dir when matching packages: any path element named
+// testdata or vendor, or starting with _ or . — the root dir "." itself
+// excepted. Every dir beneath such an element is skipped too, which is why
+// the whole path is checked rather than its last element.
+func goIgnoredDir(dir string) bool {
+	if dir == "" || dir == "." {
+		return false
+	}
+	for _, elem := range strings.Split(dir, "/") {
+		if elem == "testdata" || elem == "vendor" || strings.HasPrefix(elem, "_") || strings.HasPrefix(elem, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // gremlinsReport mirrors the JSON schema from
@@ -762,10 +834,42 @@ type gremlinsMutation struct {
 // NOT COVERED as survival because the whole point of dross verify is
 // catching tests that don't actually exercise the code they claim to.
 func ParseGremlinsJSON(data []byte) (*Report, error) {
+	raw, err := decodeGremlins(data)
+	if err != nil {
+		return nil, err
+	}
+	return raw.toReport(), nil
+}
+
+// parsePackageReport is the one per-package parse Run and Collect share: the
+// normalised Report and the package's timing, from a single decode of the raw
+// payload.
+//
+// One helper rather than a timing read beside each ParseGremlinsJSON call, so
+// the two entry points cannot come to disagree about which packages carry a
+// timing — a payload either decodes for both purposes or for neither.
+func parsePackageReport(pkg string, data []byte) (*Report, PackageTiming, error) {
+	raw, err := decodeGremlins(data)
+	if err != nil {
+		return nil, PackageTiming{}, err
+	}
+	rows := 0
+	for _, f := range raw.Files {
+		rows += len(f.Mutations)
+	}
+	return raw.toReport(), PackageTiming{Package: pkg, ElapsedSec: raw.ElapsedTime, Rows: rows}, nil
+}
+
+func decodeGremlins(data []byte) (*gremlinsReport, error) {
 	var raw gremlinsReport
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("decode gremlins report: %w", err)
 	}
+	return &raw, nil
+}
+
+// toReport applies the status mapping documented on ParseGremlinsJSON.
+func (raw *gremlinsReport) toReport() *Report {
 	r := &Report{Tool: "gremlins"}
 	for _, f := range raw.Files {
 		for _, m := range f.Mutations {
@@ -803,5 +907,5 @@ func ParseGremlinsJSON(data []byte) (*Report, error) {
 		}
 	}
 	r.Score = PooledScore(r.Killed, r.Survived, r.Timeout)
-	return r, nil
+	return r
 }

@@ -5701,3 +5701,201 @@
   line = 94
   accepted_in = "ci-timing-trend"
   category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f59adae91f76a88d"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case r.ETAMinutes > 0 && r.ETABasis != \"\":"
+  line = 988
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "845005fd5cfff4e8"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes > 0 && r.ETABasis != \"\":"
+  line = 988
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f74a23af42c08b38"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes == 0 && r.ETABasis != \"\":"
+  line = 990
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1b6dec7e877b414c"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes == 0 || r.ETABasis == \"\":"
+  line = 1015
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "6c342180d78f119b"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case since != \"\":"
+  line = 1017
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "7eb121bfcc85ce36"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case mins > r.ETAMinutes:"
+  line = 1019
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "df1f6177bd79a3bf"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case mins > r.ETAMinutes:"
+  line = 1019
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "4083bbb1536bafea"
+  file = "internal/mutation/sitecount.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 192
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "c0f1981f8ffbb531"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Err != nil:"
+  line = 211
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "d6c1eec26ab59af9"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Sites == 0 || !hasHistory:"
+  line = 213
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e6c1660ccaad0e2b"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(fallbacks) == 0:"
+  line = 255
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9da768e69a1f7df4"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case nHistory == 0:"
+  line = 257
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f7bd8810f7e4f90e"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case b.Basis == \"\":"
+  line = 336
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "7f3835aa37a0ad21"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == 0:"
+  line = 115
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "4f05b6ad4c868244"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == 1 || !inGit(root):"
+  line = 117
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f15536b32868da92"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case doc.Version > Version:"
+  line = 155
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "725d1d01976b0dc3"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case doc.Version > Version:"
+  line = 155
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b04a8d65d2ba45ee"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case doc.Version < 1:"
+  line = 157
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "068c10c7a4531dc4"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case doc.Version < 1:"
+  line = 157
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "3f0ba97eee7ff90a"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 281
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "54b4660ac0831854"
+  file = "internal/cmd/gitignore.go"
+  op = "ARITHMETIC_BASE"
+  text = "comment: \"# dross mutation-timing history — per-host mutation throughput behind the\\n\" +"
+  line = 100
+  accepted_in = "verify-eta"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "81a2e54e5824b6b8"
+  file = "internal/cmd/gitignore.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"# verify ETA. Machine-local: a rate measured on one host is wrong on another,\\n\" +"
+  line = 101
+  accepted_in = "verify-eta"
+  category = "const-initializer-arithmetic"
