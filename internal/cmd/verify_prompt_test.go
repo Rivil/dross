@@ -616,7 +616,9 @@ func TestVerifyPromptKeepsSurvivorRecords(t *testing.T) {
 
 // TestVerifyPromptReadsPrintedETA (verify-eta c-7/c-8): `dross verify` now
 // prints the leg's counts and ETA itself, so the prompt must send the agent to
-// that block — not have it estimate by hand from the mutant-site count — and
+// that block — the one --detach prints before dispatch, never a --skip-mutation
+// run, which rewrites the verify artefacts — not have it estimate by hand from
+// the mutant-site count, and
 // the detached partial must teach the elapsed-vs-ETA reading of `dross verify
 // status`, quoting the very fragments runningETALine prints.
 func TestVerifyPromptReadsPrintedETA(t *testing.T) {
@@ -638,12 +640,33 @@ func TestVerifyPromptReadsPrintedETA(t *testing.T) {
 			continue
 		}
 		found = true
-		if line := lines[p.Line-1]; !strings.Contains(line, "`dross verify <phase> --skip-mutation`") {
-			t.Errorf("verify.md:%d decides leg=detached without the ETA `dross verify <phase> --skip-mutation` prints:\n%s", p.Line, line)
+		line := lines[p.Line-1]
+		if !strings.Contains(line, "`dross verify <phase> --detach` prints its ETA block before it dispatches") {
+			t.Errorf("verify.md:%d decides leg=detached without the ETA block `--detach` prints before dispatch:\n%s", p.Line, line)
+		}
+		if strings.Contains(line, "--skip-mutation") {
+			t.Errorf("verify.md:%d sends the agent to --skip-mutation for an ETA:\n%s", p.Line, line)
 		}
 	}
 	if !found {
 		t.Fatal("verify.md has no When line fetching the detached partial")
+	}
+
+	// --skip-mutation runs the whole suite and rewrites tests.json and
+	// verify.toml, so it is never an ETA source: across the expanded prompt,
+	// the one line naming both is the warning against it.
+	const never = "Never read an ETA off `--skip-mutation`: it runs the whole suite and rewrites `tests.json` and `verify.toml`"
+	expanded, err := assets.Expand(assets.FS, "verify")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(expanded), never) {
+		t.Errorf("verify.md does not warn against reading an ETA from --skip-mutation — missing %q", never)
+	}
+	for i, l := range strings.Split(string(expanded), "\n") {
+		if strings.Contains(l, "--skip-mutation") && strings.Contains(l, "ETA") && !strings.HasPrefix(l, never) {
+			t.Errorf("expanded verify.md line %d reads an ETA from --skip-mutation:\n%s", i+1, l)
+		}
 	}
 
 	part, err := assets.FS.ReadFile("prompts/_verify.detached.md")

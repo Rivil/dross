@@ -11,6 +11,7 @@ import (
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
+	"github.com/Rivil/dross/internal/mutationcfg"
 	"github.com/Rivil/dross/internal/mutationtiming"
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
@@ -152,11 +153,20 @@ type unresolvedGremlins struct{ mutation.Adapter }
 // workers the estimate is for. Those adapters are read and dropped — never
 // Run. A resolution that fails is one note and an estimate on local: a skip
 // run has never needed a reachable host, and the block must not start to.
+//
+// The local stand-in is gremlins only when the project would run a gremlins
+// leg at all. A project whose [mutation] adapters leave gremlins out gets the
+// resolve note alone and no block: estimating a leg it never dispatches would
+// be advice about nothing.
 func previewGremlinsETA(proj *project.Project, root, phaseID string, wait remote.WaitPolicy, files []string) {
 	repoDir := filepath.Dir(root)
 	adapters, _, err := configuredAdaptersFn(proj, root, false, phaseID, wait)
 	var resolveNote string
 	if err != nil {
+		if !runsGremlins(proj) {
+			Printf("note: could not resolve the mutation adapters (%s)\n", strings.ReplaceAll(err.Error(), "\n", "; "))
+			return
+		}
 		adapters = []mutation.Adapter{unresolvedGremlins{&mutation.Gremlins{ProjectRoot: repoDir}}}
 		resolveNote = fmt.Sprintf("could not resolve the mutation adapters (%v); estimated on %s", err, timingHostLocal)
 	}
@@ -168,6 +178,17 @@ func previewGremlinsETA(proj *project.Project, root, phaseID string, wait remote
 		e.Notes = append([]string{resolveNote}, e.Notes...)
 	}
 	e.print("would mutate")
+}
+
+// runsGremlins reports whether the project's [mutation] adapters allowlist
+// keeps the gremlins leg, by the one allowlist rule Configured itself applies.
+func runsGremlins(proj *project.Project) bool {
+	for _, name := range mutationcfg.Selected(proj) {
+		if name == etaLegName {
+			return true
+		}
+	}
+	return false
 }
 
 // stamp copies the estimate printed at dispatch onto the run's record: the

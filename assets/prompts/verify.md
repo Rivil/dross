@@ -37,7 +37,9 @@ It runs the mutation tools (other languages skip with a reason) and writes:
 
 Don't hold the session through a long mutation leg — dispatch it detached.
 
-**When** `leg=detached` — the mutation leg is long (read the ETA `dross verify <phase> --skip-mutation` prints), or a detached run is in flight to collect: `dross prompt partial verify detached`
+**When** `leg=detached` — the leg runs on a granted remote host (`dross verify <phase> --detach` prints its ETA block before it dispatches), or a detached run is in flight to collect: `dross prompt partial verify detached`
+
+Never read an ETA off `--skip-mutation`: it runs the whole suite and rewrites `tests.json` and `verify.toml`, a pending detached run's skeleton included.
 
 **Read the score with its denominator, over this phase's changed files only.** `dross verify` prints `score: 0.90 over 191 in-scope mutant(s)` (`[summary].mutants_in_scope`) and a line naming how many are uncoverable by construction, with the efficacy over the rest. Carry both into the report: 0.90 over 10 and over 400 are not the same evidence, and a survivor the tooling cannot reach is not one the tests missed. Reports are filtered to the phase's change set, so a survivor in an untouched sibling is real but not this phase's.
 

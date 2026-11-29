@@ -919,9 +919,11 @@ var statusNow = time.Now
 // be useless in the one situation it is most wanted — a laptop somewhere else,
 // wondering whether last night's run is worth waiting for.
 //
-// Each unfinished run carries the ETA stated at dispatch, and a running one
-// sets its elapsed time beside it. A finished or vanished run prints no ETA:
-// there is nothing left to plan around.
+// A scheduled run carries the ETA stated at dispatch, and a running one sets
+// its elapsed time beside it. Any other state the host reports — finished,
+// gone, empty or unknown — prints no ETA: there is nothing left to plan
+// around. An unreachable host is the one exception: its recorded ETA is all
+// status has, so it is printed beside the labelled recorded state.
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -968,10 +970,12 @@ func printDetachedStatus() error {
 			Printf("  %s\n", statedETA(r))
 		default:
 			Printf("  state    %s\n", st.State)
+			// Only a running run sets anything beside its state. Any other
+			// state here — "finished" with no exit file read yet, an empty
+			// state file — is not one still waiting to start, so a stated
+			// ETA would be advice about a run nobody can plan around.
 			if st.State == "running" {
 				Printf("  %s\n", runningETALine(r, st, statusNow()))
-			} else {
-				Printf("  %s\n", statedETA(r))
 			}
 		}
 	}

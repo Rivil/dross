@@ -220,3 +220,27 @@ func TestVerifySkipMutationResolveErrorIsOneNote(t *testing.T) {
 		t.Errorf("tests.json does not list a.go as skipped: %v", skipped)
 	}
 }
+
+// TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock: a project
+// whose [mutation] adapters leave gremlins out never runs a gremlins leg, so a
+// skip run whose adapters do not resolve keeps the one note naming the failure
+// and prints no gremlins block — not a local estimate of a leg it never
+// dispatches.
+func TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock(t *testing.T) {
+	_, out, err := skipETARun(t, errors.New("helicon refused the grant"), func(string) {
+		mustRunSet(t, "mutation.adapters", "stryker")
+	})
+	if err != nil {
+		t.Fatalf("verify --skip-mutation: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "gremlins would mutate") || strings.Contains(out, "total ") {
+		t.Errorf("a project without a gremlins leg printed a gremlins block:\n%s", out)
+	}
+	notes := noteLines(out)
+	if len(notes) != 1 || !strings.Contains(notes[0], "helicon refused the grant") {
+		t.Errorf("want one note naming the resolution failure, got %q:\n%s", notes, out)
+	}
+	if strings.Contains(out, "estimated on") {
+		t.Errorf("the note claims an estimate no block was printed for:\n%s", out)
+	}
+}

@@ -657,3 +657,31 @@ func TestVerifyStatusETAFinishedRunHasNone(t *testing.T) {
 		t.Errorf("a finished run printed an ETA line:\n%s", out)
 	}
 }
+
+// TestVerifyStatusETAOnlyRunningOrScheduledStatesIt: a state that is neither
+// running nor scheduled — "finished" before the exit file is read, or an empty
+// state file — is not a run anyone plans around, so it prints no stated ETA.
+// A scheduled run, the one still waiting to start, keeps it.
+func TestVerifyStatusETAOnlyRunningOrScheduledStatesIt(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	for _, state := range []string{"finished", ""} {
+		etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+		stubStatus(t, remote.RunStatus{DirExists: true, State: state, Now: laptop}, nil)
+
+		out := statusOut(t)
+		if !strings.Contains(out, "state    "+state+"\n") {
+			t.Fatalf("state %q was not listed:\n%s", state, out)
+		}
+		if strings.Contains(out, "ETA") || strings.Contains(out, "elapsed") {
+			t.Errorf("state %q printed the dispatch ETA:\n%s", state, out)
+		}
+	}
+
+	etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Now: laptop}, nil)
+	out := statusOut(t)
+	if !strings.Contains(out, "  ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
+		t.Errorf("a scheduled run lost its stated ETA:\n%s", out)
+	}
+}
