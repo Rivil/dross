@@ -1,23 +1,23 @@
 [verify]
   phase = "verify-eta"
-  generated_at = 2026-11-28T18:00:56.86818Z
-  verdict = "fail"
+  generated_at = 2026-11-29T07:31:00.243369Z
+  verdict = "partial"
   finalized = true
-  finalized_at = 2026-11-28T18:12:24.958974Z
-  measured_commit = "5e5d3307cd7adca612b884aab3f557b3b7c839c0"
-  measured_tree = "a22a7ea50bb8902586260e9476fb2c754acb81b0"
+  finalized_at = 2026-11-29T07:35:04.979083Z
+  measured_commit = "3847db34bb49377f4f49dc637df041ea93b150e5"
+  measured_tree = "b1b9520d5a4f6f9a8d85c4bfd20055d968058cf5"
 
 [summary]
   mutation_status = "measured"
   measured_on = "helicon"
-  mutation_score = 0.9312267657992565
-  mutants_killed = 1002
-  mutants_survived = 74
-  mutants_not_covered = 74
+  mutation_score = 0.9358736059479554
+  mutants_killed = 1007
+  mutants_survived = 69
+  mutants_not_covered = 69
   mutants_no_block = 62
-  mutants_test_gap = 12
+  mutants_test_gap = 7
   mutants_in_scope = 1076
-  unclassified_in_scope = 30
+  unclassified_in_scope = 0
   criteria_total = 11
   criteria_covered = 11
   criteria_uncovered = 0
@@ -25,11 +25,11 @@
   [[summary.leg]]
     language = "go"
     tool = "gremlins"
-    killed = 1002
-    survived = 74
+    killed = 1007
+    survived = 69
     timeout = 0
     in_scope = 1076
-    score = 0.9312267657992565
+    score = 0.9358736059479554
     file_count = 42
     measured_on = "helicon"
     whole_file = ["internal/cmd/gitignore.go — adapter-lacks-range-runner", "internal/cmd/gitignore_test.go — adapter-lacks-range-runner", "internal/cmd/secretscan_writer_enum_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_eta.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_skip_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_stryker_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_test.go — adapter-lacks-range-runner", "internal/cmd/verify_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/verify_status_test.go — adapter-lacks-range-runner", "internal/cmd/verify_timing.go — adapter-lacks-range-runner", "internal/cmd/verify_timing_test.go — adapter-lacks-range-runner", "internal/localstore/detached_test.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/gremlins.go — adapter-lacks-range-runner", "internal/mutation/gremlins_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/launcher_lock_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount.go — adapter-lacks-range-runner", "internal/mutation/sitecount_oracle_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount_test.go — adapter-lacks-range-runner", "internal/mutation/stryker.go — adapter-lacks-range-runner", "internal/mutation/stryker_net.go — adapter-lacks-range-runner", "internal/mutation/stryker_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/gen.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/nested/nested.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/sub/sub.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/tagged.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/testdata/skipped.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity_test.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate_test.go — adapter-lacks-range-runner", "internal/mutationtiming/store.go — adapter-lacks-range-runner", "internal/mutationtiming/store_test.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/remote_test.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner", "internal/verify/legwall_test.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner"]
@@ -67,8 +67,8 @@
 [[criterion]]
   id = "c-6"
   status = "covered"
-  tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAUnparseablePackageIsOneNote", "internal/cmd/verify_eta_test.go:TestVerifyETACorruptHistoryStillDispatches", "internal/cmd/verify_eta_skip_test.go:TestVerifyCorruptTimingKeepsExitCode", "internal/mutationtiming/store_test.go:TestStoreUnreadable"]
-  notes = "One note naming file:line, leg still runs, RunE error identical to a parseable tree; corrupt history one note, same exit, attached and --skip-mutation."
+  tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAUnparseablePackageIsOneNote", "internal/cmd/verify_eta_test.go:TestVerifyETACorruptHistoryStillDispatches", "internal/cmd/verify_eta_skip_test.go:TestVerifyCorruptTimingKeepsExitCode", "internal/mutationtiming/store_test.go:TestStoreUnreadable", "internal/mutationtiming/store_test.go:TestStoreUnmarshalableSampleWritesNothing"]
+  notes = "One note naming file:line, leg still runs, RunE error identical to a parseable tree; corrupt history one note, same exit, attached and --skip-mutation. t-16 made the store's marshal/excludePath/appendLine error paths reachable (exact one-line note, no store write); those 5 survivors are now killed."
 
 [[criterion]]
   id = "c-7"
@@ -97,157 +97,33 @@
 [[criterion]]
   id = "c-11"
   status = "covered"
-  tests = ["internal/cmd/verify_eta_stryker_test.go:TestStrykerETAFromThreePriorLegs", "internal/cmd/verify_eta_stryker_test.go:TestStrykerETAPrintedBeforeLegRunAndRecordedAfter", "internal/cmd/verify_eta_stryker_test.go:TestStrykerLegNotRecordedWhenFailedOrReused", "internal/mutation/launcher_lock_test.go:TestStrykerLegWallExcludesLockWait"]
+  tests = ["internal/cmd/verify_eta_stryker_test.go:TestStrykerETAFromThreePriorLegs", "internal/cmd/verify_eta_stryker_test.go:TestStrykerETAPrintedBeforeLegRunAndRecordedAfter", "internal/cmd/verify_eta_stryker_test.go:TestStrykerLegNotRecordedWhenFailedOrReused", "internal/mutation/stryker_test.go:TestStrykerLegWallExcludesLockWait"]
   notes = "Exact basis 'helicon, 3 prior legs, no site count', 'no ETA' with none; printed before Run, wall recorded after (lock wait excluded); failed/reused legs not recorded."
 
 [[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/gitignore.go:101 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/gitignore.go:100 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:988 (CONDITIONALS_BOUNDARY)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:988 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:988 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:990 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:990 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:1015 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:1015 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:1017 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:1019 (CONDITIONALS_BOUNDARY)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/verify.go:1019 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutation/sitecount.go:192 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/estimate.go:211 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/estimate.go:213 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/estimate.go:255 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/estimate.go:257 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/estimate.go:336 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:115 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:117 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:155 (CONDITIONALS_BOUNDARY)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:155 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:157 (CONDITIONALS_BOUNDARY)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:157 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:281 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:299 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:337 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:340 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:340 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/mutationtiming/store.go:340 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "5 real test gaps in internal/mutationtiming/store.go (in-hunk, coverage count 0): :299 marshal-error note, :337 excludePath-error note, :340 x3 appendLine-failure note. Routed to t-16 (kill with tests, then re-verify)."
+  severity = "FLAG"
+  text = "Solo review t-14: verify.md:40 sends the agent to `dross verify <phase> --skip-mutation` for the ETA, which runs the full suite and overwrites tests.json + verify.toml. Fix-in-phase: t-17."
 
 [[finding]]
   severity = "FLAG"
-  text = "TestStoreUnprovableIgnoreWritesNothing/'exclude unwritable' passes for the wrong reason: a directory at .git/info/exclude makes git check-ignore exit 128 ('cannot use .git/info/exclude as an exclude file'), so the subtest returns via the check-ignore arm and never reaches appendLine — the t-5 contract line it claims is unexercised."
+  text = "Solo review t-11: verify_eta.go:157 adapter-resolution failure falls back to a gremlins adapter even when the project's [mutation] adapters exclude gremlins. Fix-in-phase: t-17."
+
+[[finding]]
+  severity = "FLAG"
+  text = "Solo review t-12: printDetachedStatus default arm prints the dispatch ETA for state 'finished' with no exit file, or an empty state. Fix-in-phase: t-17."
 
 [[finding]]
   severity = "NOTE"
-  text = "25 of the 30 seeded in-scope survivors were accepted after collect (22 records): 23 switch-case conditions under gremlins-attribution-ceiling (each arm body has go-cover count >= 1, condition line has no block) and gitignore.go:100/101 under const-initializer-arithmetic (package-level var composite literal, no block). Lifecycle is fixed at collect, so the seeded BLOCKING rows and unclassified_in_scope = 30 stand until the next run."
+  text = "Accepted (user, 2026-11-29): --skip-mutation runs ResolveTuning (remote pool probe) to name the ETA host; intentional and documented at verify_eta.go:147-154, failure falls back to local."
 
 [[finding]]
-  severity = "FLAG"
-  text = "Solo review t-11: verify_eta.go:157 adapter-resolution failure falls back to a gremlins adapter even when the project's adapters exclude gremlins."
+  severity = "NOTE"
+  text = "Accepted (user, 2026-11-29): t-8 guard tests TestTimingIgnoreEntryMatchesStoreFile / TestRepoGitignoreCoversTimingStore are weak (rename-following, info/exclude satisfies them); belt-and-braces guard, no criterion depends on them."
 
 [[finding]]
-  severity = "FLAG"
-  text = "Solo review t-11: --skip-mutation now runs ResolveTuning (remote pool probes + output) and discards FellBackFrom/FallbackWhy on local fallback."
+  severity = "NOTE"
+  text = "t-16 closed the prior run's 5 store.go test gaps (:299, :337, :340 x3) and the 'exclude unwritable' FLAG: the subtest now reaches appendLine through the excludePath seam."
 
 [[finding]]
-  severity = "FLAG"
-  text = "Solo review t-12: printDetachedStatus default arm prints the dispatch ETA for state 'finished' with no exit file, or an empty state."
-
-[[finding]]
-  severity = "FLAG"
-  text = "Solo review t-14: verify.md points at --skip-mutation for the ETA, which runs the full suite and writes verify artefacts first (observed this session)."
-
-[[finding]]
-  severity = "FLAG"
-  text = "Solo review t-8: TestTimingIgnoreEntryMatchesStoreFile cannot fail on a store rename; TestRepoGitignoreCoversTimingStore is satisfied by info/exclude on a checkout that has run verify."
+  severity = "NOTE"
+  text = "Mutation: 0.94 over 1076 in-scope; 62 survivors uncoverable by construction (efficacy 0.99 over 1014 reachable). All 69 in-scope survivors carry an accepted disposition (switch-case/const-initializer attribution ceiling, non-viable string concat, process-construction seams); 0 unclassified. 242 out-of-scope survivors filtered."

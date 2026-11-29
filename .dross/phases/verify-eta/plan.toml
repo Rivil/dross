@@ -1,4 +1,4 @@
-task_seq = 16
+task_seq = 17
 [phase]
   id = "verify-eta"
 
@@ -306,3 +306,14 @@ The block gains one line per Stryker / Stryker.NET leg from EstimateLeg, keyed h
   test_contract = ["the 'exclude unwritable' case must fail inside appendLine (note contains \"cannot add .dross/mutation-timing.json to git's info/exclude\"), not via check-ignore exit 128 → the subtest fails", "excludePath erroring → note starts \"timings not recorded: cannot locate git's info/exclude\", no store file → a store test fails", "marshal failure → note \"timings not recorded: <err>\", no store file → a store test fails", "go test -coverprofile shows count >= 1 on store.go:299, :337 and :340"]
   status = "done"
   depends_on = ["t-15"]
+
+[[task]]
+  id = "t-17"
+  wave = 8
+  title = "Close verify-eta review FLAGs: ETA advice, gremlins fallback, stale status ETA"
+  files = ["assets/prompts/verify.md", "internal/cmd/verify_prompt_test.go", "internal/cmd/verify_eta.go", "internal/cmd/verify_eta_skip_test.go", "internal/cmd/verify.go", "internal/cmd/verify_status_test.go"]
+  description = "Three review FLAGs carried by verify run r-20261128-184549 (user chose fix-in-phase on 2026-11-29). (1) t-14: assets/prompts/verify.md:40 tells the agent to read the ETA that 'dross verify <phase> --skip-mutation' prints, but --skip-mutation runs the whole suite and writes tests.json + verify.toml, so following it overwrites the verify artefacts (and a pending detached run's skeleton). Point the agent at an ETA source that writes nothing (e.g. the block --detach prints before dispatch, or always detach a remote gremlins leg) and never at --skip-mutation for an ETA. Run make install afterwards (rule r-01). (2) t-11: internal/cmd/verify_eta.go:157 previewGremlinsETA falls back to a bare gremlins adapter when adapter resolution fails, even when the project's [mutation] adapters leave gremlins out; then a stryker-only project gets a gremlins ETA block. Fall back to gremlins only when the project would run a gremlins leg; otherwise keep the one resolve note and print no gremlins block. (3) t-12: printDetachedStatus default arm (internal/cmd/verify.go ~969) prints the dispatch ETA for any state other than running, including 'finished' with no exit file read and an empty state; print the stated ETA only for 'scheduled'. Accepted as NOTE, NOT in scope: --skip-mutation's host-pool probe (intentional, documented) and the t-8 gitignore guard test weakness."
+  covers = ["c-7", "c-8"]
+  test_contract = ["verify.md sends the agent to --skip-mutation to read an ETA → a verify prompt test fails", "adapter resolution fails on a project whose [mutation] adapters exclude gremlins → --skip-mutation prints no gremlins block and a skip test fails if it does", "printDetachedStatus with state 'finished' (no exit file) or empty state prints the dispatch ETA → a verify status test fails; 'scheduled' still prints it"]
+  status = "pending"
+  depends_on = ["t-16"]
