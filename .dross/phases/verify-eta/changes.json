@@ -152,6 +152,26 @@
         }
       ]
     },
+    "t-17": {
+      "files": [
+        "assets/prompts/verify.md",
+        "internal/cmd/verify_prompt_test.go",
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go"
+      ],
+      "commit": "3ecf9d60",
+      "completed_at": "2026-11-29T08:12:31.13228Z",
+      "landmarks": [
+        {
+          "feature": "mutation ETA estimation",
+          "symbol": "previewGremlinsETA",
+          "loc": "internal/cmd/verify_eta.go:161",
+          "what": "skip-mutation gremlins ETA only when the project runs a gremlins leg; status prints stated ETA only when scheduled; prompt reads ETA from --detach"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/mutationtiming/estimate.go",
@@ -481,6 +501,34 @@
           "severity": "NOTE",
           "criterion": "c-6",
           "text": "the 'exclude path unknown' test comment says git 'cannot start'; git actually starts and exits 128 because it cannot change into the missing directory. The assertion is still correct",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The two resolve-failure notes in internal/cmd/verify_eta.go:167 and :171 are formatted differently. The no-gremlins path replaces newlines with \"; \" and the gremlins path uses a raw %v. The no-gremlins note also drops the 'estimated on local' suffix, which is correct because it prints no block.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Rule r-01 (make install after a prompt or Go edit) can't be checked from the diff. The author has to run it before relying on the new verify.md text.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The status test's ETA check is a case-sensitive Contains(\"ETA\"). The fixture's phase and run names (verify-eta, r-eta) are lowercase, so they don't trip it.",
           "resolution": "non-blocking, left"
         }
       ]
