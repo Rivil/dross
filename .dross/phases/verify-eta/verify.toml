@@ -1,22 +1,22 @@
 [verify]
   phase = "verify-eta"
-  generated_at = 2026-11-29T07:31:00.243369Z
-  verdict = "partial"
+  generated_at = 2026-11-29T13:18:27.819727Z
+  verdict = "pass"
   finalized = true
-  finalized_at = 2026-11-29T07:35:04.979083Z
-  measured_commit = "3847db34bb49377f4f49dc637df041ea93b150e5"
-  measured_tree = "b1b9520d5a4f6f9a8d85c4bfd20055d968058cf5"
+  finalized_at = 2026-11-29T13:20:03.220878Z
+  measured_commit = "28e6bf9f594d06b20b287f32ad8e7103eaec579a"
+  measured_tree = "bd3b3d3dcf1633d931e9f823929f44364e55e2b3"
 
 [summary]
   mutation_status = "measured"
   measured_on = "helicon"
-  mutation_score = 0.9358736059479554
-  mutants_killed = 1007
+  mutation_score = 0.935933147632312
+  mutants_killed = 1008
   mutants_survived = 69
   mutants_not_covered = 69
   mutants_no_block = 62
   mutants_test_gap = 7
-  mutants_in_scope = 1076
+  mutants_in_scope = 1077
   unclassified_in_scope = 0
   criteria_total = 11
   criteria_covered = 11
@@ -25,11 +25,11 @@
   [[summary.leg]]
     language = "go"
     tool = "gremlins"
-    killed = 1007
+    killed = 1008
     survived = 69
     timeout = 0
-    in_scope = 1076
-    score = 0.9358736059479554
+    in_scope = 1077
+    score = 0.935933147632312
     file_count = 42
     measured_on = "helicon"
     whole_file = ["internal/cmd/gitignore.go — adapter-lacks-range-runner", "internal/cmd/gitignore_test.go — adapter-lacks-range-runner", "internal/cmd/secretscan_writer_enum_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_eta.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_skip_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_stryker_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_test.go — adapter-lacks-range-runner", "internal/cmd/verify_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/verify_status_test.go — adapter-lacks-range-runner", "internal/cmd/verify_timing.go — adapter-lacks-range-runner", "internal/cmd/verify_timing_test.go — adapter-lacks-range-runner", "internal/localstore/detached_test.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/gremlins.go — adapter-lacks-range-runner", "internal/mutation/gremlins_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/launcher_lock_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount.go — adapter-lacks-range-runner", "internal/mutation/sitecount_oracle_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount_test.go — adapter-lacks-range-runner", "internal/mutation/stryker.go — adapter-lacks-range-runner", "internal/mutation/stryker_net.go — adapter-lacks-range-runner", "internal/mutation/stryker_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/edges_test.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/gen.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/nested/nested.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/sub/sub.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/tagged.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/edges/testdata/skipped.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity.go — adapter-lacks-range-runner", "internal/mutation/testdata/sitecount/parity/parity_test.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate.go — adapter-lacks-range-runner", "internal/mutationtiming/estimate_test.go — adapter-lacks-range-runner", "internal/mutationtiming/store.go — adapter-lacks-range-runner", "internal/mutationtiming/store_test.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/remote_test.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner", "internal/verify/legwall_test.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner"]
@@ -38,19 +38,19 @@
   id = "c-1"
   status = "covered"
   tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAPrintedBeforeAttachedRun", "internal/cmd/verify_eta_test.go:TestDispatchStampsETAOnRecord", "internal/mutation/sitecount_test.go:TestCountSitesMatchesGremlinsTotal"]
-  notes = "Package lines + total asserted in output captured before the leg's Run / before detachSpawn; counts from go/ast checked against the gremlins oracle. Live run printed 7 packages / 5853 sites with fixture testdata packages excluded (t-15)."
+  notes = "Package lines + total asserted in output captured before the leg's Run / before detachSpawn; counts checked against the gremlins oracle. This run's own --detach printed 7 packages / 5854 sites + total before dispatch."
 
 [[criterion]]
   id = "c-2"
   status = "covered"
   tests = ["internal/mutationtiming/estimate_test.go:TestEveryRenderedETANamesItsBasis", "internal/mutationtiming/estimate_test.go:TestRenderGolden"]
-  notes = "Every 'ETA ~' line must name host, rate source and prior-run count (runs, not samples) across history/fallback/mixed/errored scenarios; golden pins the block."
+  notes = "Every 'ETA ~' line must name host, rate source and prior-run count across history/fallback/mixed/errored scenarios; golden pins the block. Live: 'ETA ~3h50m  basis: helicon, per-package history, 2 prior runs'."
 
 [[criterion]]
   id = "c-3"
   status = "covered"
   tests = ["internal/cmd/verify_timing_test.go:TestVerifyTimingAttachedRunRecordsUnderAdapterHost", "internal/cmd/verify_timing_test.go:TestVerifyTimingCollectRecordsUnderTheRecordedRun"]
-  notes = "Attached run and collect both record under the right host/workers and the next block reads '1 prior run'. Live collect of r-20261128-140023 wrote 7 helicon package samples."
+  notes = "Attached run and collect both record under the right host/workers and the next block reads '1 prior run'. Live: the 2 prior helicon runs fed this dispatch's estimate."
 
 [[criterion]]
   id = "c-4"
@@ -68,19 +68,19 @@
   id = "c-6"
   status = "covered"
   tests = ["internal/cmd/verify_eta_test.go:TestVerifyETAUnparseablePackageIsOneNote", "internal/cmd/verify_eta_test.go:TestVerifyETACorruptHistoryStillDispatches", "internal/cmd/verify_eta_skip_test.go:TestVerifyCorruptTimingKeepsExitCode", "internal/mutationtiming/store_test.go:TestStoreUnreadable", "internal/mutationtiming/store_test.go:TestStoreUnmarshalableSampleWritesNothing"]
-  notes = "One note naming file:line, leg still runs, RunE error identical to a parseable tree; corrupt history one note, same exit, attached and --skip-mutation. t-16 made the store's marshal/excludePath/appendLine error paths reachable (exact one-line note, no store write); those 5 survivors are now killed."
+  notes = "One note naming file:line, leg still runs, RunE error identical to a parseable tree; corrupt history one note, same exit, attached and --skip-mutation. Store error paths reachable via seams (t-16)."
 
 [[criterion]]
   id = "c-7"
   status = "covered"
-  tests = ["internal/cmd/verify_status_test.go:TestVerifyStatusETAElapsedIsHostClockOnly", "internal/cmd/verify_status_test.go:TestVerifyStatusETAPastIsSaid", "internal/cmd/verify_status_test.go:TestVerifyStatusETAScheduledHasNoElapsed"]
-  notes = "Exact 'elapsed 47m of ETA ~1h40m (<basis>, stated at dispatch)' on host clock; past-ETA and scheduled arms pinned."
+  tests = ["internal/cmd/verify_status_test.go:TestVerifyStatusETAElapsedIsHostClockOnly", "internal/cmd/verify_status_test.go:TestVerifyStatusETAPastIsSaid", "internal/cmd/verify_status_test.go:TestVerifyStatusETAScheduledHasNoElapsed", "internal/cmd/verify_status_test.go:TestVerifyStatusETAOnlyRunningOrScheduledStatesIt"]
+  notes = "Exact 'elapsed 47m of ETA ~1h40m (<basis>, stated at dispatch)' on host clock; past-ETA and scheduled arms pinned; t-17 pins that finished/empty states print no ETA. Live: status read 'elapsed 3h of ETA ~3h50m' mid-run and dropped it at 'finished'."
 
 [[criterion]]
   id = "c-8"
   status = "covered"
-  tests = ["internal/cmd/verify_eta_skip_test.go:TestVerifySkipMutationETAMatchesDetach"]
-  notes = "--skip-mutation block line-equal to the --detach block (header excepted), no dispatch."
+  tests = ["internal/cmd/verify_eta_skip_test.go:TestVerifySkipMutationETAMatchesDetach", "internal/cmd/verify_eta_skip_test.go:TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock"]
+  notes = "--skip-mutation block line-equal to the --detach block (header excepted), no dispatch; t-17: a resolve failure on a project without gremlins prints one note and no gremlins block."
 
 [[criterion]]
   id = "c-9"
@@ -101,20 +101,12 @@
   notes = "Exact basis 'helicon, 3 prior legs, no site count', 'no ETA' with none; printed before Run, wall recorded after (lock wait excluded); failed/reused legs not recorded."
 
 [[finding]]
-  severity = "FLAG"
-  text = "Solo review t-14: verify.md:40 sends the agent to `dross verify <phase> --skip-mutation` for the ETA, which runs the full suite and overwrites tests.json + verify.toml. Fix-in-phase: t-17."
-
-[[finding]]
-  severity = "FLAG"
-  text = "Solo review t-11: verify_eta.go:157 adapter-resolution failure falls back to a gremlins adapter even when the project's [mutation] adapters exclude gremlins. Fix-in-phase: t-17."
-
-[[finding]]
-  severity = "FLAG"
-  text = "Solo review t-12: printDetachedStatus default arm prints the dispatch ETA for state 'finished' with no exit file, or an empty state. Fix-in-phase: t-17."
+  severity = "NOTE"
+  text = "t-17 closed the prior run's three solo-review FLAGs: verify.md now points at the --detach ETA block and warns against --skip-mutation (TestVerifyPromptReadsPrintedETA); a resolve failure on a gremlins-less project prints no block (TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock); status prints no ETA for finished/empty states (TestVerifyStatusETAOnlyRunningOrScheduledStatesIt)."
 
 [[finding]]
   severity = "NOTE"
-  text = "Accepted (user, 2026-11-29): --skip-mutation runs ResolveTuning (remote pool probe) to name the ETA host; intentional and documented at verify_eta.go:147-154, failure falls back to local."
+  text = "Accepted (user, 2026-11-29): --skip-mutation runs ResolveTuning (remote pool probe) to name the ETA host; intentional and documented in verify_eta.go, failure falls back to local."
 
 [[finding]]
   severity = "NOTE"
@@ -122,8 +114,4 @@
 
 [[finding]]
   severity = "NOTE"
-  text = "t-16 closed the prior run's 5 store.go test gaps (:299, :337, :340 x3) and the 'exclude unwritable' FLAG: the subtest now reaches appendLine through the excludePath seam."
-
-[[finding]]
-  severity = "NOTE"
-  text = "Mutation: 0.94 over 1076 in-scope; 62 survivors uncoverable by construction (efficacy 0.99 over 1014 reachable). All 69 in-scope survivors carry an accepted disposition (switch-case/const-initializer attribution ceiling, non-viable string concat, process-construction seams); 0 unclassified. 242 out-of-scope survivors filtered."
+  text = "Mutation: 0.94 over 1077 in-scope; 62 uncoverable by construction (efficacy 0.99 over 1015 reachable). All 69 in-scope survivors (25 in-hunk, 44 inherited) carry an accepted disposition (switch-case/const-initializer attribution ceiling, process-construction seams); none land in t-17's hunks; 0 unclassified. 242 out-of-scope survivors filtered."
