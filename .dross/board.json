@@ -116,7 +116,6 @@
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
-    "slug:ci-timing-trend": "DRO-701",
     "slug:handoff-staleness": "DRO-703",
     "slug:prompt-behaviour-evals": "DRO-704",
     "slug:verify-eta": "DRO-702",
@@ -128,7 +127,6 @@
     "someday:id:031e6c4056e792cc": "DRO-470",
     "someday:id:0323e4284012842f": "DRO-208",
     "someday:id:034f42b8cd2144b1": "DRO-932",
-    "someday:id:03c01d14d87babd2": "DRO-685",
     "someday:id:048a8371efe854c7": "DRO-602",
     "someday:id:04f05bd102d7d492": "DRO-419",
     "someday:id:053bcdb6ddc5f57b": "DRO-162",
