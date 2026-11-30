@@ -92,6 +92,71 @@ func TestResumePromptPrunesWithEdit(t *testing.T) {
 	}
 }
 
+// TestResumePromptSurfacesHandoffDrift (c-6): §1's reconcile list carries a
+// Stale handoff bullet quoting every drift note status's handoff: line can end
+// in, it sits before the §2 prune walk, and §2's header refresh moves head: to
+// the current HEAD so a reconciled handoff stops reading stale. Each note is
+// its own row, so dropping one fails exactly that row.
+func TestResumePromptSurfacesHandoffDrift(t *testing.T) {
+	content := resumePromptContent(t)
+	bulletAt := strings.Index(content, "\n- stale handoff")
+	if bulletAt < 0 {
+		t.Fatal("resume.md has no `Stale handoff` reconcile bullet")
+	}
+	bullet, _, _ := strings.Cut(content[bulletAt+1:], "\n")
+
+	// The notes exactly as handoffDrift prints them (status_handoff_test pins
+	// that side).
+	for name, note := range map[string]string{
+		"commits since":  "commit(s) since",
+		"stale warning":  "⚠ stale handoff",
+		"off-lineage":    "off-lineage (recorded on",
+		"not found":      "recorded commit not found",
+		"names the line": "handoff: line",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if !strings.Contains(bullet, note) {
+				t.Errorf("resume.md's Stale handoff bullet lacks %q:\n%s", note, bullet)
+			}
+		})
+	}
+
+	t.Run("before the prune walk", func(t *testing.T) {
+		prune := strings.Index(content, "\n## 2. prune")
+		if prune < 0 {
+			t.Fatal("resume.md has no `## 2. Prune` heading")
+		}
+		if reconcile := strings.Index(content, "\n## 1. replay the thread"); reconcile < 0 || bulletAt < reconcile {
+			t.Errorf("the Stale handoff bullet (byte %d) is not inside §1's reconcile step", bulletAt)
+		}
+		if bulletAt > prune {
+			t.Errorf("the Stale handoff bullet is at byte %d, after the prune heading at %d", bulletAt, prune)
+		}
+	})
+
+	t.Run("prune refreshes head:", func(t *testing.T) {
+		sec := sectionOf(content, "## 2. prune", "## ")
+		if sec == "" {
+			t.Fatal("resume.md has no `## 2. Prune` section")
+		}
+		var refresh string
+		for _, line := range strings.Split(sec, "\n") {
+			if strings.Contains(line, "refresh the phase:") {
+				refresh = line
+				break
+			}
+		}
+		if refresh == "" {
+			t.Fatal("resume.md §2 has no header-line refresh step")
+		}
+		for _, n := range []string{"head:", "git rev-parse head"} {
+			if !strings.Contains(refresh, n) {
+				t.Errorf("resume.md §2 header refresh lacks %q:\n%s", n, refresh)
+			}
+		}
+	})
+}
+
 // TestResumePromptReadsTheStaleMarker: `dross status` prints a `stale:` line
 // again, for a passing verdict that predates changed files. resume.md must not
 // still say there is none, and must route the marker to /dross-verify.

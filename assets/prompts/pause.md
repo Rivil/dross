@@ -32,6 +32,7 @@ The handoff is a **living document** at `.dross/handoff.md`: one file, gitignore
 4. Capture the mechanical snapshot:
    ```
    git symbolic-ref --short HEAD        # current branch
+   git rev-parse HEAD                   # full commit SHA the handoff is written against
    git status --porcelain               # dirty / untracked files
    dross status                         # phase + task progress + next-runnable
    ```
@@ -45,7 +46,7 @@ Compose the document in this shape (omit a section if genuinely empty):
 
 ```markdown
 # Handoff — paused <YYYY-MM-DD HH:MM>
-phase: <current_phase or "standalone"> · branch: <branch> · v<version>
+phase: <current_phase or "standalone"> · branch: <branch> · head: <full sha> · v<version>
 
 ## Thread
 <2-5 sentences: what you were doing and WHY. The narrative that evaporates —
@@ -91,7 +92,7 @@ On a re-pause: show what you're *keeping* from the old file vs *adding*, so noth
 
 1. Save the confirmed content to `.dross/handoff.md`, the single living doc:
    - **No handoff yet** → create it with `Write`.
-   - **Re-pause (the file exists)** → update it in place with `Edit`, one section at a time: the header line, `## Thread`, `## Next`, the loops you added or closed, `## Dirty`. Never overwrite an existing handoff with `Write`. The curated-file gate refuses a `Write` that shrinks `handoff.md` below half its size, and an `Edit` cannot silently drop a loop you meant to keep.
+   - **Re-pause (the file exists)** → update it in place with `Edit`, one section at a time: the header line (refresh `head:` to the current `git rev-parse HEAD`), `## Thread`, `## Next`, the loops you added or closed, `## Dirty`. Never overwrite an existing handoff with `Write`. The curated-file gate refuses a `Write` that shrinks `handoff.md` below half its size, and an `Edit` cannot silently drop a loop you meant to keep.
 2. Ensure it's gitignored so it never lands in a commit or PR. Check the project's `.gitignore`; if `.dross/handoff.md` isn't covered, append it:
    ```
    # dross handoff — local working memory, not tracked

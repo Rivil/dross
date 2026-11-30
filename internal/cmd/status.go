@@ -460,7 +460,112 @@ func openHandoff(root string) string {
 	if open := strings.Count(text, "- [ ]"); open > 0 {
 		line += fmt.Sprintf(", %d item(s) left", open)
 	}
+	if sha, branch := handoffAnchor(text); sha != "" {
+		if note := handoffDrift(filepath.Dir(root), sha, branch); note != "" {
+			line += " · " + note
+		}
+	}
 	return line + " — /dross-resume"
+}
+
+// handoffStaleThreshold is how many commits past the recorded SHA make a
+// handoff stale (locked stale_threshold: a constant, no project.toml knob).
+const handoffStaleThreshold = 10
+
+// handoffAnchor returns the commit a handoff was written against and the
+// branch recorded beside it. The /dross-pause header line (line 2, `phase: … ·
+// branch: … · head: …`) wins; the `## Auto-snapshot` section's `- head:` is
+// used only when the header has none (locked sha_source), because pause --auto
+// refreshes on every PreCompact and would silently un-stale an old thread. The
+// branch always comes from the same source as the SHA. A value that is not a
+// hex object name — `(no git)` — counts as no SHA, and so does a `head:` in
+// any prose section.
+func handoffAnchor(text string) (sha, branch string) {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 1 && strings.HasPrefix(lines[1], "phase:") {
+		fields := map[string]string{}
+		for _, f := range strings.Split(lines[1], " · ") {
+			if k, v, ok := strings.Cut(f, ": "); ok {
+				fields[strings.TrimSpace(k)] = strings.TrimSpace(v)
+			}
+		}
+		if isObjectName(fields["head"]) {
+			return fields["head"], knownBranch(fields["branch"])
+		}
+	}
+
+	start := headingStart(text)
+	if start == -1 {
+		return "", ""
+	}
+	section := text[start+len(autoSnapshotHeading):]
+	if i := strings.Index(section, "\n## "); i != -1 {
+		section = section[:i]
+	}
+	var snapBranch string
+	for _, l := range strings.Split(section, "\n") {
+		if v, ok := strings.CutPrefix(l, "- head: "); ok {
+			sha = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(l, "- branch: "); ok {
+			snapBranch = strings.TrimSpace(v)
+		}
+	}
+	if !isObjectName(sha) {
+		return "", ""
+	}
+	return sha, knownBranch(snapBranch)
+}
+
+// knownBranch drops the `(no git)` placeholder and any other non-name.
+func knownBranch(b string) string {
+	if b == "" || strings.HasPrefix(b, "(") {
+		return ""
+	}
+	return b
+}
+
+// isObjectName reports whether s is a full hex object name: 40 characters
+// (SHA-1) or 64 (SHA-256).
+func isObjectName(s string) bool {
+	return (len(s) == 40 || len(s) == 64) && isHexRun(s)
+}
+
+// handoffDrift says how far HEAD has moved from the recorded sha: "" at zero
+// commits, a count (with a stale warning at handoffStaleThreshold or more), an
+// off-lineage note when sha is not an ancestor of HEAD, or a not-found note
+// when the repo no longer has it. Best-effort: no repo, no HEAD or any other
+// git failure yields "", so status never fails on a handoff.
+func handoffDrift(repoDir, sha, branch string) string {
+	if _, err := gitrun.Trim(repoDir, "rev-parse", "HEAD"); err != nil {
+		return ""
+	}
+	if gitrun.Quiet(repoDir, gitRefArgs("cat-file", []string{"-e"}, sha+"^{commit}")...) != nil {
+		return "recorded commit not found"
+	}
+	ok, err := isAncestor(repoDir, sha, "HEAD")
+	if err != nil {
+		return ""
+	}
+	if !ok {
+		if branch != "" {
+			return "off-lineage (recorded on " + branch + ")"
+		}
+		return "off-lineage"
+	}
+	out, err := gitrun.Trim(repoDir, gitRefArgs("rev-list", []string{"--count"}, sha+"..HEAD")...)
+	if err != nil {
+		return ""
+	}
+	n, err := strconv.Atoi(out)
+	if err != nil || n <= 0 {
+		return ""
+	}
+	note := fmt.Sprintf("%d commit(s) since", n)
+	if n >= handoffStaleThreshold {
+		note += " ⚠ stale handoff"
+	}
+	return note
 }
 
 // openDebugSessions returns the open /dross-debug sessions under root's
