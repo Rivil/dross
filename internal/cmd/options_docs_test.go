@@ -67,6 +67,7 @@ func TestOptionsCommonPathFetchesNothing(t *testing.T) {
 	for _, c := range []struct{ key, value, want string }{
 		{"lanes", "editing", "lanes"},
 		{"remote", "changing", "remote"},
+		{"provider", "azure-devops", "ado-remote,ado-board"},
 	} {
 		facts := assets.CommonPath()
 		facts[c.key] = c.value
@@ -170,7 +171,8 @@ func TestOptionsCoversEveryProjectSection(t *testing.T) {
 func TestOptionsCoversTheProviderConditionalRemoteFields(t *testing.T) {
 	prompt := optionsPrompt(t)
 	for _, want := range []string{
-		"remote.auth_user", "remote.auth_scheme", "remote.project_id",
+		"remote.auth_user", "remote.auth_scheme", "remote.project_id", "remote.api_version",
+		"azure-devops",
 		"board.auth_user", "board.github_project", "board.milestone_mode",
 		"stack.profile",
 	} {
@@ -178,6 +180,76 @@ func TestOptionsCoversTheProviderConditionalRemoteFields(t *testing.T) {
 			t.Errorf("options.md does not mention %q", want)
 		}
 	}
+
+	// The azure-devops auth guidance follows the auth_scheme lock: Basic :PAT by
+	// default, bearer for Entra, private-token/basic ineffective, auth_user
+	// ignored. The api_version bullet carries its default and the Server caps.
+	// It lives in the ado-remote partial, which only an azure-devops walk loads.
+	ado, err := assets.Partial(promptFS, "options", "ado-remote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, wants := range map[string][]string{
+		"remote.auth_scheme": {"azure-devops", "`bearer` sends an Entra ID token", "`private-token` and `basic` have no effect"},
+		"remote.auth_user":   {"azure-devops ignores it"},
+		"remote.api_version": {"azure-devops", "`7.1`", "`5.0`", "`6.0`", "`7.0`"},
+	} {
+		bullet := optionsBullet(string(ado), key)
+		if bullet == "" {
+			t.Errorf("the ado-remote partial has no `- `%s`` bullet", key)
+			continue
+		}
+		for _, want := range wants {
+			if !strings.Contains(bullet, want) {
+				t.Errorf("the %s bullet does not say %q: %s", key, want, bullet)
+			}
+		}
+	}
+}
+
+// TestOptionsCoversADOBoardFields: §12 documents the azure-devops board — the
+// provider value, the four keys that apply to it alone (each as its own bullet
+// carrying what makes it actionable), and the rule that [board] never inherits
+// from [remote], which is what a reader beside an Azure Repos remote gets
+// wrong first.
+func TestOptionsCoversADOBoardFields(t *testing.T) {
+	section := optionsSection(t, 12)
+	if !strings.Contains(section, "github · azure-devops)") {
+		t.Errorf("§12 does not list azure-devops among the board.provider values:\n%s", section)
+	}
+	for key, wants := range map[string][]string{
+		"board.api_version":    {"`7.1`", "`5.0`", "`6.0`", "`7.0`"},
+		"board.auth_scheme":    {"`bearer`", "Entra ID", "empty user"},
+		"board.area_path":      {"backslash", "default area"},
+		"board.iteration_path": {"backslash", "default iteration"},
+	} {
+		bullet := optionsBullet(section, key)
+		if bullet == "" {
+			t.Errorf("§12 has no `- `%s`` bullet", key)
+			continue
+		}
+		for _, want := range wants {
+			if !strings.Contains(bullet, want) {
+				t.Errorf("the %s bullet does not say %q: %s", key, want, bullet)
+			}
+		}
+	}
+	if !strings.Contains(section, "`[board]` never inherits from `[remote]`") {
+		t.Errorf("§12 does not say [board] never inherits from [remote]:\n%s", section)
+	}
+	if !strings.Contains(section, "milestones are always Epics") {
+		t.Errorf("§12 does not say milestone_mode is ignored on azure-devops (milestones are Epics)")
+	}
+}
+
+// optionsBullet returns the options.md bullet line that documents key.
+func optionsBullet(prompt, key string) string {
+	for _, line := range strings.Split(prompt, "\n") {
+		if strings.HasPrefix(line, "- `"+key+"` —") {
+			return line
+		}
+	}
+	return ""
 }
 
 // TestOptionsSaysMutationIsNotSettableThroughProjectSet.

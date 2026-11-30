@@ -63,13 +63,15 @@ Fields: `repo.layout`, `repo.root_run_dir`, `repo.workspaces` (csv), `repo.git_m
 
 ## 5. Remote / git host
 
-Fields: `remote.url`, `remote.provider`, `remote.public` (bool), `remote.api_base`, `remote.log_api` (bool), `remote.auth_env`, `remote.auth_user`, `remote.auth_scheme`, `remote.project_id`, `remote.reviewers` (csv).
+Fields: `remote.url`, `remote.provider`, `remote.public` (bool), `remote.api_base`, `remote.log_api` (bool), `remote.auth_env`, `remote.auth_user`, `remote.auth_scheme`, `remote.project_id`, `remote.api_version`, `remote.reviewers` (csv).
 
-Three of those are provider-conditional — surface them only when the provider calls for them, and say why:
+Three of those are provider-conditional — surface them only when the provider calls for them, and say why (azure-devops adds a fourth, `remote.api_version`):
 
 - `remote.auth_scheme` — `private-token` (default) · `bearer` · `basic`. Only `basic` needs `remote.auth_user`.
 - `remote.auth_user` — the account **user/email** for HTTP Basic (bitbucket, and jira on the board side). It is a username, never a token; the token stays in the env var named by `auth_env`.
 - `remote.project_id` — gitlab only: numeric project-id override when it can't be derived from the URL.
+
+**When** `provider=azure-devops` — `remote.provider` is azure-devops, whose auth, `api_version` and URL fields read differently: `dross prompt partial options ado-remote`
 
 Cross-check: if `remote.url` is set, run `git remote get-url origin` and warn if it differs.
 
@@ -121,9 +123,11 @@ An env var dross doesn't know is fine too — `dross env set FOO` works for any 
 
 ## 12. Issue board
 
-Fields: `board.provider` (forgejo · gitea · gitlab · youtrack · jira · github), `board.base_url`, `board.auth_env`, `board.auth_user`, `board.project`, `board.github_project`, `board.enabled` (bool), `board.milestone_mode` (version · agile · epic).
+Fields: `board.provider` (forgejo · gitea · gitlab · youtrack · jira · github · azure-devops), `board.base_url`, `board.auth_env`, `board.auth_user`, `board.auth_scheme`, `board.api_version`, `board.project`, `board.area_path`, `board.iteration_path`, `board.github_project`, `board.enabled` (bool), `board.milestone_mode` (version · agile · epic).
 
 `board.auth_user` is jira's account **email** for HTTP Basic — a username, never a token. `board.github_project` is a GitHub Projects v2 board node id. `board.project` is the tracker's project short-name/key, except on github where it is `owner/repo`.
+
+**When** `provider=azure-devops` — `board.provider` is azure-devops, whose URL, auth and path fields differ: `dross prompt partial options ado-board`
 
 `[board.state_map]` (dross lifecycle state → tracker state value) and `[board.fields]` (`state`, `type`, `fix_versions` field-name overrides) are TOML maps — surface read-only; for changes, edit `project.toml` directly.
 

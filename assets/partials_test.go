@@ -218,7 +218,7 @@ func TestCommonPathVocabularyPinned(t *testing.T) {
 		"reviews": "none", "verdict": "pass",
 		"panel": "off", "auto": "off", "ci": "passed", "ship_result": "clean",
 		"target": "given", "spec_file": "absent", "deferral": "none",
-		"lanes": "unchanged", "remote": "unchanged",
+		"lanes": "unchanged", "remote": "unchanged", "provider": "other",
 	}
 	got := CommonPath()
 	if len(got) != len(want) {
