@@ -63,7 +63,7 @@ var TriggerVocabulary = map[string][]string{
 	"remote":      {"unchanged", "changing"},
 	// provider: the forge [remote] or [board] names. other is github, gitlab,
 	// forgejo, gitea, youtrack and jira — the providers with no branch here.
-	"provider": {"other", "azure-devops"},
+	"provider": {"other", "azure-devops", "bitbucket"},
 }
 
 // alwaysWholeFile names gremlins' always-whole-file path. A trigger naming it
