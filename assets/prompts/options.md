@@ -123,9 +123,11 @@ An env var dross doesn't know is fine too — `dross env set FOO` works for any 
 
 ## 12. Issue board
 
-Fields: `board.provider` (forgejo · gitea · gitlab · youtrack · jira · github), `board.base_url`, `board.auth_env`, `board.auth_user`, `board.project`, `board.github_project`, `board.enabled` (bool), `board.milestone_mode` (version · agile · epic).
+Fields: `board.provider` (forgejo · gitea · gitlab · youtrack · jira · github · azure-devops), `board.base_url`, `board.auth_env`, `board.auth_user`, `board.auth_scheme`, `board.api_version`, `board.project`, `board.area_path`, `board.iteration_path`, `board.github_project`, `board.enabled` (bool), `board.milestone_mode` (version · agile · epic).
 
 `board.auth_user` is jira's account **email** for HTTP Basic — a username, never a token. `board.github_project` is a GitHub Projects v2 board node id. `board.project` is the tracker's project short-name/key, except on github where it is `owner/repo`.
+
+**When** `provider=azure-devops` — `board.provider` is azure-devops, whose URL, auth and path fields differ: `dross prompt partial options ado-board`
 
 `[board.state_map]` (dross lifecycle state → tracker state value) and `[board.fields]` (`state`, `type`, `fix_versions` field-name overrides) are TOML maps — surface read-only; for changes, edit `project.toml` directly.
 

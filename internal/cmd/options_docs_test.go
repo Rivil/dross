@@ -67,7 +67,7 @@ func TestOptionsCommonPathFetchesNothing(t *testing.T) {
 	for _, c := range []struct{ key, value, want string }{
 		{"lanes", "editing", "lanes"},
 		{"remote", "changing", "remote"},
-		{"provider", "azure-devops", "ado-remote"},
+		{"provider", "azure-devops", "ado-remote,ado-board"},
 	} {
 		facts := assets.CommonPath()
 		facts[c.key] = c.value
@@ -204,6 +204,41 @@ func TestOptionsCoversTheProviderConditionalRemoteFields(t *testing.T) {
 				t.Errorf("the %s bullet does not say %q: %s", key, want, bullet)
 			}
 		}
+	}
+}
+
+// TestOptionsCoversADOBoardFields: §12 documents the azure-devops board — the
+// provider value, the four keys that apply to it alone (each as its own bullet
+// carrying what makes it actionable), and the rule that [board] never inherits
+// from [remote], which is what a reader beside an Azure Repos remote gets
+// wrong first.
+func TestOptionsCoversADOBoardFields(t *testing.T) {
+	section := optionsSection(t, 12)
+	if !strings.Contains(section, "github · azure-devops)") {
+		t.Errorf("§12 does not list azure-devops among the board.provider values:\n%s", section)
+	}
+	for key, wants := range map[string][]string{
+		"board.api_version":    {"`7.1`", "`5.0`", "`6.0`", "`7.0`"},
+		"board.auth_scheme":    {"`bearer`", "Entra ID", "empty user"},
+		"board.area_path":      {"backslash", "default area"},
+		"board.iteration_path": {"backslash", "default iteration"},
+	} {
+		bullet := optionsBullet(section, key)
+		if bullet == "" {
+			t.Errorf("§12 has no `- `%s`` bullet", key)
+			continue
+		}
+		for _, want := range wants {
+			if !strings.Contains(bullet, want) {
+				t.Errorf("the %s bullet does not say %q: %s", key, want, bullet)
+			}
+		}
+	}
+	if !strings.Contains(section, "`[board]` never inherits from `[remote]`") {
+		t.Errorf("§12 does not say [board] never inherits from [remote]:\n%s", section)
+	}
+	if !strings.Contains(section, "milestones are always Epics") {
+		t.Errorf("§12 does not say milestone_mode is ignored on azure-devops (milestones are Epics)")
 	}
 }
 
