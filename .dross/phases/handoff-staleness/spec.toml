@@ -66,6 +66,7 @@
   criteria = ["c-8"]
 
 [[deferred]]
+  id = "5c49414b02df8f40"
   text = "The SessionStart re-entry line (`dross reentry`) also flags a stale handoff."
   why = "Milestone names only resume/status; re-entry is a small follow-up on the same staleness signal."
   target = "reentry-handoff-staleness"
