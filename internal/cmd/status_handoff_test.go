@@ -2,6 +2,9 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -113,6 +116,82 @@ func TestStatusHandoffRecordedCommitNotFound(t *testing.T) {
 	}
 }
 
+// corruptSHA returns a commit whose loose object has been overwritten with
+// garbage: off HEAD's history and unreferenced (its branch is deleted), so
+// nothing else status reads walks through it. The fixture checks the shape the
+// test relies on — the bare `cat-file -e` still finds the object, the peeled
+// `^{commit}` probe cannot read it.
+func corruptSHA(t *testing.T, dir string) string {
+	t.Helper()
+	sha := siblingSHA(t, dir, "phase/corrupt")
+	mustGit(t, dir, "branch", "-q", "-D", "phase/corrupt")
+	obj := filepath.Join(dir, ".git", "objects", sha[:2], sha[2:])
+	if err := os.Chmod(obj, 0o644); err != nil {
+		t.Fatalf("fixture: the commit is not a loose object: %v", err)
+	}
+	if err := os.WriteFile(obj, []byte("garbage"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "-C", dir, "cat-file", "-e", sha).Run(); err != nil {
+		t.Fatalf("fixture: bare cat-file -e must still find the corrupt object: %v", err)
+	}
+	if exec.Command("git", "-C", dir, "cat-file", "-e", sha+"^{commit}").Run() == nil {
+		t.Fatal("fixture: the peeled probe read the corrupt object as a commit")
+	}
+	return sha
+}
+
+// TestStatusHandoffCorruptObjectDropsNote (c-7): a recorded SHA whose object
+// is present but unreadable as a commit is a git error, not a missing commit —
+// the handoff line carries no drift note rather than "recorded commit not
+// found", and status still exits 0.
+func TestStatusHandoffCorruptObjectDropsNote(t *testing.T) {
+	dir := handoffGitRepo(t)
+	sha := corruptSHA(t, dir)
+	mustWrite(t, ".dross/handoff.md", handoffDocument(handoffHeader("branch: main · head: "+sha), ""))
+	if got := handoffStatusLine(t); got != handoffGolden {
+		t.Errorf("handoff line:\n got %q\nwant %q", got, handoffGolden)
+	}
+}
+
+// TestHandoffDriftFlagged: every drift state against whether it warrants a
+// flag — stale (10+), off-lineage and not found do, a bare count below the
+// threshold and a dropped note do not. A threshold off by one or `>` for `>=`
+// fails a row.
+func TestHandoffDriftFlagged(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		branch   string
+		recorded func(t *testing.T, dir string) string
+		wantNote string
+		wantFlag bool
+	}{
+		{"0 commits", "main", func(t *testing.T, dir string) string { return commitN(t, dir, 0) }, "", false},
+		{"9 commits", "main", func(t *testing.T, dir string) string {
+			sha := commitN(t, dir, 0)
+			commitN(t, dir, 9)
+			return sha
+		}, "9 commit(s) since", false},
+		{"10 commits", "main", func(t *testing.T, dir string) string {
+			sha := commitN(t, dir, 0)
+			commitN(t, dir, 10)
+			return sha
+		}, "10 commit(s) since ⚠ stale handoff", true},
+		{"off-lineage", "phase/side", func(t *testing.T, dir string) string { return siblingSHA(t, dir, "phase/side") }, "off-lineage (recorded on phase/side)", true},
+		{"not found", "main", func(t *testing.T, dir string) string { return strings.Repeat("0123456789", 4) }, "recorded commit not found", true},
+		{"corrupt object", "main", corruptSHA, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := handoffGitRepo(t)
+			sha := tc.recorded(t, dir)
+			note, flagged := handoffDrift(dir, sha, tc.branch)
+			if note != tc.wantNote || flagged != tc.wantFlag {
+				t.Errorf("handoffDrift = (%q, %v), want (%q, %v)", note, flagged, tc.wantNote, tc.wantFlag)
+			}
+		})
+	}
+}
+
 // siblingSHA commits once on a side branch off the baseline, returns that
 // commit, and goes back to main with one commit of its own so the side
 // commit exists but is not an ancestor of HEAD. The two commits carry distinct
@@ -209,10 +288,23 @@ func TestStatusHandoffSHALeavesRestOfLine(t *testing.T) {
 	}
 }
 
-// TestStatusHandoffOutsideGit: a handoff carrying head: in a dross repo that
-// is not a git repo draws no drift note, and status exits 0.
+// TestStatusHandoffOutsideGit (c-8): a handoff carrying head: in a dross repo
+// that is not a git repo draws no drift note, and status exits 0. The dross
+// dir sits inside a git-init-ed parent with a commit of its own — the shape a
+// TMPDIR inside a work tree gives — and GIT_CEILING_DIRECTORIES pinned to that
+// parent stops git's discovery short of it. Git never stops at a ceiling equal
+// to the directory it starts in, so the pin names the parent; without it
+// rev-parse HEAD finds the parent repo and the SHA reads as not found.
 func TestStatusHandoffOutsideGit(t *testing.T) {
-	chdir(t, t.TempDir())
+	parent := t.TempDir()
+	gitInit(t, parent, "https://forge.example/me/outer.git")
+	mustGit(t, parent, "commit", "-q", "--allow-empty", "-m", "outer")
+	project := filepath.Join(parent, "project")
+	if err := os.Mkdir(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, project)
+	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
 	scaffoldPhaseWithSpecOnly(t, "01-h")
 	mustWrite(t, ".dross/handoff.md", handoffDocument(handoffHeader("branch: main · head: "+strings.Repeat("ab", 20)), ""))
 	if got := handoffStatusLine(t); got != handoffGolden {

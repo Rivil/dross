@@ -461,7 +461,7 @@ func openHandoff(root string) string {
 		line += fmt.Sprintf(", %d item(s) left", open)
 	}
 	if sha, branch := handoffAnchor(text); sha != "" {
-		if note := handoffDrift(filepath.Dir(root), sha, branch); note != "" {
+		if note, _ := handoffDrift(filepath.Dir(root), sha, branch); note != "" {
 			line += " · " + note
 		}
 	}
@@ -534,38 +534,49 @@ func isObjectName(s string) bool {
 // handoffDrift says how far HEAD has moved from the recorded sha: "" at zero
 // commits, a count (with a stale warning at handoffStaleThreshold or more), an
 // off-lineage note when sha is not an ancestor of HEAD, or a not-found note
-// when the repo no longer has it. Best-effort: no repo, no HEAD or any other
-// git failure yields "", so status never fails on a handoff.
-func handoffDrift(repoDir, sha, branch string) string {
+// when the repo no longer has it. flagged is true for the three notes that
+// mean the handoff thread may not match HEAD — stale, off-lineage, not found;
+// a bare count below the threshold is not flagged. Best-effort: no repo, no
+// HEAD or any other git failure yields "", so status never fails on a handoff.
+func handoffDrift(repoDir, sha, branch string) (note string, flagged bool) {
 	if _, err := gitrun.Trim(repoDir, "rev-parse", "HEAD"); err != nil {
-		return ""
+		return "", false
 	}
 	if gitrun.Quiet(repoDir, gitRefArgs("cat-file", []string{"-e"}, sha+"^{commit}")...) != nil {
-		return "recorded commit not found"
+		// The peel fails alike for a missing object and for one git cannot
+		// read as a commit, so the bare probe tells them apart: exit 1 is
+		// "no such object". Exit 0 (present but not a readable commit — a
+		// corrupt object or pack) or any other git error is not evidence the
+		// commit is gone, and drops the note. Git also exits 1 for an object
+		// store it may not read, so that case still reads as not found.
+		if gitrun.ExitCode(gitrun.Quiet(repoDir, gitRefArgs("cat-file", []string{"-e"}, sha)...)) == 1 {
+			return "recorded commit not found", true
+		}
+		return "", false
 	}
 	ok, err := isAncestor(repoDir, sha, "HEAD")
 	if err != nil {
-		return ""
+		return "", false
 	}
 	if !ok {
 		if branch != "" {
-			return "off-lineage (recorded on " + branch + ")"
+			return "off-lineage (recorded on " + branch + ")", true
 		}
-		return "off-lineage"
+		return "off-lineage", true
 	}
 	out, err := gitrun.Trim(repoDir, gitRefArgs("rev-list", []string{"--count"}, sha+"..HEAD")...)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	n, err := strconv.Atoi(out)
 	if err != nil || n <= 0 {
-		return ""
+		return "", false
 	}
-	note := fmt.Sprintf("%d commit(s) since", n)
+	note = fmt.Sprintf("%d commit(s) since", n)
 	if n >= handoffStaleThreshold {
-		note += " ⚠ stale handoff"
+		return note + " ⚠ stale handoff", true
 	}
-	return note
+	return note, false
 }
 
 // openDebugSessions returns the open /dross-debug sessions under root's
