@@ -69,3 +69,13 @@
   text = "The SessionStart re-entry line (`dross reentry`) also flags a stale handoff."
   why = "Milestone names only resume/status; re-entry is a small follow-up on the same staleness signal."
   target = "reentry-handoff-staleness"
+
+[[deferred]]
+  id = "d5b9f99e3722882f"
+  text = "handoffDrift labels any non-zero 'git cat-file -e' exit as 'recorded commit not found' — a transient git failure (lock, corrupt pack) after rev-parse HEAD succeeds is mislabelled instead of dropping the note"
+  why = "t-2 solo review FLAG (c-4); cat-file exits 128 for both a missing object and real errors, so telling them apart needs a second probe"
+
+[[deferred]]
+  id = "2a7b6b28661f53ba"
+  text = "TestStatusHandoffOutsideGit assumes t.TempDir() is not inside an enclosing git work tree; set GIT_CEILING_DIRECTORIES in the test to pin it"
+  why = "t-2 solo review FLAG: a TMPDIR inside a repo would make rev-parse HEAD succeed and fail the test for an environmental reason"

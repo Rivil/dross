@@ -181,6 +181,7 @@
     "someday:id:29eda0e6b5c6ffba": "DRO-180",
     "someday:id:2a662adc6c7edb5f": "DRO-73",
     "someday:id:2a6681f1b5d09dfa": "DRO-614",
+    "someday:id:2a7b6b28661f53ba": "DRO-1226",
     "someday:id:2d576654430ab9a2": "DRO-93",
     "someday:id:2e734f46572de8ca": "DRO-110",
     "someday:id:308fe68fbb9505cf": "DRO-516",
@@ -395,6 +396,7 @@
     "someday:id:d2c979e0019d797d": "DRO-536",
     "someday:id:d41948a0ab3fd3ad": "DRO-525",
     "someday:id:d4fe05fae72cfb23": "DRO-886",
+    "someday:id:d5b9f99e3722882f": "DRO-1225",
     "someday:id:d75cfba66b5b905c": "DRO-514",
     "someday:id:d7f9593f2665816b": "DRO-47",
     "someday:id:d806124150fbeda6": "DRO-609",
@@ -1297,6 +1299,21 @@
       "issue": "DRO-736",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "handoff-staleness/t-1": {
+      "issue": "DRO-1223",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "handoff-staleness/t-2": {
+      "issue": "DRO-1224",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "handoff-staleness/t-3": {
+      "issue": "DRO-1227",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "lane-host-affinity/t-1": {
       "issue": "DRO-318",
