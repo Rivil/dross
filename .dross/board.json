@@ -1303,17 +1303,17 @@
     "handoff-staleness/t-1": {
       "issue": "DRO-1223",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "handoff-staleness/t-2": {
       "issue": "DRO-1224",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "handoff-staleness/t-3": {
       "issue": "DRO-1227",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "lane-host-affinity/t-1": {
       "issue": "DRO-318",
