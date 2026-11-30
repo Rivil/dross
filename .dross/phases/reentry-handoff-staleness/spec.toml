@@ -1,0 +1,68 @@
+[phase]
+  id = "reentry-handoff-staleness"
+  title = "reentry-handoff-staleness"
+  milestone = "v1.9"
+
+[[criteria]]
+  id = "c-1"
+  text = "When the open handoff is stale (10 or more commits past its recorded SHA), the `dross reentry` line carries a stale-handoff marker naming /dross-resume."
+  deferred = ["5c49414b02df8f40"]
+
+[[criteria]]
+  id = "c-2"
+  text = "With no handoff, no recorded SHA, or a fresh handoff below the threshold, the reentry line is byte-identical to today's."
+
+[[criteria]]
+  id = "c-3"
+  text = "A git failure while checking handoff drift never fails or empties the SessionStart hook: reentry exits 0 with the line minus the note."
+
+[[criteria]]
+  id = "c-4"
+  text = "`dross status`'s last line stays byte-equal to the line inside the reentry hook envelope, handoff marker included."
+
+[[criteria]]
+  id = "c-5"
+  text = "When a stale handoff and an open debug session coexist, the reentry line carries both the handoff marker and the debug segment; neither displaces the other."
+
+[[criteria]]
+  id = "c-6"
+  text = "When the recorded SHA is off-lineage or no longer in the repo, the reentry line carries the same off-lineage / recorded-commit-not-found note status shows, naming /dross-resume."
+
+[[criteria]]
+  id = "c-7"
+  text = "A git error other than a missing object while probing the recorded SHA (lock, corrupt pack) drops the handoff note instead of reporting 'recorded commit not found', on both status and reentry."
+  deferred = ["d5b9f99e3722882f"]
+
+[[criteria]]
+  id = "c-8"
+  text = "The outside-git handoff tests for status and reentry pass when TMPDIR sits inside a git work tree."
+  deferred = ["2a7b6b28661f53ba"]
+
+[[decisions]]
+  key = "drift_states"
+  choice = "The reentry line flags all three handoffDrift states: stale (10+ commits), off-lineage, and recorded-commit-not-found."
+  why = "Any of them means the handoff thread may not match HEAD; one shared note path with status."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "marker_shape"
+  choice = "The marker is ` · handoff: <handoffDrift note> — /dross-resume`, the drift text verbatim, placed after next: and before the debug segment."
+  why = "Same words as status's handoff: line, so both surfaces read identically; the count says how far behind."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-1", "c-2"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-5"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-2"]
