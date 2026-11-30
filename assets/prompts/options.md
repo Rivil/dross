@@ -63,13 +63,15 @@ Fields: `repo.layout`, `repo.root_run_dir`, `repo.workspaces` (csv), `repo.git_m
 
 ## 5. Remote / git host
 
-Fields: `remote.url`, `remote.provider`, `remote.public` (bool), `remote.api_base`, `remote.log_api` (bool), `remote.auth_env`, `remote.auth_user`, `remote.auth_scheme`, `remote.project_id`, `remote.reviewers` (csv).
+Fields: `remote.url`, `remote.provider`, `remote.public` (bool), `remote.api_base`, `remote.log_api` (bool), `remote.auth_env`, `remote.auth_user`, `remote.auth_scheme`, `remote.project_id`, `remote.api_version`, `remote.reviewers` (csv).
 
-Three of those are provider-conditional — surface them only when the provider calls for them, and say why:
+Three of those are provider-conditional — surface them only when the provider calls for them, and say why (azure-devops adds a fourth, `remote.api_version`):
 
 - `remote.auth_scheme` — `private-token` (default) · `bearer` · `basic`. Only `basic` needs `remote.auth_user`.
 - `remote.auth_user` — the account **user/email** for HTTP Basic (bitbucket, and jira on the board side). It is a username, never a token; the token stays in the env var named by `auth_env`.
 - `remote.project_id` — gitlab only: numeric project-id override when it can't be derived from the URL.
+
+**When** `provider=azure-devops` — `remote.provider` is azure-devops, whose auth, `api_version` and URL fields read differently: `dross prompt partial options ado-remote`
 
 Cross-check: if `remote.url` is set, run `git remote get-url origin` and warn if it differs.
 
