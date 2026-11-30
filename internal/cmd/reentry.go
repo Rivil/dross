@@ -82,6 +82,12 @@ func Reentry() *cobra.Command {
 // An open debug session rides the end of the line, not suggestNext: the
 // phase's own next step stays what it was, and the hook — which fires after
 // /clear and after compaction — still names the investigation to resume.
+//
+// A flagged handoff — stale, off-lineage or its commit not found — rides
+// between next: and the debug segment, in handoffDrift's words, so the thread
+// /dross-resume would replay is known to be adrift before it is trusted. A
+// fresh, SHA-less or absent handoff adds nothing, and a git failure drops the
+// note: the hook never fails or empties on a handoff.
 func reentryLine(root string, proj *project.Project, st *state.State) string {
 	where := "(no phase)"
 	if st.CurrentPhase != "" {
@@ -91,6 +97,11 @@ func reentryLine(root string, proj *project.Project, st *state.State) string {
 		}
 	}
 	line := fmt.Sprintf("you are here: %s · v%s — next: %s", where, st.Version, suggestNext(root, proj, st))
+	if h, ok := readHandoff(root); ok {
+		if note, flagged := h.drift(root); flagged {
+			line += " · handoff: " + note + " — /dross-resume"
+		}
+	}
 	if open := openDebugSessions(root); len(open) > 0 {
 		e := open[0]
 		line += fmt.Sprintf(" · debug: %s %s — /dross-debug %s", e.Slug, e.Session.State(), e.Slug)

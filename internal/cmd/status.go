@@ -434,21 +434,15 @@ func spineIdle(root string, proj *project.Project, st *state.State) bool {
 // Returns "" when there's no handoff — the common case. Mirrors the
 // pending-verdicts nudge: status is the natural place to remember you paused.
 func openHandoff(root string) string {
-	path := filepath.Join(root, "handoff.md")
-	info, err := os.Stat(path)
-	if err != nil || info.Size() == 0 {
+	h, ok := readHandoff(root)
+	if !ok {
 		return ""
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	text := string(b)
 
 	// "Paused when": prefer the timestamp the handoff header records
 	// ("# Handoff — paused <ts>"); fall back to the file's mtime.
-	when := info.ModTime().Format("2006-01-02 15:04")
-	first, _, _ := strings.Cut(text, "\n")
+	when := h.mtime.Format("2006-01-02 15:04")
+	first, _, _ := strings.Cut(h.text, "\n")
 	if _, after, found := strings.Cut(first, "paused "); found {
 		if ts := strings.TrimSpace(after); ts != "" {
 			when = ts
@@ -457,15 +451,49 @@ func openHandoff(root string) string {
 
 	// Count still-open checklist items so the nudge reflects remaining work.
 	line := fmt.Sprintf("⏸ open handoff (paused %s)", when)
-	if open := strings.Count(text, "- [ ]"); open > 0 {
+	if open := strings.Count(h.text, "- [ ]"); open > 0 {
 		line += fmt.Sprintf(", %d item(s) left", open)
 	}
-	if sha, branch := handoffAnchor(text); sha != "" {
-		if note, _ := handoffDrift(filepath.Dir(root), sha, branch); note != "" {
-			line += " · " + note
-		}
+	if note, _ := h.drift(root); note != "" {
+		line += " · " + note
 	}
 	return line + " — /dross-resume"
+}
+
+// handoffDoc is an open handoff note: its text, its mtime, and the commit and
+// branch it was written against (see handoffAnchor; sha is "" when none).
+type handoffDoc struct {
+	text   string
+	mtime  time.Time
+	sha    string
+	branch string
+}
+
+// readHandoff reads root's handoff.md and parses its anchor — the one read
+// behind both status's handoff: line and the reentry marker. ok is false when
+// there is no open handoff: absent, empty or unreadable.
+func readHandoff(root string) (handoffDoc, bool) {
+	path := filepath.Join(root, "handoff.md")
+	info, err := os.Stat(path)
+	if err != nil || info.Size() == 0 {
+		return handoffDoc{}, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return handoffDoc{}, false
+	}
+	h := handoffDoc{text: string(b), mtime: info.ModTime()}
+	h.sha, h.branch = handoffAnchor(h.text)
+	return h, true
+}
+
+// drift is handoffDrift against the repo holding root; a handoff with no
+// recorded SHA has no drift and runs no git.
+func (h handoffDoc) drift(root string) (note string, flagged bool) {
+	if h.sha == "" {
+		return "", false
+	}
+	return handoffDrift(filepath.Dir(root), h.sha, h.branch)
 }
 
 // handoffStaleThreshold is how many commits past the recorded SHA make a
