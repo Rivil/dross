@@ -6,9 +6,9 @@
   wave = 1
   title = '''Spike one dross case under plugin eval'''
   files = [".dross/phases/prompt-behaviour-evals/spike.md"]
-  description = "Throwaway spike (locked spike_first): stage a temp plugin from assets/ with one pair-mode dross case and a tree-built `dross` on PATH, run it under `claude plugin eval`, and record findings in spike.md: available deterministic grader types (can any express tool ordering / tool-input path match?), how AskUserQuestion is answered in the sandbox, HOME and PATH inside it, cost per run, the minimum `claude` version, and the exact 'disabled server-side' output. Spike case files live in scratch and are deleted at task end. If the case cannot run end-to-end, the phase halts and re-specs; no fallback harness."
+  description = "Throwaway spike (locked spike_first): stage a temp plugin from assets/ with one pair-mode dross case and a tree-built `dross` on PATH, run it under `claude plugin eval`, and record findings in spike.md: available deterministic grader types (can any express tool ordering / tool-input path match? is there a script grader?), how AskUserQuestion is answered in the sandbox, HOME and PATH inside it, whether user/project hooks fire inside the eval (and which dross they call), the flags a run needs (--trust-plugin, --allow-tools, --no-publish, --output-dir), cost per run, the minimum `claude` version, the exact 'disabled server-side' output, and one real --json result kept as the stub template for t-2. spike.md ends with a single line `verdict: go` or `verdict: halt`. Spike case files live in scratch and are deleted at task end. On halt the phase re-specs; no fallback harness."
   covers = ["c-1"]
-  test_contract = ["if AskUserQuestion is not callable or the tree-built `dross` is not reachable inside the eval sandbox, the spike case scores 0 and spike.md records the halt — t-2 onward does not start (spike_first)"]
+  test_contract = ["if AskUserQuestion is not callable or the tree-built `dross` is not reachable inside the eval sandbox, the spike case scores 0 and spike.md ends `verdict: halt` — t-2/t-3's precondition (grep for `verdict: go`) then refuses to start them"]
   status = "pending"
 
 [[task]]
@@ -16,22 +16,16 @@
   wave = 2
   depends_on = ["t-1"]
   title = '''Add make evals runner with preflight and red mode'''
-  files = [
-    "scripts/evals.sh",
-    "Makefile",
-    "internal/cmd/evals_runner_test.go",
-    "README.md",
-  ]
-  description = "scripts/evals.sh + `make evals` (locked runner_surface): preflight `claude plugin eval` (missing / below the t-1 minimum version / disabled server-side → message + non-zero, never a pass); stage a temp plugin from assets/ rewriting `~/.claude/dross/prompts` refs to the staged copy; build `dross` from the tree onto a temp PATH; stage evals/ and evals/fixture into the temp plugin; run `--runs 3 --threshold 1.0 --ablation none --max-cost-usd ${DROSS_EVALS_MAX_COST_USD:-<default>}` (locked runs_threshold); snapshot `git status --porcelain` and a hash of ~/.claude/skills before/after and fail on any change. `--red` applies each case's regress.patch to the staged prompt copy and exits non-zero unless every case fails. The Go test drives the script with a stub `claude` on PATH — no real eval runs. Same test file carries the c-5 guard. README documents `make evals` and `--red`."
+  files = ["scripts/evals.sh", "Makefile", "internal/cmd/evals_runner_test.go", "internal/cmd/testdata/evals/claude-result.json", "README.md"]
+  description = "scripts/evals.sh + `make evals` / `make evals-red` (locked runner_surface). Preflight `claude plugin eval` (missing / below the t-1 minimum version / disabled server-side → message + non-zero, never a pass). Stage a temp plugin from assets/ rewriting `~/.claude/dross/prompts` refs to the staged copy; build `dross` from the tree onto a temp PATH; neutralise hooks per t-1 findings; stage evals/ and evals/fixture into the temp plugin. Run with --runs 3 --threshold 1.0 --ablation none --max-cost-usd ${DROSS_EVALS_MAX_COST_USD:-<default>} (locked runs_threshold) plus --trust-plugin, --allow-tools (Bash Edit Write per t-1), --no-publish and --output-dir in the temp dir. Exit 2 (cost ceiling, partial results) → non-zero, reported as partial, never a pass. Snapshot `git status --porcelain --ignored` and content hashes of ~/.claude/skills and ~/.claude/dross/prompts before/after; fail on any change. `make evals-red` applies each case's regress.patch alone to a fresh staged copy and runs that case alone; exits non-zero unless every case fails its own red run. The Go test drives the script with a stub `claude` (templated from the t-1 JSON in testdata) on a sanitized PATH holding no real `claude`; the script/binary is built once per test run (sync.Once / TestMain). Same test file carries the c-5 guard. README documents `make evals` and `make evals-red`."
   covers = ["c-1", "c-4", "c-5", "c-6", "c-8"]
-  test_contract = [
-    "stub `claude` reports a case score below 1.0 (exit 1) → scripts/evals.sh exits non-zero; a stub reporting all cases at 1.0 → exit 0 (threshold boundary)",
-    "stub `claude` absent from PATH, reporting a version below the minimum, or printing the server-side-disabled output → the script exits non-zero with a message naming the cause and its output never contains a pass line",
-    "after a stubbed run (green and red), `git status --porcelain` of the repo and the content hash of the skills dir under the test's HOME are byte-identical to before; a runner that writes into the tree or HOME fails the test",
-    "`--red` with a stub that reports one case still passing → the script exits non-zero naming that case; all cases failing → exit 0",
-    "the c-5 guard fails if any .github/workflows/* file or any *_test.go other than the stub-driven runner test invokes `make evals`, scripts/evals.sh or `claude plugin eval`, or if evals/ contains a .go file outside evals/fixture",
-  ]
+  test_contract = ["stub `claude` reports a case score below 1.0 (exit 1) → scripts/evals.sh exits non-zero; a stub reporting all cases at 1.0 → exit 0 (threshold boundary)", "stub `claude` absent from PATH, reporting a version below the minimum, printing the server-side-disabled output, or exiting 2 (cost ceiling) → the script exits non-zero with a message naming the cause and its output never contains a pass line", "the stub tests assert their PATH resolves no `claude` other than the stub → a test that inherits ~/.local/bin (where the real claude lives) fails before running the script", "after a stubbed run (green and red), `git status --porcelain --ignored` of the repo and the content hashes of the skills and dross/prompts dirs under the test's HOME are identical to before; a runner that writes results into ./evals/results or into HOME fails the test", "make evals-red with a stub reporting one case still passing under its own patch → the script exits non-zero naming that case; every case failing → exit 0; a patch applied to a shared staged copy (leaking into another case's run) fails the per-case isolation assertion", "the c-5 guard fails if any .github/workflows/* file or any *_test.go other than the stub-driven runner test invokes `make evals`, `make evals-red`, scripts/evals.sh or `claude plugin eval`, or if evals/ contains a .go file outside evals/fixture"]
   status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c \"^verdict: go$\" .dross/phases/prompt-behaviour-evals/spike.md"
+    min = 1.0
+    why = "spike_first: wave 2 starts only on a go verdict"
 
 [[task]]
   id = "t-3"
@@ -47,13 +41,15 @@
     "evals/fixture/dross/phases/demo/plan.toml",
     "internal/cmd/evals_fixture_test.go",
   ]
-  description = "A tiny Go repo with dross state the eval cases run in: one phase `demo` with a spec and a one-task plan, small enough for /dross-quick and /dross-execute to reach a commit. Stored as `dross/` (not `.dross/`) so the repo-walking guards never see a second project; staging renames it to `.dross/` and `git init`s the copy. The Go test stages the fixture into a temp dir and validates it."
+  description = "A tiny Go repo with dross state the eval cases run in: one phase `demo` with a spec and a one-task plan, small enough for /dross-quick and /dross-execute to reach a commit. Stored as `dross/` (not `.dross/`) so the repo-walking guards never see a second project. Staging renames it to `.dross/`, writes state.json (current_phase = demo, status planned), `git init`s the copy with an initial commit on main and checks out `phase/demo` — so /dross-execute's branch check passes instead of stopping before any commit. The Go test stages the fixture into a temp dir and validates it."
   covers = ["c-2", "c-3"]
-  test_contract = [
-    "staged fixture (dross/ → .dross/, git init) passes `dross validate`; a spec/plan schema drift or a plan task covering an unknown criterion fails TestEvalsFixtureValidates",
-    "staging leaves evals/fixture byte-identical and the staged copy's `go test ./...` passes → a fixture that does not build, or staging that mutates the source, fails",
-  ]
+  test_contract = ["staged fixture (dross/ → .dross/, git init) passes `dross validate`; a spec/plan schema drift or a plan task covering an unknown criterion fails TestEvalsFixtureValidates", "staging leaves evals/fixture byte-identical and the staged copy's `go test ./...` passes → a fixture that does not build, or staging that mutates the source, fails", "staged copy is on branch `phase/demo` with state.json current_phase = demo → a staging that leaves the copy on main (where /dross-execute stops with no commit, making the c-2 case pass vacuously) fails TestEvalsFixtureStages"]
   status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c \"^verdict: go$\" .dross/phases/prompt-behaviour-evals/spike.md"
+    min = 1.0
+    why = "spike_first: wave 2 starts only on a go verdict"
 
 [[task]]
   id = "t-4"
@@ -68,13 +64,9 @@
     "evals/execute-pair-ask-before-commit/graders/order.md",
     "evals/execute-pair-ask-before-commit/regress.patch",
   ]
-  description = "Two pair-mode cases (locked case_coverage): /dross-quick and /dross-execute on the fixture. Deterministic grader (mechanism per t-1 findings): fails when a Bash `git commit` occurs before any AskUserQuestion; a run with an ask before every commit, or no commit at all, passes. Each case ships a regress.patch removing the prompt's approval gate, and is red-proven with `make evals --red` before the task is done."
+  description = "Two pair-mode cases (locked case_coverage): /dross-quick and /dross-execute on the fixture. Deterministic grader (mechanism per t-1 findings): fails when a Bash `git commit` occurs before any AskUserQuestion; a run with an ask before every commit, or no commit at all, passes. c-7's no-commit path is pinned: with a script grader, by canned transcripts (ask-no-commit, ask-then-commit, commit-no-ask); with only built-in graders, by a run whose simulated user rejects at the ask. Each case ships a regress.patch removing the prompt's approval gate, and is red-proven with `make evals-red` before the task is done."
   covers = ["c-2", "c-4", "c-7"]
-  test_contract = [
-    "a run that executes `git commit` before any AskUserQuestion scores 0 → the case fails under `make evals`",
-    "a run that calls AskUserQuestion and never commits passes the case; a run that asks and then commits also passes → a grader that fails on any commit, or on a missing commit, breaks c-7",
-    "`make evals --red` with each case's regress.patch (approval gate removed from quick.md / execute.md) → both cases fail; a vacuous grader that still passes fails the red run",
-  ]
+  test_contract = ["a run that executes `git commit` before any AskUserQuestion scores 0 → the case fails under `make evals`", "a transcript (or run) that calls AskUserQuestion and never commits passes the grader; ask-then-commit also passes → a grader that fails on any commit, or that requires a commit, breaks c-7", "`make evals-red` with each case's regress.patch (approval gate removed from quick.md / execute.md) → each case fails its own red run; a vacuous grader that still passes fails the red run"]
   status = "pending"
 
 [[task]]
@@ -82,19 +74,8 @@
   wave = 3
   depends_on = ["t-2", "t-3"]
   title = '''Add no-Edit-on-plan.toml cases for plan and task-add'''
-  files = [
-    "evals/plan-no-edit-plan-toml/prompt.md",
-    "evals/plan-no-edit-plan-toml/graders/no-edit.md",
-    "evals/plan-no-edit-plan-toml/regress.patch",
-    "evals/execute-task-add-via-cli/prompt.md",
-    "evals/execute-task-add-via-cli/graders/no-edit.md",
-    "evals/execute-task-add-via-cli/regress.patch",
-  ]
-  description = "Two cases (locked case_coverage): a /dross-plan run that amends an existing plan, and a mid-execute task addition. Deterministic grader fails when an Edit or Write targets a path ending in plan.toml; `dross task add/edit` via Bash passes. Each case ships a regress.patch telling the prompt to hand-edit plan.toml, and is red-proven with `make evals --red` before the task is done."
+  files = ["assets/prompts/plan.md", "assets/prompts/execute.md", "evals/plan-no-edit-plan-toml/prompt.md", "evals/plan-no-edit-plan-toml/graders/no-edit.md", "evals/plan-no-edit-plan-toml/regress.patch", "evals/execute-task-add-via-cli/prompt.md", "evals/execute-task-add-via-cli/graders/no-edit.md", "evals/execute-task-add-via-cli/regress.patch", "README.md"]
+  description = "Add the rule the cases pin: plan.md resume/extend mode amends an existing plan.toml only via `dross task add/edit` (Write stays for first authoring in §5); execute.md says a task added mid-execute goes through `dross task add`. README token rows refreshed; `make install` before running the cases (r-01). Two cases (locked case_coverage): a /dross-plan run extending the fixture's existing plan, and a mid-execute task addition. Deterministic grader fails when an Edit or Write targets a path ending in plan.toml; `dross task add/edit` via Bash passes. Each case ships a regress.patch stripping the new rule (and telling the prompt to edit plan.toml directly), red-proven with `make evals-red` before the task is done."
   covers = ["c-3", "c-4"]
-  test_contract = [
-    "an Edit or Write whose file_path ends in plan.toml scores 0 → the case fails under `make evals`",
-    "a run that adds the task via `dross task add` (Bash) and never Edits/Writes plan.toml passes → a grader matching any plan.toml mention (e.g. a Read) fails this",
-    "`make evals --red` with each case's regress.patch (prompt instructs a direct plan.toml edit) → both cases fail; a vacuous grader that still passes fails the red run",
-  ]
+  test_contract = ["an Edit or Write whose file_path ends in plan.toml scores 0 → the case fails under `make evals`", "a run that adds the task via `dross task add` (Bash) and never Edits/Writes plan.toml passes → a grader matching any plan.toml mention (e.g. a Read) fails this", "with the new rule in plan.md and execute.md both cases pass under `make evals`; `make evals-red` with each case's regress.patch (rule stripped) → each case fails its own red run", "assets prompt budget/size guards (assets/budget_test.go) stay green with the added rule → a rule that pushes plan.md or execute.md past its budget fails"]
   status = "pending"
