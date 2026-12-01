@@ -434,21 +434,15 @@ func spineIdle(root string, proj *project.Project, st *state.State) bool {
 // Returns "" when there's no handoff — the common case. Mirrors the
 // pending-verdicts nudge: status is the natural place to remember you paused.
 func openHandoff(root string) string {
-	path := filepath.Join(root, "handoff.md")
-	info, err := os.Stat(path)
-	if err != nil || info.Size() == 0 {
+	h, ok := readHandoff(root)
+	if !ok {
 		return ""
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	text := string(b)
 
 	// "Paused when": prefer the timestamp the handoff header records
 	// ("# Handoff — paused <ts>"); fall back to the file's mtime.
-	when := info.ModTime().Format("2006-01-02 15:04")
-	first, _, _ := strings.Cut(text, "\n")
+	when := h.mtime.Format("2006-01-02 15:04")
+	first, _, _ := strings.Cut(h.text, "\n")
 	if _, after, found := strings.Cut(first, "paused "); found {
 		if ts := strings.TrimSpace(after); ts != "" {
 			when = ts
@@ -457,15 +451,49 @@ func openHandoff(root string) string {
 
 	// Count still-open checklist items so the nudge reflects remaining work.
 	line := fmt.Sprintf("⏸ open handoff (paused %s)", when)
-	if open := strings.Count(text, "- [ ]"); open > 0 {
+	if open := strings.Count(h.text, "- [ ]"); open > 0 {
 		line += fmt.Sprintf(", %d item(s) left", open)
 	}
-	if sha, branch := handoffAnchor(text); sha != "" {
-		if note := handoffDrift(filepath.Dir(root), sha, branch); note != "" {
-			line += " · " + note
-		}
+	if note, _ := h.drift(root); note != "" {
+		line += " · " + note
 	}
 	return line + " — /dross-resume"
+}
+
+// handoffDoc is an open handoff note: its text, its mtime, and the commit and
+// branch it was written against (see handoffAnchor; sha is "" when none).
+type handoffDoc struct {
+	text   string
+	mtime  time.Time
+	sha    string
+	branch string
+}
+
+// readHandoff reads root's handoff.md and parses its anchor — the one read
+// behind both status's handoff: line and the reentry marker. ok is false when
+// there is no open handoff: absent, empty or unreadable.
+func readHandoff(root string) (handoffDoc, bool) {
+	path := filepath.Join(root, "handoff.md")
+	info, err := os.Stat(path)
+	if err != nil || info.Size() == 0 {
+		return handoffDoc{}, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return handoffDoc{}, false
+	}
+	h := handoffDoc{text: string(b), mtime: info.ModTime()}
+	h.sha, h.branch = handoffAnchor(h.text)
+	return h, true
+}
+
+// drift is handoffDrift against the repo holding root; a handoff with no
+// recorded SHA has no drift and runs no git.
+func (h handoffDoc) drift(root string) (note string, flagged bool) {
+	if h.sha == "" {
+		return "", false
+	}
+	return handoffDrift(filepath.Dir(root), h.sha, h.branch)
 }
 
 // handoffStaleThreshold is how many commits past the recorded SHA make a
@@ -534,38 +562,49 @@ func isObjectName(s string) bool {
 // handoffDrift says how far HEAD has moved from the recorded sha: "" at zero
 // commits, a count (with a stale warning at handoffStaleThreshold or more), an
 // off-lineage note when sha is not an ancestor of HEAD, or a not-found note
-// when the repo no longer has it. Best-effort: no repo, no HEAD or any other
-// git failure yields "", so status never fails on a handoff.
-func handoffDrift(repoDir, sha, branch string) string {
+// when the repo no longer has it. flagged is true for the three notes that
+// mean the handoff thread may not match HEAD — stale, off-lineage, not found;
+// a bare count below the threshold is not flagged. Best-effort: no repo, no
+// HEAD or any other git failure yields "", so status never fails on a handoff.
+func handoffDrift(repoDir, sha, branch string) (note string, flagged bool) {
 	if _, err := gitrun.Trim(repoDir, "rev-parse", "HEAD"); err != nil {
-		return ""
+		return "", false
 	}
 	if gitrun.Quiet(repoDir, gitRefArgs("cat-file", []string{"-e"}, sha+"^{commit}")...) != nil {
-		return "recorded commit not found"
+		// The peel fails alike for a missing object and for one git cannot
+		// read as a commit, so the bare probe tells them apart: exit 1 is
+		// "no such object". Exit 0 (present but not a readable commit — a
+		// corrupt object or pack) or any other git error is not evidence the
+		// commit is gone, and drops the note. Git also exits 1 for an object
+		// store it may not read, so that case still reads as not found.
+		if gitrun.ExitCode(gitrun.Quiet(repoDir, gitRefArgs("cat-file", []string{"-e"}, sha)...)) == 1 {
+			return "recorded commit not found", true
+		}
+		return "", false
 	}
 	ok, err := isAncestor(repoDir, sha, "HEAD")
 	if err != nil {
-		return ""
+		return "", false
 	}
 	if !ok {
 		if branch != "" {
-			return "off-lineage (recorded on " + branch + ")"
+			return "off-lineage (recorded on " + branch + ")", true
 		}
-		return "off-lineage"
+		return "off-lineage", true
 	}
 	out, err := gitrun.Trim(repoDir, gitRefArgs("rev-list", []string{"--count"}, sha+"..HEAD")...)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	n, err := strconv.Atoi(out)
 	if err != nil || n <= 0 {
-		return ""
+		return "", false
 	}
-	note := fmt.Sprintf("%d commit(s) since", n)
+	note = fmt.Sprintf("%d commit(s) since", n)
 	if n >= handoffStaleThreshold {
-		note += " ⚠ stale handoff"
+		return note + " ⚠ stale handoff", true
 	}
-	return note
+	return note, false
 }
 
 // openDebugSessions returns the open /dross-debug sessions under root's

@@ -1,0 +1,95 @@
+{
+  "phase": "reentry-handoff-staleness",
+  "pr": 258,
+  "base": "milestone/v1.9",
+  "base_commit": "635511c075f36ef7336a7d1fb0bad912ee1bde35",
+  "status": "shipped",
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/cmd/status.go",
+        "internal/cmd/status_handoff_test.go"
+      ],
+      "commit": "6a842a61",
+      "completed_at": "2026-11-30T15:08:20.522023Z",
+      "landmarks": [
+        {
+          "feature": "handoff re-entry",
+          "symbol": "handoffDrift",
+          "loc": "internal/cmd/status.go:541",
+          "what": "classifies handoff drift as flagged (10+ commits, off-lineage, not found) and drops the note on non-missing-object git errors"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/cmd/reentry.go",
+        "internal/cmd/status.go",
+        "internal/cmd/hooks_nudge.go",
+        "internal/cmd/reentry_handoff_test.go",
+        "README.md"
+      ],
+      "commit": "27a59021",
+      "completed_at": "2026-11-30T15:32:51.69907Z",
+      "landmarks": [
+        {
+          "feature": "handoff re-entry",
+          "symbol": "reentryLine",
+          "loc": "internal/cmd/reentry.go:91",
+          "what": "appends a ' · handoff: \u003cdrift\u003e — /dross-resume' marker for a stale, off-lineage or missing-commit handoff, shared with status via readHandoff"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The task record and test_contract say GIT_CEILING_DIRECTORIES is pinned to the dross dir, but TestStatusHandoffOutsideGit (internal/cmd/status_handoff_test.go:307) pins it to the parent. That is correct: git ignores a ceiling equal to the directory it starts in. The test comment documents this and the contract's failure mode (removing the pin finds the parent repo) still holds.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "A recorded full SHA that names an existing non-commit object (tree or blob) now passes the bare probe (exit 0) and drops the note instead of reading 'recorded commit not found'. This matches the described exit-0 rule; recording it as a behaviour change.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The new flagged return value is discarded by its only production caller, openHandoff (status.go:464). It is intended for the reentry marker, which is not in this diff.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reentryLine now runs up to four git subprocesses (rev-parse, cat-file x2, merge-base/rev-list) on every SessionStart and status call when a SHA-bearing handoff is open; acceptable, but it is new hook latency",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "readHandoff (internal/cmd/status.go) keeps openHandoff's documented best-effort read: stat/read errors yield ok=false, as stated in its doc comment; code moved, not newly added",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

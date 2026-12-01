@@ -1,0 +1,24 @@
+# Plan Review — reentry-handoff-staleness
+
+Reviewed: 2026-11-30
+Plan: 2 tasks across 2 waves
+
+## BLOCKING
+(none)
+
+## FLAG
+- [antipattern: files] `reentryLine` has a third consumer that the plan doesn't list. `nudgeEnv.Reentry` (`internal/cmd/hooks_nudge.go:87`) cuts `reentryLine` at ` — next: ` and puts the whole tail into the PostToolUse context nudge. That hook is still wired (`internal/cmd/hooks.go:73`, and doctor warns when it is missing). Once t-2 adds the marker after `next:`, every stale-handoff session's nudge will read `→ /clear, then <next> · handoff: 12 commit(s) since ⚠ stale handoff — /dross-resume · mid-thought? /dross-pause first`. That is a user-visible change on a surface outside t-2's files. Nothing pins it (`TestNudgeNamesSessionStartReentry`'s fixture has no handoff), and the `Reentry` doc comment ("suggestNext plus any open debug session") goes stale.
+  Suggestion: decide explicitly whether the nudge should carry the handoff marker, as it already carries the debug segment. If yes, add `internal/cmd/hooks_nudge.go` (comment) to t-2's files and add a contract line for it. If no, the nudge needs its own cut that stops before ` · handoff:`.
+- [test-contract-specificity] The c-8 contract for t-1 ("removing the pin makes it fail when TMPDIR sits inside a git work tree") only fails on a machine whose TMPDIR is inside a work tree. On CI and on a normal laptop, the test passes with or without the `GIT_CEILING_DIRECTORIES` pin, so the regression guard can't be observed and verify can't link c-8 to a run that demonstrates it. The same weakness applies to t-2's "outside git (GIT_CEILING_DIRECTORIES pinned)" line.
+  Suggestion: have the outside-git fixtures always nest the dross dir inside a freshly `git init`-ed parent (e.g. `outer := t.TempDir(); git init outer; root := outer/x`), with the ceiling set to `root`'s parent. The enclosing work tree then exists in every run, and removing the pin fails everywhere, not only on affected machines.
+
+## NOTE
+- [fixture] I checked the corrupt-object fixture on git 2.55.0 in a scratch repo. After overwriting an ancestor commit's loose object with garbage, `rev-parse HEAD` exits 0, `cat-file -e <sha>^{commit}` exits 128, bare `cat-file -e <sha>` exits 0, and `merge-base --is-ancestor` exits 128. A truly absent SHA gives bare exit 1. t-1's two-probe rule therefore separates the two cases as described, and the stated "permission-denied still reads not found" limit is honest. One practical point: loose objects are 0444, so the test must chmod before it writes. Corrupting a commit inside HEAD's history can also trip other git-reading status or `suggestNext` paths. A side-branch commit (the existing `siblingSHA` helper) keeps the corruption visible only to the handoff probe.
+- [behaviour change] With the two-probe rule, a recorded SHA that names an existing tree or blob also gives bare exit 0, so its note is dropped where today it reads "recorded commit not found". /dross-pause always records HEAD, so this is unlikely in practice. No contract pins either behaviour.
+- [cost] The SessionStart hook now runs `rev-parse` + `cat-file` (+ a second `cat-file` on failure) + `merge-base --is-ancestor` + `rev-list --count` on every startup, clear and compact whenever a SHA-bearing handoff exists. `dross status` computes the drift twice, once in `openHandoff` and once in `reentryLine`. This is fine at today's scale, and nothing in the plan bounds it.
+- [strength] Both issues from the previous review round were fixed with precision. The c-7 fixture is now the corrupt object that git can actually tell apart from a missing one, and the permission-denied limit is written down rather than tested for. t-2 now owns `status.go` and lifts the read and anchor parse into one helper, so `openHandoff` and `reentryLine` can't disagree about what an "open handoff" is (the empty-file rule c-2 depends on).
+- [strength] The contracts name exact bytes and the mutations they catch. t-2's 10-commit line matches `handoffDrift`'s current text and the locked `marker_shape`. The 9-commit boundary row and t-1's 0/9/10 classification table catch `>`-for-`>=`. The c-4 byte-equality line (status's last line == envelope `systemMessage`) catches a marker added on only one surface. The c-5 line pins handoff-before-debug ordering.
+- [strength] Coverage is complete: all eight criteria are covered, c-7 and c-8 on both surfaces. Both locked decisions are honoured. The wave split is genuine, since t-2 consumes t-1's flagged/unflagged return. There are no prose gates and no conflict with rules.toml r-01, as no `assets/` prompts are touched.
+
+## Summary
+The plan is sound and executable. Before execution, decide whether the stale-handoff marker should reach the context nudge through `reentryLine`'s third consumer, and make the c-8 regression guard fail on every machine instead of only those with TMPDIR inside a work tree.

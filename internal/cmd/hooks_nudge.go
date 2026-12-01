@@ -71,9 +71,9 @@ func (nudgeEnv) Threshold() (int64, error) {
 
 // Reentry is the re-entry command a fresh session's SessionStart line will
 // print for repoRoot: the "next: …" tail of reentryLine — suggestNext plus
-// any open debug session — so the nudge and the line after /clear agree by
-// construction. It only reads; a repo it cannot read falls back to
-// /dross-status.
+// any flagged-handoff marker and open debug session — so the nudge and the
+// line after /clear agree by construction. It only reads; a repo it cannot
+// read falls back to /dross-status.
 func (nudgeEnv) Reentry(repoRoot string) string {
 	root := filepath.Join(repoRoot, RootDirName)
 	proj, err := project.Load(filepath.Join(root, project.File))
