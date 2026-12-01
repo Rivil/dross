@@ -184,22 +184,29 @@ jobs:
         run: npm ci --ignore-scripts
 
       # A high-or-critical advisory fails the build and the dependency gets
-      # upgraded. The one exception is an advisory with NO patched release,
-      # which no upgrade can clear: list its GHSA id in `allow`, and drop it as
-      # soon as a fix ships. Every allowlisted hit prints a warning annotation
-      # on each run, so the exception stays visible. A missing or unreadable
+      # upgraded. The one exception is an advisory with NO patched release
+      # this repo may take yet — none at all, or one still inside the 7-day npm
+      # min-release-age cooldown: list its GHSA id in `allow`, and drop it as
+      # soon as a fix ships and clears the cooldown. Every allowlisted hit
+      # prints a warning annotation on each run, so the exception stays visible. A missing or unreadable
       # report fails rather than passing as empty. --omit=dev is deliberately
       # NOT passed — every dependency here is a devDependency, so omitting
       # them would audit nothing and pass by construction.
       #   GHSA-fc5q-39xc-vjpf — picomatch <= 4.0.7 ReDoS (published
       #   2026-10-19, no patched version); reached via vitest/vite, matching
       #   only this repo's own globs in a fixture that never ships.
+      #   GHSA-ghv9-86vm-4v8m — cross-spawn 7.0.x command injection when
+      #   spawning batch files on Windows (critical); reached via
+      #   @stryker-mutator/core > execa. Fixed in 7.1.0 (2026-11-28), inside the
+      #   cooldown until 2026-12-05: bump the lockfile then and drop this entry.
+      #   This fixture never runs on Windows.
       - name: npm audit (fixture)
         working-directory: internal/mutation/testdata/ts-project
         shell: bash
         run: |
           set -euo pipefail
-          allow='GHSA-fc5q-39xc-vjpf'
+          allow='GHSA-fc5q-39xc-vjpf
+          GHSA-ghv9-86vm-4v8m'
           report="$RUNNER_TEMP/npm-audit.json"
           npm audit --json > "$report" || true
           if ! jq -e 'has("vulnerabilities")' "$report" > /dev/null; then
