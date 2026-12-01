@@ -1,4 +1,4 @@
-new = ["spike.md"]
+new = ["spike.md", "testdata/claude-result.json"]
 
 [phase]
   id = "prompt-behaviour-evals"
