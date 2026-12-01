@@ -1007,9 +1007,12 @@ func runTestRemotely(tr *testRun, root, repoDir string, tree runTree, projectNam
 }
 
 // defaultTestWait is how long `dross test` waits for a host a mutation leg
-// holds before running alongside it. Long enough to absorb a leg about to
-// finish; far shorter than a leg, so a task gate is never held for one.
-const defaultTestWait = 10 * time.Minute
+// holds before running alongside it. Short: past the cap the suite runs
+// alongside the leg anyway (slow, not wrong), so every minute spent waiting
+// is dead time on the task gate — a minute absorbs a leg that is just
+// finishing and no more. Lowered from 10m when another project's leg was
+// seen holding a task gate for the whole cap only to run alongside after.
+const defaultTestWait = 1 * time.Minute
 
 // parseTestWait reads --wait. Refused before any spawn, naming the flag: a
 // cap that did not parse must not become the default by accident.
