@@ -118,8 +118,8 @@
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
-    "slug:handoff-staleness": "DRO-703",
     "slug:prompt-behaviour-evals": "DRO-704",
+    "slug:reentry-handoff-staleness": "DRO-1228",
     "someday:id:010e057c10c922c6": "DRO-286",
     "someday:id:014be4c1f424f656": "DRO-45",
     "someday:id:0182df9deb7a1aff": "DRO-549",
@@ -166,7 +166,6 @@
     "someday:id:21841dbf893e97db": "DRO-834",
     "someday:id:232957ce515ebfcd": "DRO-958",
     "someday:id:2385fc70268180d1": "DRO-83",
-    "someday:id:23cd8142a6ba122b": "DRO-687",
     "someday:id:245f4ad61d9e038a": "DRO-372",
     "someday:id:24a8d9c374b7a898": "DRO-630",
     "someday:id:24da6d2754488290": "DRO-41",
@@ -235,6 +234,7 @@
     "someday:id:5b31e812f90c9acf": "DRO-501",
     "someday:id:5b44c276a72e30e0": "DRO-587",
     "someday:id:5c2c048407b679b5": "DRO-159",
+    "someday:id:5c49414b02df8f40": "DRO-1229",
     "someday:id:5ce81220350107e7": "DRO-553",
     "someday:id:5d07e2bfde8b5284": "DRO-908",
     "someday:id:5dab5fae441290c5": "DRO-569",
