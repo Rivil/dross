@@ -1,3 +1,5 @@
+new = ["spike.md"]
+
 [phase]
   id = "prompt-behaviour-evals"
   title = "prompt-behaviour-evals"
