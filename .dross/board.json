@@ -2213,12 +2213,12 @@
     "reentry-handoff-staleness/t-1": {
       "issue": "DRO-1231",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "reentry-handoff-staleness/t-2": {
       "issue": "DRO-1232",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "reentry-signal-truth/t-1": {
       "issue": "DRO-182",
