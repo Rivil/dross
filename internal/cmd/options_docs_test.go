@@ -754,7 +754,7 @@ func TestReadmeDocumentsTheHostLock(t *testing.T) {
 		"waiting on",
 		"running alongside",
 		"--wait",
-		"10m",
+		"default `1m`",
 		"--wait 0",
 	} {
 		if !strings.Contains(readme, want) {
@@ -769,8 +769,8 @@ func TestReadmeDocumentsTheHostLock(t *testing.T) {
 		t.Errorf("the dross verify row does not document --no-wait with exit 15:\n%s", verifyRow)
 	}
 	testRow := readmeRow(t, "dross test [selector...]")
-	if !strings.Contains(testRow, "--wait") || !strings.Contains(testRow, "10m") || !strings.Contains(testRow, "--wait 0") {
-		t.Errorf("the dross test row does not document --wait / 10m / --wait 0:\n%s", testRow)
+	if !strings.Contains(testRow, "--wait") || !strings.Contains(testRow, "default `1m`") || !strings.Contains(testRow, "--wait 0") {
+		t.Errorf("the dross test row does not document --wait / default `1m` / --wait 0:\n%s", testRow)
 	}
 	doctorRow := readmeRow(t, "dross doctor`")
 	if !strings.Contains(doctorRow, "flock") || !strings.Contains(doctorRow, "host busy") {
