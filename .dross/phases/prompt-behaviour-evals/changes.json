@@ -2,5 +2,21 @@
   "phase": "prompt-behaviour-evals",
   "base": "milestone/v1.9",
   "base_commit": "f247a939c81d36659cd5366339305db70b990dad",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        ".dross/phases/prompt-behaviour-evals/spike.md"
+      ],
+      "commit": "271feaaa",
+      "completed_at": "2026-12-01T14:11:17.077463Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "spike verdict",
+          "loc": ".dross/phases/prompt-behaviour-evals/spike.md:1",
+          "what": "claude plugin eval 2.1.333 withholds AskUserQuestion from eval runs, so pair-mode cases halt the phase"
+        }
+      ]
+    }
+  }
 }

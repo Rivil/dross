@@ -1966,8 +1966,8 @@
     },
     "prompt-behaviour-evals/t-1": {
       "issue": "DRO-1235",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-budgets-rest/t-1": {
       "issue": "DRO-1075",

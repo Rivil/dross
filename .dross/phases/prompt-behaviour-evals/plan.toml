@@ -9,7 +9,7 @@
   description = "Throwaway spike (locked spike_first): stage a temp plugin from assets/ with one pair-mode dross case and a tree-built `dross` on PATH, run it under `claude plugin eval`, and record findings in spike.md: available deterministic grader types (can any express tool ordering / tool-input path match? is there a script grader?), how AskUserQuestion is answered in the sandbox, HOME and PATH inside it, whether user/project hooks fire inside the eval (and which dross they call), the flags a run needs (--trust-plugin, --allow-tools, --no-publish, --output-dir), cost per run, the minimum `claude` version, the exact 'disabled server-side' output, and one real --json result kept as the stub template for t-2. spike.md ends with a single line `verdict: go` or `verdict: halt`. Spike case files live in scratch and are deleted at task end. On halt the phase re-specs; no fallback harness."
   covers = ["c-1"]
   test_contract = ["if AskUserQuestion is not callable or the tree-built `dross` is not reachable inside the eval sandbox, the spike case scores 0 and spike.md ends `verdict: halt` — t-2/t-3's precondition (grep for `verdict: go`) then refuses to start them"]
-  status = "in_progress"
+  status = "done"
 
 [[task]]
   id = "t-2"
