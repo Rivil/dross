@@ -1964,6 +1964,11 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "prompt-behaviour-evals/t-1": {
+      "issue": "DRO-1235",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
+    },
     "prompt-budgets-rest/t-1": {
       "issue": "DRO-1075",
       "plan_status": "done",
