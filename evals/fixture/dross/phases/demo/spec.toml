@@ -1,0 +1,7 @@
+[phase]
+  id = "demo"
+  title = "Farewell"
+
+[[criteria]]
+  id = "c-1"
+  text = "Farewell(name) returns \"goodbye, <name>\"."
