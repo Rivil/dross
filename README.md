@@ -196,7 +196,11 @@ make install     # builds + installs binary, then `dross install --link` (symlin
 make doctor      # verifies install: PATH, binary freshness, symlink targets — exits non-zero on any issue
 make uninstall   # removes binary, all dross-* skills, and the prompts symlink
 make release-snapshot  # local goreleaser dry-run — produces dist/, never tags or pushes
+make evals       # prompt-behaviour evals: runs evals/ cases against this tree's prompts via `claude plugin eval` (paid, on demand)
+make evals-red   # red-proof for the evals: each case must fail against its own evals/<case>/regress.patch
 ```
+
+`make evals` checks how the slash-command prompts *behave*, not just what they say: each case under `evals/<case>/` (a `prompt.md` plus deterministic graders) runs a real headless Claude session in a fresh copy of the `evals/fixture` repo. It needs `claude` 2.1.333 or newer with `claude plugin eval` available, and fails — naming the cause, never reporting a pass — when it is missing, too old or disabled server-side. The runner copies the working tree to a temp dir, builds `dross` from that copy and stages the prompts as a temporary plugin, so uncommitted prompt edits are what gets tested and neither the checkout nor `~/.claude` is touched (a run that changes either fails). Each case runs 3 times and must score 1.0 every time. Every run is billed to your own credential; a cost ceiling applies per `claude plugin eval` invocation, `$40` by default — set `DROSS_EVALS_MAX_COST_USD=<usd>` to change it. Hitting it fails the run as partial. `make evals-red` applies each case's `regress.patch` to its own fresh copy, rebuilds `dross` from it (embedded partials reach the model through the binary) and runs that case alone; it exits 0 only when every case fails, and a patch that does not apply is an error, never a red result. Neither target runs from `make test`, `go test ./...` or CI.
 
 After `make install`, ensure `~/.local/bin` is on your PATH:
 
