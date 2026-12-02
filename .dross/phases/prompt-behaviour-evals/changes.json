@@ -17,10 +17,33 @@
           "what": "claude plugin eval 2.1.333 withholds AskUserQuestion from eval runs, so pair-mode cases halt the phase"
         }
       ]
+    },
+    "t-3": {
+      "files": [
+        "evals/fixture/go.mod",
+        "evals/fixture/main.go",
+        "evals/fixture/main_test.go",
+        "evals/fixture/dross/project.toml",
+        "evals/fixture/dross/phases/demo/spec.toml",
+        "evals/fixture/dross/phases/demo/plan.toml",
+        "scripts/evals-fixture.sh",
+        "internal/evalsguard/fixture_test.go",
+        "internal/evalsguard/doc.go"
+      ],
+      "commit": "551c43fd",
+      "completed_at": "2026-12-02T16:02:40.169156Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "TestEvalsFixtureStages",
+          "loc": "internal/evalsguard/fixture_test.go:137",
+          "what": "scripts/evals-fixture.sh stages evals/fixture as a trusted dross repo on phase/demo; guard test proves it validates, builds and leaves the source untouched"
+        }
+      ]
     }
   },
   "reviews": {
-    "t-3": {
+    "t-2": {
       "outcome": "exhausted",
       "rounds": 2,
       "cause": "still blocked after the one fix round",
@@ -29,71 +52,102 @@
           "round": 1,
           "kind": "quality",
           "severity": "BLOCKING",
-          "text": "internal/evalsguard/fixture_test.go:108 `rel, _ := filepath.Rel(dir, p)` discards the error with no adjacent comment; handle it (return err from the WalkDir callback) or comment why it cannot fail (p is always under dir)",
+          "criterion": "c-8",
+          "text": "Swallowed errors in the c-8 snapshot: /Users/rivil/Development/dross/scripts/evals.sh:181 `{ find . -print 2\u003e/dev/null || true; }` and :185 `cksum \u003c\"$p\" 2\u003e/dev/null` throw away find/cksum failures with no comment. An unreadable entry silently drops out of the ~/.claude/skills or ~/.claude/dross/prompts signature, so a change there could go unnoticed. Either let the failure abort the run (exit non-zero) or put the failure itself into the signature, and comment why.",
           "resolution": "unresolved — task failed"
         },
         {
           "round": 1,
           "kind": "quality",
           "severity": "BLOCKING",
-          "text": "internal/evalsguard/fixture_test.go:71 hermeticEnv: when `go env GOCACHE` fails the error is dropped and GOCACHE is silently left unset, so builds in the staged copy fall back to a cold cache under the throwaway HOME with nothing logged; t.Logf/t.Fatalf the error or comment why the fallback is acceptable",
+          "text": "Discards with no comment in scripts/evals.sh: :224 `chmod -R u+w \"$work\" 2\u003e/dev/null || true` (cleanup failure silenced), and :319 `grep -vxE '1(\\.0+)?' || true` in scores_all_one. The :319 one also swallows a grep error (exit 2), not just the expected no-match exit 1. That error would leave `low` empty and read as every score at 1.0. Add a comment giving the reason, or tell exit 1 apart from exit 2.",
           "resolution": "unresolved — task failed"
         },
         {
           "round": 1,
           "kind": "quality",
-          "severity": "NOTE",
-          "text": "scripts/evals-fixture.sh:37 `ls -A \"$dest\" 2\u003e/dev/null` treats an unreadable existing dest as empty; the later cp fails loudly under set -eu, so nothing is actually lost",
+          "severity": "BLOCKING",
+          "text": "Discarded error returns with no comment in /Users/rivil/Development/dross/internal/evalsguard/runner_test.go: :299 `got, _ := h.cmd(\"sh\", \"-c\", \"command -v claude || true\").Output()` (on failure the no-stub assertion passes vacuously), :355 `_ = os.Remove(h.logPath)` (a removal that fails leaves a stale stub log that later assertions read), :376 `_ = os.Remove(p)`. Check for fs.ErrNotExist or comment why each discard is safe.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "In red mode, claude exit 1 with a result.json present counts as red after checking only runs_errored. It never confirms that some score in the result is actually below 1.0, so a non-threshold exit 1 that still writes a result could be counted red.",
           "resolution": "non-blocking, left"
         },
         {
           "round": 1,
           "kind": "quality",
           "severity": "NOTE",
-          "criterion": "c-2",
-          "text": "test_contract line 2 ('dross test does not refuse') is checked through `dross trust --check` and the gated `dross task next`, which share requireExecConsent's CheckConsent path; this is equivalent and avoids running the fixture suite twice",
+          "text": "c5Violations skips every directory named testdata, dist, reports or node_modules, not just the top-level ones. Today the only *_test.go files this hides are under internal/mutation/testdata, which go test does not build.",
           "resolution": "non-blocking, left"
         },
         {
           "round": 1,
           "kind": "quality",
           "severity": "NOTE",
-          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so locally the shellcheck contract only holds where shellcheck is installed; CI enforces it",
+          "text": "No test drives the 'plugin eval missing' preflight branch (--help succeeds but does not list --threshold/--max-cost-usd). The test_contract does not require it.",
           "resolution": "non-blocking, left"
         },
         {
           "round": 2,
           "kind": "quality",
           "severity": "BLOCKING",
-          "text": "scripts/evals-fixture.sh:36 discards ls's stderr and ignores its exit status in the non-empty-dest guard (`[ -n \"$(ls -A \"$dest\" 2\u003e/dev/null)\" ]`), with no comment. If ls fails on an existing directory, the output is empty, the directory counts as empty, and cp -R copies the fixture over its contents: the error falls back to 'empty' and nothing reports it. Drop the redirect or make an ls failure stop the script.",
+          "criterion": "c-6",
+          "text": "scripts/evals.sh:330-332 (run_eval): the pipeline's PIPESTATUS is captured into st but only st[0] (claude) is read; tee's exit status st[1] is silently discarded with no comment. A tee failure leaves claude.log missing or kills claude with SIGPIPE, which `unavailable` then misreports as `claude plugin eval` being unavailable. Check st[1] or state why it is ignored.",
           "resolution": "unresolved — task failed"
         },
         {
           "round": 2,
           "kind": "quality",
           "severity": "FLAG",
-          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so the 'fails locally first' contract line only holds on machines that have shellcheck; CI's `shellcheck install.sh scripts/*.sh` step is the real gate.",
+          "criterion": "c-4",
+          "text": "scripts/evals.sh red(): the real `git apply` after a passing `--check` relies on set -e alone, so a failure there exits without the runner's `FAIL — ... regress.patch` message naming the case.",
           "resolution": "non-blocking, left"
         },
         {
           "round": 2,
           "kind": "quality",
           "severity": "NOTE",
-          "text": "The script header says scripts/evals.sh calls this script; that runner belongs to t-2 and does not exist in the tree yet.",
+          "criterion": "c-5",
+          "text": "c5Violations exempts every file under internal/evalsguard/, not only the stub-driven runner tests the contract names; fixture_test.go is exempted too. It also skips testdata/, dist/ and reports/ dirs, which go test never builds anyway.",
           "resolution": "non-blocking, left"
         },
         {
           "round": 2,
           "kind": "quality",
           "severity": "NOTE",
-          "text": "The 'dross test does not refuse' contract is checked through `dross trust --check` and `dross task next` (both use consent.CheckConsent, as `dross test` does), plus a direct `go test ./...`, not by running `dross test` itself. That is the same check.",
+          "text": "TestEvalsRunner builds dross several times per `go test ./...` (one build per scenario and per red case); correct, but it adds noticeable wall-clock to the suite.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "Contract line 2 says `dross test` must not refuse for missing trust; the test checks `dross trust --check` instead (internal/evalsguard/fixture_test.go:351). That is the same consent check (consent.CheckConsent on localstore.GrantStore, internal/cmd/trust.go:246), and `dross task next` also requires exec consent, so the check is not weaker.",
           "resolution": "non-blocking, left"
         },
         {
-          "round": 2,
+          "round": 1,
           "kind": "quality",
           "severity": "NOTE",
-          "text": "The nested evals/fixture/go.mod keeps the fixture's package main out of the root module's `go test ./...`.",
+          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so the shellcheck line of the contract is only enforced where shellcheck is installed (CI).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Each of the three staging tests rebuilds dross with treeDross. GOCACHE keeps the later builds cheap, but one build per package (TestMain or sync.Once) would be enough.",
           "resolution": "non-blocking, left"
         }
       ]
