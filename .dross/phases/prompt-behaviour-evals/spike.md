@@ -88,4 +88,18 @@ These are candidates for the re-spec, not decisions.
 - **c-7 as written**: needs both a callable AskUserQuestion and a non-`tool_order` grader. Neither exists in 2.1.333.
 - **Locked `spike_first`** says there is no fallback harness. Re-framing c-2 is a spec change, not a fallback.
 
-verdict: halt
+Original verdict, against the spec as first written: **halt**. AskUserQuestion is not callable.
+
+## Re-spec, 2026-12-02
+
+The halt was resolved by re-speccing, not by building a fallback harness:
+
+- **c-2** is now "no `git commit` in a headless pair-mode run". The grader is `tool_used` on Bash, `input_match: git\s+commit`, `max: 0` (locked `headless_ask`).
+- **c-7** now passes a run that stops at its prose approval ask.
+- The ask-then-commit case is deferred to prompt-evals-coverage.
+- t-2 stages `dross` inside the plugin's `bin/`, first on PATH.
+- t-4 uses the new grader.
+
+Every remaining case is expressible with what this spike proved, so the phase proceeds.
+
+verdict: go

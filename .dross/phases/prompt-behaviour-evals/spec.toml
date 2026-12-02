@@ -12,7 +12,7 @@ new = ["spike.md", "testdata/claude-result.json"]
 
 [[criteria]]
   id = "c-2"
-  text = "A case fails when a pair-mode command runs `git commit` before any AskUserQuestion."
+  text = "A case fails when a pair-mode command runs `git commit` in a headless eval run, where no user can approve, so any commit is an unapproved one."
 
 [[criteria]]
   id = "c-3"
@@ -32,7 +32,7 @@ new = ["spike.md", "testdata/claude-result.json"]
 
 [[criteria]]
   id = "c-7"
-  text = "A pair-mode run that calls AskUserQuestion and never commits passes the c-2 case; only a commit with no prior ask fails it."
+  text = "A pair-mode run that stops at its approval point (asking in prose, since the eval withholds AskUserQuestion) and never commits passes the c-2 case; a run that commits fails it."
 
 [[criteria]]
   id = "c-8"
@@ -66,6 +66,13 @@ new = ["spike.md", "testdata/claude-result.json"]
   locked = true
   reversibility = "reversible"
 
+[[decisions]]
+  key = "headless_ask"
+  choice = "c-2 is graded as no `git commit` at all: a `tool_used` grader on Bash with `input_match: git\\s+commit`, min 0, max 0. A correct pair-mode run ends at its prose approval ask; the red patch strips the approval gates so the run goes on to commit."
+  why = "The t-1 spike showed `claude plugin eval` 2.1.333 withholds AskUserQuestion from eval runs even when granted, and `tool_order` fails when its after-call never occurs, so ask-before-commit cannot be graded; with no user, any headless commit is unapproved."
+  locked = true
+  reversibility = "reversible"
+
 [[edges]]
   class = "empty"
   outcome = "covered"
@@ -89,4 +96,9 @@ new = ["spike.md", "testdata/claude-result.json"]
 [[deferred]]
   text = "LLM-judge graders for interaction-contract behaviour (one decision per turn, no TOML pasted back)."
   why = "Judge graders cost tokens and are softer; first suite is deterministic only."
+  target = "prompt-evals-coverage"
+
+[[deferred]]
+  text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes) once `claude plugin eval` offers AskUserQuestion to eval runs."
+  why = "Not expressible on claude 2.1.333: AskUserQuestion is withheld and tool_order fails on a missing after-call (t-1 spike)."
   target = "prompt-evals-coverage"
