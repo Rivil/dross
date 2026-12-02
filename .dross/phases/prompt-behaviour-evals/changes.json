@@ -18,5 +18,85 @@
         }
       ]
     }
+  },
+  "reviews": {
+    "t-3": {
+      "outcome": "exhausted",
+      "rounds": 2,
+      "cause": "still blocked after the one fix round",
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "internal/evalsguard/fixture_test.go:108 `rel, _ := filepath.Rel(dir, p)` discards the error with no adjacent comment; handle it (return err from the WalkDir callback) or comment why it cannot fail (p is always under dir)",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "internal/evalsguard/fixture_test.go:71 hermeticEnv: when `go env GOCACHE` fails the error is dropped and GOCACHE is silently left unset, so builds in the staged copy fall back to a cold cache under the throwaway HOME with nothing logged; t.Logf/t.Fatalf the error or comment why the fallback is acceptable",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "scripts/evals-fixture.sh:37 `ls -A \"$dest\" 2\u003e/dev/null` treats an unreadable existing dest as empty; the later cp fails loudly under set -eu, so nothing is actually lost",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "test_contract line 2 ('dross test does not refuse') is checked through `dross trust --check` and the gated `dross task next`, which share requireExecConsent's CheckConsent path; this is equivalent and avoids running the fixture suite twice",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so locally the shellcheck contract only holds where shellcheck is installed; CI enforces it",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "scripts/evals-fixture.sh:36 discards ls's stderr and ignores its exit status in the non-empty-dest guard (`[ -n \"$(ls -A \"$dest\" 2\u003e/dev/null)\" ]`), with no comment. If ls fails on an existing directory, the output is empty, the directory counts as empty, and cp -R copies the fixture over its contents: the error falls back to 'empty' and nothing reports it. Drop the redirect or make an ls failure stop the script.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so the 'fails locally first' contract line only holds on machines that have shellcheck; CI's `shellcheck install.sh scripts/*.sh` step is the real gate.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The script header says scripts/evals.sh calls this script; that runner belongs to t-2 and does not exist in the tree yet.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The 'dross test does not refuse' contract is checked through `dross trust --check` and `dross task next` (both use consent.CheckConsent, as `dross test` does), plus a direct `go test ./...`, not by running `dross test` itself. That is the same check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The nested evals/fixture/go.mod keeps the fixture's package main out of the root module's `go test ./...`.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
   }
 }

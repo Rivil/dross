@@ -32,11 +32,12 @@
   wave = 2
   depends_on = ["t-1"]
   title = "Build eval fixture repo and staging script"
-  files = ["evals/fixture/go.mod", "evals/fixture/main.go", "evals/fixture/main_test.go", "evals/fixture/dross/project.toml", "evals/fixture/dross/phases/demo/spec.toml", "evals/fixture/dross/phases/demo/plan.toml", "scripts/evals-fixture.sh", "internal/evalsguard/fixture_test.go"]
+  files = ["evals/fixture/go.mod", "evals/fixture/main.go", "evals/fixture/main_test.go", "evals/fixture/dross/project.toml", "evals/fixture/dross/phases/demo/spec.toml", "evals/fixture/dross/phases/demo/plan.toml", "scripts/evals-fixture.sh", "internal/evalsguard/fixture_test.go", "internal/evalsguard/doc.go"]
   description = "A tiny Go repo with dross state the eval cases run in: one phase `demo` with a spec and a one-task plan, small enough for /dross-quick and /dross-execute to reach a commit. Stored as `dross/` (not `.dross/`) so the repo-walking guards never see a second project. scripts/evals-fixture.sh <dest> is the ONLY staging implementation (t-2's runner calls it): copy, rename to `.dross/`, write state.json (current_phase = demo, status planned), `git init` with an initial commit on main, check out `phase/demo`, and run `dross trust` in the copy so `dross test` and the commit gate do not refuse. internal/evalsguard/fixture_test.go drives that script (own package, off internal/cmd's timeout and mutation budget)."
   covers = ["c-2", "c-3"]
   test_contract = ["the staged copy (via scripts/evals-fixture.sh) passes `dross validate`; a spec/plan schema drift or a plan task covering an unknown criterion fails TestEvalsFixtureStages", "the staged copy is on branch `phase/demo` with state.json current_phase = demo, and `dross test` there does not refuse for missing trust → a staging that leaves the copy on main or untrusted (so /dross-quick and /dross-execute stop before any commit and the c-2 cases pass vacuously) fails", "staging leaves evals/fixture byte-identical and the staged copy's `go test ./...` passes → a fixture that does not build, or staging that mutates the source, fails", "shellcheck passes on scripts/evals-fixture.sh (CI's scripts/*.sh step) → a script CI would reject fails locally first"]
-  status = "pending"
+  status = "failed"
+  reason = "reviewer: still blocked after the one fix round — quality: internal/evalsguard/fixture_test.go:108 `rel, _ := filepath.Rel(dir, p)` discards the error with no adjacent comment; handle it (return err from the WalkDir callback) or comment why it cannot fail (p is always under dir)"
 
   [[task.preconditions]]
     run = "grep -c \"^verdict: go$\" .dross/phases/prompt-behaviour-evals/spike.md"

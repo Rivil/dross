@@ -1969,6 +1969,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "prompt-behaviour-evals/t-3": {
+      "issue": "DRO-1236",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
+    },
     "prompt-budgets-rest/t-1": {
       "issue": "DRO-1075",
       "plan_status": "done",
