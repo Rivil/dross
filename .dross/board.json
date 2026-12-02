@@ -1971,11 +1971,21 @@
     },
     "prompt-behaviour-evals/t-2": {
       "issue": "DRO-1237",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-behaviour-evals/t-3": {
       "issue": "DRO-1236",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-4": {
+      "issue": "DRO-1239",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-5": {
+      "issue": "DRO-1238",
       "plan_status": "done",
       "board_state": "task-in-review"
     },
