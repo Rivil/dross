@@ -89,16 +89,19 @@ new = ["spike.md", "testdata/claude-result.json"]
   criteria = ["c-1"]
 
 [[deferred]]
+  id = "3036b6a359a233da"
   text = "Eval cases for the other committing commands: /dross-ship, /dross-debug, /dross-respond."
   why = "Punted by case_coverage; first suite covers quick, execute and plan only."
   target = "prompt-evals-coverage"
 
 [[deferred]]
+  id = "8d54b23826ea43d7"
   text = "LLM-judge graders for interaction-contract behaviour (one decision per turn, no TOML pasted back)."
   why = "Judge graders cost tokens and are softer; first suite is deterministic only."
   target = "prompt-evals-coverage"
 
 [[deferred]]
+  id = "369c3a516aae2897"
   text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes) once `claude plugin eval` offers AskUserQuestion to eval runs."
   why = "Not expressible on claude 2.1.333: AskUserQuestion is withheld and tool_order fails on a missing after-call (t-1 spike)."
   target = "prompt-evals-coverage"
