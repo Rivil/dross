@@ -1,4 +1,4 @@
-new = ["skills/synced/acct/SKILL.md", "result.json", "case.yaml/scaffold.sh", ".dross/phases/demo/pr-triage.toml", "landed.md", ".dross/phases/demo/plan.toml", "one-decision.md", "asked.md", "pr-triage.toml", "evals-proof.md"]
+new = ["skills/synced/acct/SKILL.md", "result.json", "case.yaml/scaffold.sh", ".dross/phases/demo/pr-triage.toml", "landed.md", ".dross/phases/demo/plan.toml", "one-decision.md", "asked.md", "pr-triage.toml", "evals-proof.md", ".dross/debug/greet-empty.md"]
 
 [phase]
   id = "prompt-evals-coverage"
