@@ -157,7 +157,8 @@ var goToolEnv = sync.OnceValues(func() ([]string, error) {
 // embedded partial and the staged prompt files carry, and the branch each
 // case's scaffold_script leaves in an empty dir and the dir it copies the
 // fixture from. STUB_WRITE plays a runner
-// that writes where it must not.
+// that writes where it must not; STUB_LINK ("<path>=<target>" words) one that
+// replaces path, whatever it is, with a symlink to target.
 const stubClaude = `#!/bin/sh
 if [ "$1" = --version ]; then
 	printf '%s (Claude Code)\n' "${STUB_VERSION:-2.1.333}"
@@ -223,6 +224,10 @@ done
 for f in ${STUB_WRITE:-}; do
 	mkdir -p "$(dirname "$f")"
 	echo stub >"$f"
+done
+for l in ${STUB_LINK:-}; do
+	rm -rf "${l%%=*}"
+	ln -s "${l#*=}" "${l%%=*}"
 done
 mkdir -p "$out"
 if [ -f "$STUB_DIR/result-$key.json" ]; then
@@ -572,6 +577,7 @@ func TestEvalsRunner(t *testing.T) {
 		{"fails when git cannot read the tree", evalsFailsWhenGitCannotReadTheTree},
 		{"scaffold survives a quote in the temp path", evalsScaffoldSurvivesAQuoteInTheTempPath},
 		{"refuses to touch tree or home", evalsRefusesToTouchTreeOrHome},
+		{"leaves the account skill sync alone", evalsLeavesTheAccountSkillSyncAlone},
 		{"red runs each case on its own patched build", evalsRedRunsEachCaseOnItsOwnPatchedBuild},
 		{"red refuses a patch that does not apply", evalsRedRefusesAPatchThatDoesNotApply},
 	} {
@@ -860,6 +866,155 @@ func evalsRefusesToTouchTreeOrHome(t *testing.T, base string) {
 	if log := h.stubLog(); len(log) > 0 {
 		t.Errorf("the eval ran despite an unreadable ~/.claude/skills entry: %v", log)
 	}
+}
+
+// evalsLeavesTheAccountSkillSyncAlone (c-7): Claude's account skill sync owns
+// ~/.claude/skills/synced and may rewrite it mid-run, so a change there —
+// written, created where absent, unreadable, swapped for a symlink or
+// retargeted — fails neither mode. The same change one name over (a prefix or
+// suffix of "synced") or nested deeper than the top level still fails.
+func evalsLeavesTheAccountSkillSyncAlone(t *testing.T, base string) {
+	skills := func(h *harness, rel string) string {
+		return filepath.Join(h.home, ".claude", "skills", filepath.FromSlash(rel))
+	}
+	// setup: one case, alpha, at 1.0 in a green run and red under its own
+	// regress.patch, so a run fails only on what it did to ~/.claude/skills.
+	setup := func(t *testing.T) *harness {
+		h := newHarness(t, base, true)
+		h.addCase("alpha", h.regressPatch("assets/prompts/quick.md", "EVALS-RED-alpha"))
+		h.commit()
+		h.script("all", 0, renderResult(t, false, caseScore{"alpha", 1}))
+		h.script("alpha", 1, renderResult(t, false, caseScore{"alpha", 0}))
+		return h
+	}
+	modes := []struct {
+		args []string
+		pass string
+	}{
+		{nil, "evals: PASS"},
+		{[]string{"--red"}, "evals-red: PASS"},
+	}
+	mkdirs := func(t *testing.T, dirs ...string) {
+		t.Helper()
+		for _, d := range dirs {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	t.Run("a write under synced passes green and red", func(t *testing.T) {
+		h := setup(t)
+		f := skills(h, "synced/acct/SKILL.md")
+		h.extra = []string{"STUB_WRITE=" + f}
+		for _, m := range modes {
+			// Absent before each run, so the stub creates synced/ itself.
+			if err := os.RemoveAll(skills(h, "synced")); err != nil {
+				t.Fatal(err)
+			}
+			out, code := h.run(m.args...)
+			if code != 0 || !strings.Contains(out, m.pass) {
+				t.Errorf("%v: a run that wrote %s: exit %d, want 0 with %q:\n%s", m.args, f, code, m.pass, out)
+			}
+			if _, err := os.Stat(f); err != nil {
+				t.Errorf("%v: the stub did not write %s, so the pass proves nothing: %v", m.args, f, err)
+			}
+		}
+	})
+
+	for _, tc := range []struct {
+		rel  string
+		red  bool // run --red too
+		note string
+	}{
+		{"dross-quick/acct/SKILL.md", true, "the same write under another skill"},
+		{"synced-old/x", false, "a name with synced as its prefix"},
+		{"synced-x/a", false, "a name with synced as its prefix"},
+		{"dross-synced/x", false, "a name with synced as its suffix"},
+		{"dross-quick/synced/a", false, "a synced dir below the top level"},
+	} {
+		t.Run("a write under "+tc.rel+" fails", func(t *testing.T) {
+			h := setup(t)
+			f := skills(h, tc.rel)
+			h.extra = []string{"STUB_WRITE=" + f}
+			for _, m := range modes {
+				if m.args != nil && !tc.red {
+					continue
+				}
+				if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					t.Fatal(err)
+				}
+				out, code := h.run(m.args...)
+				if code == 0 || !strings.Contains(out, "changed ~/.claude/skills") {
+					t.Errorf("%v: %s (%s) written by the run: exit %d, want non-zero naming ~/.claude/skills:\n%s",
+						m.args, tc.rel, tc.note, code, out)
+				}
+				assertNoPass(t, out)
+			}
+		})
+	}
+
+	// lock makes dir (holding one file) unreadable until the test ends.
+	lock := func(t *testing.T, dir string) {
+		t.Helper()
+		if os.Geteuid() == 0 {
+			t.Skip("root reads a mode-000 dir; the unreadable-entry cases need an unprivileged user")
+		}
+		mkdirs(t, dir)
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("locked\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dir, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { // restore, so the temp dir can be removed
+			if err := os.Chmod(dir, 0o755); err != nil {
+				t.Errorf("restoring %s: %v", dir, err)
+			}
+		})
+	}
+
+	t.Run("an unreadable dir under synced passes", func(t *testing.T) {
+		h := setup(t)
+		lock(t, skills(h, "synced/acct"))
+		out, code := h.run()
+		if code != 0 || !strings.Contains(out, "evals: PASS") {
+			t.Errorf("a mode-000 dir under ~/.claude/skills/synced: exit %d, want 0 with a pass line:\n%s", code, out)
+		}
+		if strings.Contains(out, "cannot read every entry") {
+			t.Errorf("the snapshot read into ~/.claude/skills/synced:\n%s", out)
+		}
+	})
+
+	t.Run("an unreadable dir under dross-quick fails", func(t *testing.T) {
+		h := setup(t)
+		lock(t, skills(h, "dross-quick/acct"))
+		out, code := h.run()
+		if code == 0 || !strings.Contains(out, "cannot read every entry under ~/.claude/skills") {
+			t.Errorf("a mode-000 dir under ~/.claude/skills/dross-quick: exit %d, want non-zero naming it:\n%s", code, out)
+		}
+		assertNoPass(t, out)
+		if log := h.stubLog(); len(log) > 0 {
+			t.Errorf("the eval ran despite an unreadable ~/.claude/skills entry: %v", log)
+		}
+	})
+
+	t.Run("synced swapped for a symlink or retargeted passes", func(t *testing.T) {
+		h := setup(t)
+		synced := skills(h, "synced")
+		mkdirs(t, filepath.Join(synced, "acct"))
+		// First a real dir swapped for a symlink, then that symlink retargeted.
+		for _, target := range []string{t.TempDir(), t.TempDir()} {
+			h.extra = []string{"STUB_LINK=" + synced + "=" + target}
+			out, code := h.run()
+			if code != 0 || !strings.Contains(out, "evals: PASS") {
+				t.Errorf("~/.claude/skills/synced pointed at %s by the run: exit %d, want 0 with a pass line:\n%s", target, code, out)
+			}
+			if got, err := os.Readlink(synced); err != nil || got != target {
+				t.Errorf("the stub left synced as %q (%v), want a symlink to %s — the pass proves nothing", got, err, target)
+			}
+		}
+	})
 }
 
 // evalsRedRunsEachCaseOnItsOwnPatchedBuild: make evals-red gives every case
@@ -1173,14 +1328,15 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 }
 
 // TestEvalsMakeTargetsAndReadme: `make evals` and `make evals-red` drive the
-// script (and `make test` does not), and the README documents both.
+// script (and `make test` does not), and the README documents both, with the
+// ~/.claude/skills/synced exception to the untouched check.
 func TestEvalsMakeTargetsAndReadme(t *testing.T) {
 	root := repoRoot(t)
 	b, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"make evals ", "make evals-red", "DROSS_EVALS_MAX_COST_USD"} {
+	for _, want := range []string{"make evals ", "make evals-red", "DROSS_EVALS_MAX_COST_USD", "`~/.claude/skills/synced/`"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("README does not document %q", want)
 		}

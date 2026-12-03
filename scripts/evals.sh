@@ -36,7 +36,9 @@
 #     partial results: a FAIL, never a pass.
 #   - snapshot `git status --porcelain --ignored` (and the diff) of this
 #     checkout and the content of ~/.claude/skills and ~/.claude/dross/prompts
-#     before and after; any change is a FAIL.
+#     before and after; any change is a FAIL. One entry is left out:
+#     ~/.claude/skills/synced, where Claude's account skill sync rewrites
+#     skills on its own schedule, run or no run.
 #
 # --red (make evals-red): per case, a fresh copy with that case's
 # evals/<case>/regress.patch applied — one that does not apply is a hard error,
@@ -180,16 +182,21 @@ tree_state() {
 		git -C "$root" diff --cached --no-ext-diff --binary | cksum
 }
 
-# dir_sig DIR: one line that changes when any entry under DIR is added,
-# removed, retargeted or edited. DIR itself may be a symlink (make install
-# links ~/.claude/dross/prompts to assets/prompts).
+# dir_sig DIR [SKIP]: one line that changes when any entry under DIR is
+# added, removed, retargeted or edited. DIR itself may be a symlink (make
+# install links ~/.claude/dross/prompts to assets/prompts).
 #
-# Any entry it cannot read — find failing on an unreadable subdir, cksum or
-# readlink failing on an entry — makes it return 1 rather than leave the entry
-# out: a signature missing an entry would not see that entry change, and the
-# c-8 check would pass blind. Callers turn that into a FAIL.
+# SKIP names one top-level entry of DIR to leave out — that exact name only,
+# with everything under it, whatever it is (dir, file, symlink) or whether it
+# exists: DIR/SKIP-old, DIR/x-SKIP and DIR/<sub>/SKIP are still watched. It
+# carries no glob characters (find -path reads it as a pattern).
+#
+# Any other entry it cannot read — find failing on an unreadable subdir, cksum
+# or readlink failing on an entry — makes it return 1 rather than leave the
+# entry out: a signature missing an entry would not see that entry change, and
+# the c-8 check would pass blind. Callers turn that into a FAIL.
 dir_sig() {
-	local d=$1 list p entry sig
+	local d=$1 skip=${2:-} list p entry sig
 	if [ -L "$d" ]; then
 		entry=$(readlink "$d") || return 1
 		printf 'link %s\n' "$entry"
@@ -198,8 +205,13 @@ dir_sig() {
 		printf 'absent\n'
 		return 0
 	fi
-	# pipefail: a find that fails partway fails the assignment.
-	list=$(cd "$d" && find . -print | LC_ALL=C sort) || return 1
+	# pipefail: a find that fails partway fails the assignment. -prune keeps
+	# find out of the skipped entry, so nothing under it can fail the read.
+	if [ -n "$skip" ]; then
+		list=$(cd "$d" && find . -path "./$skip" -prune -o -print | LC_ALL=C sort) || return 1
+	else
+		list=$(cd "$d" && find . -print | LC_ALL=C sort) || return 1
+	fi
 	sig=$(
 		while IFS= read -r p; do
 			if [ -L "$d/$p" ]; then
@@ -217,22 +229,26 @@ dir_sig() {
 }
 
 home=${HOME:?HOME is not set}
+# Claude's account skill sync owns ~/.claude/skills/synced and may rewrite it
+# mid-run; every other entry under ~/.claude/skills is watched.
+sync_entry=synced
 snap_tree=$(tree_state) || fail "cannot read the state of the working tree at $root"
-snap_skills=$(dir_sig "$home/.claude/skills") ||
+snap_skills=$(dir_sig "$home/.claude/skills" "$sync_entry") ||
 	fail "cannot read every entry under ~/.claude/skills, so the run could not prove it left them alone"
 snap_prompts=$(dir_sig "$home/.claude/dross/prompts") ||
 	fail "cannot read every entry under ~/.claude/dross/prompts, so the run could not prove it left them alone"
 snapped=1
 
-# untouched: the checkout and both ~/.claude dirs read the same as before the
-# run. A dir that can no longer be read fully counts as changed.
+# untouched: the checkout and both ~/.claude dirs (less ~/.claude/skills/synced)
+# read the same as before the run. A dir that can no longer be read fully
+# counts as changed.
 untouched() {
 	local ok=0 now
 	if ! now=$(tree_state) || [ "$now" != "$snap_tree" ]; then
 		printf '%s: FAIL — the run changed the working tree (git status --porcelain --ignored / git diff of %s)\n' "$tag" "$root" >&2
 		ok=1
 	fi
-	if ! now=$(dir_sig "$home/.claude/skills") || [ "$now" != "$snap_skills" ]; then
+	if ! now=$(dir_sig "$home/.claude/skills" "$sync_entry") || [ "$now" != "$snap_skills" ]; then
 		printf '%s: FAIL — the run changed ~/.claude/skills (or left an entry there unreadable)\n' "$tag" >&2
 		ok=1
 	fi
