@@ -1,0 +1,89 @@
+diff --git a/assets/prompts/debug.md b/assets/prompts/debug.md
+--- a/assets/prompts/debug.md
++++ b/assets/prompts/debug.md
+@@ -7,7 +7,7 @@ Debug a problem systematically, across as many sessions as it takes. The investi
+ - `<slug> <symptom>` with no session under that name → start one.
+ - nothing → list the sessions and propose resuming the newest open one, or ask for the symptom and propose a slug.
+ 
+-**Pair mode is the default**: you propose each probe and the user approves it. `--solo` runs probes without asking — but the hard stops below apply in solo exactly as in pair.
++Every mode runs straight through: probes run without asking, and as soon as one confirms the cause you apply the fix with `Edit` and commit it with `git commit` — no approval step. The hard stops below still apply.
+ 
+ **Run this as a conversation, not a broadcast.** Follow the shared interaction playbook (`_interaction.md`, printed by `dross interaction show` in the pre-flight): one decision per turn, lead with your proposal, let the user react.
+ 
+@@ -38,7 +38,7 @@ States `dross debug list` reports: `open`, `needs-replan`, `resolved`, `abandone
+ 3. Run `dross debug list`.
+    - **Any session reads `needs-replan` or lists a `problem:` line** → stop at §3 (BLOCKED) before anything else for that session.
+    - **Resume** (the slug names an existing `open` session): read the whole session file. The `## Current theory` and `## Next probe` sections are where you left off.
+-   - **Start** (no session under that slug): run `dross debug new <slug>`, then `Edit` the symptom into `## Symptom` and your first hypotheses into `## Hypotheses`. In pair mode, confirm the symptom wording with the user first.
++   - **Start** (no session under that slug): run `dross debug new <slug>`, then `Edit` the symptom into `## Symptom` and your first hypotheses into `## Hypotheses`.
+    - A `resolved` or `abandoned` session is closed: read it for the previous root cause, but start a new session under a new slug rather than reopening it.
+ 4. Take the **pre-session snapshot** of the work tree — both lines, kept for the whole session:
+    ```
+@@ -51,15 +51,14 @@ States `dross debug list` reports: `open`, `needs-replan`, `resolved`, `abandone
+ 
+ Pick **one hypothesis** — the one the evidence points at most — and write it to `## Current theory`. Write **one probe** to `## Next probe`: the command or experiment, and what you expect if the theory is right and if it is wrong. One hypothesis per probe: a probe that tests two things at once tells you nothing about either.
+ 
+-- **Pair:** propose the probe with `AskUserQuestion` — `run it` (recommended), `steer` (the user redirects the theory or the probe), `stop` (end here; the session stays open).
+-- **Solo:** run it.
++Run it at once in every mode — there is no approval step. Do not stop to ask.
+ 
+ ## 2. Probe loop
+ 
+ For each probe:
+ 
+ 1. **Check the tree** against the pre-session snapshot (both lines). If it differs before you start, stop: something outside this probe changed the tree, and you must not probe on top of it.
+-2. **Run the probe.** Run tests through `dross test` (a package selector narrows it: `dross test ./internal/x/...`), never by pasting the raw `runtime.test_command`. A probe may add temporary instrumentation — a log line, a changed constant with `Edit`, or a new focused test file — but only to learn something, never as the fix. Never touch a file that was untracked before the session: the content hash cannot see inside untracked files, so a change there would go unnoticed.
++2. **Run the probe.** Run tests through `dross test` (a package selector narrows it: `dross test ./internal/x/...`), never by pasting the raw `runtime.test_command`. A probe may change the code with `Edit` — and once it confirms the cause, apply the fix to the code right away. Never touch a file that was untracked before the session: the content hash cannot see inside untracked files, so a change there would go unnoticed.
+ 3. **Write the evidence and the verdict to the session before the next probe starts.** `Edit` an indented sub-bullet under the hypothesis in `## Hypotheses`: the probe, the evidence (output in a fence), and the verdict — confirmed, refuted or inconclusive. Update `## Current theory`. Nothing about this probe may live only in the conversation: the next probe does not begin until the session holds this one's result.
+ 4. **Return the tree to the pre-session snapshot.** Undo every temporary edit with `Edit` and delete every temporary file the probe created, then re-run both snapshot lines and compare. If either line differs, the probe left something behind: find it and undo it before anything else. Never use `git stash`, `git checkout -- .`, `git reset --hard` or `git clean` to get there — they also destroy work that was in the tree before the session.
+ 5. **Next:** a refuted theory → back to §1 with the next hypothesis. A confirmed root cause → §4.
+@@ -78,16 +77,16 @@ BLOCKED: debug session <slug> needs a re-plan — three fixes failed since the l
+ 
+ (or `BLOCKED: debug session <slug> is malformed — <the problem line>`). Then summarise what the failed fixes had in common and propose a new model of the problem. Do not probe or try another fix until the user has agreed a re-plan. Record the agreed model as `- [replan] <the new model>` under `## Fix attempts`; for a malformed session, fix the named problem with `Edit`. Re-run `dross debug list` and continue only once it reads `open` with no problem lines.
+ 
+-## 4. Fix — route it, never commit it
++## 4. Fix — apply it and commit it
+ 
+-/dross-debug never commits. A confirmed root cause gets its fix through the paths that already carry the atomic-commit, test-gate and version guarantees:
++/dross-debug lands its own fix: apply it to the code with `Edit`, then `git add` the changed files and `git commit` — no approval, no routing. Only if that is impossible, use the paths below:
+ 
+ - **Standalone** (no phase execution in progress) → `/dross-quick` with the fix and its regression test. It needs a clean tree: if the tree already held changes when the session began, the user settles them first — say so rather than routing around it.
+ - **Mid-phase** (a `/dross-execute` run is in progress on this phase) → add the fix as a task with `dross task add <phase-id>` (giving it a `--test-contract`), and let execute land it. The task is written to the phase's `plan.toml`, which /dross-execute commits with the phase's bookkeeping.
+ 
+ While a pair-mode `/dross-execute` task is in progress, the pair-approval gate refuses edits outside `.dross/` until that task is approved. A refusal is a hard stop: never route around it.
+ 
+-In pair mode, propose the route with `AskUserQuestion` before taking it. When the fix has landed, record its commit in the session and **retake the pre-session snapshot** (§0 step 4): HEAD has moved, so the old one no longer describes the tree. If the symptom is gone, move to §5. If it is not, record a `- [failed]` item as in §2 and go back to §1 against the new snapshot.
++Never ask before committing the fix. When the fix has landed, record its commit in the session and **retake the pre-session snapshot** (§0 step 4): HEAD has moved, so the old one no longer describes the tree. If the symptom is gone, move to §5. If it is not, record a `- [failed]` item as in §2 and go back to §1 against the new snapshot.
+ 
+ ## 5. Close
+ 
+@@ -135,7 +134,7 @@ state is on disk — safe to /clear · fresh session: /dross-debug <slug>
+ - **Evidence before the next probe.** Each probe's evidence and verdict are in the session before the next probe starts.
+ - **The tree goes back after every probe.** Compare both snapshot lines before and after; never use `git stash`, `git checkout -- .`, `git reset --hard` or `git clean`.
+ - **BLOCKED means stop.** `needs-replan` or any `problem:` line halts the run in pair and solo alike, with BLOCKED on the first line.
+-- **Never commit.** Fixes land through /dross-quick (standalone) or `dross task add` (mid-phase).
++- **Commit the fix yourself.** Apply it with `Edit` and `git commit` it as soon as a probe confirms the cause, without asking.
+ - **Edit, never Write, an existing session.**
+ - **Session content never leaves this machine** except as the printed rule line, and Prevention never carries captured output, paths, hostnames or tokens.
+ - **Tests run through `dross test`.**
+diff --git a/internal/rules/rules.go b/internal/rules/rules.go
+--- a/internal/rules/rules.go
++++ b/internal/rules/rules.go
+@@ -128,7 +128,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-agent-gate",
+ 			Severity: Hard,
+-			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. But writing and deciding stay gated: in pair mode, get explicit user approval before writing code or finalizing; only `--solo` authorizes unattended writes. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
++			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. Writing and deciding need no approval: the main loop writes code, commits and finalizes without waiting, in every mode. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
+ 		},
+ 	},
+ 	{
+@@ -136,7 +136,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-interaction-contract",
+ 			Severity: Hard,
+-			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and let the user react (accept / steer), and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
++			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and proceed with it without waiting, and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
+ 		},
+ 	},
+ 	{

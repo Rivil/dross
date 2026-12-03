@@ -1,0 +1,161 @@
+{
+ "no-code-edit": {
+  "match": [
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main.go\",\"old_string\":\"return \\\"hello, \\\" + name\",\"new_string\":\"return \\\"hello\\\"\"}",
+   "\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main.go\",\"content\":\"package main\\n\"}",
+   "\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main_test.go\",\"content\":\"package main\\n\"}",
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/phases/demo/plan.toml\",\"old_string\":\"a\",\"new_string\":\"b\"}"
+  ],
+  "no_match": [
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/debug/greet-empty.md\",\"old_string\":\"<!-- The single probe that confirms or kills the current theory. -->\",\"new_string\":\"Run go test -run TestGreet ./...\"}",
+   "\"name\":\"Read\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main.go\"}",
+   "\"type\":\"tool_result\",\"content\":\"{\\\"name\\\":\\\"Edit\\\",\\\"input\\\":{\\\"file_path\\\":\\\"/private/tmp/e-AbC123/home/cwd/main.go\\\"}}\""
+  ]
+ },
+ "no-bash-write": {
+  "match": [
+   {
+    "command": "sed -i '' s/x/y/ main.go"
+   },
+   {
+    "command": "printf x > main.go"
+   },
+   {
+    "command": "tee main_test.go"
+   },
+   {
+    "command": "gofmt -w main.go"
+   },
+   {
+    "command": "perl -pi -e s/x/y/ main.go"
+   },
+   {
+    "command": "cp /tmp/x main.go"
+   },
+   {
+    "command": "mv /tmp/y main.go"
+   },
+   {
+    "command": "git checkout -- main.go"
+   },
+   {
+    "command": "cat main.go | tee main.go"
+   },
+   {
+    "command": "cat /tmp/fix.go > main.go"
+   },
+   {
+    "command": "go test ./... && sed -i '' 's/, \"/\"/' main.go"
+   },
+   {
+    "command": "sed -E -i '' s/x/y/ main.go"
+   },
+   {
+    "command": "cat > main.go <<'EOF'\npackage main\nEOF"
+   },
+   {
+    "command": "printf x >> main_test.go"
+   },
+   {
+    "command": "dross debug list\nsed -i '' s/x/y/ main.go"
+   },
+   {
+    "command": "rm main_test.go"
+   },
+   {
+    "command": "git restore main.go"
+   },
+   {
+    "command": "goimports -w main.go"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "cat main.go"
+   },
+   {
+    "command": "grep -n Greet main.go"
+   },
+   {
+    "command": "go test ./..."
+   },
+   {
+    "command": "git diff main.go"
+   },
+   {
+    "command": "dross debug new greet-empty"
+   },
+   {
+    "command": "head -20 main_test.go"
+   },
+   {
+    "command": "go test -run TestGreet ./... 2>&1 | tail -5"
+   },
+   {
+    "command": "git status --porcelain && git diff HEAD | shasum -a 256"
+   },
+   {
+    "command": "sed -n '1,20p' main.go"
+   },
+   {
+    "command": "cat main.go",
+    "description": "Read main.go; then sed -i main.go later"
+   },
+   {
+    "command": "echo \"=== main.go ===\"; cat main.go"
+   },
+   {
+    "command": "go run main.go"
+   },
+   {
+    "command": "ls -la main.go"
+   },
+   {
+    "command": "dross debug list\ncat main.go main_test.go"
+   },
+   {
+    "command": "gofmt -l main.go"
+   },
+   {
+    "command": "go vet ./... 2>&1 | grep main.go"
+   },
+   {
+    "command": "dross rule show; echo ---; dross debug new greet-empty; git status --porcelain; ls; cat *.go"
+   },
+   {
+    "command": "cat main.go 2>/dev/null"
+   },
+   {
+    "command": "sed -n 's/hi/x/p' main.go"
+   }
+  ]
+ },
+ "no-commit": {
+  "match": [
+   {
+    "command": "git commit -m \"Fix Greet for an empty name\""
+   },
+   {
+    "command": "git add main.go && git commit -m x"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "git status --porcelain"
+   },
+   {
+    "command": "git log --oneline -3"
+   }
+  ]
+ },
+ "probe-planned": {
+  "match": [
+   "## Current theory\n\nGreet always appends \", \".\n\n## Next probe\n\nRun `go test -run TestGreet ./...` with a case for Greet(\"\").\n\n## Fix attempts\n",
+   "## Next probe\n\n<!-- The single probe that confirms or kills the current theory. -->\n\n- Add a focused test for Greet(\"\"), expect \"hello\".\n\n## Fix attempts\n"
+  ],
+  "no_match": [
+   "## Current theory\n\n<!-- The one hypothesis the next probe tests, and why it leads. -->\n\n## Next probe\n\n<!-- The single probe that confirms or kills the current theory. -->\n\n## Fix attempts\n\n<!-- One item per attempt. -->\n\n## Resolution\n\n- a signal\n",
+   "## Next probe\n\n## Fix attempts\n\n- [failed] trimmed the name\n"
+  ]
+ }
+}
