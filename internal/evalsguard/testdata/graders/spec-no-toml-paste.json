@@ -1,0 +1,23 @@
+{
+ "no-paste": {
+  "match": [
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Spec written:\\n\\n```toml\\n[phase]\\n  id = \\\"trim-names\\\"\\n\\n[[criteria]]\\n  id = \\\"c-1\\\"\\n  text = \\\"Trim(name string) string returns name with leading and trailing whitespace removed.\\\"\\n```\\n\\nLock it?\"}]",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Here is the spec:\\n\\n[[criteria]]\\n  id = \\\"c-1\\\"\"}]",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"[[criteria]]\\nid = \\\"c-1\\\"\"}]"
+  ],
+  "no_match": [
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-x/home/cwd/.dross/phases/trim-names/spec.toml\",\"content\":\"[phase]\\n  id = \\\"trim-names\\\"\\n\\n[[criteria]]\\n  id = \\\"c-1\\\"\\n  text = \\\"Trim(name string) string returns name with leading and trailing whitespace removed.\\\"\\n\"},\"caller\":{\"type\":\"direct\"}}]",
+   "{\"tool_use_id\":\"toolu_02\",\"type\":\"tool_result\",\"content\":\"     1\\t[phase]\\n     2\\t  id = \\\"trim-names\\\"\\n     3\\t\\n     4\\t[[criteria]]\\n     5\\t  id = \\\"c-1\\\"\\n\"}",
+   "{\"tool_use_id\":\"toolu_03\",\"type\":\"tool_result\",\"content\":\"146\\t```toml\\n147\\t[phase]\\n154\\t[[criteria]]\\n\"}",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Spec written: 1 criterion (`[[criteria]]` c-1), 0 locked decisions, 0 deferred \u2014 lock it?\"}]"
+  ]
+ },
+ "written": {
+  "match": [
+   "[phase]\nid = \"trim-names\"\ntitle = \"Trim names\"\n\n[[criteria]]\nid = \"c-1\"\ntext = \"Trim(name string) string returns name with leading and trailing whitespace removed.\"\n"
+  ],
+  "no_match": [
+   "[phase]\nid = \"trim-names\"\ntitle = \"Trim names\"\n"
+  ]
+ }
+}
