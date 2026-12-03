@@ -370,6 +370,40 @@ func TestClassifyReadsTheCodeNotTheProse(t *testing.T) {
 	}
 }
 
+// TestNoReportNoteReadsAsAbsenceNotABrokenCopy: an absent report fetches as
+// rsync 23, which printed as "remote transfer incomplete" and was filed twice
+// as a transfer bug (DRO-1240). The skip line must say the package is
+// unmeasured for want of a report, and name package, host and code.
+func TestNoReportNoteReadsAsAbsenceNotABrokenCopy(t *testing.T) {
+	for _, tc := range []struct {
+		code int
+		want string
+	}{
+		{23, "the tool wrote none"},
+		{24, "the report vanished mid-copy"},
+	} {
+		t.Run(fmt.Sprintf("rsync-%d", tc.code), func(t *testing.T) {
+			note := NoReportNote("./internal/evalsguard", Classify("rsync", host, tc.code))
+			for _, s := range []string{"no report for ./internal/evalsguard", host, tc.want,
+				"unmeasured", fmt.Sprintf("rsync exit %d", tc.code)} {
+				if !strings.Contains(note, s) {
+					t.Errorf("note %q lacks %q", note, s)
+				}
+			}
+			for _, s := range []string{"incomplete", "partial"} {
+				if strings.Contains(strings.ToLower(note), s) {
+					t.Errorf("note %q still reads as a broken copy (%q)", note, s)
+				}
+			}
+		})
+	}
+	// An error that is not an *ExitError still names the package and keeps
+	// the cause rather than dropping it.
+	if note := NoReportNote("./p", ErrPartial); !strings.Contains(note, "./p") || !strings.Contains(note, ErrPartial.Error()) {
+		t.Errorf("unclassified fallback lost package or cause: %q", note)
+	}
+}
+
 // TestClassifyKeepsTransportApartFromTheProgram is the distinction the whole
 // phase turns on: exit 1 is a mutation tool reporting survivors and is
 // tolerated; exit 255 is a leg that never ran and must never look like a clean

@@ -313,7 +313,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 			if fetchFatal(ferr) {
 				return nil, fmt.Errorf("fetch gremlins report for %s: %w", pkg, ferr)
 			}
-			fmt.Fprintf(os.Stderr, "gremlins: fetch %s: %v\n", pkg, ferr)
+			fmt.Fprintf(os.Stderr, "gremlins: %s\n", remote.NoReportNote(pkg, ferr))
 		}
 
 		b, err := os.ReadFile(reportAbs)

@@ -585,7 +585,7 @@ var detachFetchReports = func(t remote.Target, localRoot string, steps []mutatio
 			if !errors.Is(ferr, remote.ErrPartial) {
 				return fmt.Errorf("fetching %s's report from %s: %w", s.Package, t.Host, ferr)
 			}
-			Printf("collect: no report fetched for %s (%v)\n", s.Package, ferr)
+			Printf("collect: %s\n", remote.NoReportNote(s.Package, ferr))
 		}
 
 		// The exit code travels with the report, and its absence is tolerated
