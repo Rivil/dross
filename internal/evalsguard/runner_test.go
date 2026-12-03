@@ -1071,7 +1071,10 @@ var evalInvocationRe = regexp.MustCompile(`make\s+evals\b|"make"\s*,\s*"evals|\b
 // c5Violations walks root for every way the eval suite could start running
 // from CI or `go test ./...`: a workflow or a test outside this package that
 // invokes make evals / make evals-red / scripts/evals.sh / claude plugin eval,
-// or a .go file under evals/ outside the fixture module.
+// or a .go file under evals/ outside the fixture module. It skips exactly the
+// dirs the go tool ignores (name starting with . or _, and testdata), save
+// .github, where the workflows live; any other dir, node_modules, dist and
+// reports included, holds _test.go files `go test ./...` still compiles.
 func c5Violations(root string) ([]string, error) {
 	var found []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -1084,11 +1087,10 @@ func c5Violations(root string) ([]string, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			switch d.Name() {
-			case ".git", "node_modules", "testdata", ".dross", "dist", "reports":
-				if rel != "." {
-					return filepath.SkipDir
-				}
+			name := d.Name()
+			goIgnored := strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata"
+			if rel != "." && rel != ".github" && goIgnored {
+				return filepath.SkipDir
 			}
 			return nil
 		}
@@ -1137,6 +1139,14 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 		"evals/fixture/main.go":               "package main\n",
 		"internal/foo/testdata/old_test.go":   "exec.Command(\"make\", \"evals\")\n",
 		"evals/quick-case/graders/no-edit.md": "---\ntype: tool_used\n---\n",
+		// go test ./... compiles these, so each must be found ...
+		"web/node_modules/pkg/pkg_test.go": "exec.Command(\"make\", \"evals\")\n",
+		"dist/build_test.go":               "exec.Command(\"make\", \"evals\")\n",
+		"reports/old/report_test.go":       "exec.Command(\"make\", \"evals\")\n",
+		// ... and ignores these, so none may be.
+		"testdata/root_test.go":             "exec.Command(\"make\", \"evals\")\n",
+		"internal/_scratch/scratch_test.go": "exec.Command(\"make\", \"evals\")\n",
+		"internal/.cache/cache_test.go":     "exec.Command(\"make\", \"evals\")\n",
 	} {
 		p := filepath.Join(tree, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -1154,8 +1164,9 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 	for _, f := range found {
 		files = append(files, strings.Fields(f)[0])
 	}
-	want := []string{".github/workflows/evals.yml", "evals/quick-case/helper.go",
-		"internal/bar/bar_test.go", "internal/foo/foo_test.go", "internal/qux/qux_test.go"}
+	want := []string{".github/workflows/evals.yml", "dist/build_test.go", "evals/quick-case/helper.go",
+		"internal/bar/bar_test.go", "internal/foo/foo_test.go", "internal/qux/qux_test.go",
+		"reports/old/report_test.go", "web/node_modules/pkg/pkg_test.go"}
 	if strings.Join(files, " ") != strings.Join(want, " ") {
 		t.Errorf("c5Violations on the synthetic tree = %v\nwant %v", found, want)
 	}
