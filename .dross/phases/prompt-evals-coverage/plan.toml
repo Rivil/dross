@@ -273,15 +273,16 @@ task_seq = 17
 [[task]]
   id = "t-16"
   wave = 5
-  depends_on = ["t-8", "t-9", "t-10", "t-11", "t-12", "t-13", "t-14"]
+  depends_on = ["t-9", "t-10", "t-11", "t-12", "t-14"]
   title = '''Full make evals under default ceiling'''
   files = ["scripts/evals.sh", "README.md", "internal/evalsguard/runner_test.go", ".dross/phases/prompt-evals-coverage/evals-proof.md"]
   description = "Size default_cost from the case tasks' recorded spend (raise to ≥1.5× the deterministic suite when headroom is under 25%), keep README in step, then one full `make evals` with DROSS_EVALS_MAX_COST_USD unset, run detached with a Monitor. evals-proof.md aggregates the per-case proof/ notes and adds the full run's exit code and costUsd. No second red sweep (panel D1)."
   covers = ["c-10", "c-9"]
   test_contract = ["a README \"$N\" ceiling that differs from evals.sh default_cost fails TestEvalsDefaultCeilingDocumented", "one observed full `make evals` with DROSS_EVALS_MAX_COST_USD unset exits 0 and prints \"spent $X of the $Y ceiling\" with X < Y; exit 2 (ceiling hit) fails this task, never recorded as partial", "evals-proof.md lists every case added or changed in this phase with its red exit code and result path taken from its proof/ note; a case with no proof note is a c-9 gap that blocks the task"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "go test -count=1 ./internal/evalsguard/ >/dev/null 2>&1; echo $?"
     max = 0.0
     why = "free guards green before the paid full run"
+    timeout = "5m"

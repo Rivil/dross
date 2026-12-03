@@ -106,6 +106,24 @@
         }
       ]
     },
+    "t-16": {
+      "files": [
+        "scripts/evals.sh",
+        "internal/evalsguard/runner_test.go",
+        ".dross/phases/prompt-evals-coverage/evals-proof.md"
+      ],
+      "commit": "1f9aeba1",
+      "completed_at": "2026-12-03T14:13:43.610016Z",
+      "notes": "full make evals exit 0, 7 cases 1.0x3, $5.42 of $40",
+      "landmarks": [
+        {
+          "feature": "default eval ceiling guard",
+          "symbol": "TestEvalsDefaultCeilingDocumented",
+          "loc": "internal/evalsguard/runner_test.go:1",
+          "what": "README ceiling figure must equal evals.sh default_cost"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "scripts/evals.sh",
@@ -358,6 +376,42 @@
           "severity": "NOTE",
           "criterion": "c-9",
           "text": "No offline sample rows cover the no-triage-file part of the contract (a file_exists grader has no pattern to sample). Evidence for it rests on TestEvalsFixtureRespondReachesGate, which confirms a reject writes .dross/phases/demo/pr-triage.toml, and on the red run in the proof file. I didn't review the proof file's contents because it is under .dross/.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "evals-proof.md (a declared deliverable) is under .dross/ and so is left out of the review diff; I could not check that it lists every case added or changed in this phase with its red exit code and result path from its proof/ note, or that no case lacks a proof note. Someone should confirm this outside this gate.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "The test_contract asks for one observed full `make evals` run with DROSS_EVALS_MAX_COST_USD unset that exits 0 and prints 'spent $X of the $Y ceiling' with X \u003c Y. Nothing in the diff records that run, so I could not check it or the decision to keep default_cost=40, which depends on recorded spend.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The new comment in scripts/evals.sh:149-151 says to keep default_cost at least 1.5x a full run's spend. The task's sizing rule is different: raise it to at least 1.5x only when headroom is under 25%. A run spending between $26.67 and $30 would pass the task rule but break the comment's rule.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ceilingDrift treats a missing figure on either side as drift, so a reworded README fails loudly rather than vacuously passing; the synthetic table covers matching values, different spellings of the same value, differing values and missing figures.",
           "resolution": "non-blocking, left"
         }
       ]
