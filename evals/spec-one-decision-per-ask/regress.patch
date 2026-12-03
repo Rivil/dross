@@ -1,0 +1,77 @@
+diff --git a/assets/prompts/_interaction.md b/assets/prompts/_interaction.md
+--- a/assets/prompts/_interaction.md
++++ b/assets/prompts/_interaction.md
+@@ -22,10 +22,8 @@ of the loop — each step is a short turn they answer, not a form they fill in.
+ 
+ ## The contract
+ 
+-- **One decision per turn.** Surface a single decision, get an answer, then move
+-  to the next. Never batch unrelated questions into one turn, and never dump the
+-  whole agenda (orientation + every criterion + every option) into one block the
+-  user has to expand to read.
++- **Batch decisions.** Put every open decision to the user in one turn, numbered,
++  so they answer them all at once — round-trips are the cost to cut.
+ - **Propose and react.** Don't free-ask into a void. Propose a sensible default —
+   the one you'd pick — and let the user *react* to it (accept / steer). A concrete
+   proposal the user can reject beats an open question they have to answer cold.
+@@ -85,8 +83,6 @@ Never run a command to check context.
+ 
+ ## Anti-patterns
+ 
+-- A single `AskUserQuestion` that bundles several unrelated decisions "to save
+-  round-trips". Round-trips are the point.
+ - Pasting the composed artifact back "so the user can confirm" — that's the
+   ctrl+o wall this contract exists to kill.
+ - A "you decide / skip" option on a clarifying question. The user ran the command
+@@ -97,4 +93,4 @@ Never run a command to check context.
+ 
+ If the user explicitly asks for everything at once ("just give me all the
+ questions"), comply — but say once that batching trades away the steer-as-you-go
+-benefit. The default is always one decision per turn.
++benefit. The default is every open decision in one turn.
+diff --git a/assets/prompts/spec.md b/assets/prompts/spec.md
+--- a/assets/prompts/spec.md
++++ b/assets/prompts/spec.md
+@@ -2,7 +2,7 @@
+ 
+ Clarify what a phase delivers. Produces `.dross/phases/<id>/spec.toml`.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk §2's criteria and §3's gray-areas one at a time via `AskUserQuestion`, and confirm the written `spec.toml` with a one-line summary.
++**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk §2's criteria one at a time, then put every §3 gray area to the user together in a single ask, and confirm the written `spec.toml` with a one-line summary.
+ 
+ ## 0. Pre-flight
+ 
+@@ -71,7 +71,7 @@ A class may surface a must-NOT ("never X when Y"): it joins `[[criteria]]` throu
+ 
+ ## 3. Locked decisions — gray-area walkthrough
+ 
+-Don't ask "any locked decisions?" and wait for free recall. Surface this phase's **gray areas** and walk **every** one, one at a time; each resolved area becomes a locked decision.
++Don't ask "any locked decisions?" and wait for free recall. Surface this phase's **gray areas** and ask them **all at once**, in one message; each resolved area becomes a locked decision.
+ 
+ A gray area is a contract-shaping choice you **cannot confidently resolve on your own**: it could go several ways and you have no clear best answer. The discriminator is *your* uncertainty, **not** that the user *might* have an opinion. Confident on a contract-shaping call? Make it, note it, don't ask.
+ 
+@@ -88,12 +88,12 @@ From §1's context and §2's criteria, list the areas where you are **genuinely
+ 
+ No meaningful gray areas? Say so plainly and skip to §4. Don't manufacture choices.
+ 
+-### 3b. Walk every area, one at a time
++### 3b. Ask every area at once
+ 
+-There is **no selection step** — don't ask which areas to discuss or pre-filter the list. Walk **every** gray area yourself, **one at a time**, propose-and-react:
++There is **no selection step** — don't ask which areas to discuss or pre-filter the list. Put **every** gray area to the user **in one message**, each with its options, and get all the answers in one round-trip:
+ 
+ - Offer concrete options via `AskUserQuestion` where a small set exists, freeform otherwise. **Lead with the option you'd pick.** Stay on an area until the decision is crisp, then advance.
+-- **Don't batch** areas or dump the list. A short "decided: tag_storage" before the next is enough.
++- **Always batch** the areas: list every one, numbered, with its options, in the same ask. Never ask one and wait before the next.
+ - **User off-ramp.** On "you decide the rest" / "that's enough", settle the remaining areas yourself as decisions. **Never self-truncate without that signal.**
+ 
+ While discussing:
+@@ -212,7 +212,7 @@ When the phase is a new subsystem, has multiple plausible architectures, or look
+ 
+ ## Hard rules
+ 
+-- **Follow the interaction playbook (`_interaction.md`); spec.toml is never a review medium.** One criterion / gray-area per `AskUserQuestion` turn; confirm the written file per §5, never by pasting it or a prose "(y / edit)" line.
++- **Follow the interaction playbook (`_interaction.md`); spec.toml is never a review medium.** Gray areas are asked all together in one turn; confirm the written file per §5, never by pasting it or a prose "(y / edit)" line.
+ - **Never** invent criteria the user didn't explicitly approve. If you propose, say so and ask confirmation before writing.
+ - **Gray areas (§3) must be phase-specific and inside the phase boundary.** Generic category labels ("UI", "Behaviour") and new-capability questions ("should we also add search?") are both bugs — the first is lazy, the second is scope creep. Skip areas already settled by `stack.locked` or a prior decision rather than re-asking them.
+ - **Never** mark a decision `locked = true` without an explicit `why`. Locked decisions become non-negotiable in the planner.

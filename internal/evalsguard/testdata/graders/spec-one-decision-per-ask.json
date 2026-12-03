@@ -1,0 +1,12 @@
+{
+ "asked": {
+  "match": [
+   "decided: none yet. First gray area \u2014 **Padding side**: should Pad add the spaces on the left (right-aligning the name, my pick) or on the right?",
+   "Which should it be?"
+  ],
+  "no_match": [
+   "Spec written: 1 criterion, 2 locked decisions, 0 deferred. Locked: left padding; over-long names unchanged.",
+   "I created phase trim-names and wrote the spec."
+  ]
+ }
+}
