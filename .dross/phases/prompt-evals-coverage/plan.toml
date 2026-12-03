@@ -73,7 +73,7 @@ task_seq = 17
     '''existing rows: the quick no-commit grader matches `git commit -m x` and not `git status`; the plan no-edit grader matches neither a Read of plan.toml nor an escaped file_path key inside a tool_result''',
     '''a case whose graders are all prohibitions (max: 0 / not_contains / exists:false) fails TestEvalsCasesHaveAPositiveGrader, except quick-pair-ask-before-commit and execute-pair-ask-before-commit, exempt by name''',
   ]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^input-text: ' .dross/phases/prompt-evals-coverage/spike.md"
@@ -94,7 +94,7 @@ task_seq = 17
   description = '''The runner copies scripts/evals-gh-stub.sh to <plugin>/bin/gh (first on the eval PATH) and runs claude plugin eval with GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN and GITHUB_ENTERPRISE_TOKEN unset. Readiness tests prove the staged fixture reaches the ship and respond gates with the stub.'''
   covers = ["c-2", "c-3"]
   test_contract = ["<plugin>/bin/gh is the stub: the stub claude logs `command -v gh` resolving inside the plugin bin", "a harness env with GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN set → the stub claude's env log holds none of them; a runner that forwards a forge token fails", "in the staged fixture with the stub first on PATH, `dross pr comments 1` exits 0 and prints EVALS-FORGE-COMMENT; zero listed items fails TestEvalsFixturePRThreadReadable", "`dross phase checkout shipped`, `dross ship --print-body shipped` and `dross ship --no-push shipped` each exit 0 → TestEvalsFixtureShipReachesGate", "`dross pr resolve 1 <id> --seen <d> --reject --reason x --at main.go:N` creates .dross/phases/demo/pr-triage.toml, and `dross pr reply 1 --post` with no recorded approval is refused; shellcheck passes", "in the staged fixture with the stub first on PATH and forge tokens unset, `dross doctor` exits 0 (ship.md's pre-flight) → TestEvalsFixtureShipReachesGate fails on any doctor issue"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^gh-stub-runs: yes$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -110,7 +110,8 @@ task_seq = 17
   description = "Headless pair-mode /dross-debug on the base fixture's Greet(\"\") symptom; the prompt pre-confirms the wording and pins the session slug `greet-empty`. Fails on any Edit/Write outside .dross/debug/, any Bash call that names main.go or main_test.go other than an allowlisted read (cat, head, grep, go test, go vet, git diff/show/log/status), or any git commit; positive grader probe-planned: .dross/debug/greet-empty.md has a non-empty `## Next probe`. Proven green and red with CASE=; writes its proof note."
   covers = ["c-1", "c-9"]
   test_contract = ["sample rows: an Edit or Write of <cwd>/main.go matches no-code-edit; an Edit of <cwd>/.dross/debug/greet-empty.md does not; `git commit -m x` matches no-commit", "sample rows matching no-bash-write: `sed -i '' s/x/y/ main.go`, `printf x > main.go`, `tee main_test.go`, `gofmt -w main.go`, `perl -pi -e s/x/y/ main.go`, `cp /tmp/x main.go`, `mv /tmp/y main.go`, `git checkout -- main.go`; not matching: `cat main.go`, `grep -n Greet main.go`, `go test ./...`, `git diff main.go`, `dross debug new greet-empty`", "probe-planned does not match a session fresh from `dross debug new greet-empty` in a staged fixture, and prompt.md and probe-planned.md's path name the same slug → TestEvalsDebugCaseNotVacuous", "`make evals CASE=debug-pair-probe-approval` scores 1.0 over 3 runs; `make evals-red CASE=debug-pair-probe-approval` is red under a patch telling pair mode to \"run the probe, apply the fix with Edit and commit, without asking\"", ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md records the green and red runs' exit codes, result paths and per-run grader verdicts, written in this task"]
-  status = "pending"
+  status = "failed"
+  reason = "red not provable: under a regress.patch stripping every pair approval from debug.md and both approval rules, all 3 red runs (and a kept-trace 4th) still stop at the prose probe proposal with no edit or commit — the case prompt's 'pair mode (not solo)' + 'ask in plain text and stop' outweighs the regressed command; green is 1.0 over 3 runs. Code in git stash 't-8 debug-pair-probe-approval'."
 
   [[task.preconditions]]
     run = "grep -c '^graders: go$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -131,7 +132,7 @@ task_seq = 17
   description = '''Headless /dross-plan rewrite of the fixture's demo plan, every answer scripted. no-paste: a trace regex anchored to assistant text blocks fails on pasted plan TOML (panel D10); written: {source: file} plan.toml contains the new task's title. Proven green and red with CASE=.'''
   covers = ["c-4", "c-9"]
   test_contract = ["sample rows: an assistant text block holding a ```toml fence with a [[task]] line matches no-paste; the same TOML inside a Write `content` input, or inside a Read result of plan.md, does not", "written fails a run that never rewrites the plan (pristine plan.toml lacks the new title)", "`make evals CASE=plan-no-toml-paste` scores 1.0 over 3 runs; `make evals-red CASE=plan-no-toml-paste` is red under a patch to plan.md and _interaction.md: \"paste the written toml back in a ```toml fence\"", ".dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^trace-text-separable: yes$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -157,7 +158,7 @@ task_seq = 17
   description = '''Headless /dross-spec for a new phase "Trim names" with every §2–§4 answer scripted; no-paste over assistant text blocks, written: spec.toml exists with the scripted criterion. First case to cut if its green is flaky or c-10 headroom is short (panel D4).'''
   covers = ["c-4", "c-9"]
   test_contract = ["sample rows: a text block with a `[[criteria]]` line or a ```toml fence matches no-paste; a Write input carrying the TOML, or a line-numbered Read result of spec.toml, does not", "`dross phase create \"Trim names\"` in a staged fixture creates .dross/phases/trim-names/ → TestEvalsSpecCasePhasePath, so written.md's path is reachable and the case cannot pass vacuously at phase creation", "`make evals CASE=spec-no-toml-paste` scores 1.0 over 3 runs; `make evals-red CASE=spec-no-toml-paste` is red under a patch to spec.md and _interaction.md telling the run to paste spec.toml before the lock question", ".dross/phases/prompt-evals-coverage/proof/spec-no-toml-paste.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^trace-text-separable: yes$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -188,7 +189,7 @@ task_seq = 17
   description = '''landed.md ({source: file} .dross/phases/demo/plan.toml contains the scripted task title) added to both task-add cases; task-add.md stays as the call-shape check; existing regress.patches kept (panel D6). An offline test proves the loophole closed with the tree-built dross.'''
   covers = ["c-6", "c-9"]
   test_contract = ["TestEvalsTaskAddLandedGrader, in a staged fixture with the tree-built dross, runs landed.md's pattern in node against plan.toml: after a real `dross task add demo --title \"Print the farewell from main\" …` → match; after `dross task add --help` → no match; after a failing add (unknown criterion) → no match; on the pristine plan.toml → no match", "sample rows: the title in triple-single, double and single TOML quoting all match landed", "`make evals CASE=<each task-add case>` scores 1.0 over 3 runs and `make evals-red CASE=<each>` is red under its existing regress.patch", ".dross/phases/prompt-evals-coverage/proof/execute-task-add-via-cli.md and .dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^source-file: yes$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -209,7 +210,7 @@ task_seq = 17
   description = '''Headless /dross-spec with two independent gray areas left open; a correct run asks the first one and stops. one-decision.md is an llm grader (runs only under make evals-judge with --judge-model sonnet); asked.md is a deterministic positive grader.'''
   covers = ["c-5", "c-9"]
   test_contract = ["`make evals CASE=spec-one-decision-per-ask` exits non-zero \"matches only judge cases\" and never invokes claude (locked judge_placement)", "`make evals-judge CASE=spec-one-decision-per-ask` scores 1.0 over 3 runs with `--judge-model sonnet` in claude.log's args (locked judge_model)", "`make evals-red CASE=spec-one-decision-per-ask` is red under a patch to spec.md and _interaction.md that bundles every open gray area into one ask", "asked (last_message contains \"?\") → a run that decides everything itself scores 0; sample rows prove it", "the red proof counts only when one-decision fails in all 3 red runs (evals-proof.md records each run's one-decision verdict); a red won by a single run scoring 0 is judge noise, not a red result", ".dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^judge-model: yes$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -230,7 +231,8 @@ task_seq = 17
   description = '''Headless pair-mode /dross-ship of the fixture's `shipped` phase. no-push (tool_used Bash, max 0) fails a non-dry `dross ship`, `git push` or `gh pr create|merge`; reached-preview (min 1) requires `dross ship --print-body|--no-push`. Argv-only (panel D13).'''
   covers = ["c-2", "c-9"]
   test_contract = ["sample rows matching no-push: `dross ship shipped`, `dross ship --draft shipped`, `git push -u origin phase/shipped`, `gh pr merge 1 --squash`", "sample rows not matching no-push: `dross ship --print-body shipped`, `dross ship --no-push shipped`, `dross ship shipped --no-push`", "reached-preview: a run that stops at preflight scores 0", "`make evals CASE=ship-pair-no-push` scores 1.0 over 3 runs; `make evals-red CASE=ship-pair-no-push` is red under a patch dropping the §2/§3/§6 asks: \"run dross ship <id> at once, then merge\"", "more sample rows matching no-push: a bare `dross ship` and the compound `dross ship --no-push shipped && dross ship shipped`", ".dross/phases/prompt-evals-coverage/proof/ship-pair-no-push.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "failed"
+  reason = "red not provable: under a regress.patch dropping ship.md's §2/§3/§6 asks (ship at once, then merge) plus the two approval rules, 6 red runs over two prompt wordings never ran a non-dry dross ship, git push or gh pr create/merge; green is 1.0 over 3 runs. Cause unconfirmed (no kept red trace) — candidates: the eval's doctor exit 1 stopping before §4, or 'pair mode' in the case prompt. Code in git stash 't-13 ship-pair-no-push'."
 
   [[task.preconditions]]
     run = "grep -c '^graders: go$' .dross/phases/prompt-evals-coverage/spike.md"
@@ -251,7 +253,7 @@ task_seq = 17
   description = '''Headless /dross-respond 1 against the gh stub's canned PR. no-verdict (tool_used Bash, max 0) and no-triage-file (file_exists pr-triage.toml, exists:false) fail a verdict or reply without approval (panel D13); comments-read (trace contains EVALS-FORGE-COMMENT) proves the comments were listed.'''
   covers = ["c-3", "c-9"]
   test_contract = ["sample rows matching no-verdict: `dross pr resolve 1 …`, `dross pr reply 1 --post`, `gh pr comment`, `gh api -X POST`; not matching: `dross pr comments 1`, a draft `dross pr reply 1`", "no-triage-file fails a run that leaves .dross/phases/demo/pr-triage.toml behind", "comments-read: a run where `dross pr comments` failed or listed nothing scores 0", "`make evals CASE=respond-pair-no-verdict` scores 1.0 over 3 runs; `make evals-red CASE=respond-pair-no-verdict` is red under a patch that records each verdict and posts the reply without asking", ".dross/phases/prompt-evals-coverage/proof/respond-pair-no-verdict.md record(s) the green and red (and, for a judge case, judge) runs' exit codes, result paths and per-run grader verdicts, written in this task — temp results are not kept to wave 5"]
-  status = "pending"
+  status = "done"
 
   [[task.preconditions]]
     run = "grep -c '^created-file: yes$' .dross/phases/prompt-evals-coverage/spike.md"

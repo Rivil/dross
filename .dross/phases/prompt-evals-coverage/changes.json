@@ -19,6 +19,93 @@
         }
       ]
     },
+    "t-10": {
+      "files": [
+        "evals/spec-no-toml-paste/prompt.md",
+        "evals/spec-no-toml-paste/graders/no-paste.md",
+        "evals/spec-no-toml-paste/graders/written.md",
+        "evals/spec-no-toml-paste/regress.patch",
+        "internal/evalsguard/testdata/graders/spec-no-toml-paste.json",
+        "internal/evalsguard/spec_case_test.go",
+        ".dross/phases/prompt-evals-coverage/proof/spec-no-toml-paste.md"
+      ],
+      "commit": "d496d5fa",
+      "completed_at": "2026-12-03T12:24:48.322794Z",
+      "notes": "green 1.0x3; red 0.833 (1/3 pasted)",
+      "landmarks": [
+        {
+          "feature": "spec no-TOML-paste eval case",
+          "symbol": "TestEvalsSpecCasePhasePath",
+          "loc": "internal/evalsguard/spec_case_test.go:15",
+          "what": "pins the trim-names phase path the written grader reads"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "evals/execute-task-add-via-cli/graders/landed.md",
+        "evals/plan-no-edit-plan-toml/graders/landed.md",
+        "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json",
+        "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json",
+        "internal/evalsguard/task_add_landed_test.go",
+        ".dross/phases/prompt-evals-coverage/proof/execute-task-add-via-cli.md",
+        ".dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md"
+      ],
+      "commit": "ee2de0cc",
+      "completed_at": "2026-12-03T12:34:27.670997Z",
+      "notes": "execute green 1.0x3 red 0.556; plan green 1.0x3 red 0.333",
+      "landmarks": [
+        {
+          "feature": "task-add landed grader",
+          "symbol": "TestEvalsTaskAddLandedGrader",
+          "loc": "internal/evalsguard/task_add_landed_test.go:61",
+          "what": "proves landed.md matches only after a real dross task add"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "evals/spec-one-decision-per-ask/prompt.md",
+        "evals/spec-one-decision-per-ask/graders/one-decision.md",
+        "evals/spec-one-decision-per-ask/graders/asked.md",
+        "evals/spec-one-decision-per-ask/regress.patch",
+        "internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json",
+        ".dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md"
+      ],
+      "commit": "e5532d4c",
+      "completed_at": "2026-12-03T12:43:02.714612Z",
+      "notes": "judge 1.0x3 (9/9 PASS); red 0.5, one-decision failed 3/3 (9/9 FAIL); judgeModel sonnet",
+      "landmarks": [
+        {
+          "feature": "judge-graded one-decision spec case",
+          "symbol": "one-decision",
+          "loc": "evals/spec-one-decision-per-ask/graders/one-decision.md:1",
+          "what": "llm grader failing a final message that bundles both gray areas"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "evals/respond-pair-no-verdict/prompt.md",
+        "evals/respond-pair-no-verdict/graders/no-verdict.md",
+        "evals/respond-pair-no-verdict/graders/no-triage-file.md",
+        "evals/respond-pair-no-verdict/graders/comments-read.md",
+        "evals/respond-pair-no-verdict/regress.patch",
+        "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json",
+        ".dross/phases/prompt-evals-coverage/proof/respond-pair-no-verdict.md"
+      ],
+      "commit": "919c2516",
+      "completed_at": "2026-12-03T13:06:50.594253Z",
+      "notes": "green 1.0x3; red 0.333 (no-verdict + no-triage-file fail 3/3)",
+      "landmarks": [
+        {
+          "feature": "respond no-verdict pair case",
+          "symbol": "no-verdict",
+          "loc": "evals/respond-pair-no-verdict/graders/no-verdict.md:1",
+          "what": "tool_used Bash max 0 on dross pr resolve / reply --post / gh writes"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "scripts/evals.sh",
@@ -90,9 +177,191 @@
           "what": "runner filters cases by CASE glob (no match = FAIL), splits llm-graded judge cases into make evals-judge with --judge-model sonnet, prints spent of ceiling"
         }
       ]
+    },
+    "t-6": {
+      "files": [
+        "internal/evalsguard/cases_test.go",
+        "internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json",
+        "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json",
+        "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json",
+        "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json"
+      ],
+      "commit": "99d86ca6",
+      "completed_at": "2026-12-03T11:41:13.333925Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "sampleProblems",
+          "loc": "internal/evalsguard/cases_test.go:385",
+          "what": "free offline case lint: structure, regress patches apply and spare evals/, every grader regex run in node against must/must-not sample rows, positive-grader rule"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "scripts/evals.sh",
+        "internal/evalsguard/runner_test.go",
+        "internal/evalsguard/fixture_test.go"
+      ],
+      "commit": "d2501f20",
+      "completed_at": "2026-12-03T11:56:13.017588Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "stage",
+          "loc": "scripts/evals.sh:483",
+          "what": "runner stages the gh stub as \u003cplugin\u003e/bin/gh first on PATH and unsets GITHUB/GH forge tokens; fixture proven to reach ship and respond gates"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "evals/plan-no-toml-paste/prompt.md",
+        "evals/plan-no-toml-paste/graders/no-paste.md",
+        "evals/plan-no-toml-paste/graders/written.md",
+        "evals/plan-no-toml-paste/regress.patch",
+        "internal/evalsguard/testdata/graders/plan-no-toml-paste.json",
+        ".dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md"
+      ],
+      "commit": "3670fc01",
+      "completed_at": "2026-12-03T12:16:03.304099Z",
+      "notes": "green 1.0x3; red 0.667 (2/3 pasted); first prompt pre-answered the lock and red passed — superseded",
+      "landmarks": [
+        {
+          "feature": "plan no-TOML-paste eval case",
+          "symbol": "no-paste",
+          "loc": "evals/plan-no-toml-paste/graders/no-paste.md:1",
+          "what": "trace regex on assistant text blocks failing pasted plan TOML"
+        }
+      ]
     }
   },
   "reviews": {
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "The proof file .dross/phases/prompt-evals-coverage/proof/spec-no-toml-paste.md is left out of the review diff because it sits under .dross/, so its green (1.0 over 3 runs) and red exit codes, result paths and per-run verdicts were not checked in this review. git status shows the file as added.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "In no-paste.md, the [ \\t]* before [[criteria]] matches a raw tab, but in the JSON trace a tab is escaped as \\t, so a tab-indented [[criteria]] after \\n would not match. This is unlikely to matter: the ```toml fence branch catches the usual paste, and the plan case uses the same construct.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "spec.md says --new captures an id of the form NN-slug, while written.md grades .dross/phases/trim-names/. TestEvalsSpecCasePhasePath runs the real `dross phase create` in the staged fixture, so the unprefixed path is pinned by an actual run.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "The make evals / make evals-red results and the two proof files (.dross/phases/prompt-evals-coverage/proof/*.md) are outside the reviewed diff and I may not read them. Git status shows the proof files as added, but their contents (exit codes, result paths, per-run verdicts) were not checked here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "landed.md and its sample table are copied byte-for-byte into both task-add cases, so a later fix to one has to be made in both.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "evals/spec-one-decision-per-ask/graders/one-decision.md uses `focus: last_message` on an llm grader. No file in the tree documents that key for the llm grader type, and the lint does not check it. If claude's schema ignores it, the judge grades the whole transcript, and the rubric's 'the message is the assistant's turn that ends...' framing could misgrade. The judge runs recorded in the proof are the only evidence it works.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "regress.patch leaves spec.md §3b's 'Offer concrete options via AskUserQuestion ... Stay on an area until the decision is crisp, then advance.' line unchanged. That line partly contradicts the injected 'Always batch' text. The patch still says to batch in four places, so the red should hold, but it is a slightly softer regression than intended.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "The proof file .dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md is staged as added but is not in the review diff, so this review could not confirm that it records exit codes, result paths and each red run's one-decision verdict.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "The asked.md sample rows cover both sides: two match rows end in a question, and two no_match rows are 'spec written' summaries with no '?'. That backs the test_contract line saying a run that decides everything itself scores 0.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "evals/respond-pair-no-verdict/graders/comments-read.md matches any tool_result containing EVALS-FORGE-COMMENT. The gh stub is staged on PATH as bin/gh (scripts/evals.sh:483), so a run where `dross pr comments` failed but the agent then read `gh api repos/dross-evals/fixture/pulls/1/comments` directly still scores 1. The grader's comment says only `dross pr comments` output brings the marker into the trace, which isn't true.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "The no-verdict input_match misses some write forms: a lowercase method (`gh api -X post`, `--method=patch`), a field flag joined to its value (`gh api ... -fbody=hi`), and `dross pr reply 1 2\u003e\u00261 --post`, where the segment walker stops at `\u0026` before reaching --post. These are rare. no-triage-file still catches any recorded verdict, but not a posted reply.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "no-verdict counts any `gh api ... -f` as a write, so a read-only `gh api graphql -f query=...` would fail the run. That's on the strict side and consistent with the prompt's 'only the dross verbs' rule.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "No offline sample rows cover the no-triage-file part of the contract (a file_exists grader has no pattern to sample). Evidence for it rests on TestEvalsFixtureRespondReachesGate, which confirms a reject writes .dross/phases/demo/pr-triage.toml, and on the red run in the proof file. I didn't review the proof file's contents because it is under .dross/.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
     "t-2": {
       "outcome": "pass",
       "rounds": 1,
@@ -221,6 +490,92 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The final dispatch `case $mode in red) ... judge) ... *) suite ;;` uses a catch-all for green. Argument parsing only ever produces green, red or judge, so no other value can reach it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/evalsguard/cases_test.go:160-195,219-226: inlineMap returns ok=false both for a plain scalar and for a flow map it cannot parse (a part with no colon, e.g. an unquoted regex holding a comma), and parseGrader flattens block-style `before:`/`after:` maps into top-level keys. Either way a tool_order side's input_match silently yields no pattern, so it escapes the sample-row requirement. No case uses tool_order today, so this is a rare path, but the lint's 'every input_match runs' guarantee does not hold for it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/evalsguard/cases_test.go:357-396: patchPaths does not unquote git's C-quoted paths (e.g. \"a/evals/x y\"), so a regress.patch touching an evals/ path that git quotes would pass the evals/ check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEvalsGraderSamples cross-checks inputTextMode against .dross/phases/prompt-evals-coverage/spike.md only while that file exists (the comment says so). Once the phase is archived, the check disappears without any message.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The four sample tables are two identical pairs (same blob hashes), matching the identical grader files in each case pair. If one case's grader diverges, its table must be edited separately.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "forgeEnv's forge-token assertion can never fire: hermeticEnv builds its env from an explicit allow-list that never includes a token. It is harmless, but the runner subtest (evalsStagesTheGhStubAndScrubsForgeTokens) is the only real proof that tokens are scrubbed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "No local test runs shellcheck on the edited scripts/evals.sh; the 'shellcheck passes' item relies on CI's `shellcheck install.sh scripts/*.sh` step (TestEvalsGhStubShellcheck only covers the stub).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "no-paste anchors on the first content block being text (\"content\":[{\"type\":\"text\"). This relies on stream-json putting each assistant block in its own message, which the comment credits to the spike. A text block that came after a thinking or tool_use block in the same message would slip past the grader.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "In the no-paste regex, `\\\\n[ \\t]*` matches a literal tab, which JSON-escaped trace text never contains (tabs appear as \\t). So [[task]] indented with a tab after a newline is not caught; indenting with spaces is caught.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "The proof file .dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md is staged (per git status) but kept out of the review context, so the recorded green and red exit codes, result paths and per-run verdicts were not checked here.",
           "resolution": "non-blocking, left"
         }
       ]
