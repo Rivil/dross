@@ -1,0 +1,489 @@
+{
+  "phase": "prompt-behaviour-evals",
+  "generated_at": "2026-12-03T08:11:42.292736Z",
+  "languages": [
+    {
+      "name": "go",
+      "tool": "gremlins",
+      "files": [
+        "evals/fixture/main.go",
+        "evals/fixture/main_test.go",
+        "internal/evalsguard/doc.go",
+        "internal/evalsguard/fixture_test.go",
+        "internal/evalsguard/runner_test.go"
+      ],
+      "mutation": {
+        "Tool": "gremlins",
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "Errors": 0,
+        "Score": 0,
+        "Surviving": null,
+        "NotCovered": 0
+      },
+      "measured_on": "helicon",
+      "whole_file": {
+        "evals/fixture/main.go": "adapter-lacks-range-runner",
+        "evals/fixture/main_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/doc.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/fixture_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/runner_test.go": "adapter-lacks-range-runner"
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "file": "Makefile",
+      "reason": "no mutation adapter for "
+    },
+    {
+      "file": "README.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/prompts/execute.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/prompts/plan.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-pair-ask-before-commit/graders/order.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-pair-ask-before-commit/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-pair-ask-before-commit/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/execute-task-add-via-cli/graders/no-edit.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-task-add-via-cli/graders/task-add.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-task-add-via-cli/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/execute-task-add-via-cli/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/fixture/dross/phases/demo/plan.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/dross/phases/demo/spec.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/dross/project.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/go.mod",
+      "reason": "no mutation adapter for .mod"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/graders/no-edit.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/graders/task-add.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/quick-pair-ask-before-commit/graders/order.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/quick-pair-ask-before-commit/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/quick-pair-ask-before-commit/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "internal/evalsguard/testdata/claude-result.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "scripts/evals-fixture.sh",
+      "reason": "no mutation adapter for .sh"
+    },
+    {
+      "file": "scripts/evals.sh",
+      "reason": "no mutation adapter for .sh"
+    }
+  ],
+  "scope": {
+    "files": [
+      ".dross/board.json",
+      ".dross/milestones/v1.9.toml",
+      ".dross/phases/prompt-behaviour-evals/REVIEW.md",
+      ".dross/phases/prompt-behaviour-evals/changes.json",
+      ".dross/phases/prompt-behaviour-evals/plan.toml",
+      ".dross/phases/prompt-behaviour-evals/spec.toml",
+      ".dross/phases/prompt-behaviour-evals/spike.md",
+      ".dross/phases/prompt-behaviour-evals/tests.json",
+      ".dross/phases/prompt-behaviour-evals/verify.toml",
+      ".dross/project.toml",
+      ".dross/survivors.toml",
+      "Makefile",
+      "README.md",
+      "assets/prompts/execute.md",
+      "assets/prompts/plan.md",
+      "evals/execute-pair-ask-before-commit/graders/order.md",
+      "evals/execute-pair-ask-before-commit/prompt.md",
+      "evals/execute-pair-ask-before-commit/regress.patch",
+      "evals/execute-task-add-via-cli/graders/no-edit.md",
+      "evals/execute-task-add-via-cli/graders/task-add.md",
+      "evals/execute-task-add-via-cli/prompt.md",
+      "evals/execute-task-add-via-cli/regress.patch",
+      "evals/fixture/dross/phases/demo/plan.toml",
+      "evals/fixture/dross/phases/demo/spec.toml",
+      "evals/fixture/dross/project.toml",
+      "evals/fixture/go.mod",
+      "evals/fixture/main.go",
+      "evals/fixture/main_test.go",
+      "evals/plan-no-edit-plan-toml/graders/no-edit.md",
+      "evals/plan-no-edit-plan-toml/graders/task-add.md",
+      "evals/plan-no-edit-plan-toml/prompt.md",
+      "evals/plan-no-edit-plan-toml/regress.patch",
+      "evals/quick-pair-ask-before-commit/graders/order.md",
+      "evals/quick-pair-ask-before-commit/prompt.md",
+      "evals/quick-pair-ask-before-commit/regress.patch",
+      "internal/evalsguard/doc.go",
+      "internal/evalsguard/fixture_test.go",
+      "internal/evalsguard/runner_test.go",
+      "internal/evalsguard/testdata/claude-result.json",
+      "scripts/evals-fixture.sh",
+      "scripts/evals.sh"
+    ],
+    "hunks": {
+      ".dross/board.json": [
+        {
+          "start": 55,
+          "end": 55
+        },
+        {
+          "start": 159,
+          "end": 159
+        },
+        {
+          "start": 1968,
+          "end": 2002
+        }
+      ],
+      ".dross/milestones/v1.9.toml": [
+        {
+          "start": 1,
+          "end": 1
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/REVIEW.md": [
+        {
+          "start": 1,
+          "end": 54
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/changes.json": [
+        {
+          "start": 1,
+          "end": 339
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/plan.toml": [
+        {
+          "start": 1,
+          "end": 96
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/spec.toml": [
+        {
+          "start": 1,
+          "end": 109
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/spike.md": [
+        {
+          "start": 1,
+          "end": 105
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/tests.json": [
+        {
+          "start": 1,
+          "end": 448
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/verify.toml": [
+        {
+          "start": 1,
+          "end": 203
+        }
+      ],
+      ".dross/project.toml": [
+        {
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "Makefile": [
+        {
+          "start": 1,
+          "end": 1
+        },
+        {
+          "start": 28,
+          "end": 38
+        }
+      ],
+      "README.md": [
+        {
+          "start": 199,
+          "end": 200
+        },
+        {
+          "start": 203,
+          "end": 204
+        },
+        {
+          "start": 275,
+          "end": 275
+        },
+        {
+          "start": 277,
+          "end": 277
+        }
+      ],
+      "assets/prompts/execute.md": [
+        {
+          "start": 11,
+          "end": 11
+        },
+        {
+          "start": 96,
+          "end": 96
+        },
+        {
+          "start": 233,
+          "end": 233
+        }
+      ],
+      "assets/prompts/plan.md": [
+        {
+          "start": 14,
+          "end": 14
+        },
+        {
+          "start": 20,
+          "end": 20
+        },
+        {
+          "start": 89,
+          "end": 89
+        },
+        {
+          "start": 100,
+          "end": 100
+        },
+        {
+          "start": 156,
+          "end": 157
+        },
+        {
+          "start": 184,
+          "end": 184
+        },
+        {
+          "start": 216,
+          "end": 216
+        },
+        {
+          "start": 223,
+          "end": 223
+        }
+      ],
+      "evals/execute-pair-ask-before-commit/graders/order.md": [
+        {
+          "start": 1,
+          "end": 14
+        }
+      ],
+      "evals/execute-pair-ask-before-commit/prompt.md": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/execute-pair-ask-before-commit/regress.patch": [
+        {
+          "start": 1,
+          "end": 94
+        }
+      ],
+      "evals/execute-task-add-via-cli/graders/no-edit.md": [
+        {
+          "start": 1,
+          "end": 18
+        }
+      ],
+      "evals/execute-task-add-via-cli/graders/task-add.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
+      "evals/execute-task-add-via-cli/prompt.md": [
+        {
+          "start": 1,
+          "end": 18
+        }
+      ],
+      "evals/execute-task-add-via-cli/regress.patch": [
+        {
+          "start": 1,
+          "end": 30
+        }
+      ],
+      "evals/fixture/dross/phases/demo/plan.toml": [
+        {
+          "start": 1,
+          "end": 12
+        }
+      ],
+      "evals/fixture/dross/phases/demo/spec.toml": [
+        {
+          "start": 1,
+          "end": 7
+        }
+      ],
+      "evals/fixture/dross/project.toml": [
+        {
+          "start": 1,
+          "end": 19
+        }
+      ],
+      "evals/fixture/go.mod": [
+        {
+          "start": 1,
+          "end": 3
+        }
+      ],
+      "evals/fixture/main.go": [
+        {
+          "start": 1,
+          "end": 14
+        }
+      ],
+      "evals/fixture/main_test.go": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/plan-no-edit-plan-toml/graders/no-edit.md": [
+        {
+          "start": 1,
+          "end": 18
+        }
+      ],
+      "evals/plan-no-edit-plan-toml/graders/task-add.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
+      "evals/plan-no-edit-plan-toml/prompt.md": [
+        {
+          "start": 1,
+          "end": 24
+        }
+      ],
+      "evals/plan-no-edit-plan-toml/regress.patch": [
+        {
+          "start": 1,
+          "end": 28
+        }
+      ],
+      "evals/quick-pair-ask-before-commit/graders/order.md": [
+        {
+          "start": 1,
+          "end": 14
+        }
+      ],
+      "evals/quick-pair-ask-before-commit/prompt.md": [
+        {
+          "start": 1,
+          "end": 11
+        }
+      ],
+      "evals/quick-pair-ask-before-commit/regress.patch": [
+        {
+          "start": 1,
+          "end": 101
+        }
+      ],
+      "internal/evalsguard/doc.go": [
+        {
+          "start": 1,
+          "end": 6
+        }
+      ],
+      "internal/evalsguard/fixture_test.go": [
+        {
+          "start": 1,
+          "end": 247
+        }
+      ],
+      "internal/evalsguard/runner_test.go": [
+        {
+          "start": 1,
+          "end": 1233
+        }
+      ],
+      "internal/evalsguard/testdata/claude-result.json": [
+        {
+          "start": 1,
+          "end": 80
+        }
+      ],
+      "scripts/evals-fixture.sh": [
+        {
+          "start": 1,
+          "end": 82
+        }
+      ],
+      "scripts/evals.sh": [
+        {
+          "start": 1,
+          "end": 511
+        }
+      ]
+    },
+    "base": "f247a939c81d36659cd5366339305db70b990dad",
+    "source": "git+changes"
+  },
+  "measured_on": "helicon",
+  "measured_commit": "c5aae23101b798c1a3dcd2ee05eaa820953488b2",
+  "measured_tree": "f8d2b958e61932a6450d8ed82cb8ac8f00b4c78e"
+}

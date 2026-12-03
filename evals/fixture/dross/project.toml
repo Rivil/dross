@@ -1,0 +1,19 @@
+[project]
+  name = "evalfixture"
+  version = "0.1.0.0"
+  description = "Fixture repo the dross prompt eval cases run in."
+  created = "2026-12-02"
+
+[stack]
+  languages = ["go"]
+
+[runtime]
+  mode = "native"
+  test_command = "go test ./..."
+
+[repo]
+  layout = "single"
+  git_main_branch = "main"
+  branch_pattern = "phase/<id>"
+  commit_convention = "freeform"
+  squash_merge = true

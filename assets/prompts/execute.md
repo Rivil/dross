@@ -8,7 +8,7 @@ Run a phase plan to completion. **Pair-mode by default**: propose, pause, steer,
 
 1. Run `dross rule show` and `dross interaction show`; the rules are MUST-FOLLOW and the playbook governs every turn.
 2. Resolve the phase from `$ARGUMENTS` or `state.json`'s `current_phase`; fail if neither is set.
-3. Read `.dross/phases/<id>/spec.toml` and `plan.toml`. No `plan.toml` → route the user to `/dross-plan` and stop.
+3. Read `.dross/phases/<id>/spec.toml` and `plan.toml`. No `plan.toml` → route the user to `/dross-plan` and stop. A task the user asks to add joins the plan with `dross task add <phase> …` (§1d), never an `Edit`/`Write` of `plan.toml`.
 4. Read `.dross/project.toml`: `runtime.*`, `paths.*`, `repo.commit_convention`, `repo.git_main_branch`, `stack.locked`.
 5. **Verify current branch is `phase/<id>`** with `git symbolic-ref --short HEAD`. Phase work must never land on the main branch.
 6. Check the tree is clean with `git status --porcelain`.
@@ -93,6 +93,7 @@ In 3-7 lines: what changes in each file, where the tests go (per `test_contract`
 
 Write code via `Edit`/`Write`. In pair mode the gate refuses either outside `.dross/` until `approve <task-id>` is recorded: go back to §1c, never around it.
 - Touch only `task.files`; any other file is a plan deviation — **pause and ask** first.
+- A task added mid-run (a deviation split out, or the user asks for one) goes in with `dross task add <phase> --title … --files … --covers … --test-contract …`; amend one with `dross task edit <phase> t-N …`. Never `Edit`/`Write` on `plan.toml`.
 - Honor every `locked = true` decision in `spec.toml`; on conflict, stop and ask.
 - Respect rules.toml (e.g. "always run X via docker compose exec").
 - Guessing a library API? Query `mcp__plugin_context7_context7__query-docs` first when available — stale training data ships wrong signatures past the test gate.
@@ -229,6 +230,7 @@ If any task is `failed` or blocked `pending`, set status `partial`, not `complet
 - **Phase work commits to `phase/<id>`, never the main branch.**
 - **Atomic commits.** One commit per completed task.
 - **Touch only `task.files`.** Deviation needs explicit user OK.
+- **Tasks join the plan through `dross task add`, never an edit of `plan.toml`.** The pair gate does not fence `.dross/`; this rule does.
 - **Honor locked decisions and rules.** On conflict, surface and ask.
 - **No `git add -A`.** Name the files.
 - **No `--no-verify`** unless the user asks.

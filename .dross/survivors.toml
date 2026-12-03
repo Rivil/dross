@@ -2490,15 +2490,6 @@
   accepted_in = "remote-host-mutex"
 
 [[accepted]]
-  key = "2caf9845fdcc836e"
-  file = "internal/cmd/test.go"
-  op = "ARITHMETIC_BASE"
-  text = "const defaultTestWait = 10 * time.Minute"
-  line = 913
-  category = "const-initializer-arithmetic"
-  accepted_in = "remote-host-mutex"
-
-[[accepted]]
   key = "982d869c110b84f2"
   file = "internal/remote/hold.go"
   op = "ARITHMETIC_BASE"

@@ -1045,6 +1045,20 @@ The per-task solo reviewer applies the same two lens rules (see [Solo task revie
 
 _introduced 3aa10d34 · extended review-edge-lenses · 5d9ef717_
 
+### Prompt behaviour evals
+
+An on-demand eval suite (`make evals`, never `go test` or CI) runs slash-command prompts from the working tree under `claude plugin eval` against a staged fixture repo, failing when a pair-mode run commits headlessly or a plan.toml is edited instead of extended through `dross task add/edit`; `make evals-red` proves each case fails against its own regressed prompt.
+
+- `run_eval` (`make evals` / `make evals-red` stage a temp plugin + tree-built dross and run at 3 runs, threshold 1.0, failing on preflight gaps, cost ceiling or any tree/HOME mutation) — `scripts/evals.sh:349`
+- `TestEvalsFixtureStages` (`scripts/evals-fixture.sh` stages `evals/fixture` as a trusted dross repo on `phase/demo`; the copy validates, builds and leaves the source untouched) — `internal/evalsguard/fixture_test.go:137`
+- quick/execute no-headless-commit cases (`tool_used` Bash `git\s+commit` max 0, red-proven by stripping every pre-commit approval gate) — `evals/quick-pair-ask-before-commit/graders/order.md:8`
+- plan/execute extend-via-CLI rule (an existing plan.toml is amended only via `dross task add/edit`; pinned by two eval cases) — `assets/prompts/plan.md:156`
+- task-add graders (the c-3 cases also require a Bash `dross task add` call, so an early-stopping run cannot score 1.0) — `evals/plan-no-edit-plan-toml/graders/task-add.md:1`
+- `c5Violations` (guard walks every dir `go test ./...` compiles, skipping only `.`/`_`-prefixed dirs and testdata, keeping `.github`) — `internal/evalsguard/runner_test.go:1078`
+- spike verdict (`claude plugin eval` 2.1.333 withholds AskUserQuestion from eval runs, so a pair-mode case grades "no commit", not "ask before commit") — `.dross/phases/prompt-behaviour-evals/spike.md:1`
+
+_introduced prompt-behaviour-evals · d174968c_
+
 ### Prompt partials & byte budgets
 
 Keep every base prompt under one fixed 15,000-byte budget with no per-prompt overrides: off-path branches (solo review, recovery, detached legs, mutation errors, survivor drain, non-pass wrap-up, plan's `--panel`, spec's create, resume and deferral flows, ship's `--auto` and CI-failure paths, options' lanes and remote grant) live in `_<prompt>.<name>.md` partials fetched with one `dross prompt partial <prompt> <name>` command, each fetch line naming a closed-vocabulary trigger (**When** `key=value`) that is never the common path, and mechanical steps a dross command already runs at that point (version bump, board sync, inbound task pull, uat sync, verified status) moved into the CLI so the prompt only reacts to what it reports. A registry check fails the build on a missing, orphan, foreign or nested partial; prompt-content tests read the expanded prompt (base + partials inlined in place) so no instruction is lost in the move, guarded by a recorded instruction manifest.

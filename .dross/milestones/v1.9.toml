@@ -1,4 +1,4 @@
-phases = ["scoped-commit-gate", "spec-edge-probe", "review-edge-lenses", "milestone-closeout-check", "spec-fact-drift", "task-preconditions", "one-way-door-decisions", "ci-timing-trend", "verify-eta", "handoff-staleness", "prompt-behaviour-evals", "reentry-handoff-staleness"]
+phases = ["scoped-commit-gate", "spec-edge-probe", "review-edge-lenses", "milestone-closeout-check", "spec-fact-drift", "task-preconditions", "one-way-door-decisions", "ci-timing-trend", "verify-eta", "handoff-staleness", "prompt-behaviour-evals", "reentry-handoff-staleness", "prompt-evals-coverage"]
 
 [milestone]
   version = "v1.9"

@@ -52,6 +52,7 @@
     "phase-create-adoption": "DRO-31",
     "plan-gray-area-walkthrough": "DRO-29",
     "project-toml-lossless-writes": "DRO-412",
+    "prompt-behaviour-evals": "DRO-1234",
     "prompt-budgets-rest": "DRO-1067",
     "prompt-partials": "DRO-992",
     "push-gates-on-origin": "DRO-392",
@@ -155,6 +156,7 @@
     "someday:id:15ce26e96bf0a5da": "DRO-827",
     "someday:id:1708546d27dd3939": "DRO-81",
     "someday:id:17e1ad6227bc1386": "DRO-605",
+    "someday:id:18528504fb14232f": "DRO-1240",
     "someday:id:1920efcbac52f0c0": "DRO-245",
     "someday:id:1b82d94dacd3b963": "DRO-111",
     "someday:id:1bcd0f352182ecf9": "DRO-39",
@@ -198,6 +200,7 @@
     "someday:id:3d9baeead7292172": "DRO-109",
     "someday:id:3e10687c24c50dd5": "DRO-66",
     "someday:id:3e44dc319deb5721": "DRO-580",
+    "someday:id:3eece93534d9d6ad": "DRO-1243",
     "someday:id:3fb0fcccefa74773": "DRO-555",
     "someday:id:40377fedfaf41cb3": "DRO-788",
     "someday:id:41d3a87cd97fcb38": "DRO-209",
@@ -1962,6 +1965,41 @@
       "issue": "DRO-421",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-1": {
+      "issue": "DRO-1235",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-2": {
+      "issue": "DRO-1237",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-3": {
+      "issue": "DRO-1236",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-4": {
+      "issue": "DRO-1239",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-5": {
+      "issue": "DRO-1238",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-6": {
+      "issue": "DRO-1242",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-behaviour-evals/t-7": {
+      "issue": "DRO-1241",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-budgets-rest/t-1": {
       "issue": "DRO-1075",

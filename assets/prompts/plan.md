@@ -11,13 +11,13 @@ Decompose a phase's `spec.toml` into a task graph with waves, dependencies, and 
 3. Resolve target phase: remaining `$ARGUMENTS` if provided, else `state.json`'s `current_phase`. If unset, list phases via `dross phase list` and ask.
 4. Read `.dross/phases/<id>/spec.toml`. If missing, route the user to `/dross-spec` first and stop.
 5. **Verify current branch is `phase/<id>`** (`git symbolic-ref --short HEAD`). On resume, switch with `dross phase checkout <id>` — the guarded checkout, which refuses rather than creating a branch that isn't there. If the phase branch is missing, stop — phase work belongs off main and `dross phase create` would have set this up.
-6. Read `.dross/phases/<id>/plan.toml` if present — **resume mode**. Surface existing tasks, ask whether to extend or rewrite.
+6. Read `.dross/phases/<id>/plan.toml` if present — **resume mode**. Surface existing tasks, ask whether to extend or rewrite. **Extend only via `dross task add/edit` (§5) — never `Edit`/`Write` on `plan.toml`.**
 
 ## 1. Read context (don't summarise back unless asked)
 
 - `spec.toml` — every criterion, every locked decision, every deferred item
 - `.dross/project.toml` — `paths.*` (where source/tests/migrations live), `runtime.mode`, `runtime.test_command`, `stack.locked`
-- Existing relevant files in `paths.source` for patterns (use `Read`/`Bash` directly; codex isn't built yet)
+- Existing relevant files in `paths.source` for patterns (`Read`/`Bash`)
 
 Then check the spec's citations: `dross phase facts <id> --json`. Exit 0 is `facts=clean`.
 
@@ -86,7 +86,7 @@ The discriminator is **your** uncertainty. If you're confident, decide it and mo
 There is **no selection step.** Do not ask which areas to discuss, do not present them as a checklist with anything pre-ticked, and do not shorten the list for the user. Walk every identified area yourself, one per turn, in the propose-and-react shape `_interaction.md` defines:
 
 - One `AskUserQuestion` per area, leading with the option you'd pick, with 2–4 concrete alternatives. Go freeform where the choice is open-ended.
-- Keep each turn to the area in hand. A short "decided: wave split for t-3" before the next is enough — don't re-print the whole plan each time.
+- One area per turn: a short "decided: wave split for t-3" before the next, never the whole plan re-printed.
 - **User off-ramp.** If the user says "you decide the rest" at any point, stop walking, settle the remainder yourself, and **say which ones you settled and how** in the §3 proposal. Never self-truncate without that signal.
 
 ### 2G.3 No areas is an answer
@@ -97,7 +97,7 @@ Each resolved area feeds the decomposition directly; it is not recorded as a loc
 
 ## 3. Propose
 
-Print the draft plan in chat as a markdown table or list — not as toml. The user should be able to read it without parsing. Example:
+Print the draft plan in chat as a markdown table or list — not as toml. Example:
 
 ```
 Phase 03-meal-tagging — 5 tasks across 3 waves
@@ -153,6 +153,8 @@ depends_on = ["t-1"]
 ...
 ```
 
+**Extend mode** (§0 step 6): land each agreed task with `dross task add <id> …`, amend one with `dross task edit <id> t-N …` — never `Edit`/`Write` on the existing `plan.toml`. The `Write` below is for first authoring and an explicit rewrite.
+
 Use the `Write` tool to save to `.dross/phases/<id>/plan.toml`. **Don't paste the toml back** — it's a build artifact, agreed task by task in §3, not a review medium.
 
 Before the lock question, re-run `dross phase facts <id>`: plan-side findings get the same walk, until it exits 0.
@@ -179,7 +181,7 @@ This creates (or updates) the phase issue with the acceptance criteria and a tas
 
 ### 6.1 Auto review (skip only on `--no-review`)
 
-**The review ladder — three rungs, and the middle one is the default.** Say which you are on if the user asks; don't make them infer it from the flags:
+**The review ladder — three rungs, and the middle one is the default.** Say which rung you're on if asked:
 
 | Rung | How you get it | Cost | Reach for it when |
 | --- | --- | --- | --- |
@@ -211,13 +213,13 @@ When the plan is trivial or purely mechanical, append the hint under the `Next:`
 ```
       ↳ --solo — skip the per-task approval gate for a well-specified, low-risk plan.
 ```
-(Adjust the summary line to match what actually happened — reviewed clean, flags pending, or review skipped via --no-review.)
+(Match the summary line to what happened: reviewed clean, flags pending, or review skipped via --no-review.)
 
 ## Hard rules
 
 - **Follow the interaction playbook (`_interaction.md`); plan.toml is never a review medium.** The §2G gray areas, any panel disagreements and the §3 proposal are one-decision-per-turn `AskUserQuestion` turns; confirm the written `plan.toml` per §5, never by pasting it or a prose "(y / edit)" line.
 - **Walk every gray area (§2G); never pre-filter them.** No selection step, no pre-ticked checklist — only the user's explicit off-ramp ends the walk early, and what you settled for them is said out loud in §3. Zero areas is a valid, stated outcome; never manufacture them.
 - **Pair-mode default.** Never write `plan.toml` before the user accepts the proposed decomposition.
-- **Subagents: read-only fan-out is fine; authoring `plan.toml` is not.** Per `dross-agent-gate`, fan out subagents for read-only work (research, pattern-mapping, independent review) when it widens coverage or saves wall-clock. Never let an unattended agent author or finalize `plan.toml` — it's agreed with the user (pair mode) or by you (`--solo`). The `--panel` flow and the §6 review are the worked examples. A small, pattern-following plan stays inline.
+- **Subagents: read-only fan-out is fine; authoring `plan.toml` is not.** Per `dross-agent-gate`, fan out subagents for read-only work (research, pattern-mapping, independent review) when it widens coverage or saves wall-clock. Never let an unattended agent author or finalize `plan.toml` — it's agreed with the user (pair mode) or by you (`--solo`). A small, pattern-following plan stays inline.
 - **Test contracts are mandatory.** A task without a `test_contract` is a task verify can't check. Refuse to write the plan with empty contracts unless the user explicitly accepts the gap. A task added later carries its contract too — `dross task add --test-contract "<statement>"` (repeatable), or `dross task edit --add-test-contract "<statement>"` to append one. Never hand-edit `plan.toml` to fill the field.
 - **Locked decisions from spec.toml are NON-NEGOTIABLE.** If the user proposes a task that contradicts one, surface the conflict and ask them to either revise the task or unlock the decision in `spec.toml` (with a `why`).

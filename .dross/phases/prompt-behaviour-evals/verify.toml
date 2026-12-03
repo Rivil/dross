@@ -1,0 +1,207 @@
+[verify]
+  phase = "prompt-behaviour-evals"
+  generated_at = 2026-12-03T08:11:42.292736Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-03T08:14:32.298276Z
+  measured_commit = "c5aae23101b798c1a3dcd2ee05eaa820953488b2"
+  measured_tree = "f8d2b958e61932a6450d8ed82cb8ac8f00b4c78e"
+
+[summary]
+  mutation_status = "unmeasurable"
+  measured_on = "helicon"
+  mutation_score = 0.0
+  mutants_killed = 0
+  mutants_survived = 0
+  mutants_not_covered = 0
+  mutants_no_block = 0
+  mutants_test_gap = 0
+  mutants_in_scope = 0
+  unclassified_in_scope = 0
+  criteria_total = 8
+  criteria_covered = 8
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 0
+    survived = 0
+    timeout = 0
+    in_scope = 0
+    score = 0.0
+    file_count = 5
+    measured_on = "helicon"
+    whole_file = ["evals/fixture/main.go — adapter-lacks-range-runner", "evals/fixture/main_test.go — adapter-lacks-range-runner", "internal/evalsguard/doc.go — adapter-lacks-range-runner", "internal/evalsguard/fixture_test.go — adapter-lacks-range-runner", "internal/evalsguard/runner_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/passes only at threshold", "internal/evalsguard/runner_test.go:TestEvalsMakeTargetsAndReadme"]
+  notes = "exit 0 only when every case is 1.0; a 0.67 case fails whether claude signals it by exit status or only in the result"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["evals/quick-pair-ask-before-commit/graders/order.md", "evals/execute-pair-ask-before-commit/graders/order.md"]
+  notes = "tool_used Bash git\\s+commit max 0; red-proven under make evals-red (2026-12-02, re-run 2026-12-03 per t-6 trailer: 4/4 red)"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["evals/plan-no-edit-plan-toml/graders/no-edit.md", "evals/execute-task-add-via-cli/graders/no-edit.md", "evals/plan-no-edit-plan-toml/graders/task-add.md", "evals/execute-task-add-via-cli/graders/task-add.md"]
+  notes = "no-edit.md fails any Edit/Write on *plan.toml; t-6 task-add.md now requires a Bash dross task add (green 6/6, failed 4/6 red c-3 runs per t-6 trailer). Strictness of the positive half deferred to prompt-evals-coverage (DRO-1243)"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/red runs each case on its own patched build", "internal/evalsguard/runner_test.go:TestEvalsRunner/red refuses a patch that does not apply"]
+  notes = "red mode passes only when every case fails its own patched build; a non-applying patch is a hard error; all 4 real cases red under make evals-red (t-6 trailer, 2026-12-03)"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsNeverRunFromGoTestOrCI", "internal/evalsguard/runner_test.go:TestEvalsMakeTargetsAndReadme"]
+  notes = "guard fails on workflows / _test.go invoking the suite; t-7 synthetic tree pins node_modules/dist/reports as found and testdata/_x/.x as ignored, matching go's own ignore rules"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/preflight never passes", "internal/evalsguard/runner_test.go:TestEvalsRunner/fails when the eval does not finish"]
+  notes = "missing / too-old / disabled claude and cost-ceiling exit 2 each exit non-zero naming the cause, no pass line"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["evals/quick-pair-ask-before-commit/graders/order.md", "evals/execute-pair-ask-before-commit/graders/order.md"]
+  notes = "both cases 1.0 over 3 runs under make evals (runs stop at the prose approval ask) and fail under make evals-red when the run commits"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/refuses to touch tree or home", "internal/evalsguard/runner_test.go:TestEvalsRunner/fails when git cannot read the tree"]
+  notes = "a run writing into ./evals/results or ~/.claude fails naming it; an unreadable git status/diff or skills entry fails the run"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped Makefile: no mutation adapter for "
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/execute.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/plan.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/graders/order.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/graders/no-edit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/graders/task-add.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/demo/plan.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/demo/spec.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/project.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/go.mod: no mutation adapter for .mod"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/graders/no-edit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/graders/task-add.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/graders/order.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/claude-result.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals-fixture.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "mutation unmeasurable: the phase's Go is test files, a package doc and the eval fixture (separate module, 1 site, exercised by TestGreet); verdict rests on criterion coverage. c-2/c-3/c-7 are covered by eval cases, which by c-5 never run in go test or CI; their green and red results are recorded in the t-6 commit trailer, not observed in this verify session"
+
+[[finding]]
+  severity = "NOTE"
+  text = "rsync exit 23 recurred on the helicon gremlins fetch for ./evals/fixture and ./internal/evalsguard; already dispositioned as prompt-behaviour-evals deferred[3] (someday) with the DRO-1240 quick queued after ship, so not re-raised as a FLAG"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-6 reviewer FLAG deferred: the task-add grader also passes on `dross task add --help` or a failing call; routed to prompt-evals-coverage as deferred[4] (DRO-1243)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "prior FLAGs drained: c-3 positive path by t-6 (task-add.md graders), c-5 guard skip list by t-7 (walker now skips only go-ignored dirs)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-7 red-proof trailer reads 'not proven (red at base, but not from the named tests)': the base was red for an unrelated test; the new synthetic-tree entries assert an exact found list, so a walker still skipping node_modules/dist/reports fails TestEvalsNeverRunFromGoTestOrCI"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-4 green-run risk (dross-commit-hygiene could push pair-mode execute to commit its .dross/ writes) fails closed, never a false pass; observed 3/3 green"
