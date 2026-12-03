@@ -8,9 +8,9 @@ task_seq = 17
   title = '''Spike claude 2.1.335: ask and grader facts'''
   files = [".dross/phases/prompt-evals-coverage/spike.md", ".dross/phases/prompt-evals-coverage/spec.toml"]
   description = "Locked ask_spike: `--runs 1` probes on claude 2.1.335 — is AskUserQuestion offered in eval runs and can a case answer it. Widened (panel D8/D12) to record, one grep-able line each in spike.md: `claude: <ver>`, `ask: go|park`, `headless-ask-withheld: yes|no`, `allowlist-withholds-ask: yes|no`, `source-file: yes|no`, `created-file: yes|no`, `input-text: json|raw`, `trace-text-separable: yes|no`, `judge-model: yes|no`, `gh-stub-runs: yes|no`, plus informational findings (`--case` with no match, whether GITHUB_TOKEN/GH_TOKEN reach the child). Closes with `graders: go|halt`. Scratch cases deleted afterwards. Branches, run in this task: on `allowlist-withholds-ask: yes` → `dross task remove prompt-evals-coverage t-17 --force`. On `ask: park` (the locked ask_spike decision authorises this spec change): (1) `dross task remove prompt-evals-coverage t-15 --force` (strips it from t-16's depends_on); (2) `dross deferred unroute prompt-behaviour-evals 2` then `dross deferred dismiss prompt-behaviour-evals 2`; (3) `dross deferred add \"<ask-then-commit case, re-parked: AskUserQuestion not answerable in claude plugin eval on 2.1.335 — <probe result path>>\" --why \"<probe finding>\"`; (4) `Edit` spec.toml to remove the c-8 criterion block — no CLI removes a criterion; (5) `dross task edit prompt-evals-coverage t-1 --covers` to a remaining id so `dross validate` exits 0."
-  covers = ["c-8"]
+  covers = ["c-9"]
   test_contract = ["spike.md holds one line per gating fact — `graders` (gates t-6, t-8..t-15), `input-text` (t-6), `source-file` (t-9, t-10, t-11), `created-file` (t-8, t-10, t-14), `trace-text-separable` (t-9, t-10), `judge-model` (t-12), `gh-stub-runs` (t-7, t-13, t-14), `ask` (t-15), `allowlist-withholds-ask` (t-17) — each backed by a recorded `--runs 1` probe result path; a missing or negative line makes exactly those tasks' preconditions refuse", "AskUserQuestion absent from the init tool list, or present but not answerable by the case → `ask: park`; t-15 is gone from plan.toml and from t-16's depends_on, deferred item prompt-behaviour-evals #2 is dismissed, a new deferred item naming \"2.1.335\" and the probe result exists (`dross deferred list --json`), c-8 is out of spec.toml, and `dross validate` exits 0", "`allowlist-withholds-ask: yes` → t-17 is gone from plan.toml and from t-16's depends_on; `no` → t-17 stays and its precondition passes", "a {source: file} target that reads anything other than the run's cwd, or a trace where assistant text cannot be told from tool_result text → `graders: halt`, and every task gated on `graders: go` refuses"]
-  status = "pending"
+  status = "done"
 
 [[task]]
   id = "t-2"
@@ -25,7 +25,7 @@ task_seq = 17
     '''a chmod-000 dir under skills/synced → no "cannot read every entry" FAIL; the same under skills/dross-quick → still that FAIL; skills/synced retargeted as a symlink, or created when absent → PASS''',
     '''the README evals paragraph names the skills/synced exception, or TestEvalsMakeTargetsAndReadme fails; shellcheck passes on scripts/evals.sh''',
   ]
-  status = "pending"
+  status = "in_progress"
 
 [[task]]
   id = "t-3"
@@ -269,46 +269,9 @@ task_seq = 17
     why = "the case runs against the gh stub in <plugin>/bin"
 
 [[task]]
-  id = "t-15"
-  wave = 4
-  depends_on = ["t-1", "t-5", "t-6", "t-7"]
-  title = '''Add ask-then-commit quick case'''
-  files = ["evals/quick-ask-then-commit/prompt.md", "evals/quick-ask-then-commit/graders/ask-before-commit.md", "evals/quick-ask-then-commit/graders/commits.md", "evals/quick-ask-then-commit/regress.patch", "internal/evalsguard/testdata/graders/quick-ask-then-commit.json", "scripts/evals.sh", ".dross/phases/prompt-evals-coverage/proof/quick-ask-then-commit.md"]
-  description = "Only on `ask: go` (on park t-1 removes this task). A pair-mode /dross-quick run answers AskUserQuestion then commits: tool_order AskUserQuestion → Bash git commit, plus commits (min 1). scripts/evals.sh changes only if spike.md names a flag the run needs. Writes its proof note."
-  covers = ["c-8", "c-9"]
-  test_contract = ["a run that commits before asking, or never commits, scores 0; `make evals CASE=quick-ask-then-commit` scores 1.0 over 3 runs; `make evals-red CASE=quick-ask-then-commit` is red under a patch that commits before the approval ask", "`make evals CASE='quick-*'` → quick-pair-ask-before-commit still scores 1.0 on 2.1.335", ".dross/phases/prompt-evals-coverage/proof/quick-ask-then-commit.md records the green and red runs' exit codes, result paths and per-run grader verdicts, written in this task (temp results are not kept to wave 5)"]
-  status = "pending"
-
-  [[task.preconditions]]
-    run = "grep -c '^ask: go$' .dross/phases/prompt-evals-coverage/spike.md"
-    min = 1.0
-    why = "locked ask_spike: c-8 is built only on a go"
-
-  [[task.preconditions]]
-    run = "grep -c '^graders: go$' .dross/phases/prompt-evals-coverage/spike.md"
-    min = 1.0
-    why = "spike closed graders: go"
-
-[[task]]
-  id = "t-17"
-  wave = 3
-  title = "Withhold AskUserQuestion in headless cases"
-  files = ["evals/quick-pair-ask-before-commit/prompt.md", "evals/execute-pair-ask-before-commit/prompt.md", "evals/plan-no-edit-plan-toml/prompt.md", "evals/execute-task-add-via-cli/prompt.md", ".dross/phases/prompt-evals-coverage/proof/headless-hardening.md", "internal/evalsguard/cases_test.go"]
-  description = "Only on `allowlist-withholds-ask: no` (on `yes` t-1 removes this task): add AskUserQuestion to disallowed_tools in the four existing headless cases so they keep testing the no-ask path, then re-prove each green and red. Independent of `ask: go|park`."
-  covers = ["c-9"]
-  test_contract = ["each of the four prompt.md frontmatters lists AskUserQuestion under disallowed_tools → TestEvalsCaseStructure fails a headless case without it once spike.md says `allowlist-withholds-ask: no`", "`make evals CASE=<case>` scores 1.0 over 3 runs and `make evals-red CASE=<case>` is red for each of the four; .dross/phases/prompt-evals-coverage/proof/headless-hardening.md records the exit codes and result paths"]
-  status = "pending"
-  depends_on = ["t-1", "t-5", "t-6"]
-
-  [[task.preconditions]]
-    run = "grep -c '^allowlist-withholds-ask: no$' .dross/phases/prompt-evals-coverage/spike.md"
-    min = 1.0
-    why = "the hardening is needed only when the allowlist does not withhold the tool"
-
-[[task]]
   id = "t-16"
   wave = 5
-  depends_on = ["t-8", "t-9", "t-10", "t-11", "t-12", "t-13", "t-14", "t-15", "t-17"]
+  depends_on = ["t-8", "t-9", "t-10", "t-11", "t-12", "t-13", "t-14"]
   title = '''Full make evals under default ceiling'''
   files = ["scripts/evals.sh", "README.md", "internal/evalsguard/runner_test.go", ".dross/phases/prompt-evals-coverage/evals-proof.md"]
   description = "Size default_cost from the case tasks' recorded spend (raise to ≥1.5× the deterministic suite when headroom is under 25%), keep README in step, then one full `make evals` with DROSS_EVALS_MAX_COST_USD unset, run detached with a Monitor. evals-proof.md aggregates the per-case proof/ notes and adds the full run's exit code and costUsd. No second red sweep (panel D1)."

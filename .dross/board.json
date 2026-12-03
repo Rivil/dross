@@ -147,6 +147,7 @@
     "someday:id:0a2f86a4677cc151": "DRO-830",
     "someday:id:0ad901405561a187": "DRO-116",
     "someday:id:0b1634dcc8c4954f": "DRO-582",
+    "someday:id:0cb078095b6ae837": "DRO-1252",
     "someday:id:0cc616a86217cf25": "DRO-565",
     "someday:id:0d1268f8311bb7e4": "DRO-221",
     "someday:id:0eb3dd31220aa3bc": "DRO-101",
@@ -2124,6 +2125,16 @@
       "issue": "DRO-1074",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-1": {
+      "issue": "DRO-1251",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-evals-coverage/t-2": {
+      "issue": "DRO-1253",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
     },
     "prompt-partials/t-1": {
       "issue": "DRO-1001",

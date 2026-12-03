@@ -2,5 +2,22 @@
   "phase": "prompt-evals-coverage",
   "base": "milestone/v1.9",
   "base_commit": "e4c09c1e7424e3aaee4c91d2b7d683b5ebfa89b3",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        ".dross/phases/prompt-evals-coverage/spike.md",
+        ".dross/phases/prompt-evals-coverage/spec.toml"
+      ],
+      "commit": "d346ccbd",
+      "completed_at": "2026-12-03T10:33:23.571036Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "spike.md",
+          "loc": ".dross/phases/prompt-evals-coverage/spike.md:1",
+          "what": "claude 2.1.335 eval-harness facts gating the phase's cases (ask withheld; file/trace/judge/gh-stub graders go)"
+        }
+      ]
+    }
+  }
 }
