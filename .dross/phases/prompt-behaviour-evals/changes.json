@@ -102,6 +102,37 @@
           "what": "plan/execute prompts extend an existing plan.toml only via dross task add/edit, pinned by two eval cases red-proven under make evals-red"
         }
       ]
+    },
+    "t-6": {
+      "files": [
+        "evals/plan-no-edit-plan-toml/graders/task-add.md",
+        "evals/execute-task-add-via-cli/graders/task-add.md"
+      ],
+      "commit": "d174968c",
+      "completed_at": "2026-12-03T08:09:50.800047Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "task-add grader",
+          "loc": "evals/plan-no-edit-plan-toml/graders/task-add.md:1",
+          "what": "c-3 cases now require a Bash dross task add call (tool_used min 1), so an early-stopping run no longer scores 1.0"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/evalsguard/runner_test.go"
+      ],
+      "commit": "9b5706d2",
+      "completed_at": "2026-12-03T07:46:58.672306Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "c5Violations",
+          "loc": "internal/evalsguard/runner_test.go:1078",
+          "what": "c-5 guard walks every dir go test compiles, skipping only . _ and testdata (keeps .github)"
+        }
+      ]
     }
   },
   "reviews": {
@@ -258,6 +289,48 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "test_contract line 3 (both cases green under `make evals`, each red under `make evals-red`) is a run-time claim. The diff supplies the cases and patches, and the patch hunks line up with the current prompts, but no run output is visible.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "tool_used with input_match 'dross\\s+task\\s+add' min 1 passes on any matching Bash call regardless of outcome: a `dross task add --help` or a call that exits non-zero (bad flags, task never landed) still satisfies the positive half of c-3",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "the make evals (1.0) and make evals-red (fail) results are not in the diff; the task record defers them to the main loop",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The walker now goes into node_modules/dist/reports in the real checkout, so a large node_modules could slow the guard. That is acceptable because it is exactly what go test ./... compiles.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "go test ./... also leaves out vendor/ and nested-module directories. The walker still checks them, which can only over-report. That is the safe side, and the task asked it to skip no other names.",
           "resolution": "non-blocking, left"
         }
       ]

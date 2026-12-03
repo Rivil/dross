@@ -81,7 +81,7 @@ task_seq = 7
   description = "Verify FLAG (t-5 reviewer): both c-3 cases assert only the negative, so a run that stops early or never adds the task scores 1.0. Add a positive deterministic grader to each case: tool_used on Bash with input_match 'dross\\s+task\\s+add', min 1, arm both. The existing no-edit.md graders and regress.patches stay as they are; the red patch already drives the run to Edit plan.toml instead. Proven by the main loop with make evals (both cases 1.0) and make evals-red (both fail) after the writer lands the graders."
   covers = ["c-3", "c-4"]
   test_contract = ["a c-3 run that never calls `dross task add` via Bash scores 0 on task-add.md → the case fails under make evals even with no plan.toml Edit", "a green run that adds the task through the CLI passes both graders → make evals scores both c-3 cases 1.0", "make evals-red with each case's existing regress.patch → each c-3 case still fails its own red run"]
-  status = "pending"
+  status = "done"
   depends_on = ["t-5"]
 
 [[task]]
@@ -92,5 +92,5 @@ task_seq = 7
   description = "Verify FLAG (t-2 reviewer): c5Violations skips every dir named node_modules, dist or reports, but go test ./... still compiles _test.go files there, so a suite invocation from one escapes the guard. Make the walker skip exactly what the go tool ignores (dirs whose name starts with . or _, and testdata) and no other names; extend the synthetic-tree control in TestEvalsNeverRunFromGoTestOrCI with a violating _test.go under node_modules/, dist/ and reports/ that must be found, beside look-alikes under testdata/ and a _-prefixed dir that must not."
   covers = ["c-5"]
   test_contract = ["a _test.go invoking make evals under node_modules/, dist/ or reports/ is reported by c5Violations → a walker that still skips those names fails TestEvalsNeverRunFromGoTestOrCI", "the same file under testdata/ or a _- or .-prefixed dir is not reported → a walker that drops go's ignore rules fails the control"]
-  status = "pending"
+  status = "done"
   depends_on = ["t-2"]
