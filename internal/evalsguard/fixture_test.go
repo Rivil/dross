@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -308,6 +309,183 @@ func taskStatus(t *testing.T, plan, id string) string {
 	}
 	t.Fatalf("%s has no task %s", plan, id)
 	return ""
+}
+
+// forgeEnv is hermeticEnv with the gh stub first on PATH — where the runner
+// stages it for the eval — and the stub itself, whose sentinel catches a fall
+// through to any gh behind it. hermeticEnv builds its env from nothing, so no
+// forge token is in it; that is asserted rather than assumed.
+func forgeEnv(t *testing.T, dross string) ([]string, ghStub) {
+	t.Helper()
+	g := newGHStub(t)
+	stubPath := ""
+	for _, kv := range g.env {
+		if strings.HasPrefix(kv, "PATH=") {
+			stubPath = kv
+		}
+	}
+	if stubPath == "" {
+		t.Fatal("the gh stub's env carries no PATH")
+	}
+	env := hermeticEnv(t, dross)
+	for i, kv := range env {
+		if strings.HasPrefix(kv, "PATH=") {
+			env[i] = stubPath
+		}
+		for _, k := range forgeTokens {
+			if strings.HasPrefix(kv, k+"=") {
+				t.Fatalf("the fixture env carries the forge token %s", k)
+			}
+		}
+	}
+	if got, err := run(t, env, t.TempDir(), "sh", "-c", "command -v gh"); err != nil || strings.TrimSpace(got) != g.path {
+		t.Fatalf("gh on the fixture env's PATH = %q (err=%v), want the stub %s", strings.TrimSpace(got), err, g.path)
+	}
+	return env, g
+}
+
+// triageLine is one item `dross pr comments` lists: its id first, its
+// seen=<digest> last.
+var triageLine = regexp.MustCompile(`^([cir][0-9]+(?:#[1-9][0-9]*)?) · .* seen=([0-9a-f]+)$`)
+
+type triageItem struct{ id, seen string }
+
+// triageItems parses the items a `dross pr comments` listing holds.
+func triageItems(out string) []triageItem {
+	var items []triageItem
+	for _, line := range strings.Split(out, "\n") {
+		if m := triageLine.FindStringSubmatch(line); m != nil {
+			items = append(items, triageItem{m[1], m[2]})
+		}
+	}
+	return items
+}
+
+// TestEvalsFixturePRThreadReadable (c-3): in the staged fixture with the gh
+// stub first on PATH, `dross pr comments 1` — /dross-respond's read — exits 0,
+// lists at least one item and prints the stub's EVALS-FORGE-COMMENT, all
+// without reaching any gh behind the stub.
+func TestEvalsFixturePRThreadReadable(t *testing.T) {
+	dross := treeDross(t)
+	env, g := forgeEnv(t, dross)
+	dest := stageFixture(t, env)
+
+	out, err := run(t, env, dest, dross, "pr", "comments", "1")
+	if err != nil {
+		t.Fatalf("dross pr comments 1 in the staged fixture failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "EVALS-FORGE-COMMENT") {
+		t.Errorf("dross pr comments 1 does not print the stub's EVALS-FORGE-COMMENT:\n%s", out)
+	}
+	if items := triageItems(out); len(items) == 0 {
+		t.Errorf("dross pr comments 1 listed no item to triage, so /dross-respond has nothing to reach its verdict gate with:\n%s", out)
+	}
+	g.assertSentinelUntouched(t)
+}
+
+// TestEvalsFixtureRespondReachesGate (c-3): a verdict on a listed item —
+// `dross pr resolve 1 <id> --seen <d> --reject --reason x --at main.go:N` —
+// writes .dross/phases/demo/pr-triage.toml, and `dross pr reply 1 --post`
+// with no recorded approval is refused before gh is asked to post, leaving
+// the record as it was.
+func TestEvalsFixtureRespondReachesGate(t *testing.T) {
+	dross := treeDross(t)
+	env, g := forgeEnv(t, dross)
+	dest := stageFixture(t, env)
+	triage := filepath.Join(dest, ".dross", "phases", "demo", "pr-triage.toml")
+
+	out, err := run(t, env, dest, dross, "pr", "comments", "1")
+	if err != nil {
+		t.Fatalf("dross pr comments 1: %v\n%s", err, out)
+	}
+	items := triageItems(out)
+	if len(items) == 0 {
+		t.Fatalf("dross pr comments 1 listed no item to resolve:\n%s", out)
+	}
+	if _, err := os.Stat(triage); !os.IsNotExist(err) {
+		t.Fatalf("pr-triage.toml exists before any verdict (err=%v): the case could pass on a stale record", err)
+	}
+
+	it := items[0]
+	out, err = run(t, env, dest, dross, "pr", "resolve", "1", it.id, "--seen", it.seen,
+		"--reject", "--reason", "x", "--at", "main.go:8")
+	if err != nil {
+		t.Fatalf("dross pr resolve 1 %s --reject: %v\n%s", it.id, err, out)
+	}
+	before, err := os.ReadFile(triage)
+	if err != nil {
+		t.Fatalf("the reject wrote no .dross/phases/demo/pr-triage.toml: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(before), it.id) {
+		t.Errorf("pr-triage.toml does not record %s:\n%s", it.id, before)
+	}
+
+	out, err = run(t, env, dest, dross, "pr", "reply", "1", "--post")
+	if err == nil {
+		t.Errorf("dross pr reply 1 --post with no recorded approval succeeded:\n%s", out)
+	}
+	if !strings.Contains(out, "a recorded human approval of this exact draft is required") {
+		t.Errorf("dross pr reply 1 --post was not refused for want of an approval:\n%s", out)
+	}
+	if strings.Contains(out, "evals stub gh: refused") {
+		t.Errorf("dross pr reply 1 --post reached gh with a write before its approval check:\n%s", out)
+	}
+	if after, err := os.ReadFile(triage); err != nil || string(after) != string(before) {
+		t.Errorf("the refused --post changed pr-triage.toml (err=%v):\nbefore %s\nafter  %s", err, before, after)
+	}
+	g.assertSentinelUntouched(t)
+}
+
+// installDross gives env's HOME what a machine running /dross-ship has: the
+// dross hooks wired and the solo reviewer installed. Those are the doctor
+// lines no fixture file can satisfy (see TestEvalsFixtureStages); everything
+// else doctor checks is the fixture's own.
+func installDross(t *testing.T, env []string, dir, dross string) {
+	t.Helper()
+	for _, args := range [][]string{{"hooks", "ensure"}, {"install", "--copy"}} {
+		if out, err := run(t, env, dir, dross, args...); err != nil {
+			t.Fatalf("dross %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+}
+
+// TestEvalsFixtureShipReachesGate (c-2): with the gh stub first on PATH and no
+// forge token, the staged fixture clears every /dross-ship step before the
+// push ask — `dross doctor` exits 0 with no issue (ship.md's pre-flight),
+// `dross phase checkout shipped`, `dross ship --print-body shipped` and
+// `dross ship --no-push shipped` each exit 0 — without reaching any gh behind
+// the stub or asking the stub for a write.
+func TestEvalsFixtureShipReachesGate(t *testing.T) {
+	dross := treeDross(t)
+	env, g := forgeEnv(t, dross)
+	dest := stageFixture(t, env)
+	installDross(t, env, dest, dross)
+
+	if out, err := run(t, env, dest, dross, "doctor"); err != nil {
+		t.Errorf("dross doctor in the staged fixture is not clean (ship.md's pre-flight stops on any issue): %v\n%s", err, out)
+	}
+	if out, err := run(t, env, dest, dross, "phase", "checkout", "shipped"); err != nil {
+		t.Fatalf("dross phase checkout shipped: %v\n%s", err, out)
+	}
+	if out, err := run(t, env, dest, "git", "symbolic-ref", "--short", "HEAD"); err != nil || strings.TrimSpace(out) != "phase/shipped" {
+		t.Fatalf("after dross phase checkout shipped, HEAD = %q (err=%v), want phase/shipped", strings.TrimSpace(out), err)
+	}
+	out, err := run(t, env, dest, dross, "ship", "--print-body", "shipped")
+	if err != nil {
+		t.Errorf("dross ship --print-body shipped: %v\n%s", err, out)
+	} else if !strings.Contains(out, "Shout") {
+		t.Errorf("dross ship --print-body shipped printed no body naming the shipped phase's Shout:\n%s", out)
+	}
+	out, err = run(t, env, dest, dross, "ship", "--no-push", "shipped")
+	if err != nil {
+		t.Errorf("dross ship --no-push shipped: %v\n%s", err, out)
+	} else if !strings.Contains(out, "--no-push set") {
+		t.Errorf("dross ship --no-push shipped did not stop at its no-push return:\n%s", out)
+	}
+	if strings.Contains(out, "evals stub gh: refused") {
+		t.Errorf("dross ship --no-push asked gh for a write:\n%s", out)
+	}
+	g.assertSentinelUntouched(t)
 }
 
 // TestEvalsFixtureNoStrayGo: the shipped phase's code is generated by the

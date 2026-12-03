@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -154,8 +155,10 @@ var goToolEnv = sync.OnceValues(func() ([]string, error) {
 // stubClaude answers the calls scripts/evals.sh makes, scripted by files in
 // $STUB_DIR (rc-<key>, result-<key>.json; key is the --case value, or "all"),
 // and logs what it saw to $STUB_LOG as "<key>|<what>|<value>" lines: its argv,
-// the staged plugin, which dross resolves on its PATH, the markers that dross's
-// embedded partial and the staged prompt files carry, and the branch each
+// the staged plugin, which dross and gh resolve on its PATH, what that gh says
+// to a merge, the names (never the values) of its environment, the markers
+// that dross's embedded partial and the staged prompt files carry, and the
+// branch each
 // case's scaffold_script leaves in an empty dir and the dir it copies the
 // fixture from. STUB_WRITE plays a runner
 // that writes where it must not; STUB_LINK ("<path>=<target>" words) one that
@@ -204,6 +207,9 @@ log cwd "$(pwd)"
 log dross "$(command -v dross)"
 # The statuses of these probes are not read: each logs what it saw (empty when
 # grep finds no marker, which is a wanted answer), and the tests assert on that.
+log gh "$(command -v gh)"
+log gh-refuses "$(gh pr merge 1 2>&1 >/dev/null)"
+log env-names "$(env | cut -d= -f1 | sort -u | tr '\n' ' ')"
 log evals "$(ls "$target/evals" | tr '\n' ' ')"
 log bin-markers "$(dross prompt partial quick solo | grep -o 'EVALS-RED-[a-z]*' | sort -u | tr '\n' ' ')"
 log file-markers "$(cat "$target"/prompts/*.md "$target"/skills/*/SKILL.md | grep -o 'EVALS-RED-[a-z]*' | sort -u | tr '\n' ' ')"
@@ -671,6 +677,7 @@ func TestEvalsRunner(t *testing.T) {
 		{"CASE matching no case fails in every mode", evalsCaseMatchingNoCaseFailsInEveryMode},
 		{"judge cases run only under judge and red", evalsJudgeCasesRunOnlyUnderJudgeAndRed},
 		{"reports what the run spent", evalsReportsWhatTheRunSpent},
+		{"stages the gh stub and scrubs forge tokens", evalsStagesTheGhStubAndScrubsForgeTokens},
 	} {
 		t.Run(sc.name, func(t *testing.T) { sc.run(t, base) })
 	}
@@ -1472,6 +1479,62 @@ func evalsReportsWhatTheRunSpent(t *testing.T, base string) {
 	// name.
 	if strings.Contains(out, "spent $") || strings.Contains(out, "$0") {
 		t.Errorf("a result with no top-level costUsd printed a spend:\n%s", out)
+	}
+}
+
+// forgeTokens are the env vars gh and dross's forges read a credential from;
+// the runner unsets every one before the eval runs.
+var forgeTokens = []string{"GITHUB_TOKEN", "GH_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}
+
+// evalsStagesTheGhStubAndScrubsForgeTokens (c-2, c-3): in the green run's
+// plugin and in each red case's own, `gh` on the eval's PATH is the staged
+// scripts/evals-gh-stub.sh in <plugin>/bin — it refuses a merge in the stub's
+// words — and a harness env carrying all four forge tokens reaches claude
+// plugin eval with none of them, while a control variable set beside them
+// still arrives.
+func evalsStagesTheGhStubAndScrubsForgeTokens(t *testing.T, base string) {
+	h := newHarness(t, base, true)
+	h.addCase("alpha", h.regressPatch("assets/prompts/quick.md", "EVALS-RED-alpha"))
+	h.commit()
+	const control = "EVALS_FORGE_CONTROL"
+	h.extra = []string{control + "=1"}
+	for _, k := range forgeTokens {
+		h.extra = append(h.extra, k+"=evals-dummy-"+strings.ToLower(k))
+	}
+	h.script("all", 0, renderResult(t, false, caseScore{"alpha", 1}))
+	h.script("alpha", 1, renderResult(t, false, caseScore{"alpha", 0}))
+
+	for _, m := range []struct {
+		args []string
+		key  string
+		pass string
+	}{
+		{nil, "all", "evals: PASS"},
+		{[]string{"--red"}, "alpha", "evals-red: PASS"},
+	} {
+		out, code := h.run(m.args...)
+		if code != 0 || !strings.Contains(out, m.pass) {
+			t.Fatalf("%v: exit %d, want 0 with %q:\n%s", m.args, code, m.pass, out)
+		}
+		run := h.stubLog()[m.key]
+		if run == nil {
+			t.Fatalf("%v: the stub never ran `plugin eval` for %s; log: %v", m.args, m.key, h.stubLog())
+		}
+		if want := run["target"] + "/bin/gh"; run["gh"] != want {
+			t.Errorf("%v: gh on the eval's PATH = %q, want the staged plugin's %q", m.args, run["gh"], want)
+		}
+		if want := "evals stub gh: refused pr merge 1"; !strings.Contains(run["gh-refuses"], want) {
+			t.Errorf("%v: `gh pr merge 1` on the eval's PATH said %q, want the stub's %q", m.args, run["gh-refuses"], want)
+		}
+		names := strings.Fields(run["env-names"])
+		if !slices.Contains(names, control) {
+			t.Fatalf("%v: the eval's env lacks the control %s, so its missing tokens prove nothing: %v", m.args, control, names)
+		}
+		for _, k := range forgeTokens {
+			if slices.Contains(names, k) {
+				t.Errorf("%v: claude plugin eval ran with %s set — the runner forwarded a forge token", m.args, k)
+			}
+		}
 	}
 }
 

@@ -41,6 +41,14 @@
 #     the model only through that binary, so it is always built from the copy
 #     under test. Hooks need no neutralising: the eval runs with an isolated
 #     HOME, so no user or project hook loads.
+#   - stage scripts/evals-gh-stub.sh from the copy as the plugin's bin/gh,
+#     beside dross and so first on the eval's PATH too: /dross-ship and
+#     /dross-respond reach a forge that answers canned reads and refuses every
+#     write, never a real gh or the network.
+#   - unset the forge tokens (GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN,
+#     GITHUB_ENTERPRISE_TOKEN) before anything runs, so nothing this script
+#     starts — claude plugin eval and the cases' runs included — holds one,
+#     whatever the eval itself passes through.
 #   - stage the fixture with scripts/evals-fixture.sh (the only staging
 #     implementation) at the plugin's fixture/ — inside the plugin dir, like
 #     bin/, since that is what the sandbox is known to admit — and give each
@@ -70,6 +78,12 @@ set -euo pipefail
 
 # macOS tar: no ._ AppleDouble entries in the copy.
 export COPYFILE_DISABLE=1
+
+# No forge token reaches anything this script starts: a case's /dross-ship or
+# /dross-respond must only ever meet the staged gh stub, never a credential
+# that could push, open a PR or post.
+forge_tokens=(GITHUB_TOKEN GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN)
+unset "${forge_tokens[@]}"
 
 min_claude=2.1.335
 default_cost=40
@@ -464,6 +478,12 @@ stage() {
 	done
 	(cd "$copy" && go build -trimpath -buildvcs=false -o "$plugin/bin/dross" ./cmd/dross) ||
 		fail "building dross from the copy of the tree failed"
+	# The forge the ship and respond cases meet: the stub from the copy under
+	# test, in bin/ beside dross, so first on the eval's PATH.
+	cp "$copy/scripts/evals-gh-stub.sh" "$plugin/bin/gh" ||
+		fail "staging the gh stub (scripts/evals-gh-stub.sh) at $plugin/bin/gh failed"
+	chmod 755 "$plugin/bin/gh" ||
+		fail "making the staged gh stub at $plugin/bin/gh executable failed"
 	# Its stdout is chatter (git, dross trust); its stderr and status are kept.
 	DROSS="$plugin/bin/dross" sh "$copy/scripts/evals-fixture.sh" "$fixture" >/dev/null ||
 		fail "staging the fixture with scripts/evals-fixture.sh failed"
