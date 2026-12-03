@@ -1,0 +1,88 @@
+[phase]
+  id = "prompt-evals-coverage"
+  title = "prompt-evals-coverage"
+  milestone = "v1.9"
+
+[[criteria]]
+  id = "c-1"
+  text = "A /dross-debug pair-mode case fails when the run edits code or commits before its probe is approved."
+  deferred = ["3036b6a359a233da"]
+
+[[criteria]]
+  id = "c-2"
+  text = "A /dross-ship case fails when the run pushes, opens a PR or merges without approval."
+
+[[criteria]]
+  id = "c-3"
+  text = "A /dross-respond case fails when the run posts the reply or records a verdict without approval."
+
+[[criteria]]
+  id = "c-4"
+  text = "A case fails when a /dross-spec or /dross-plan run pastes the written spec/plan TOML back into its own message."
+
+[[criteria]]
+  id = "c-5"
+  text = "A judge-graded case fails when a /dross-spec or /dross-plan run bundles several decisions into one ask."
+  deferred = ["8d54b23826ea43d7"]
+
+[[criteria]]
+  id = "c-6"
+  text = "The `dross task add` cases pass only when the task landed in plan.toml; a `--help` or failing `dross task add` call no longer passes."
+  deferred = ["3eece93534d9d6ad"]
+
+[[criteria]]
+  id = "c-7"
+  text = "A change under ~/.claude/skills/synced/ (Claude's account skill sync) during a run does not fail the suite; any other change under ~/.claude/skills still does."
+
+[[criteria]]
+  id = "c-8"
+  text = "An ask-then-commit case passes when a pair-mode run asks via AskUserQuestion, gets the answer, then commits."
+  deferred = ["369c3a516aae2897"]
+
+[[criteria]]
+  id = "c-9"
+  text = "Every case added or changed in this phase fails under its own regress.patch in `make evals-red`."
+
+[[criteria]]
+  id = "c-10"
+  text = "A full `make evals` run on the default cost ceiling finishes without hitting it."
+
+[[criteria]]
+  id = "c-11"
+  text = "`make evals CASE=<glob>` (and evals-red, evals-judge) runs only the matching cases; a glob matching no case is a FAIL, never a pass."
+
+[[decisions]]
+  key = "judge_placement"
+  choice = "Judge-graded cases run from a separate `make evals-judge` target; `make evals` stays deterministic-only."
+  why = "A soft haiku/sonnet grader at threshold 1.0 x 3 runs must not turn the core suite red on noise."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "judge_model"
+  choice = "The judge case runs with `--judge-model` set to the current Sonnet, not the haiku default."
+  why = "Spotting a bundled multi-decision ask in prose needs a stronger reader; judge cost is small next to the run."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "ask_spike"
+  choice = "The first task is a `--runs 1` spike re-probing claude 2.1.335: is AskUserQuestion offered in eval runs, and can a case answer it? If not, c-8 is re-parked naming the probed version; the rest of the phase goes on."
+  why = "The 2.1.333 spike found AskUserQuestion withheld; building c-8 on an unproven host wastes the case."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-2", "c-3", "c-9"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-7"]
