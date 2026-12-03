@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Run dross's prompt-behaviour evals (`make evals`), or prove every case red
-# against its own regressed prompt (`make evals-red`), with `claude plugin eval`.
+# Run dross's prompt-behaviour evals (`make evals`), their judge-graded cases
+# (`make evals-judge`), or prove every case red against its own regressed
+# prompt (`make evals-red`), with `claude plugin eval`.
+#
+#   evals.sh [--red | --judge] [--case GLOB]
 #
 # The cases live in evals/<case>/ (prompt.md + graders/*.md, plus the
 # regress.patch red mode applies); evals/fixture is the repo they run in. A run
@@ -8,12 +11,26 @@
 # credential. Nothing runs this from `go test ./...` or CI — internal/evalsguard
 # guards that.
 #
+# Which cases run:
+#
+#   - --case GLOB (`make evals CASE=<glob>`, and the same for evals-red and
+#     evals-judge) keeps only the cases whose dir name matches the shell glob.
+#     A glob matching no case is a FAIL — running nothing is not a pass. An
+#     empty GLOB is no filter. The make targets pass CASE as this argument; the
+#     script never reads a CASE from its environment.
+#   - a judge case is one with a grader whose frontmatter `type:` is llm: a
+#     model, not a pattern, grades it, so its verdict can be noise. The green
+#     run (make evals) never stages one and FAILs when the glob leaves only
+#     judge cases; --judge (make evals-judge) stages only judge cases and runs
+#     them with `--judge-model $judge_model`. --red runs every selected case,
+#     judge cases with `--judge-model $judge_model` too.
+#
 # What a run does, without ever writing to this checkout or to ~/.claude:
 #
-#   - preflight: `claude` on PATH, at least $min_claude (the one version the
-#     t-1 spike proved), and `claude plugin eval` present — not missing and not
-#     disabled server-side. Each of those is a FAIL naming its cause, never a
-#     pass.
+#   - preflight: `claude` on PATH, at least $min_claude (the version the
+#     prompt-evals-coverage spike proved, --judge-model included), and
+#     `claude plugin eval` present — not missing and not disabled server-side.
+#     Each of those is a FAIL naming its cause, never a pass.
 #   - copy the working tree (tracked files as they are on disk, plus untracked
 #     files that are not ignored) to a temp dir and stage a plugin from the
 #     copy: assets/commands as skills, assets/prompts with every
@@ -33,17 +50,19 @@
 #   - run with the locked defaults: 3 runs per case, threshold 1.0, no baseline
 #     arm, and a cost ceiling (DROSS_EVALS_MAX_COST_USD, default $default_cost
 #     per `claude plugin eval` invocation). Hitting the ceiling (exit 2) leaves
-#     partial results: a FAIL, never a pass.
+#     partial results: a FAIL, never a pass. After each invocation the run
+#     prints "spent $X of the $Y ceiling" from the result's top-level costUsd;
+#     a result with none prints no spent line rather than a made-up $0.
 #   - snapshot `git status --porcelain --ignored` (and the diff) of this
 #     checkout and the content of ~/.claude/skills and ~/.claude/dross/prompts
 #     before and after; any change is a FAIL. One entry is left out:
 #     ~/.claude/skills/synced, where Claude's account skill sync rewrites
 #     skills on its own schedule, run or no run.
 #
-# --red (make evals-red): per case, a fresh copy with that case's
+# --red (make evals-red): per selected case, a fresh copy with that case's
 # evals/<case>/regress.patch applied — one that does not apply is a hard error,
 # never counted red — dross rebuilt from the patched copy, and that case run
-# alone. Exits 0 only when every case fails under its own patch.
+# alone. Exits 0 only when every selected case fails under its own patch.
 #
 # claude's output, result.json and the HTML report stay in a temp dir whose
 # path is printed; nothing is written to evals/results.
@@ -52,30 +71,40 @@ set -euo pipefail
 # macOS tar: no ._ AppleDouble entries in the copy.
 export COPYFILE_DISABLE=1
 
-min_claude=2.1.333
+min_claude=2.1.335
 default_cost=40
 runs=3
 threshold=1.0
+judge_model=sonnet
 max_cost=${DROSS_EVALS_MAX_COST_USD:-$default_cost}
 
 usage() {
-	echo "usage: evals.sh [--red]" >&2
+	echo "usage: evals.sh [--red | --judge] [--case GLOB]" >&2
 	exit 2
 }
 
 mode=green
 tag=evals
-if [ "$#" -gt 1 ]; then
-	usage
-fi
-case "${1:-}" in
-"") ;;
---red)
-	mode=red
-	tag=evals-red
-	;;
-*) usage ;;
-esac
+case_glob=
+case_given=0
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	--red | --judge)
+		# One mode per run: a second mode flag is a usage error, not a choice.
+		[ "$mode" = green ] || usage
+		mode=${1#--}
+		tag=evals-$mode
+		shift
+		;;
+	--case)
+		[ "$#" -ge 2 ] && [ "$case_given" = 0 ] || usage
+		case_glob=$2
+		case_given=1
+		shift 2
+		;;
+	*) usage ;;
+	esac
+done
 
 say() { printf '%s: %s\n' "$tag" "$*"; }
 fail() {
@@ -149,7 +178,7 @@ command -v go >/dev/null 2>&1 || fail "go is not on PATH — the runner builds d
 
 # --- cases ------------------------------------------------------------------
 
-cases=()
+all_cases=()
 for d in "$root"/evals/*/; do
 	[ -d "$d" ] || continue
 	name=$(basename "$d")
@@ -161,13 +190,112 @@ for d in "$root"/evals/*/; do
 	if [ -e "$d/case.yaml" ] || [ -e "$d/scaffold.sh" ]; then
 		fail "evals/$name: the runner generates case.yaml and scaffold.sh (they wire the fixture in) — write the case as prompt.md + graders/*.md"
 	fi
-	if [ "$mode" = red ] && [ ! -f "$d/regress.patch" ]; then
-		fail "evals/$name/regress.patch is missing — every case needs one for make evals-red"
-	fi
-	cases+=("$name")
+	all_cases+=("$name")
 done
-[ "${#cases[@]}" -gt 0 ] ||
+total=${#all_cases[@]}
+[ "$total" -gt 0 ] ||
 	fail "no eval cases under evals/ (a dir holding prompt.md) — running nothing is not a pass"
+
+# is_judge DIR: 0 when a grader under DIR/graders/ is graded by a model — its
+# frontmatter (the --- block opening the file) holds `type: llm`, quoted or
+# not — and 1 when none is. Only that key counts: "llm" in a comment, a
+# pattern or the grader's body leaves a grader deterministic. A grader it
+# cannot read is a FAIL, never a guess either way.
+is_judge() {
+	local g rc
+	for g in "$1"/graders/*.md; do
+		[ -e "$g" ] || continue
+		[ -r "$g" ] || fail "cannot read the grader $g to tell whether its case is judge-graded"
+		rc=0
+		LC_ALL=C awk -v q="'" '
+			{ sub(/\r$/, "") }
+			NR == 1 { if ($0 !~ /^---[[:space:]]*$/) exit; next }
+			/^---[[:space:]]*$/ { exit }
+			/^type:/ {
+				v = $0
+				sub(/^type:[[:space:]]*/, "", v)
+				sub(/[[:space:]]*(#.*)?$/, "", v)
+				gsub(/"/, "", v)
+				gsub(q, "", v)
+				if (v == "llm") { judge = 1; exit }
+			}
+			END { exit !judge }
+		' "$g" || rc=$?
+		case $rc in
+		0) return 0 ;;
+		1) ;;
+		*) fail "cannot read the grader $g to tell whether its case is judge-graded (awk exit $rc)" ;;
+		esac
+	done
+	return 1
+}
+
+# The glob picks cases by dir name; it never names a path, so `../x` or `*/`
+# matches nothing and FAILs like any other glob matching no case.
+selected=()
+for name in "${all_cases[@]}"; do
+	if [ -n "$case_glob" ]; then
+		# Unquoted on purpose: CASE is a glob, matched against the name.
+		# shellcheck disable=SC2254
+		case $name in
+		$case_glob) ;;
+		*) continue ;;
+		esac
+	fi
+	selected+=("$name")
+done
+[ "${#selected[@]}" -gt 0 ] ||
+	fail "CASE=$case_glob matches no case under evals/ (of $total) — running nothing is not a pass"
+
+# Split the selection into judge cases and deterministic ones. judge_set holds
+# the judge case names, space-delimited, for red mode's per-case lookup (no
+# associative arrays: macOS ships bash 3.2).
+plain=()
+judges=()
+judge_set=" "
+for name in "${selected[@]}"; do
+	if is_judge "$root/evals/$name"; then
+		judges+=("$name")
+		judge_set="$judge_set$name "
+	else
+		plain+=("$name")
+	fi
+done
+
+case $mode in
+green)
+	if [ "${#plain[@]}" -eq 0 ]; then
+		if [ -n "$case_glob" ]; then
+			fail "CASE=$case_glob matches only judge cases — run make evals-judge"
+		fi
+		fail "every case under evals/ is a judge case, and make evals runs none — run make evals-judge"
+	fi
+	cases=("${plain[@]}")
+	;;
+judge)
+	if [ "${#judges[@]}" -eq 0 ]; then
+		if [ -n "$case_glob" ]; then
+			fail "CASE=$case_glob matches no judge case (a grader with type: llm) — run make evals for the others; running nothing is not a pass"
+		fi
+		fail "no judge case under evals/ (a grader with type: llm) — running nothing is not a pass"
+	fi
+	cases=("${judges[@]}")
+	;;
+red)
+	cases=("${selected[@]}")
+	for name in "${cases[@]}"; do
+		[ -f "$root/evals/$name/regress.patch" ] ||
+			fail "evals/$name/regress.patch is missing — every case needs one for make evals-red"
+	done
+	;;
+esac
+
+# scope: what this run covers, for its start and PASS lines.
+if [ -n "$case_glob" ]; then
+	scope="CASE=$case_glob: ${#cases[@]} of $total cases"
+else
+	scope="${#cases[@]} case(s)"
+fi
 
 # --- the checkout and ~/.claude must come out untouched ----------------------
 
@@ -356,7 +484,8 @@ stage() {
 	done
 }
 
-# run_eval PLUGIN OUT [CASE]: one `claude plugin eval` invocation, its output
+# run_eval PLUGIN OUT [ARG...]: one `claude plugin eval` invocation, the ARGs
+# (--case, --judge-model) after the locked flags, its output
 # shown and kept in OUT/claude.log; claude's exit status lands in eval_rc. It
 # runs from the work dir, so nothing it writes relative to its cwd reaches the
 # tree. A tee that fails is a FAIL of its own: claude.log is what unavailable()
@@ -371,7 +500,7 @@ run_eval() {
 		--max-cost-usd "$max_cost" --trust-plugin --scaffold
 		--allow-tools Bash Edit Write --no-publish
 		--output-dir "$out" --json "$out/result.json")
-	if [ "$#" -gt 0 ]; then args+=(--case "$1"); fi
+	if [ "$#" -gt 0 ]; then args+=("$@"); fi
 	mkdir -p "$out"
 	set +e
 	(cd "$work" && PATH="$plugin/bin:$PATH" "$claude" plugin eval "${args[@]}") 2>&1 | tee "$out/claude.log"
@@ -423,14 +552,78 @@ runs_errored() {
 	return "$rc"
 }
 
-# --- green: make evals ------------------------------------------------------
+# top_cost JSON: the result's top-level costUsd — what the invocation spent,
+# the figure the ceiling caps — to the cent. Not a grep: every case's runs
+# carry a costUsd of their own, so the scan tracks nesting (outside strings)
+# and reads only the key at depth 1. Prints nothing when that key is absent or
+# not a number.
+top_cost() {
+	LC_ALL=C awk '
+		{ buf = buf $0 "\n" }
+		END {
+			n = length(buf)
+			depth = 0
+			key = ""
+			for (i = 1; i <= n; i++) {
+				c = substr(buf, i, 1)
+				if (c == "\"") {
+					s = ""
+					for (i++; i <= n; i++) {
+						c = substr(buf, i, 1)
+						if (c == "\\") { s = s c substr(buf, i + 1, 1); i++; continue }
+						if (c == "\"") break
+						s = s c
+					}
+					key = s
+				} else if (c == "{" || c == "[") {
+					depth++
+					key = ""
+				} else if (c == "}" || c == "]") {
+					depth--
+					key = ""
+				} else if (c == ",") {
+					key = ""
+				} else if (c == ":") {
+					if (depth == 1 && key == "costUsd") {
+						rest = substr(buf, i + 1)
+						sub(/^[ \t\r\n]+/, "", rest)
+						if (match(rest, /^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/))
+							printf "%.2f\n", substr(rest, 1, RLENGTH) + 0
+						exit
+					}
+					key = ""
+				}
+			}
+		}
+	' "$1"
+}
 
-green() {
-	say "staging ${#cases[@]} case(s) from $root"
+# spent JSON [LABEL]: the "spent $X of the $Y ceiling" line for one
+# invocation's result. A result that is missing, unreadable or carries no
+# top-level costUsd gets no line: an unknown spend is never shown as $0. It is
+# a report, not a verdict, so nothing here can fail the run.
+spent() {
+	local cost=
+	[ -s "$1" ] || return 0
+	cost=$(top_cost "$1") || cost=
+	[ -n "$cost" ] || return 0
+	say "${2:+$2: }spent \$$cost of the \$$max_cost ceiling"
+}
+
+# --- green: make evals, and make evals-judge ----------------------------------
+
+# suite [ARG...]: stage the selected cases in one plugin and run them in one
+# invocation, ARGs (--judge-model for make evals-judge) passed on to claude.
+suite() {
+	say "$scope; staging from $root"
+	if [ "$mode" = green ] && [ "${#judges[@]}" -gt 0 ]; then
+		say "leaving out ${#judges[@]} judge case(s) — make evals-judge runs them"
+	fi
 	copy_tree "$root" "$work/tree"
 	stage "$work/tree" "$work/plugin" "${cases[@]}"
 	say "running: $runs runs per case, threshold $threshold, cost ceiling \$$max_cost"
-	run_eval "$work/plugin" "$results"
+	run_eval "$work/plugin" "$results" "$@"
+	spent "$results/result.json"
 	case $eval_rc in
 	0)
 		scores_all_one "$results/result.json" ||
@@ -452,14 +645,19 @@ green() {
 	esac
 	checked=1
 	untouched || exit 1
-	say "PASS — ${#cases[@]} case(s) at 1.0 over $runs runs each (results: $results)"
+	say "PASS — $scope at 1.0 over $runs runs each (results: $results)"
 }
 
 # --- red: make evals-red ----------------------------------------------------
 
 red() {
 	local c copy patch out low bad=0 not_red=""
+	local -a extra
+	say "$scope, each alone under its own regress.patch"
 	for c in "${cases[@]}"; do
+		# A judge case is red-proven by the judge that grades it for real.
+		extra=(--case "$c")
+		case $judge_set in *" $c "*) extra+=(--judge-model "$judge_model") ;; esac
 		copy=$work/$c/tree
 		patch=$root/evals/$c/regress.patch
 		out=$results/$c
@@ -477,7 +675,8 @@ red() {
 		fi
 		say "$c: running alone under evals/$c/regress.patch"
 		stage "$copy" "$work/$c/plugin" "$c"
-		run_eval "$work/$c/plugin" "$out" "$c"
+		run_eval "$work/$c/plugin" "$out" "${extra[@]}"
+		spent "$out/result.json" "$c"
 		case $eval_rc in
 		0)
 			say "$c: still passes under its own regress.patch — the case does not catch the regression"
@@ -517,11 +716,11 @@ red() {
 	if [ "$bad" -ne 0 ]; then
 		fail "not every case fails under its own regress.patch; not proven red:$not_red (results: $results)"
 	fi
-	say "PASS — all ${#cases[@]} case(s) fail under their own regress.patch (results: $results)"
+	say "PASS — $scope, all failing under their own regress.patch (results: $results)"
 }
 
-if [ "$mode" = red ]; then
-	red
-else
-	green
-fi
+case $mode in
+red) red ;;
+judge) suite --judge-model "$judge_model" ;;
+*) suite ;;
+esac

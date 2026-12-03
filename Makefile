@@ -1,4 +1,4 @@
-.PHONY: build install uninstall clean test tidy doctor release-snapshot evals evals-red
+.PHONY: build install uninstall clean test tidy doctor release-snapshot evals evals-red evals-judge
 
 BIN_DIR     ?= $(HOME)/.local/bin
 SKILLS_DIR  ?= $(HOME)/.claude/skills
@@ -30,11 +30,17 @@ test:
 # real claude session per run), so never part of `make test` or CI. evals-red
 # proves each case fails against its own evals/<case>/regress.patch. Cost
 # ceiling per claude invocation: DROSS_EVALS_MAX_COST_USD (see scripts/evals.sh).
+# evals-judge runs the judge-graded cases (a grader with type: llm), which
+# make evals leaves out. CASE=<glob> keeps only the matching cases; it reaches
+# the script as its --case argument, never as an env var the script reads.
 evals:
-	@bash scripts/evals.sh
+	@bash scripts/evals.sh$(if $(CASE), --case '$(CASE)')
 
 evals-red:
-	@bash scripts/evals.sh --red
+	@bash scripts/evals.sh --red$(if $(CASE), --case '$(CASE)')
+
+evals-judge:
+	@bash scripts/evals.sh --judge$(if $(CASE), --case '$(CASE)')
 
 # Dev install: `dross install` is the single installer. make install builds,
 # drops the binary on PATH, then delegates the skills/prompts sync to the freshly

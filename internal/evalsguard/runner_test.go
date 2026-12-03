@@ -1,6 +1,7 @@
 package evalsguard
 
-// Tests for scripts/evals.sh — the `make evals` / `make evals-red` runner — and
+// Tests for scripts/evals.sh — the `make evals` / `make evals-red` /
+// `make evals-judge` runner — and
 // the c-5 guard that keeps the eval suite out of `go test ./...` and CI.
 //
 // No test here ever reaches a real `claude`: every script run gets a sanitized
@@ -161,7 +162,7 @@ var goToolEnv = sync.OnceValues(func() ([]string, error) {
 // replaces path, whatever it is, with a symlink to target.
 const stubClaude = `#!/bin/sh
 if [ "$1" = --version ]; then
-	printf '%s (Claude Code)\n' "${STUB_VERSION:-2.1.333}"
+	printf '%s (Claude Code)\n' "${STUB_VERSION:-2.1.335}"
 	exit 0
 fi
 if [ "$1" != plugin ] || [ "$2" != eval ]; then
@@ -372,12 +373,31 @@ func (h *harness) cmd(name string, args ...string) *exec.Cmd {
 // returns its combined output and exit status.
 func (h *harness) run(args ...string) (string, int) {
 	h.t.Helper()
+	return h.runCmd(h.cmd("bash", append([]string{filepath.Join(h.repo, "scripts", "evals.sh")}, args...)...))
+}
+
+// runMake runs `make ARG...` in the temp repo — the Makefile's own recipe, so
+// the script gets exactly what make passes it — with a fresh stub log. It
+// skips the test when make is not on PATH.
+func (h *harness) runMake(args ...string) (string, int) {
+	h.t.Helper()
+	mk, err := exec.LookPath("make")
+	if err != nil {
+		h.t.Skip("make not on PATH")
+	}
+	return h.runCmd(h.cmd(mk, args...))
+}
+
+// runCmd runs cmd after clearing the stub log and returns its combined output
+// and exit status.
+func (h *harness) runCmd(cmd *exec.Cmd) (string, int) {
+	h.t.Helper()
 	// Absent before the first run; any other failure would leave a stale log
 	// that a later assertion could read as this run's.
 	if err := os.Remove(h.logPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		h.t.Fatalf("clearing the stub log: %v", err)
 	}
-	out, err := h.cmd("bash", append([]string{filepath.Join(h.repo, "scripts", "evals.sh")}, args...)...).CombinedOutput()
+	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -385,7 +405,7 @@ func (h *harness) run(args ...string) (string, int) {
 	case errors.As(err, &ee):
 		return string(out), ee.ExitCode()
 	}
-	h.t.Fatalf("running scripts/evals.sh: %v\n%s", err, out)
+	h.t.Fatalf("running %s: %v\n%s", strings.Join(cmd.Args, " "), err, out)
 	return "", 0
 }
 
@@ -430,6 +450,29 @@ func (h *harness) addCase(name string, regress []byte) {
 		}
 	}
 }
+
+// addGrader writes evals/<name>/graders/<file> holding body.
+func (h *harness) addGrader(name, file, body string) {
+	h.t.Helper()
+	p := filepath.Join(h.repo, "evals", name, "graders", file)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+const (
+	// judgeGrader makes its case a judge case: a model grades it.
+	judgeGrader = "---\ntype: llm\nprompt: Did every ask in the run carry exactly one decision?\n---\n"
+	// quotedJudgeGrader is a judge grader too, its type quoted and commented.
+	quotedJudgeGrader = "---\nname: one-decision\ntype: \"llm\"  # a sonnet judge\n---\n"
+	// llmMentionGrader is a regex grader that only talks about llm: in a
+	// frontmatter comment, its pattern, and a `type: llm` line in its body,
+	// after the frontmatter closes. Its case stays deterministic.
+	llmMentionGrader = "---\n# not an llm grader; type: llm would make it one\ntype: regex\npattern: 'llm'\n---\ntype: llm\n"
+)
 
 // regressPatch is a real `git diff` that appends marker to rel, taken against
 // the temp repo and then undone, so it applies to a copy of that repo.
@@ -550,6 +593,50 @@ func renderResult(t *testing.T, partial bool, scores ...caseScore) []byte {
 	return b
 }
 
+// editResult rewrites a rendered result's top-level fields with edit.
+func editResult(t *testing.T, b []byte, edit func(map[string]any)) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	b, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// withCost sets a rendered result's top-level costUsd, what the invocation
+// spent. Each run inside it keeps its own costUsd from the template.
+func withCost(t *testing.T, b []byte, cost float64) []byte {
+	t.Helper()
+	return editResult(t, b, func(doc map[string]any) { doc["costUsd"] = cost })
+}
+
+// withoutCost drops a rendered result's top-level costUsd. Each run inside it
+// keeps its own, so a reader that is not looking at the top level finds one.
+func withoutCost(t *testing.T, b []byte) []byte {
+	t.Helper()
+	return editResult(t, b, func(doc map[string]any) { delete(doc, "costUsd") })
+}
+
+// scopeLines reports whether out has a start line and a PASS line, both under
+// tag, that carry scope.
+func scopeLines(out, tag, scope string) (start, pass bool) {
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case !strings.Contains(line, scope):
+		case strings.HasPrefix(line, tag+": PASS"):
+			pass = true
+		case strings.HasPrefix(line, tag+": "):
+			start = true
+		}
+	}
+	return start, pass
+}
+
 func assertNoPass(t *testing.T, out string) {
 	t.Helper()
 	if strings.Contains(out, "PASS") {
@@ -580,6 +667,10 @@ func TestEvalsRunner(t *testing.T) {
 		{"leaves the account skill sync alone", evalsLeavesTheAccountSkillSyncAlone},
 		{"red runs each case on its own patched build", evalsRedRunsEachCaseOnItsOwnPatchedBuild},
 		{"red refuses a patch that does not apply", evalsRedRefusesAPatchThatDoesNotApply},
+		{"CASE selects the matching cases in every mode", evalsCaseSelectsTheMatchingCasesInEveryMode},
+		{"CASE matching no case fails in every mode", evalsCaseMatchingNoCaseFailsInEveryMode},
+		{"judge cases run only under judge and red", evalsJudgeCasesRunOnlyUnderJudgeAndRed},
+		{"reports what the run spent", evalsReportsWhatTheRunSpent},
 	} {
 		t.Run(sc.name, func(t *testing.T) { sc.run(t, base) })
 	}
@@ -671,7 +762,9 @@ func evalsPreflightNeverPasses(t *testing.T, base string) {
 		want  string
 	}{
 		{"claude absent from PATH", false, nil, "`claude` not found on PATH"},
-		{"claude below 2.1.333", true, []string{"STUB_VERSION=2.1.332"}, "claude 2.1.332 is older than 2.1.333"},
+		// 2.1.335 is the version the spike proved --judge-model and the new
+		// grader shapes on; the one patch release before it is turned away.
+		{"claude below 2.1.335", true, []string{"STUB_VERSION=2.1.334"}, "claude 2.1.334 is older than 2.1.335"},
 		{"plugin eval disabled server-side", true, []string{"STUB_MODE=disabled"}, "disabled server-side"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1126,6 +1219,262 @@ func evalsRedRefusesAPatchThatDoesNotApply(t *testing.T, base string) {
 	}
 }
 
+// evalsCaseSelectsTheMatchingCasesInEveryMode (c-11): --case 'al*' over
+// alpha, alpine and beta stages alpha and alpine only — in the green run's one
+// plugin, as red's two lone runs, and in --judge's plugin when all three are
+// judge cases — and the start and PASS lines name the glob and the count.
+func evalsCaseSelectsTheMatchingCasesInEveryMode(t *testing.T, base string) {
+	names := []string{"alpha", "alpine", "beta"}
+	for _, m := range []struct {
+		mode  string
+		args  []string
+		tag   string
+		judge bool // make every case a judge case
+	}{
+		{"green", nil, "evals", false},
+		{"red", []string{"--red"}, "evals-red", false},
+		{"judge", []string{"--judge"}, "evals-judge", true},
+	} {
+		t.Run(m.mode, func(t *testing.T) {
+			h := newHarness(t, base, true)
+			for _, c := range names {
+				h.addCase(c, h.regressPatch("assets/prompts/quick.md", "EVALS-RED-"+c))
+				if m.judge {
+					h.addGrader(c, "one-decision.md", judgeGrader)
+				}
+				h.script(c, 1, renderResult(t, false, caseScore{c, 0}))
+			}
+			h.commit()
+			h.script("all", 0, renderResult(t, false, caseScore{"alpha", 1}, caseScore{"alpine", 1}))
+
+			out, code := h.run(append(append([]string{}, m.args...), "--case", "al*")...)
+			if code != 0 || !strings.Contains(out, m.tag+": PASS") {
+				t.Fatalf("--case 'al*': exit %d, want 0 with a %s pass line:\n%s", code, m.tag, out)
+			}
+			log := h.stubLog()
+			var staged []string
+			if m.mode == "red" {
+				if _, ok := log["all"]; ok {
+					t.Error("red mode ran the selection in one invocation; each case must run alone")
+				}
+				for _, c := range names {
+					if run, ok := log[c]; ok {
+						staged = append(staged, c)
+						if got := strings.TrimSpace(run["evals"]); got != c {
+							t.Errorf("%s's red run staged %q, want only %s", c, got, c)
+						}
+					}
+				}
+			} else {
+				staged = strings.Fields(log["all"]["evals"])
+			}
+			if got := strings.Join(staged, " "); got != "alpha alpine" {
+				t.Errorf("--case 'al*' staged %q, want alpha alpine; log: %v", got, log)
+			}
+			start, pass := scopeLines(out, m.tag, "CASE=al*: 2 of 3 cases")
+			if !start || !pass {
+				t.Errorf("start line naming %q: %v, PASS line naming it: %v, want both:\n%s", "CASE=al*: 2 of 3 cases", start, pass, out)
+			}
+		})
+	}
+}
+
+// evalsCaseMatchingNoCaseFailsInEveryMode (c-11, empty edge): a glob matching
+// no case — `../x` and `*/` included, which name paths, not cases — FAILs in
+// all three modes before claude ever runs, and so does `make evals
+// CASE=nomatch`. No CASE, an empty one, or a CASE that is only in the
+// environment (the script reads the argument, never the env) runs every case.
+func evalsCaseMatchingNoCaseFailsInEveryMode(t *testing.T, base string) {
+	h := newHarness(t, base, true)
+	for _, c := range []string{"alpha", "beta"} {
+		h.addCase(c, h.regressPatch("assets/prompts/quick.md", "EVALS-RED-"+c))
+	}
+	h.commit()
+	h.script("all", 0, renderResult(t, false, caseScore{"alpha", 1}, caseScore{"beta", 1}))
+
+	for _, mode := range [][]string{nil, {"--red"}, {"--judge"}} {
+		for _, glob := range []string{"nomatch", "../x", "*/"} {
+			out, code := h.run(append(append([]string{}, mode...), "--case", glob)...)
+			if code == 0 || !strings.Contains(out, "matches no case") {
+				t.Errorf("%v --case %q: exit %d, want non-zero saying it matches no case:\n%s", mode, glob, code, out)
+			}
+			assertNoPass(t, out)
+			if log := h.stubLog(); len(log) > 0 {
+				t.Errorf("%v --case %q: the eval ran for a glob matching no case: %v", mode, glob, log)
+			}
+		}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		extra []string
+	}{
+		{"CASE only in the environment", nil, []string{"CASE=nomatch"}},
+		{"an empty --case", []string{"--case", ""}, nil},
+	} {
+		h.extra = tc.extra
+		out, code := h.run(tc.args...)
+		if code != 0 || !strings.Contains(out, "evals: PASS") {
+			t.Errorf("%s: exit %d, want 0 with a pass line:\n%s", tc.name, code, out)
+		}
+		if got := h.stubLog()["all"]["evals"]; strings.Join(strings.Fields(got), " ") != "alpha beta" {
+			t.Errorf("%s: staged %q, want every case (alpha beta)", tc.name, got)
+		}
+	}
+	h.extra = nil
+
+	out, code := h.runMake("evals", "CASE=nomatch")
+	if code == 0 || !strings.Contains(out, "matches no case") {
+		t.Errorf("make evals CASE=nomatch: exit %d, want non-zero saying it matches no case:\n%s", code, out)
+	}
+	assertNoPass(t, out)
+	if log := h.stubLog(); len(log) > 0 {
+		t.Errorf("make evals CASE=nomatch ran the eval: %v", log)
+	}
+}
+
+// evalsJudgeCasesRunOnlyUnderJudgeAndRed (c-5, locked judge_placement and
+// judge_model): a case is a judge case when a grader's frontmatter type is
+// llm, quoted or not. The green run never stages one and fails a selection
+// of only judge cases, naming make evals-judge; --judge stages only them,
+// with --judge-model sonnet; --red runs them with --judge-model too, and the
+// deterministic cases without it. A regex grader that merely mentions llm
+// leaves its case deterministic. --judge with no judge case fails.
+func evalsJudgeCasesRunOnlyUnderJudgeAndRed(t *testing.T, base string) {
+	h := newHarness(t, base, true)
+	all := []string{"judge-bare", "judge-quoted", "mention", "plain"}
+	for _, c := range all {
+		h.addCase(c, h.regressPatch("assets/prompts/quick.md", "EVALS-RED-"+c))
+		h.script(c, 1, renderResult(t, false, caseScore{c, 0}))
+	}
+	h.addGrader("judge-bare", "one-decision.md", judgeGrader)
+	h.addGrader("judge-quoted", "one-decision.md", quotedJudgeGrader)
+	h.addGrader("mention", "mentions-llm.md", llmMentionGrader)
+	h.commit()
+	const judgeFlag = "--judge-model sonnet"
+
+	h.script("all", 0, renderResult(t, false, caseScore{"mention", 1}, caseScore{"plain", 1}))
+	out, code := h.run()
+	if code != 0 || !strings.Contains(out, "evals: PASS") {
+		t.Fatalf("green with judge cases present: exit %d, want 0 with a pass line:\n%s", code, out)
+	}
+	run := h.stubLog()["all"]
+	if got := strings.Join(strings.Fields(run["evals"]), " "); got != "mention plain" {
+		t.Errorf("green staged %q, want only the deterministic mention plain", got)
+	}
+	if strings.Contains(run["args"], "--judge-model") {
+		t.Errorf("green ran with a judge model: %s", run["args"])
+	}
+
+	h.script("all", 0, renderResult(t, false, caseScore{"judge-bare", 1}, caseScore{"judge-quoted", 1}))
+	out, code = h.run("--judge")
+	if code != 0 || !strings.Contains(out, "evals-judge: PASS") {
+		t.Fatalf("--judge: exit %d, want 0 with a pass line:\n%s", code, out)
+	}
+	run = h.stubLog()["all"]
+	if got := strings.Join(strings.Fields(run["evals"]), " "); got != "judge-bare judge-quoted" {
+		t.Errorf("--judge staged %q, want only judge-bare judge-quoted", got)
+	}
+	if !strings.Contains(run["args"]+" ", judgeFlag+" ") {
+		t.Errorf("--judge ran without %q: %s", judgeFlag, run["args"])
+	}
+
+	out, code = h.run("--red")
+	if code != 0 || !strings.Contains(out, "evals-red: PASS") {
+		t.Fatalf("--red over judge and deterministic cases: exit %d, want 0 with a pass line:\n%s", code, out)
+	}
+	log := h.stubLog()
+	for _, c := range all {
+		args, ok := log[c]["args"]
+		if !ok {
+			t.Errorf("--red never ran %s alone; log: %v", c, log)
+			continue
+		}
+		judge := strings.HasPrefix(c, "judge-")
+		if got := strings.Contains(args+" ", judgeFlag+" "); got != judge {
+			t.Errorf("--red ran %s with %q: %v, want %v: %s", c, judgeFlag, got, judge, args)
+		}
+	}
+
+	// A selection of only judge cases is no green run, through the script or
+	// through make; a selection with none is no judge run.
+	for _, tc := range []struct {
+		name string
+		run  func() (string, int)
+		want string
+	}{
+		{"evals --case judge-bare", func() (string, int) { return h.run("--case", "judge-bare") },
+			"matches only judge cases — run make evals-judge"},
+		{"make evals CASE=judge-*", func() (string, int) { return h.runMake("evals", "CASE=judge-*") },
+			"matches only judge cases — run make evals-judge"},
+		{"--judge --case plain", func() (string, int) { return h.run("--judge", "--case", "plain") },
+			"matches no judge case"},
+	} {
+		out, code := tc.run()
+		if code == 0 || !strings.Contains(out, tc.want) {
+			t.Errorf("%s: exit %d, want non-zero saying %q:\n%s", tc.name, code, tc.want, out)
+		}
+		assertNoPass(t, out)
+		if log := h.stubLog(); len(log) > 0 {
+			t.Errorf("%s: the eval ran: %v", tc.name, log)
+		}
+	}
+
+	h2 := newHarness(t, base, true)
+	h2.addCase("plain", nil)
+	h2.commit()
+	h2.script("all", 0, renderResult(t, false, caseScore{"plain", 1}))
+	out, code = h2.run("--judge")
+	if code == 0 || !strings.Contains(out, "no judge case under evals/") {
+		t.Errorf("--judge with no judge case: exit %d, want non-zero saying there is none:\n%s", code, out)
+	}
+	assertNoPass(t, out)
+	if log := h2.stubLog(); len(log) > 0 {
+		t.Errorf("--judge with no judge case ran the eval: %v", log)
+	}
+}
+
+// evalsReportsWhatTheRunSpent (c-10 evidence): each invocation's top-level
+// costUsd is reported against the ceiling, on a pass and on a fail, and per
+// case in red mode. A result with no top-level costUsd — its runs still carry
+// their own — prints no spent line at all, never a $0.
+func evalsReportsWhatTheRunSpent(t *testing.T, base string) {
+	h := newHarness(t, base, true)
+	h.addCase("alpha", h.regressPatch("assets/prompts/quick.md", "EVALS-RED-alpha"))
+	h.commit()
+
+	h.script("all", 0, withCost(t, renderResult(t, false, caseScore{"alpha", 1}), 12.34))
+	out, code := h.run()
+	if code != 0 || !strings.Contains(out, "evals: spent $12.34 of the $40 ceiling") {
+		t.Errorf("a pass that cost 12.34: exit %d, want 0 with the spent line on the default $40 ceiling:\n%s", code, out)
+	}
+
+	h.script("all", 1, withCost(t, renderResult(t, false, caseScore{"alpha", 0.5}), 3))
+	out, code = h.run()
+	if code == 0 || !strings.Contains(out, "evals: spent $3.00 of the $40 ceiling") {
+		t.Errorf("a fail that cost 3: exit %d, want non-zero with the spent line:\n%s", code, out)
+	}
+	assertNoPass(t, out)
+
+	h.script("alpha", 1, withCost(t, renderResult(t, false, caseScore{"alpha", 0}), 0.5))
+	out, code = h.run("--red")
+	if code != 0 || !strings.Contains(out, "evals-red: alpha: spent $0.50 of the $40 ceiling") {
+		t.Errorf("a red run that cost 0.5: exit %d, want 0 with alpha's spent line:\n%s", code, out)
+	}
+
+	h.script("all", 0, withoutCost(t, renderResult(t, false, caseScore{"alpha", 1})))
+	out, code = h.run()
+	if code != 0 || !strings.Contains(out, "evals: PASS") {
+		t.Fatalf("a pass with no top-level costUsd: exit %d, want 0 with a pass line:\n%s", code, out)
+	}
+	// "spent $", not "spent": the temp paths in the output carry this test's
+	// name.
+	if strings.Contains(out, "spent $") || strings.Contains(out, "$0") {
+		t.Errorf("a result with no top-level costUsd printed a spend:\n%s", out)
+	}
+}
+
 // TestEvalsStubPathRejectsARealClaude proves newHarness's PATH assertion is
 // not vacuous: any claude outside the stub dir is reported.
 func TestEvalsStubPathRejectsARealClaude(t *testing.T) {
@@ -1284,6 +1633,7 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 	tree := t.TempDir()
 	for rel, body := range map[string]string{
 		".github/workflows/evals.yml":         "      - run: make evals\n",
+		".github/workflows/judge.yml":         "      - run: make evals-judge CASE='spec-*'\n",
 		".github/workflows/fixture.yml":       "      - run: sh scripts/evals-fixture.sh /tmp/x\n",
 		"internal/foo/foo_test.go":            "exec.Command(\"claude\", \"plugin\", \"eval\", dir)\n",
 		"internal/bar/bar_test.go":            "exec.Command(\"bash\", \"scripts/evals.sh\", \"--red\")\n",
@@ -1319,7 +1669,7 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 	for _, f := range found {
 		files = append(files, strings.Fields(f)[0])
 	}
-	want := []string{".github/workflows/evals.yml", "dist/build_test.go", "evals/quick-case/helper.go",
+	want := []string{".github/workflows/evals.yml", ".github/workflows/judge.yml", "dist/build_test.go", "evals/quick-case/helper.go",
 		"internal/bar/bar_test.go", "internal/foo/foo_test.go", "internal/qux/qux_test.go",
 		"reports/old/report_test.go", "web/node_modules/pkg/pkg_test.go"}
 	if strings.Join(files, " ") != strings.Join(want, " ") {
@@ -1327,18 +1677,38 @@ func TestEvalsNeverRunFromGoTestOrCI(t *testing.T) {
 	}
 }
 
-// TestEvalsMakeTargetsAndReadme: `make evals` and `make evals-red` drive the
-// script (and `make test` does not), and the README documents both, with the
-// ~/.claude/skills/synced exception to the untouched check.
+// TestEvalsMakeTargetsAndReadme: `make evals`, `make evals-red` and `make
+// evals-judge` drive the script, passing CASE only as its --case argument (and
+// `make test` does not), each is .PHONY, and the README documents them, CASE,
+// the claude version the runner requires, and the ~/.claude/skills/synced
+// exception to the untouched check.
 func TestEvalsMakeTargetsAndReadme(t *testing.T) {
 	root := repoRoot(t)
 	b, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"make evals ", "make evals-red", "DROSS_EVALS_MAX_COST_USD", "`~/.claude/skills/synced/`"} {
+	for _, want := range []string{"make evals ", "make evals-red", "make evals-judge", "CASE=", "2.1.335",
+		"DROSS_EVALS_MAX_COST_USD", "`~/.claude/skills/synced/`"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("README does not document %q", want)
+		}
+	}
+	mkfile, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	phony := map[string]bool{}
+	for _, line := range strings.Split(string(mkfile), "\n") {
+		if rest, ok := strings.CutPrefix(line, ".PHONY:"); ok {
+			for _, f := range strings.Fields(rest) {
+				phony[f] = true
+			}
+		}
+	}
+	for _, target := range []string{"evals", "evals-red", "evals-judge"} {
+		if !phony[target] {
+			t.Errorf("the Makefile's .PHONY does not list %s", target)
 		}
 	}
 	mk, err := exec.LookPath("make")
@@ -1346,28 +1716,37 @@ func TestEvalsMakeTargetsAndReadme(t *testing.T) {
 		t.Skip("make not on PATH")
 	}
 	// A dry run (-n) prints the recipe and executes none of it. MAKE* is
-	// dropped so a `make test` parent cannot add directory banners.
-	dryRun := func(target string) string {
+	// dropped so a `make test` parent cannot add directory banners, and CASE
+	// so an ambient one cannot reach a recipe that is meant to have none.
+	dryRun := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command(mk, "-n", "--no-print-directory", target)
+		cmd := exec.Command(mk, append([]string{"-n", "--no-print-directory"}, args...)...)
 		cmd.Dir = root
 		for _, kv := range envWithoutGit() {
-			if !strings.HasPrefix(kv, "MAKE") && !strings.HasPrefix(kv, "MFLAGS=") {
+			if !strings.HasPrefix(kv, "MAKE") && !strings.HasPrefix(kv, "MFLAGS=") && !strings.HasPrefix(kv, "CASE=") {
 				cmd.Env = append(cmd.Env, kv)
 			}
 		}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			t.Fatalf("make -n %s: %v\n%s", target, err, out)
+			t.Fatalf("make -n %s: %v\n%s", strings.Join(args, " "), err, out)
 		}
 		return string(out)
 	}
-	for target, want := range map[string]string{
-		"evals":     "bash scripts/evals.sh\n",
-		"evals-red": "bash scripts/evals.sh --red\n",
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"evals"}, "bash scripts/evals.sh\n"},
+		{[]string{"evals", "CASE="}, "bash scripts/evals.sh\n"},
+		{[]string{"evals", "CASE=al*"}, "bash scripts/evals.sh --case 'al*'\n"},
+		{[]string{"evals-red"}, "bash scripts/evals.sh --red\n"},
+		{[]string{"evals-red", "CASE=al*"}, "bash scripts/evals.sh --red --case 'al*'\n"},
+		{[]string{"evals-judge"}, "bash scripts/evals.sh --judge\n"},
+		{[]string{"evals-judge", "CASE=al*"}, "bash scripts/evals.sh --judge --case 'al*'\n"},
 	} {
-		if got := dryRun(target); got != want {
-			t.Errorf("make -n %s = %q, want %q", target, got, want)
+		if got := dryRun(tc.args...); got != tc.want {
+			t.Errorf("make -n %s = %q, want %q", strings.Join(tc.args, " "), got, tc.want)
 		}
 	}
 	if got := dryRun("test"); evalInvocationRe.MatchString(got) || strings.Contains(got, "evals") {
