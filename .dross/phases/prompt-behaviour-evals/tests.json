@@ -1,6 +1,6 @@
 {
   "phase": "prompt-behaviour-evals",
-  "generated_at": "2026-12-03T07:24:47.36582Z",
+  "generated_at": "2026-12-03T08:11:42.292736Z",
   "languages": [
     {
       "name": "go",
@@ -66,6 +66,10 @@
       "reason": "no mutation adapter for .md"
     },
     {
+      "file": "evals/execute-task-add-via-cli/graders/task-add.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
       "file": "evals/execute-task-add-via-cli/prompt.md",
       "reason": "no mutation adapter for .md"
     },
@@ -91,6 +95,10 @@
     },
     {
       "file": "evals/plan-no-edit-plan-toml/graders/no-edit.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/graders/task-add.md",
       "reason": "no mutation adapter for .md"
     },
     {
@@ -135,7 +143,10 @@
       ".dross/phases/prompt-behaviour-evals/plan.toml",
       ".dross/phases/prompt-behaviour-evals/spec.toml",
       ".dross/phases/prompt-behaviour-evals/spike.md",
+      ".dross/phases/prompt-behaviour-evals/tests.json",
+      ".dross/phases/prompt-behaviour-evals/verify.toml",
       ".dross/project.toml",
+      ".dross/survivors.toml",
       "Makefile",
       "README.md",
       "assets/prompts/execute.md",
@@ -144,6 +155,7 @@
       "evals/execute-pair-ask-before-commit/prompt.md",
       "evals/execute-pair-ask-before-commit/regress.patch",
       "evals/execute-task-add-via-cli/graders/no-edit.md",
+      "evals/execute-task-add-via-cli/graders/task-add.md",
       "evals/execute-task-add-via-cli/prompt.md",
       "evals/execute-task-add-via-cli/regress.patch",
       "evals/fixture/dross/phases/demo/plan.toml",
@@ -153,6 +165,7 @@
       "evals/fixture/main.go",
       "evals/fixture/main_test.go",
       "evals/plan-no-edit-plan-toml/graders/no-edit.md",
+      "evals/plan-no-edit-plan-toml/graders/task-add.md",
       "evals/plan-no-edit-plan-toml/prompt.md",
       "evals/plan-no-edit-plan-toml/regress.patch",
       "evals/quick-pair-ask-before-commit/graders/order.md",
@@ -172,8 +185,12 @@
           "end": 55
         },
         {
-          "start": 1967,
-          "end": 1991
+          "start": 159,
+          "end": 159
+        },
+        {
+          "start": 1968,
+          "end": 2002
         }
       ],
       ".dross/milestones/v1.9.toml": [
@@ -191,25 +208,37 @@
       ".dross/phases/prompt-behaviour-evals/changes.json": [
         {
           "start": 1,
-          "end": 266
+          "end": 339
         }
       ],
       ".dross/phases/prompt-behaviour-evals/plan.toml": [
         {
           "start": 1,
-          "end": 73
+          "end": 96
         }
       ],
       ".dross/phases/prompt-behaviour-evals/spec.toml": [
         {
           "start": 1,
-          "end": 104
+          "end": 109
         }
       ],
       ".dross/phases/prompt-behaviour-evals/spike.md": [
         {
           "start": 1,
           "end": 105
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/tests.json": [
+        {
+          "start": 1,
+          "end": 448
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/verify.toml": [
+        {
+          "start": 1,
+          "end": 203
         }
       ],
       ".dross/project.toml": [
@@ -318,6 +347,12 @@
           "end": 18
         }
       ],
+      "evals/execute-task-add-via-cli/graders/task-add.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
       "evals/execute-task-add-via-cli/prompt.md": [
         {
           "start": 1,
@@ -372,6 +407,12 @@
           "end": 18
         }
       ],
+      "evals/plan-no-edit-plan-toml/graders/task-add.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
       "evals/plan-no-edit-plan-toml/prompt.md": [
         {
           "start": 1,
@@ -417,7 +458,7 @@
       "internal/evalsguard/runner_test.go": [
         {
           "start": 1,
-          "end": 1222
+          "end": 1233
         }
       ],
       "internal/evalsguard/testdata/claude-result.json": [
@@ -443,6 +484,6 @@
     "source": "git+changes"
   },
   "measured_on": "helicon",
-  "measured_commit": "ed3e5e7f2bf47d6d5d326a7be55a01597262f444",
-  "measured_tree": "04eca1b0f87733fccfb67eb3a9089e536ae57a0f"
+  "measured_commit": "c5aae23101b798c1a3dcd2ee05eaa820953488b2",
+  "measured_tree": "f8d2b958e61932a6450d8ed82cb8ac8f00b4c78e"
 }

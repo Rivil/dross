@@ -107,3 +107,9 @@ new = ["spike.md", "testdata/claude-result.json"]
   id = "18528504fb14232f"
   text = "Remote gremlins fetch: an rsync exit 23 (partial transfer) on helicon must stop the leg, not fall through to an empty-scope 'unmeasurable' result"
   why = "Verify FLAG on prompt-behaviour-evals (2026-12-03): rsync 23 for ./evals/fixture and ./internal/evalsguard went unnoticed; verify-infra bug outside this phase's diff, queued as a /dross-quick after ship"
+
+[[deferred]]
+  id = "3eece93534d9d6ad"
+  text = "c-3 positive grader (tool_used Bash 'dross\\s+task\\s+add', min 1) also passes on 'dross task add --help' or a call that exits non-zero; harden it to prove the task landed (e.g. plan.toml gained the task, or the call succeeded)"
+  why = "Verify FLAG on prompt-behaviour-evals (t-6 reviewer, 2026-12-03): c-3's no-Edit/Write surface is covered and red-proven; strictness of the positive half belongs with the grader-hardening work in prompt-evals-coverage"
+  target = "prompt-evals-coverage"
