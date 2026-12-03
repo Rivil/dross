@@ -102,3 +102,8 @@ new = ["spike.md", "testdata/claude-result.json"]
   text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes) once `claude plugin eval` offers AskUserQuestion to eval runs."
   why = "Not expressible on claude 2.1.333: AskUserQuestion is withheld and tool_order fails on a missing after-call (t-1 spike)."
   target = "prompt-evals-coverage"
+
+[[deferred]]
+  id = "18528504fb14232f"
+  text = "Remote gremlins fetch: an rsync exit 23 (partial transfer) on helicon must stop the leg, not fall through to an empty-scope 'unmeasurable' result"
+  why = "Verify FLAG on prompt-behaviour-evals (2026-12-03): rsync 23 for ./evals/fixture and ./internal/evalsguard went unnoticed; verify-infra bug outside this phase's diff, queued as a /dross-quick after ship"

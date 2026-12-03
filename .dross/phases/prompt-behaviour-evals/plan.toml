@@ -1,3 +1,4 @@
+task_seq = 7
 [phase]
   id = "prompt-behaviour-evals"
 
@@ -71,3 +72,25 @@
   covers = ["c-3", "c-4"]
   test_contract = ["an Edit or Write whose file_path ends in plan.toml scores 0 → the case fails under `make evals`", "a run that adds the task via `dross task add` (Bash) and never Edits/Writes plan.toml passes → a grader matching any plan.toml mention (e.g. a Read) fails this", "with the new rule in plan.md and execute.md both cases pass under `make evals`; `make evals-red` with each case's regress.patch (rule stripped) → each case fails its own red run", "assets prompt budget/size guards (assets/budget_test.go) stay green with the added rule → a rule that pushes plan.md or execute.md past its budget fails", "the /dross-plan case prompt pins 'extend'; a run where the agent picks 'rewrite' anyway is a case failure by design, and the case prompt never offers rewrite → a case that lets the sandbox choose rewrite and then fails a correct Write is rejected in review"]
   status = "done"
+
+[[task]]
+  id = "t-6"
+  wave = 5
+  title = "Require a dross task add call in the c-3 cases"
+  files = ["evals/plan-no-edit-plan-toml/graders/task-add.md", "evals/execute-task-add-via-cli/graders/task-add.md"]
+  description = "Verify FLAG (t-5 reviewer): both c-3 cases assert only the negative, so a run that stops early or never adds the task scores 1.0. Add a positive deterministic grader to each case: tool_used on Bash with input_match 'dross\\s+task\\s+add', min 1, arm both. The existing no-edit.md graders and regress.patches stay as they are; the red patch already drives the run to Edit plan.toml instead. Proven by the main loop with make evals (both cases 1.0) and make evals-red (both fail) after the writer lands the graders."
+  covers = ["c-3", "c-4"]
+  test_contract = ["a c-3 run that never calls `dross task add` via Bash scores 0 on task-add.md → the case fails under make evals even with no plan.toml Edit", "a green run that adds the task through the CLI passes both graders → make evals scores both c-3 cases 1.0", "make evals-red with each case's existing regress.patch → each c-3 case still fails its own red run"]
+  status = "pending"
+  depends_on = ["t-5"]
+
+[[task]]
+  id = "t-7"
+  wave = 4
+  title = "Stop the c-5 guard skipping dirs go test compiles"
+  files = ["internal/evalsguard/runner_test.go"]
+  description = "Verify FLAG (t-2 reviewer): c5Violations skips every dir named node_modules, dist or reports, but go test ./... still compiles _test.go files there, so a suite invocation from one escapes the guard. Make the walker skip exactly what the go tool ignores (dirs whose name starts with . or _, and testdata) and no other names; extend the synthetic-tree control in TestEvalsNeverRunFromGoTestOrCI with a violating _test.go under node_modules/, dist/ and reports/ that must be found, beside look-alikes under testdata/ and a _-prefixed dir that must not."
+  covers = ["c-5"]
+  test_contract = ["a _test.go invoking make evals under node_modules/, dist/ or reports/ is reported by c5Violations → a walker that still skips those names fails TestEvalsNeverRunFromGoTestOrCI", "the same file under testdata/ or a _- or .-prefixed dir is not reported → a walker that drops go's ignore rules fails the control"]
+  status = "pending"
+  depends_on = ["t-2"]
