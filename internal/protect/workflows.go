@@ -12,6 +12,7 @@
 package protect
 
 import (
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,8 +52,11 @@ var filterKeys = map[string]bool{
 // tree — origin/<main>'s, not just the working tree.
 //
 // pull_request_target never counts: it runs the base branch's copy of the
-// workflow, so its jobs aren't a gate on the PR's own commit. The first
-// refusal, in that same order, comes back as a *Refusal with no jobs.
+// workflow, so its jobs aren't a gate on the PR's own commit. Nor does a job
+// whose job-level if: admits a single PR author (authorGuard): it skips, which
+// a required check reads as passed, on every other PR, so it gates nothing.
+// The first refusal, in that same order, comes back as a *Refusal with no
+// jobs.
 func PullRequestJobs(workflows map[string]string) ([]Job, error) {
 	paths := make([]string, 0, len(workflows))
 	for p := range workflows {
@@ -86,10 +90,18 @@ func Contexts(jobs []Job) []string {
 }
 
 // jobEntry is one job under jobs: before its workflow's trigger is known to
-// include pull_request. reason is set when its check name can't be read.
+// include pull_request. reason is set when its check name can't be read;
+// authorOnly when its if: admits a single PR author.
 type jobEntry struct {
 	id, name, reason string
+	authorOnly       bool
 }
+
+// authorGuard matches a job-level if: that is exactly one PR-author equality,
+// bare or wrapped in ${{ }}: github.event.pull_request.user.login == '<login>'.
+// Any other condition, including one that also tests something else, keeps
+// the job a required check.
+var authorGuard = regexp.MustCompile(`^(?:\$\{\{\s*)?github\.event\.pull_request\.user\.login\s*==\s*'[^']+'(?:\s*\}\})?$`)
 
 func scanWorkflow(path, src string) ([]Job, error) {
 	lines := yamlLines(src)
@@ -112,9 +124,15 @@ func scanWorkflow(path, src string) ([]Job, error) {
 	if !pr && triggerReason == "" {
 		return nil, nil
 	}
-	entries, jobsReason := readJobs(lines, jobsAt)
+	all, jobsReason := readJobs(lines, jobsAt)
 	if jobsReason != "" {
 		return nil, &Refusal{Workflow: path, Job: "jobs", Reason: jobsReason}
+	}
+	var entries []jobEntry
+	for _, e := range all {
+		if !e.authorOnly {
+			entries = append(entries, e)
+		}
 	}
 	if len(entries) == 0 {
 		return nil, nil
@@ -290,11 +308,20 @@ func readJobProps(body []yline, e *jobEntry) {
 	}
 	pi := body[0].indent
 	for i, l := range body {
-		if l.indent != pi || e.reason != "" {
+		if l.indent != pi {
 			continue
 		}
 		k, v, ok := keyValue(l.text)
 		if !ok {
+			continue
+		}
+		// if: is read past a refusal: an author-only job is never required,
+		// so whether its check name can be read doesn't matter.
+		if k == "if" {
+			e.authorOnly = authorGuard.MatchString(unquote(v))
+			continue
+		}
+		if e.reason != "" {
 			continue
 		}
 		switch k {

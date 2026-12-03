@@ -126,7 +126,7 @@ jobs:
 `
 
 const protectRelease = "on:\n  push:\n    branches: [main]\njobs:\n  release:\n    runs-on: ubuntu-latest\n"
-const protectAutomerge = "on: pull_request_target\njobs:\n  automerge:\n    runs-on: ubuntu-latest\n"
+const protectAutomerge = "on: pull_request\njobs:\n  automerge:\n    if: github.event.pull_request.user.login == 'dependabot[bot]'\n    runs-on: ubuntu-latest\n"
 
 // protectRepo is a dross repo whose [remote] names provider, with ci.yml,
 // release.yml and an auto-merge workflow pushed to origin's main.
@@ -223,7 +223,7 @@ func TestProtectPreviewUnreadableRulesets(t *testing.T) {
 }
 
 // Only pull_request jobs are required: not release.yml's, not the
-// pull_request_target auto-merge job. The main branch is whatever
+// Dependabot-only auto-merge job. The main branch is whatever
 // project.toml names.
 func TestProtectBuildInputs(t *testing.T) {
 	dir, _ := protectRepo(t, "github")

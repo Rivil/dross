@@ -12,8 +12,9 @@ import (
 
 // Dependabot's minor and patch PRs arm auto-merge and land once main's
 // required checks pass; a major waits for a human (phase
-// main-branch-protection, c-8). The workflow runs on pull_request_target with
-// a write token, so the shape that keeps that safe is pinned here.
+// main-branch-protection, c-8). The workflow runs on pull_request (GitHub
+// blocks pull_request_target on public repos since 2026-12-02) with a write
+// token on Dependabot's PRs, so the shape that keeps that safe is pinned here.
 
 const autoMergeWorkflow = ".github/workflows/dependabot-automerge.yml"
 
@@ -36,9 +37,10 @@ func mergeStep(t *testing.T) []string {
 	return found[0]
 }
 
-// A pull_request trigger would make the automerge job a check on the PR's own
-// commit — and, through protect, a required one that skips (and so passes) on
-// every non-Dependabot PR.
+// On pull_request the automerge job is a check on the PR's own commit. Its
+// author-only if: keeps protect from making it a required one, which would
+// skip (and so pass) on every non-Dependabot PR. pull_request_target would
+// need a repo Actions policy GitHub no longer grants by default.
 func TestAutoMergeIsNotARequiredCheck(t *testing.T) {
 	src := readRepoFile(t, autoMergeWorkflow)
 	jobs, err := protect.PullRequestJobs(map[string]string{autoMergeWorkflow: src})
@@ -46,15 +48,15 @@ func TestAutoMergeIsNotARequiredCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(jobs) != 0 {
-		t.Errorf("%s contributes required checks %v; it must run on pull_request_target only", autoMergeWorkflow, jobs)
+		t.Errorf("%s contributes required checks %v; its job must admit only Dependabot's PRs", autoMergeWorkflow, jobs)
 	}
-	if !strings.Contains("\n"+src, "\non: pull_request_target\n") {
-		t.Errorf("%s must trigger on exactly `on: pull_request_target`", autoMergeWorkflow)
+	if !strings.Contains("\n"+src, "\non: pull_request\n") {
+		t.Errorf("%s must trigger on exactly `on: pull_request`", autoMergeWorkflow)
 	}
 }
 
-// pull_request_target runs with a write token; checking out the PR would run
-// code its author controls with that token.
+// The job runs with a write token on Dependabot's PRs; checking out the PR
+// would run code from the PR's tree with that token.
 func TestAutoMergeNeverChecksOutCode(t *testing.T) {
 	for i, raw := range strings.Split(readRepoFile(t, autoMergeWorkflow), "\n") {
 		content, _ := splitYAMLComment(raw)

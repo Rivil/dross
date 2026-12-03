@@ -4,10 +4,12 @@ name: dependabot-automerge
 # themselves once main's ruleset sees every required check pass. A major
 # update is left for a human to merge (c-8).
 #
-# pull_request_target, never pull_request: it runs main's copy of this file
-# against the PR, so its job is not a check on the PR's own commit and can
-# never become a required one (protect.PullRequestJobs skips it). That trigger
-# runs with a write token next to code a PR author controls, so this job never
+# pull_request, not pull_request_target: since 2026-12-02 GitHub blocks
+# pull_request_target on public repositories unless an Actions policy allows
+# it. On a Dependabot PR the job gets the write scopes its permissions: block
+# names; on a fork PR the token stays read-only. The job's if: admits only
+# Dependabot's PRs, so protect.PullRequestJobs never makes it a required check
+# (it skips, which reads as passed, on every other PR). The job still never
 # checks the PR out: it reads Dependabot's metadata from the API and calls
 # `gh pr merge` on the PR URL — nothing from the PR's tree executes.
 # TestAutoMergeIsNotARequiredCheck and TestAutoMergeNeverChecksOutCode.
@@ -15,7 +17,7 @@ name: dependabot-automerge
 # Auto-merge waits for the ruleset, it does not skip it: --auto only arms the
 # merge, and GitHub performs it when the required checks pass. Depends on the
 # repo's allow_auto_merge setting, which `dross protect --apply` turns on.
-on: pull_request_target
+on: pull_request
 
 # Least privilege: read-only by default. Only the job below is granted write,
 # and only the two scopes merging a PR needs.
