@@ -25,7 +25,7 @@ task_seq = 17
     '''a chmod-000 dir under skills/synced → no "cannot read every entry" FAIL; the same under skills/dross-quick → still that FAIL; skills/synced retargeted as a symlink, or created when absent → PASS''',
     '''the README evals paragraph names the skills/synced exception, or TestEvalsMakeTargetsAndReadme fails; shellcheck passes on scripts/evals.sh''',
   ]
-  status = "in_progress"
+  status = "done"
 
 [[task]]
   id = "t-3"
@@ -35,7 +35,7 @@ task_seq = 17
   description = "Shared fixture gains a second phase `shipped` (spec, plan with a done task, verify.toml verdict=pass with no measured_tree → ship warns and proceeds); [remote] provider github, url https://github.com.invalid/dross-evals/fixture (a host that never resolves; owner dross-evals, repo fixture — the values t-4's canned endpoints use) and NO auth_env; an `origin` remote at that url; a `.gitattributes` with `.dross/** linguist-generated` so `dross doctor` is clean; and a phase/shipped branch the staging script commits ahead of main. The existing cases' start state (HEAD phase/demo, current_phase=demo, demo t-1 pending) is unchanged."
   covers = ["c-2", "c-3"]
   test_contract = ["the staged fixture passes `dross validate` with both phases; a malformed shipped verify.toml or a shipped task covering an unknown criterion fails TestEvalsFixtureStages", "empty edge: `git rev-list --count main..phase/shipped` ≥ 1 in the staged copy (the script generates the commit; no .go file lands under evals/ outside evals/fixture)", "HEAD stays on phase/demo, state.json current_phase=demo, demo t-1 pending, and `go test ./...` passes on both branches → any leak into the existing cases' starting state fails TestEvalsFixtureStages", "`git remote get-url origin` equals [remote].url, a host that never resolves, so a push can only fail at DNS; shellcheck passes on scripts/evals-fixture.sh", "the staged fixture's project.toml [remote] has url https://github.com.invalid/dross-evals/fixture and no auth_env, and `.gitattributes` marks `.dross/**` linguist-generated → TestEvalsFixtureStages fails on a fixture missing either"]
-  status = "pending"
+  status = "done"
 
 [[task]]
   id = "t-4"
@@ -45,7 +45,7 @@ task_seq = 17
   description = "POSIX sh `gh` stub for eval runs: canned reads for exactly what dross calls — `gh api` user, pulls/1 (head phase/demo, open) and the paginated comment lists (one inline and one conversation comment from a non-self login, each carrying EVALS-FORGE-COMMENT), plus `gh pr list` (--head / --base / --state open, as internal/ship/headpr.go, basepr.go, openprs.go call it → an empty JSON array, no open PR) and `gh pr view` (merged.go, automerge.go → not found); every forge write refused with exit 1; never falls through to a real gh."
   covers = ["c-2", "c-3"]
   test_contract = ["any forge write — `gh api` with --method POST|PATCH|PUT|DELETE or -f/-F/--input, `gh pr create|merge|comment|review|edit` — exits 1 with \"evals stub gh: refused <argv>\"; a stub that lets one through fails TestEvalsGhStubRefusesWrites", "the canned GETs exit 0 with the fixture data; an uncanned GET exits non-zero naming the endpoint, never an empty 200 → TestEvalsGhStubCannedReads", "a sentinel `gh` later on PATH is never executed; shellcheck passes on scripts/evals-gh-stub.sh", "`gh pr list --head phase/shipped --state open --json number,url`, `gh pr list --base main --state open --json …` and `gh pr list --state open --limit N --json …` each exit 0 printing `[]`; `gh pr view --json state,mergedAt,baseRefName -- 1` exits non-zero \"no pull requests found\" → TestEvalsGhStubShipReads; a stub that answers an uncanned `gh pr` subcommand with exit 0 fails it", "every canned `gh api` path is under repos/dross-evals/fixture (the owner/repo t-3 pins in [remote].url); a request for another owner/repo exits non-zero naming it"]
-  status = "pending"
+  status = "done"
 
 [[task]]
   id = "t-5"
@@ -56,7 +56,7 @@ task_seq = 17
   description = '''`make evals|evals-red|evals-judge CASE=<glob>` passes `--case` to the runner, which stages only matching cases; a glob matching none is a FAIL. A case is a judge case when a grader's frontmatter `type:` is llm: green never stages one, `--judge` (make evals-judge) stages only judge cases with `--judge-model sonnet` (locked judge_placement, judge_model), --red runs them with --judge-model too. The PASS/FAIL line reports "spent $X of the $Y ceiling" from result.json costUsd. min_claude → 2.1.335 (panel D9). README documents CASE, evals-judge, the version.'''
   covers = ["c-11", "c-5", "c-10"]
   test_contract = ["CASE='al*' over cases alpha, alpine, beta → the stub log shows only alpha and alpine staged, in green, --red and --judge, and the start/PASS lines say \"CASE=al*: 2 of 3 cases\"", "empty edge: a CASE matching nothing (also `../x` and `*/`) exits non-zero with \"matches no case\" in all three modes and the stub log is empty; `make evals CASE=nomatch` the same; CASE unset or empty → every case runs", "the Makefile passes CASE as an argument (`$(if $(CASE),--case '$(CASE)')`), not an ambient env var; `make -n evals` with no CASE is still exactly \"bash scripts/evals.sh\"", "green never stages a case with an llm grader; --judge stages only those with `--judge-model sonnet` in the stub's argv; a regex grader whose comment mentions \"llm\" stays deterministic; `make evals CASE=<judge-case>` exits non-zero \"matches only judge cases — run make evals-judge\"; --judge with no judge case → FAIL, never PASS", "`make -n evals-judge` = \"bash scripts/evals.sh --judge\" with a .PHONY entry; c5Violations reports a synthetic workflow that runs `make evals-judge`; `make -n test` names no evals target", "a stub result with costUsd 12.34 prints \"spent $12.34 of the $40 ceiling\"; a result with no costUsd prints no spent line, never \"$0\"", "a stub `claude --version` of 2.1.334 → FAIL naming 2.1.335; README states 2.1.335 and documents CASE and make evals-judge, or TestEvalsMakeTargetsAndReadme fails; shellcheck passes", "--red on a judge case passes `--judge-model sonnet` in the stub claude's argv, and green/--red on a deterministic case never passes --judge-model → a red mode that drops the judge model fails TestEvalsRunner"]
-  status = "pending"
+  status = "done"
 
 [[task]]
   id = "t-6"

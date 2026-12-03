@@ -2133,8 +2133,23 @@
     },
     "prompt-evals-coverage/t-2": {
       "issue": "DRO-1253",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-evals-coverage/t-3": {
+      "issue": "DRO-1254",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-evals-coverage/t-4": {
+      "issue": "DRO-1255",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "prompt-evals-coverage/t-5": {
+      "issue": "DRO-1256",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-partials/t-1": {
       "issue": "DRO-1001",

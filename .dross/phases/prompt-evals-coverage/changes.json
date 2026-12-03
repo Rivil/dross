@@ -18,6 +18,212 @@
           "what": "claude 2.1.335 eval-harness facts gating the phase's cases (ask withheld; file/trace/judge/gh-stub graders go)"
         }
       ]
+    },
+    "t-2": {
+      "files": [
+        "scripts/evals.sh",
+        "internal/evalsguard/runner_test.go",
+        "README.md"
+      ],
+      "commit": "8b4679a4",
+      "completed_at": "2026-12-03T10:46:26.84438Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "dir_sig",
+          "loc": "scripts/evals.sh:234",
+          "what": "untouched check skips the top-level ~/.claude/skills/synced entry owned by Claude's account skill sync"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "scripts/evals-fixture.sh",
+        "evals/fixture/dross/project.toml",
+        "evals/fixture/dross/phases/shipped/spec.toml",
+        "evals/fixture/dross/phases/shipped/plan.toml",
+        "evals/fixture/dross/phases/shipped/verify.toml",
+        "internal/evalsguard/fixture_test.go",
+        "evals/fixture/.gitattributes"
+      ],
+      "commit": "2a4d9f4b",
+      "completed_at": "2026-12-03T10:56:48.655589Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "evals-fixture.sh",
+          "loc": "scripts/evals-fixture.sh:92",
+          "what": "fixture gains a verified shipped phase, phase/shipped branch ahead of main and an origin at a never-resolving github.com.invalid remote for ship/respond cases"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "scripts/evals-gh-stub.sh",
+        "internal/evalsguard/forge_test.go"
+      ],
+      "commit": "d1d1a3bd",
+      "completed_at": "2026-12-03T11:06:30.140414Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "evals-gh-stub.sh",
+          "loc": "scripts/evals-gh-stub.sh:1",
+          "what": "POSIX gh stub: canned reads for dross's gh api/pr calls on dross-evals/fixture, every forge write refused, never a fall-through"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "scripts/evals.sh",
+        "Makefile",
+        "internal/evalsguard/runner_test.go",
+        "README.md"
+      ],
+      "commit": "6d08b577",
+      "completed_at": "2026-12-03T11:24:15.339728Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "is_judge",
+          "loc": "scripts/evals.sh:204",
+          "what": "runner filters cases by CASE glob (no match = FAIL), splits llm-graded judge cases into make evals-judge with --judge-model sonnet, prints spent of ceiling"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "scripts/evals.sh:204-207: when ~/.claude/skills itself is absent at snapshot time, an account sync that creates ~/.claude/skills/synced/ mid-run turns the signature from 'absent' into a listing and fails the run; the exemption only holds when the skills dir already exists, and no test covers that path (the harness always seeds skills/dross-quick)",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the STUB_LINK and STUB_WRITE stub loops split on whitespace and on the first '=', which is fine for t.TempDir() paths but would break on a path containing spaces or '='",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the adjacency and chmod-000 subtests run in green mode only; the contract asks for --red only on the synced vs dross-quick write pair, and both of those run in both modes",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-2",
+          "text": "internal/evalsguard/fixture_test.go:256 runs `out, _ := run(t, env, dest, dross, \"doctor\")` and discards doctor's error with no comment stating why. The description says the .gitattributes (and the script's new rules.toml) make `dross doctor` clean, yet a non-zero doctor exit is silently ignored as long as the linguist-generated line prints. Either assert err == nil or comment the reason for the discard.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "scripts/evals-fixture.sh:93 pulls the remote url with a sed that matches any `url = \"...\"` line in project.toml, not just the one under [remote]. A later url key in another table would give a multi-line value or the wrong value. The TestEvalsFixtureStages check that origin equals [remote].url would catch it, but the extraction is fragile.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The malformed-verify.toml and unknown-criterion drift cases are checked in a separate TestEvalsFixtureShippedDrift that shares shippedVerifyProblem with TestEvalsFixtureStages, following the existing TestEvalsFixtureValidateCatchesDrift pattern.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "evals/fixture/dross/project.toml comment names scripts/evals-gh-stub.sh, which does not exist yet in the working tree (presumably delivered by t-4)",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "scripts/evals-fixture.sh:94-99 awk url extraction would keep a trailing inline TOML comment after the closing quote; harmless for the current project.toml, and the origin==[remote].url test would catch drift",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "scripts/evals-fixture.sh:68 also writes .dross/rules.toml so doctor is clean; inside the declared script, not a new repo file",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "assertSentinelUntouched cannot observe a naive `exec gh \"$@\"` fall-through: the staged stub is first on PATH, so that resolves to the stub itself and recurses (a test hang, not a clean failure); only a fall-through that skips its own dir reaches the sentinel",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "pr list answers [] for any flag combination (e.g. --state merged), not only the three ship call shapes; acceptable for a fixture with no PRs",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEvalsGhStubShellcheck skips when shellcheck is absent; CI's shellcheck job (ci.yml:276, scripts/*.sh) still enforces it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Makefile wraps CASE as --case '$(CASE)': a CASE holding a single quote breaks the recipe's shell quoting, and make expands any $ inside a command-line CASE before the shell sees it. This only matters for unusual globs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "is_judge in scripts/evals.sh only recognises an unindented `type:` key inside a frontmatter block that opens on line 1. That matches the documented grader shape, and the llm-mention grader test pins the deterministic side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The final dispatch `case $mode in red) ... judge) ... *) suite ;;` uses a catch-all for green. Argument parsing only ever produces green, red or judge, so no other value can reach it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
     }
   }
 }
