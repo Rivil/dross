@@ -24,6 +24,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1814,6 +1815,78 @@ func TestEvalsMakeTargetsAndReadme(t *testing.T) {
 	}
 	if got := dryRun("test"); evalInvocationRe.MatchString(got) || strings.Contains(got, "evals") {
 		t.Errorf("make test runs the eval suite:\n%s", got)
+	}
+}
+
+// defaultCostRe reads evals.sh's one default_cost assignment; readmeCeilingRe
+// reads each "`$N` by default" ceiling the README documents.
+var (
+	defaultCostRe   = regexp.MustCompile(`(?m)^default_cost=([0-9]+(?:\.[0-9]+)?)$`)
+	readmeCeilingRe = regexp.MustCompile("`\\$([0-9]+(?:\\.[0-9]+)?)` by default")
+)
+
+// ceilingDrift says why the README's documented default cost ceiling and
+// evals.sh's default_cost disagree, or returns "" when they agree. A script
+// without exactly one default_cost line, or a README with no "`$N` by default"
+// ceiling, is drift too: a check that finds nothing to compare must not pass.
+func ceilingDrift(script, readme string) string {
+	m := defaultCostRe.FindAllStringSubmatch(script, -1)
+	if len(m) != 1 {
+		return fmt.Sprintf("scripts/evals.sh holds %d default_cost=<usd> lines, want exactly 1", len(m))
+	}
+	want, err := strconv.ParseFloat(m[0][1], 64)
+	if err != nil {
+		return fmt.Sprintf("scripts/evals.sh default_cost=%s: %v", m[0][1], err)
+	}
+	docs := readmeCeilingRe.FindAllStringSubmatch(readme, -1)
+	if len(docs) == 0 {
+		return "README documents no \"`$N` by default\" eval cost ceiling"
+	}
+	for _, d := range docs {
+		got, err := strconv.ParseFloat(d[1], 64)
+		if err != nil || got != want {
+			return fmt.Sprintf("README documents a `$%s` default ceiling; scripts/evals.sh default_cost is %s", d[1], m[0][1])
+		}
+	}
+	return ""
+}
+
+// TestEvalsDefaultCeilingDocumented (c-10): the `$N` default cost ceiling the
+// README states is evals.sh's default_cost, so resizing one without the other
+// fails here. It checks this checkout, then synthetic pairs proving a drift,
+// a missing figure on either side, or a second disagreeing figure is caught.
+func TestEvalsDefaultCeilingDocumented(t *testing.T) {
+	root := repoRoot(t)
+	script, err := os.ReadFile(filepath.Join(root, "scripts", "evals.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme, err := os.ReadFile(filepath.Join(root, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := ceilingDrift(string(script), string(readme)); why != "" {
+		t.Error(why)
+	}
+
+	const doc = "a cost ceiling applies per invocation, `$%s` by default — set DROSS_EVALS_MAX_COST_USD to change it."
+	for _, tc := range []struct {
+		name, script, readme string
+		drift                bool
+	}{
+		{"same figure", "default_cost=40\n", fmt.Sprintf(doc, "40"), false},
+		{"same value, other spelling", "default_cost=40\n", fmt.Sprintf(doc, "40.00"), false},
+		{"README differs", "default_cost=60\n", fmt.Sprintf(doc, "40"), true},
+		{"README cents differ", "default_cost=40.5\n", fmt.Sprintf(doc, "40"), true},
+		{"second README figure differs", "default_cost=40\n", fmt.Sprintf(doc, "40") + "\n" + fmt.Sprintf(doc, "25"), true},
+		{"README states no figure", "default_cost=40\n", "a cost ceiling applies per invocation.", true},
+		{"script has no default_cost", "max_cost=40\n", fmt.Sprintf(doc, "40"), true},
+		{"script has two default_cost lines", "default_cost=40\ndefault_cost=60\n", fmt.Sprintf(doc, "40"), true},
+	} {
+		why := ceilingDrift(tc.script, tc.readme)
+		if (why != "") != tc.drift {
+			t.Errorf("%s: ceilingDrift = %q, want drift %v", tc.name, why, tc.drift)
+		}
 	}
 }
 

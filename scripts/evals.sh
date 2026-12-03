@@ -86,6 +86,9 @@ forge_tokens=(GITHUB_TOKEN GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN)
 unset "${forge_tokens[@]}"
 
 min_claude=2.1.335
+# default_cost: the per-invocation ceiling in USD when DROSS_EVALS_MAX_COST_USD
+# is unset. Keep it at least 1.5x what a full `make evals` spends; the README
+# states the same figure (internal/evalsguard checks that it does).
 default_cost=40
 runs=3
 threshold=1.0
