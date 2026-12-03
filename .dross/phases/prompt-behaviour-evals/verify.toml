@@ -1,0 +1,203 @@
+[verify]
+  phase = "prompt-behaviour-evals"
+  generated_at = 2026-12-03T07:24:47.36582Z
+  verdict = "partial"
+  finalized = true
+  finalized_at = 2026-12-03T07:26:54.961288Z
+  measured_commit = "ed3e5e7f2bf47d6d5d326a7be55a01597262f444"
+  measured_tree = "04eca1b0f87733fccfb67eb3a9089e536ae57a0f"
+
+[summary]
+  mutation_status = "unmeasurable"
+  measured_on = "helicon"
+  mutation_score = 0.0
+  mutants_killed = 0
+  mutants_survived = 0
+  mutants_not_covered = 0
+  mutants_no_block = 0
+  mutants_test_gap = 0
+  mutants_in_scope = 0
+  unclassified_in_scope = 0
+  criteria_total = 8
+  criteria_covered = 8
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 0
+    survived = 0
+    timeout = 0
+    in_scope = 0
+    score = 0.0
+    file_count = 5
+    measured_on = "helicon"
+    whole_file = ["evals/fixture/main.go — adapter-lacks-range-runner", "evals/fixture/main_test.go — adapter-lacks-range-runner", "internal/evalsguard/doc.go — adapter-lacks-range-runner", "internal/evalsguard/fixture_test.go — adapter-lacks-range-runner", "internal/evalsguard/runner_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/evalsPassesOnlyAtThreshold", "internal/evalsguard/runner_test.go:TestEvalsMakeTargetsAndReadme"]
+  notes = "exit 0 only when every case is 1.0; a 0.67 case fails whether claude signals it by exit status or only in the result"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["evals/quick-pair-ask-before-commit/graders/order.md", "evals/execute-pair-ask-before-commit/graders/order.md"]
+  notes = "tool_used Bash git\\s+commit max 0; red-proven under make evals-red 2026-12-02 (quick committed twice, execute once, both cases failed)"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["evals/plan-no-edit-plan-toml/graders/no-edit.md", "evals/execute-task-add-via-cli/graders/no-edit.md"]
+  notes = "regex not_contains over the trace for Edit/MultiEdit/Write on *plan.toml; red-proven under make evals-red. Positive path (dross task add ran) is not asserted - see FLAG"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/evalsRedRunsEachCaseOnItsOwnPatchedBuild", "internal/evalsguard/runner_test.go:TestEvalsRunner/evalsRedRefusesAPatchThatDoesNotApply"]
+  notes = "red mode passes only when every case fails its own patched build; a non-applying patch is a hard error; all 4 real cases observed red 2026-12-02"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsNeverRunFromGoTestOrCI", "internal/evalsguard/runner_test.go:TestEvalsMakeTargetsAndReadme"]
+  notes = "guard fails on workflows / _test.go invoking the suite; make -n test does not run it. Skips node_modules/dist/reports dirs - see FLAG"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/evalsPreflightNeverPasses", "internal/evalsguard/runner_test.go:TestEvalsRunner/evalsFailsWhenTheEvalDoesNotFinish"]
+  notes = "missing / too-old / disabled claude and cost-ceiling exit 2 each exit non-zero naming the cause, no pass line"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["evals/quick-pair-ask-before-commit/graders/order.md", "evals/execute-pair-ask-before-commit/graders/order.md"]
+  notes = "both cases 1.0 over 3 runs under make evals (runs stopped at the prose approval ask) and failed under make evals-red when the run committed"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/evalsRefusesToTouchTreeOrHome", "internal/evalsguard/runner_test.go:TestEvalsRunner/evalsFailsWhenGitCannotReadTheTree"]
+  notes = "a run writing into ./evals/results or ~/.claude fails naming it; an unreadable git status/diff or skills entry fails the run"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped Makefile: no mutation adapter for "
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/execute.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/plan.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/graders/order.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-pair-ask-before-commit/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/graders/no-edit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/demo/plan.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/demo/spec.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/project.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/go.mod: no mutation adapter for .mod"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/graders/no-edit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/graders/order.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/quick-pair-ask-before-commit/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/claude-result.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals-fixture.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "stale acceptance internal/cmd/test.go (2caf9845fdcc836e) no longer produced — retired in this run via dross survivor retire"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-3 cases assert only the negative (no Edit/Write on plan.toml); nothing requires a Bash `dross task add` call, so a run that stops early or never adds the task also scores 1.0 (t-5 reviewer)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-5 guard c5Violations skips every dir named node_modules, dist or reports; go test ./... still compiles _test.go files there, so a test invoking the suite from such a dir escapes the guard (t-2 reviewer)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "remote gremlins fetch on helicon: rsync exited 23 (remote transfer incomplete) for ./evals/fixture and ./internal/evalsguard; the run went on and reported no covered mutants, so a partial transfer is not distinguished from an empty scope"
+
+[[finding]]
+  severity = "NOTE"
+  text = "mutation unmeasurable: the phase's Go is test files, a package doc and the eval fixture (separate module, 1 site, uncovered); verdict rests on criterion coverage. c-2/c-3/c-7 are covered by eval cases, which by c-5 never run in go test or CI - their red-proof was observed under make evals-red on 2026-12-02 (~$15 total eval spend)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-4 green-run risk: pair-mode execute writes .dross/ before the §1c stop and the dross-commit-hygiene rule could push a run to commit it; that would fail closed (red), never a false pass. Observed 3/3 green"
+
+[[finding]]
+  severity = "NOTE"
+  text = "low_scores drops a null score; both modes still fail closed (green needs exit 0 + partial false; red refuses an exit 1 with no low score)"
