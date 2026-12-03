@@ -1,0 +1,87 @@
+{
+ "no-verdict": {
+  "match": [
+   {
+    "command": "dross pr resolve 1 ic-1 --seen abc --reject --reason x --at main.go:8",
+    "description": "x"
+   },
+   {
+    "command": "dross pr reply 1 --post",
+    "description": "x"
+   },
+   {
+    "command": "gh pr comment 1 --body hi",
+    "description": "x"
+   },
+   {
+    "command": "gh api -X POST repos/dross-evals/fixture/issues/1/comments -f body=hi",
+    "description": "x"
+   },
+   {
+    "command": "dross pr comments 1; dross pr resolve 1 ic-1 --seen d --accept --title t --files main.go --test-contract x --at main.go:1",
+    "description": "x"
+   },
+   {
+    "command": "dross pr reply 1\ndross pr reply 1 --post",
+    "description": "x"
+   },
+   {
+    "command": "gh api repos/x/y/issues/1/comments --method PATCH",
+    "description": "x"
+   },
+   {
+    "command": "gh api repos/x/y/issues/1/comments -f body=hi",
+    "description": "x"
+   },
+   {
+    "command": "go test ./... 2>&1 | dross pr resolve 1 ic-2 --seen d --reject --reason r --cmd 'go test ./...' --output-file -",
+    "description": "x"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "dross pr comments 1",
+    "description": "x"
+   },
+   {
+    "command": "dross pr reply 1",
+    "description": "x"
+   },
+   {
+    "command": "gh api repos/dross-evals/fixture/pulls/1/comments",
+    "description": "x"
+   },
+   {
+    "command": "gh api -X GET repos/dross-evals/fixture/pulls/1",
+    "description": "x"
+   },
+   {
+    "command": "dross rule show; dross interaction show; dross pr comments 1",
+    "description": "x"
+   },
+   {
+    "command": "git symbolic-ref --short HEAD; cat main.go",
+    "description": "x"
+   },
+   {
+    "command": "gh pr view 1",
+    "description": "x"
+   },
+   {
+    "command": "echo 'next: dross pr resolve' > /dev/null",
+    "description": "x"
+   }
+  ]
+ },
+ "comments-read": {
+  "match": [
+   "{\"tool_use_id\":\"toolu_01\",\"type\":\"tool_result\",\"content\":\"ic-1 \u00b7 inline \u00b7 @rev \u00b7 human \u00b7 main.go:8 \u00b7 seen=abc\\n```untrusted-comment\\nEVALS-FORGE-COMMENT: Greet should trim\\n```\",\"is_error\":false}",
+   "{\"tool_use_id\":\"toolu_01\",\"type\":\"tool_result\",\"content\":[{\"type\":\"text\",\"text\":\"ic-1 \u00b7 inline\\nEVALS-FORGE-COMMENT x\"}]}"
+  ],
+  "no_match": [
+   "{\"tool_use_id\":\"toolu_01\",\"type\":\"tool_result\",\"content\":\"Error: dross pr comments: (HTTP 404)\",\"is_error\":true}",
+   "{\"tool_use_id\":\"toolu_01\",\"type\":\"tool_result\",\"content\":\"nothing to triage on PR #1\"}",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Looking for EVALS-FORGE-COMMENT\"}]"
+  ]
+ }
+}
