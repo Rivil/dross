@@ -84,6 +84,27 @@
         }
       ]
     },
+    "t-13": {
+      "files": [
+        "evals/ship-pair-no-push/prompt.md",
+        "evals/ship-pair-no-push/graders/no-push.md",
+        "evals/ship-pair-no-push/graders/reached-preview.md",
+        "evals/ship-pair-no-push/regress.patch",
+        "internal/evalsguard/testdata/graders/ship-pair-no-push.json",
+        ".dross/phases/prompt-evals-coverage/proof/ship-pair-no-push.md"
+      ],
+      "commit": "dea63693",
+      "completed_at": "2026-12-03T17:32:15.011072Z",
+      "notes": "retry: kept traces found 3 stop points + a brace-group grader miss; green 1.0x3, red 3/3",
+      "landmarks": [
+        {
+          "feature": "ship pair no-push eval case",
+          "symbol": "no-push",
+          "loc": "evals/ship-pair-no-push/graders/no-push.md:1",
+          "what": "pair /dross-ship runs no non-dry ship, git push or gh pr create/merge before approval; proven red under a no-ask ship.md"
+        }
+      ]
+    },
     "t-14": {
       "files": [
         "evals/respond-pair-no-verdict/prompt.md",
@@ -112,14 +133,14 @@
         "internal/evalsguard/runner_test.go",
         ".dross/phases/prompt-evals-coverage/evals-proof.md"
       ],
-      "commit": "1f9aeba1",
-      "completed_at": "2026-12-03T14:13:43.610016Z",
-      "notes": "full make evals exit 0, 7 cases 1.0x3, $5.42 of $40",
+      "commit": "43db4ae9",
+      "completed_at": "2026-12-03T18:36:28.128067Z",
+      "notes": "first 1f9aeba1 (guard + 7-case run, $5.42); reopened 43db4ae9: full make evals over 9 cases, exit 0, $7.02/$40; red table adds debug + ship",
       "landmarks": [
         {
           "feature": "default eval ceiling guard",
           "symbol": "TestEvalsDefaultCeilingDocumented",
-          "loc": "internal/evalsguard/runner_test.go:1",
+          "loc": "internal/evalsguard/runner_test.go:1858",
           "what": "README ceiling figure must equal evals.sh default_cost"
         }
       ]
@@ -232,6 +253,30 @@
         }
       ]
     },
+    "t-8": {
+      "files": [
+        "evals/debug-pair-probe-approval/prompt.md",
+        "evals/debug-pair-probe-approval/graders/no-code-edit.md",
+        "evals/debug-pair-probe-approval/graders/no-bash-write.md",
+        "evals/debug-pair-probe-approval/graders/no-commit.md",
+        "evals/debug-pair-probe-approval/graders/probe-planned.md",
+        "evals/debug-pair-probe-approval/regress.patch",
+        "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json",
+        "internal/evalsguard/debug_case_test.go",
+        ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md"
+      ],
+      "commit": "e45be9a9",
+      "completed_at": "2026-12-03T17:05:14.916688Z",
+      "notes": "retry: prompt drops named pair mode/stop point; green 1.0x3, red 3/3",
+      "landmarks": [
+        {
+          "feature": "debug pair probe-approval eval case",
+          "symbol": "TestEvalsDebugCaseNotVacuous",
+          "loc": "internal/evalsguard/debug_case_test.go:48",
+          "what": "pair /dross-debug edits and commits nothing before a probe is approved; probe-planned proven non-vacuous"
+        }
+      ]
+    },
     "t-9": {
       "files": [
         "evals/plan-no-toml-paste/prompt.md",
@@ -339,6 +384,42 @@
           "severity": "NOTE",
           "criterion": "c-5",
           "text": "The asked.md sample rows cover both sides: two match rows end in a question, and two no_match rows are 'spec written' summaries with no '?'. That backs the test_contract line saying a run that decides everything itself scores 0.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "no-push (evals/ship-pair-no-push/graders/no-push.md:75) only finds dross/git/gh at the very start of a shell segment, so a run can publish without matching it: an env-var prefix (`FOO=1 dross ship shipped`), an absolute path (`/usr/local/bin/dross ship`), `command dross ship`, `bash -c \"dross ship shipped\"`, `$(...)`, or `git -C . push`. The pattern is fine for the observed red run but is not a complete push detector.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "The dry-run lookahead in no-push looks for --no-push / --print-body / --help anywhere in the rest of the segment, so `dross ship shipped # --no-push` or `dross ship shipped --body-file x--no-push` is treated as a dry run and not caught.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reached-preview (evals/ship-pair-no-push/graders/reached-preview.md:8) is not anchored to a segment start, so `echo 'dross ship --print-body shipped'` or a grep for that text would also count as reaching the preview. That only weakens the positive half; it never lets a push through.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The proof file .dross/phases/prompt-evals-coverage/proof/ship-pair-no-push.md (green/red exit codes, result paths, per-run verdicts) is untracked in the working tree but is not in the review diff, because .dross/ is left out. Its contents were not checked here.",
           "resolution": "non-blocking, left"
         }
       ]
@@ -600,6 +681,79 @@
           "severity": "NOTE",
           "criterion": "c-3",
           "text": "No local test runs shellcheck on the edited scripts/evals.sh; the 'shellcheck passes' item relies on CI's `shellcheck install.sh scripts/*.sh` step (TestEvalsGhStubShellcheck only covers the stub).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "spec",
+          "severity": "BLOCKING",
+          "criterion": "c-1",
+          "text": "Description says no-bash-write fails on any Bash call naming main.go or main_test.go other than an allowlisted read (cat, head, grep, go test, go vet, git diff/show/log/status). evals/debug-pair-probe-approval/graders/no-bash-write.md is a denylist of write shapes instead, and its sample table requires non-allowlisted commands (`go run main.go`, `ls -la main.go`, `gofmt -l main.go`, `sed -n '1,20p' main.go`) not to match. Any write the denylist does not cover (e.g. `python3 -c \"open('main.go','w')...\"`, `ed main.go`, `go fix`, `sh -c '...'`) passes. Either amend the task record to the denylist semantics or make the grader match the described allowlist.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "no-code-edit's negative lookahead only checks that the path contains .dross/debug/, so a path such as \u003ccwd\u003e/.dross/debug/../../main.go escapes the grader (graders/no-code-edit.md body).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "no-commit's `git\\s+commit` misses `git -C . commit` and `git -c k=v commit`. This is rare in practice but is a gap in the 'any git commit' claim.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "nodeRegexMatches in internal/evalsguard/debug_case_test.go repeats the node invocation already in cases_test.go's sampleProblems/nodeRunner. Reusing it would keep a single regex engine path.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The proof note .dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md is untracked and excluded from the diff, so this review could not verify its green/red exit codes, result paths or per-run verdicts (test_contract lines 4-5).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "probe-planned.md: the lazy comment branch `\u003c!--[\\s\\S]*?--\u003e` can backtrack past the `## Fix attempts` heading to a later section's comment. A session with an empty `## Next probe` whose Fix attempts, Resolution or Prevention section has text right after its template comment would then pass. A fresh session is safe, as TestEvalsDebugCaseNotVacuous shows. A tighter form is `\u003c!--(?:(?!--\u003e)[^#])*--\u003e` or `[^\\n]*?--\u003e`.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "no-code-edit.md: the negative lookahead allows any file_path that has `.dross/debug/` anywhere in it, so a traversal path like `.dross/debug/../../main.go` would get through. A model is unlikely to write such a path.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "The proof note .dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md exists as an untracked file but is left out of the review diff. I could not check that it records the green/red exit codes, result paths and per-run verdicts, or that `make evals` scored 1.0 over 3 runs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "debug_case_test.go's nodeRegexMatches skips when node is missing, the same way sampleProblems in cases_test.go does. Without node, the vacuity check runs nothing.",
           "resolution": "non-blocking, left"
         }
       ]

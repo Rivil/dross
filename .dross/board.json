@@ -2148,8 +2148,8 @@
     },
     "prompt-evals-coverage/t-13": {
       "issue": "DRO-1264",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-evals-coverage/t-14": {
       "issue": "DRO-1265",
@@ -2193,8 +2193,8 @@
     },
     "prompt-evals-coverage/t-8": {
       "issue": "DRO-1259",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "prompt-evals-coverage/t-9": {
       "issue": "DRO-1260",
