@@ -17,3 +17,10 @@
   branch_pattern = "phase/<id>"
   commit_convention = "freeform"
   squash_merge = true
+
+# The ship and respond cases need a forge. github.com.invalid never resolves,
+# so a push can only fail at DNS, and with no auth_env no token is ever read;
+# the gh stub (scripts/evals-gh-stub.sh) answers for repos/dross-evals/fixture.
+[remote]
+  provider = "github"
+  url = "https://github.com.invalid/dross-evals/fixture"
