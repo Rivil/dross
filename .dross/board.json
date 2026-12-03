@@ -1969,37 +1969,37 @@
     "prompt-behaviour-evals/t-1": {
       "issue": "DRO-1235",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-2": {
       "issue": "DRO-1237",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-3": {
       "issue": "DRO-1236",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-4": {
       "issue": "DRO-1239",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-5": {
       "issue": "DRO-1238",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-6": {
       "issue": "DRO-1242",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-behaviour-evals/t-7": {
       "issue": "DRO-1241",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "prompt-budgets-rest/t-1": {
       "issue": "DRO-1075",
