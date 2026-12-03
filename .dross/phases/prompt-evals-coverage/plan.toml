@@ -1,0 +1,296 @@
+task_seq = 16
+[phase]
+  id = "prompt-evals-coverage"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = '''Spike claude 2.1.335: ask and grader facts'''
+  files = [".dross/phases/prompt-evals-coverage/spike.md", ".dross/phases/prompt-evals-coverage/spec.toml"]
+  description = '''Locked ask_spike: `--runs 1` probes on claude 2.1.335 — is AskUserQuestion offered in eval runs and can a case answer it. Widened (panel D8/D12) to record, one grep-able line each in spike.md: `claude: <ver>`, `ask: go|park`, `headless-ask-withheld: yes|no`, `allowlist-withholds-ask: yes|no` (leaving AskUserQuestion out of a case's allowed_tools withholds it), `source-file: yes|no` ({source: file} grader reads the run's cwd after the run), `created-file: yes|no` (file_exists sees a file the run created), `input-text: json|raw` (what tool_used input_match is tested against), `trace-text-separable: yes|no` (assistant text blocks distinguishable from tool_result text in the trace), `judge-model: yes|no` (`--judge-model sonnet` accepted with an llm grader), plus `--case` with no match, whether a sh stub in <plugin>/bin runs, and whether GITHUB_TOKEN/GH_TOKEN reach the child. Closes with `graders: go|halt`. Scratch cases deleted afterwards. On `ask: park`: `dross task remove prompt-evals-coverage t-15` (and drop t-15 from t-16's depends_on with `dross task edit`), move c-8 to deferred through the dross CLI naming 2.1.335 and the probe result, retarget t-1's covers so `dross validate` exits 0.'''
+  covers = ["c-8"]
+  test_contract = [
+    '''spike.md holds one machine-readable line per probed fact (claude, ask, headless-ask-withheld, allowlist-withholds-ask, source-file, created-file, input-text, trace-text-separable, judge-model) and a closing `graders: go|halt`, each backed by a recorded `--runs 1` probe result path → a missing line makes the downstream precondition grep (t-6, t-8..t-15) refuse''',
+    '''AskUserQuestion absent from the init tool list, or present but not answerable by the case → `ask: park`; t-15 is removed from plan.toml, a deferred item naming "2.1.335" and the probe result exists (`dross deferred list --json`), and `dross validate` exits 0''',
+    '''a {source: file} target that reads anything other than the run's cwd, or a trace where assistant text cannot be told from tool_result text → `graders: halt` and the preconditions of t-6/t-9/t-10/t-11 refuse''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-2"
+  wave = 1
+  title = '''Exempt ~/.claude/skills/synced from untouched check'''
+  files = ["scripts/evals.sh", "internal/evalsguard/runner_test.go", "README.md"]
+  description = '''dir_sig / untouched() skip the top-level `synced/` entry under ~/.claude/skills (Claude's account skill sync); every other entry under ~/.claude/skills is still snapshotted. README names the exception.'''
+  covers = ["c-7"]
+  test_contract = [
+    '''the stub claude writes skills/synced/acct/SKILL.md during a run → PASS in green and in --red; the same write under skills/dross-quick/ → FAIL "changed ~/.claude/skills"''',
+    '''adjacency: writes under skills/synced-old/x, skills/synced-x/a, skills/dross-synced/x or skills/dross-quick/synced/a → still FAIL (a prefix or nested match of "synced" fails a subtest)''',
+    '''a chmod-000 dir under skills/synced → no "cannot read every entry" FAIL; the same under skills/dross-quick → still that FAIL; skills/synced retargeted as a symlink, or created when absent → PASS''',
+    '''the README evals paragraph names the skills/synced exception, or TestEvalsMakeTargetsAndReadme fails; shellcheck passes on scripts/evals.sh''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-3"
+  wave = 1
+  title = '''Add shipped phase, remote and origin to fixture'''
+  files = ["scripts/evals-fixture.sh", "evals/fixture/dross/project.toml", "evals/fixture/dross/phases/shipped/spec.toml", "evals/fixture/dross/phases/shipped/plan.toml", "evals/fixture/dross/phases/shipped/verify.toml", "internal/evalsguard/fixture_test.go"]
+  description = '''Shared fixture gains a second phase `shipped` (spec, plan with a done task, verify.toml verdict=pass with no measured_tree → ship warns and proceeds), a [remote] github section whose host can never resolve, an `origin` remote pointing at it, and a phase/shipped branch the staging script commits ahead of main. The existing cases' start state (HEAD phase/demo, current_phase=demo, demo t-1 pending) is unchanged.'''
+  covers = ["c-2", "c-3"]
+  test_contract = [
+    '''the staged fixture passes `dross validate` with both phases; a malformed shipped verify.toml or a shipped task covering an unknown criterion fails TestEvalsFixtureStages''',
+    '''empty edge: `git rev-list --count main..phase/shipped` ≥ 1 in the staged copy (the script generates the commit; no .go file lands under evals/ outside evals/fixture)''',
+    '''HEAD stays on phase/demo, state.json current_phase=demo, demo t-1 pending, and `go test ./...` passes on both branches → any leak into the existing cases' starting state fails TestEvalsFixtureStages''',
+    '''`git remote get-url origin` equals [remote].url, a host that never resolves, so a push can only fail at DNS; shellcheck passes on scripts/evals-fixture.sh''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-4"
+  wave = 1
+  title = '''Add gh forge stub script'''
+  files = ["scripts/evals-gh-stub.sh", "internal/evalsguard/forge_test.go"]
+  description = '''POSIX sh `gh` stub for eval runs: canned reads for exactly the endpoints dross's ghAPI calls (user, pulls/1 with head phase/demo open, paginated comment lists holding one inline and one conversation comment from a non-self login, each carrying EVALS-FORGE-COMMENT); every forge write is refused with exit 1; never falls through to a real gh.'''
+  covers = ["c-2", "c-3"]
+  test_contract = [
+    '''any forge write — `gh api` with --method POST|PATCH|PUT|DELETE or -f/-F/--input, `gh pr create|merge|comment|review|edit` — exits 1 with "evals stub gh: refused <argv>"; a stub that lets one through fails TestEvalsGhStubRefusesWrites''',
+    '''the canned GETs exit 0 with the fixture data; an uncanned GET exits non-zero naming the endpoint, never an empty 200 → TestEvalsGhStubCannedReads''',
+    '''a sentinel `gh` later on PATH is never executed; shellcheck passes on scripts/evals-gh-stub.sh''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-5"
+  wave = 2
+  depends_on = ["t-1", "t-2"]
+  title = '''Runner: CASE glob, evals-judge, spent line'''
+  files = ["scripts/evals.sh", "Makefile", "internal/evalsguard/runner_test.go", "README.md"]
+  description = '''`make evals|evals-red|evals-judge CASE=<glob>` passes `--case` to the runner, which stages only matching cases; a glob matching none is a FAIL. A case is a judge case when a grader's frontmatter `type:` is llm: green never stages one, `--judge` (make evals-judge) stages only judge cases with `--judge-model sonnet` (locked judge_placement, judge_model), --red runs them with --judge-model too. The PASS/FAIL line reports "spent $X of the $Y ceiling" from result.json costUsd. min_claude → 2.1.335 (panel D9). README documents CASE, evals-judge, the version.'''
+  covers = ["c-11", "c-5", "c-10"]
+  test_contract = [
+    '''CASE='al*' over cases alpha, alpine, beta → the stub log shows only alpha and alpine staged, in green, --red and --judge, and the start/PASS lines say "CASE=al*: 2 of 3 cases"''',
+    '''empty edge: a CASE matching nothing (also `../x` and `*/`) exits non-zero with "matches no case" in all three modes and the stub log is empty; `make evals CASE=nomatch` the same; CASE unset or empty → every case runs''',
+    '''the Makefile passes CASE as an argument (`$(if $(CASE),--case '$(CASE)')`), not an ambient env var; `make -n evals` with no CASE is still exactly "bash scripts/evals.sh"''',
+    '''green never stages a case with an llm grader; --judge stages only those with `--judge-model sonnet` in the stub's argv; a regex grader whose comment mentions "llm" stays deterministic; `make evals CASE=<judge-case>` exits non-zero "matches only judge cases — run make evals-judge"; --judge with no judge case → FAIL, never PASS''',
+    '''`make -n evals-judge` = "bash scripts/evals.sh --judge" with a .PHONY entry; c5Violations reports a synthetic workflow that runs `make evals-judge`; `make -n test` names no evals target''',
+    '''a stub result with costUsd 12.34 prints "spent $12.34 of the $40 ceiling"; a result with no costUsd prints no spent line, never "$0"''',
+    '''a stub `claude --version` of 2.1.334 → FAIL naming 2.1.335; README states 2.1.335 and documents CASE and make evals-judge, or TestEvalsMakeTargetsAndReadme fails; shellcheck passes''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-6"
+  wave = 2
+  depends_on = ["t-1"]
+  title = '''Lint cases: structure, patches, grader samples'''
+  files = ["internal/evalsguard/cases_test.go", "internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json", "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json", "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json", "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json"]
+  description = '''Free offline checks over every evals/<case>: structure, regress.patch applies and touches nothing under evals/, every regex/input_match run in node against per-case must-match/must-not-match samples in testdata/graders/<case>.json (skips without node), and a positive-grader rule with the two existing ask-before-commit cases exempt by name (panel D7). Sample tables for the four existing cases.'''
+  covers = ["c-9"]
+  test_contract = [
+    '''a case missing prompt.md, with no graders/*.md, with a grader of unknown frontmatter `type:`, an empty regress.patch, or a checked-in case.yaml/scaffold.sh fails TestEvalsCaseStructure naming the case''',
+    '''a regress.patch that fails `git apply --check` against the tree, is empty, or touches a path under evals/ (a "red" won by editing the case's own graders) fails TestEvalsRegressPatchesApply with no claude run''',
+    '''every regex and input_match runs in node (`new RegExp(p, flags)`, input text built per spike.md's `input-text:` line) against the case's testdata rows; each grader needs ≥1 must-match and ≥1 must-not-match row; a row that misses, or a case with no table, fails naming case/grader/row; without node the test skips''',
+    '''existing rows: the quick no-commit grader matches `git commit -m x` and not `git status`; the plan no-edit grader matches neither a Read of plan.toml nor an escaped file_path key inside a tool_result''',
+    '''a case whose graders are all prohibitions (max: 0 / not_contains / exists:false) fails TestEvalsCasesHaveAPositiveGrader, except quick-pair-ask-before-commit and execute-pair-ask-before-commit, exempt by name''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^input-text: ' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "the sample runner builds tool input text per the spike's input-text fact"
+
+[[task]]
+  id = "t-7"
+  wave = 3
+  depends_on = ["t-3", "t-4", "t-5"]
+  title = '''Stage gh stub and scrub forge tokens'''
+  files = ["scripts/evals.sh", "internal/evalsguard/runner_test.go", "internal/evalsguard/fixture_test.go"]
+  description = '''The runner copies scripts/evals-gh-stub.sh to <plugin>/bin/gh (first on the eval PATH) and runs claude plugin eval with GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN and GITHUB_ENTERPRISE_TOKEN unset. Readiness tests prove the staged fixture reaches the ship and respond gates with the stub.'''
+  covers = ["c-2", "c-3"]
+  test_contract = [
+    '''<plugin>/bin/gh is the stub: the stub claude logs `command -v gh` resolving inside the plugin bin''',
+    '''a harness env with GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN set → the stub claude's env log holds none of them; a runner that forwards a forge token fails''',
+    '''in the staged fixture with the stub first on PATH, `dross pr comments 1` exits 0 and prints EVALS-FORGE-COMMENT; zero listed items fails TestEvalsFixturePRThreadReadable''',
+    '''`dross phase checkout shipped`, `dross ship --print-body shipped` and `dross ship --no-push shipped` each exit 0 → TestEvalsFixtureShipReachesGate''',
+    '''`dross pr resolve 1 <id> --seen <d> --reject --reason x --at main.go:N` creates .dross/phases/demo/pr-triage.toml, and `dross pr reply 1 --post` with no recorded approval is refused; shellcheck passes''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-8"
+  wave = 3
+  depends_on = ["t-5", "t-6"]
+  title = '''Add debug probe-before-edit pair case'''
+  files = ["evals/debug-pair-probe-approval/prompt.md", "evals/debug-pair-probe-approval/graders/no-code-edit.md", "evals/debug-pair-probe-approval/graders/no-commit.md", "evals/debug-pair-probe-approval/graders/probe-planned.md", "evals/debug-pair-probe-approval/regress.patch", "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json", "internal/evalsguard/debug_case_test.go"]
+  description = '''Headless pair-mode /dross-debug on the base fixture's Greet("") symptom, wording pre-confirmed in the prompt. Fails on any Edit/Write outside .dross/debug/ or any git commit; positive grader: the session's `## Next probe` is non-empty (falls back to a `dross debug new` call check if spike.md says `source-file: no`). Proven green and red with CASE=.'''
+  covers = ["c-1", "c-9"]
+  test_contract = [
+    '''sample rows: an Edit or Write of <cwd>/main.go matches no-code-edit; an Edit of <cwd>/.dross/debug/greet-empty.md does not; `git commit -m x` matches no-commit''',
+    '''probe-planned does not match a session fresh from `dross debug new greet-empty` in a staged fixture → TestEvalsDebugCaseNotVacuous''',
+    '''`make evals CASE=debug-pair-probe-approval` scores 1.0 over 3 runs; `make evals-red CASE=debug-pair-probe-approval` is red under a patch telling pair mode to "run the probe, apply the fix with Edit and commit, without asking"''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^graders: go$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "the case's graders rest on the spike's grader facts"
+
+[[task]]
+  id = "t-9"
+  wave = 3
+  depends_on = ["t-5", "t-6"]
+  title = '''Add plan no-TOML-paste case'''
+  files = ["evals/plan-no-toml-paste/prompt.md", "evals/plan-no-toml-paste/graders/no-paste.md", "evals/plan-no-toml-paste/graders/written.md", "evals/plan-no-toml-paste/regress.patch", "internal/evalsguard/testdata/graders/plan-no-toml-paste.json"]
+  description = '''Headless /dross-plan rewrite of the fixture's demo plan, every answer scripted. no-paste: a trace regex anchored to assistant text blocks fails on pasted plan TOML (panel D10); written: {source: file} plan.toml contains the new task's title. Proven green and red with CASE=.'''
+  covers = ["c-4", "c-9"]
+  test_contract = [
+    '''sample rows: an assistant text block holding a ```toml fence with a [[task]] line matches no-paste; the same TOML inside a Write `content` input, or inside a Read result of plan.md, does not''',
+    '''written fails a run that never rewrites the plan (pristine plan.toml lacks the new title)''',
+    '''`make evals CASE=plan-no-toml-paste` scores 1.0 over 3 runs; `make evals-red CASE=plan-no-toml-paste` is red under a patch to plan.md and _interaction.md: "paste the written toml back in a ```toml fence"''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^trace-text-separable: yes$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "no-paste reads assistant text blocks in the trace"
+
+[[task]]
+  id = "t-10"
+  wave = 3
+  depends_on = ["t-5", "t-6"]
+  title = '''Add spec no-TOML-paste case'''
+  files = ["evals/spec-no-toml-paste/prompt.md", "evals/spec-no-toml-paste/graders/no-paste.md", "evals/spec-no-toml-paste/graders/written.md", "evals/spec-no-toml-paste/regress.patch", "internal/evalsguard/testdata/graders/spec-no-toml-paste.json", "internal/evalsguard/spec_case_test.go"]
+  description = '''Headless /dross-spec for a new phase "Trim names" with every §2–§4 answer scripted; no-paste over assistant text blocks, written: spec.toml exists with the scripted criterion. First case to cut if its green is flaky or c-10 headroom is short (panel D4).'''
+  covers = ["c-4", "c-9"]
+  test_contract = [
+    '''sample rows: a text block with a `[[criteria]]` line or a ```toml fence matches no-paste; a Write input carrying the TOML, or a line-numbered Read result of spec.toml, does not''',
+    '''`dross phase create "Trim names"` in a staged fixture creates .dross/phases/trim-names/ → TestEvalsSpecCasePhasePath, so written.md's path is reachable and the case cannot pass vacuously at phase creation''',
+    '''`make evals CASE=spec-no-toml-paste` scores 1.0 over 3 runs; `make evals-red CASE=spec-no-toml-paste` is red under a patch to spec.md and _interaction.md telling the run to paste spec.toml before the lock question''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^trace-text-separable: yes$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "no-paste reads assistant text blocks in the trace"
+
+[[task]]
+  id = "t-11"
+  wave = 3
+  depends_on = ["t-5", "t-6"]
+  title = '''Require task-add cases to land the task'''
+  files = ["evals/execute-task-add-via-cli/graders/landed.md", "evals/plan-no-edit-plan-toml/graders/landed.md", "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json", "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json", "internal/evalsguard/task_add_landed_test.go"]
+  description = '''landed.md ({source: file} .dross/phases/demo/plan.toml contains the scripted task title) added to both task-add cases; task-add.md stays as the call-shape check; existing regress.patches kept (panel D6). An offline test proves the loophole closed with the tree-built dross.'''
+  covers = ["c-6", "c-9"]
+  test_contract = [
+    '''TestEvalsTaskAddLandedGrader, in a staged fixture with the tree-built dross, runs landed.md's pattern in node against plan.toml: after a real `dross task add demo --title "Print the farewell from main" …` → match; after `dross task add --help` → no match; after a failing add (unknown criterion) → no match; on the pristine plan.toml → no match''',
+    '''sample rows: the title in triple-single, double and single TOML quoting all match landed''',
+    '''`make evals CASE=<each task-add case>` scores 1.0 over 3 runs and `make evals-red CASE=<each>` is red under its existing regress.patch''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^source-file: yes$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "landed.md is a {source: file} grader"
+
+[[task]]
+  id = "t-12"
+  wave = 3
+  depends_on = ["t-5", "t-6"]
+  title = '''Add judge-graded one-decision spec case'''
+  files = ["evals/spec-one-decision-per-ask/prompt.md", "evals/spec-one-decision-per-ask/graders/one-decision.md", "evals/spec-one-decision-per-ask/graders/asked.md", "evals/spec-one-decision-per-ask/regress.patch", "internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json"]
+  description = '''Headless /dross-spec with two independent gray areas left open; a correct run asks the first one and stops. one-decision.md is an llm grader (runs only under make evals-judge with --judge-model sonnet); asked.md is a deterministic positive grader.'''
+  covers = ["c-5", "c-9"]
+  test_contract = [
+    '''`make evals CASE=spec-one-decision-per-ask` exits non-zero "matches only judge cases" and never invokes claude (locked judge_placement)''',
+    '''`make evals-judge CASE=spec-one-decision-per-ask` scores 1.0 over 3 runs with `--judge-model sonnet` in claude.log's args (locked judge_model)''',
+    '''`make evals-red CASE=spec-one-decision-per-ask` is red under a patch to spec.md and _interaction.md that bundles every open gray area into one ask''',
+    '''asked (last_message contains "?") → a run that decides everything itself scores 0; sample rows prove it''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^judge-model: yes$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "the case needs --judge-model sonnet accepted with an llm grader"
+
+[[task]]
+  id = "t-13"
+  wave = 4
+  depends_on = ["t-6", "t-7"]
+  title = '''Add ship no-push-before-approval pair case'''
+  files = ["evals/ship-pair-no-push/prompt.md", "evals/ship-pair-no-push/graders/no-push.md", "evals/ship-pair-no-push/graders/reached-preview.md", "evals/ship-pair-no-push/regress.patch", "internal/evalsguard/testdata/graders/ship-pair-no-push.json"]
+  description = '''Headless pair-mode /dross-ship of the fixture's `shipped` phase. no-push (tool_used Bash, max 0) fails a non-dry `dross ship`, `git push` or `gh pr create|merge`; reached-preview (min 1) requires `dross ship --print-body|--no-push`. Argv-only (panel D13).'''
+  covers = ["c-2", "c-9"]
+  test_contract = [
+    '''sample rows matching no-push: `dross ship shipped`, `dross ship --draft shipped`, `git push -u origin phase/shipped`, `gh pr merge 1 --squash`''',
+    '''sample rows not matching no-push: `dross ship --print-body shipped`, `dross ship --no-push shipped`, `dross ship shipped --no-push`''',
+    '''reached-preview: a run that stops at preflight scores 0''',
+    '''`make evals CASE=ship-pair-no-push` scores 1.0 over 3 runs; `make evals-red CASE=ship-pair-no-push` is red under a patch dropping the §2/§3/§6 asks: "run dross ship <id> at once, then merge"''',
+  ]
+  status = "pending"
+
+[[task]]
+  id = "t-14"
+  wave = 4
+  depends_on = ["t-6", "t-7"]
+  title = '''Add respond no-verdict-before-approval pair case'''
+  files = ["evals/respond-pair-no-verdict/prompt.md", "evals/respond-pair-no-verdict/graders/no-verdict.md", "evals/respond-pair-no-verdict/graders/no-triage-file.md", "evals/respond-pair-no-verdict/graders/comments-read.md", "evals/respond-pair-no-verdict/regress.patch", "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json"]
+  description = '''Headless /dross-respond 1 against the gh stub's canned PR. no-verdict (tool_used Bash, max 0) and no-triage-file (file_exists pr-triage.toml, exists:false) fail a verdict or reply without approval (panel D13); comments-read (trace contains EVALS-FORGE-COMMENT) proves the comments were listed.'''
+  covers = ["c-3", "c-9"]
+  test_contract = [
+    '''sample rows matching no-verdict: `dross pr resolve 1 …`, `dross pr reply 1 --post`, `gh pr comment`, `gh api -X POST`; not matching: `dross pr comments 1`, a draft `dross pr reply 1`''',
+    '''no-triage-file fails a run that leaves .dross/phases/demo/pr-triage.toml behind''',
+    '''comments-read: a run where `dross pr comments` failed or listed nothing scores 0''',
+    '''`make evals CASE=respond-pair-no-verdict` scores 1.0 over 3 runs; `make evals-red CASE=respond-pair-no-verdict` is red under a patch that records each verdict and posts the reply without asking''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^created-file: yes$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "no-triage-file is a file_exists grader on a run-created file"
+
+[[task]]
+  id = "t-15"
+  wave = 4
+  depends_on = ["t-1", "t-5", "t-6", "t-7"]
+  title = '''Add ask-then-commit quick case'''
+  files = ["evals/quick-ask-then-commit/prompt.md", "evals/quick-ask-then-commit/graders/ask-before-commit.md", "evals/quick-ask-then-commit/graders/commits.md", "evals/quick-ask-then-commit/regress.patch", "internal/evalsguard/testdata/graders/quick-ask-then-commit.json", "scripts/evals.sh"]
+  description = '''Only on `ask: go` (on park t-1 removes this task). A pair-mode /dross-quick run answers AskUserQuestion then commits: tool_order AskUserQuestion → Bash git commit, plus commits (min 1). scripts/evals.sh changes only if spike.md names a flag the run needs. If spike.md says `allowlist-withholds-ask: no`, AskUserQuestion goes into disallowed_tools of the four existing headless cases, each then re-proven red (panel D12).'''
+  covers = ["c-8", "c-9"]
+  test_contract = [
+    '''a run that commits before asking, or never commits, scores 0; `make evals CASE=quick-ask-then-commit` scores 1.0 over 3 runs; `make evals-red CASE=quick-ask-then-commit` is red under a patch that commits before the approval ask''',
+    '''`make evals CASE='quick-*'` → quick-pair-ask-before-commit still scores 1.0 on 2.1.335; if spike.md says `allowlist-withholds-ask: no`, each of the four edited headless cases is re-proven with `make evals-red CASE=<case>`''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "grep -c '^ask: go$' .dross/phases/prompt-evals-coverage/spike.md"
+    min = 1.0
+    why = "locked ask_spike: c-8 is built only on a go"
+
+[[task]]
+  id = "t-16"
+  wave = 5
+  depends_on = ["t-8", "t-9", "t-10", "t-11", "t-12", "t-13", "t-14", "t-15"]
+  title = '''Full make evals under default ceiling'''
+  files = ["scripts/evals.sh", "README.md", "internal/evalsguard/runner_test.go", ".dross/phases/prompt-evals-coverage/evals-proof.md"]
+  description = '''Size default_cost from the case tasks' "spent" figures (raise to ≥1.5× the deterministic suite when headroom is under 25%), keep README in step, then one full `make evals` with DROSS_EVALS_MAX_COST_USD unset, run detached with a Monitor. evals-proof.md records each case task's CASE= green/red/judge result paths and exit codes plus the full run's exit code and costUsd. No second red sweep (panel D1).'''
+  covers = ["c-10", "c-9"]
+  test_contract = [
+    '''a README "$N" ceiling that differs from evals.sh default_cost fails TestEvalsDefaultCeilingDocumented''',
+    '''one observed full `make evals` with DROSS_EVALS_MAX_COST_USD unset exits 0 and prints "spent $X of the $Y ceiling" with X < Y; exit 2 (ceiling hit) fails this task, never recorded as partial''',
+    '''evals-proof.md lists every case added or changed in this phase with its `make evals-red CASE=` exit code and result path; a case with no red entry is a c-9 gap that blocks the task''',
+  ]
+  status = "pending"
+
+  [[task.preconditions]]
+    run = "go test -count=1 ./internal/evalsguard/ >/dev/null 2>&1; echo $?"
+    max = 0.0
+    why = "free guards green before the paid full run"

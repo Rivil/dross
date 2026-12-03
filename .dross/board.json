@@ -54,6 +54,7 @@
     "project-toml-lossless-writes": "DRO-412",
     "prompt-behaviour-evals": "DRO-1234",
     "prompt-budgets-rest": "DRO-1067",
+    "prompt-evals-coverage": "DRO-1250",
     "prompt-partials": "DRO-992",
     "push-gates-on-origin": "DRO-392",
     "red-proof-reachability": "DRO-23",
