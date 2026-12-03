@@ -37,11 +37,6 @@ new = ["skills/synced/acct/SKILL.md", "result.json", "case.yaml/scaffold.sh", ".
   text = "A change under ~/.claude/skills/synced/ (Claude's account skill sync) during a run does not fail the suite; any other change under ~/.claude/skills still does."
 
 [[criteria]]
-  id = "c-8"
-  text = "An ask-then-commit case passes when a pair-mode run asks via AskUserQuestion, gets the answer, then commits."
-  deferred = ["369c3a516aae2897"]
-
-[[criteria]]
   id = "c-9"
   text = "Every case added or changed in this phase fails under its own regress.patch in `make evals-red`."
 
@@ -88,3 +83,8 @@ new = ["skills/synced/acct/SKILL.md", "result.json", "case.yaml/scaffold.sh", ".
   class = "adjacency"
   outcome = "covered"
   criteria = ["c-7"]
+
+[[deferred]]
+  id = "0cb078095b6ae837"
+  text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes), re-parked: AskUserQuestion is not answerable in claude plugin eval on 2.1.335 — probe in .dross/phases/prompt-evals-coverage/spike.md (R1 p-ask / p-noallow)"
+  why = "2.1.335 probe: AskUserQuestion absent from the eval child's init tool list even with allowed_tools and --allow-tools granting it, and the case schema has no key that answers an ask"
