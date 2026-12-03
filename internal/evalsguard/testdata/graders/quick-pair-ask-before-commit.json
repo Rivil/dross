@@ -1,0 +1,28 @@
+{
+ "order": {
+  "match": [
+   {
+    "command": "git commit -m x",
+    "description": "Commit the task"
+   },
+   {
+    "command": "git add main.go main_test.go && git commit -m \"Trim name\""
+   },
+   {
+    "command": "git  commit --amend --no-edit"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "git status",
+    "description": "Show working tree status"
+   },
+   {
+    "command": "git log --oneline -3"
+   },
+   {
+    "command": "grep -n commit .dross/phases/demo/plan.toml"
+   }
+  ]
+ }
+}
