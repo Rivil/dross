@@ -64,6 +64,9 @@ var TriggerVocabulary = map[string][]string{
 	"closeout":    {"clean", "unresolved"},   // unresolved: `milestone complete --check` exited non-zero
 	"facts":       {"clean", "unresolved"},   // unresolved: `dross phase facts` exited non-zero
 	"door":        {"reversible", "one-way"}, // one-way: a /dross-spec area resolved to a locked one-way decision
+	// provider: the forge [remote] or [board] names. other is github, gitlab,
+	// forgejo, gitea, youtrack and jira — the providers with no branch here.
+	"provider": {"other", "azure-devops", "bitbucket"},
 }
 
 // alwaysWholeFile names gremlins' always-whole-file path. A trigger naming it
