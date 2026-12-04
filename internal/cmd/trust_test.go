@@ -134,6 +134,7 @@ func TestGatedCommandsRefuse(t *testing.T) {
 		}},
 		{"survivor drain", func(t *testing.T) error { return runCmd(t, Survivor(), "drain") }},
 		{"verify results", func(t *testing.T) error { return runCmd(t, Verify(), "results", "01-x") }},
+		{"verify reclassify", func(t *testing.T) error { return runCmd(t, Verify(), "reclassify", "01-x") }},
 		{"quick end", func(t *testing.T) error { return runCmd(t, Quick(), "end") }},
 	}
 	for _, tc := range cases {
@@ -165,6 +166,7 @@ func TestExecGatedSetIsExplicit(t *testing.T) {
 		"task status in_progress",
 		"test",
 		"verify",
+		"verify reclassify",
 		"verify results",
 	}
 	got := append([]string(nil), execGatedCommands...)
@@ -175,7 +177,7 @@ func TestExecGatedSetIsExplicit(t *testing.T) {
 	// The declaration must match reality: every named command actually refuses.
 	// TestGatedCommandsRefuse drives exactly these, so a name added here
 	// without a matching row (or a call site) shows up there.
-	if len(execGatedCommands) != 9 {
+	if len(execGatedCommands) != 10 {
 		t.Errorf("the gated set changed size — add or remove the matching row in TestGatedCommandsRefuse")
 	}
 }
