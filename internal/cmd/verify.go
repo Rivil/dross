@@ -235,6 +235,7 @@ func Verify() *cobra.Command {
 	c.AddCommand(verifyResults())
 	c.AddCommand(verifyStatus())
 	c.AddCommand(verifyScope())
+	c.AddCommand(verifyReclassify())
 	return c
 }
 
@@ -1137,41 +1138,11 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		})
 	}
 
-	// Lifecycle classification runs BEFORE tests.json is written, so the
-	// persisted record carries each survivor's key and state. The store is read
-	// from the repo root, never from the phase dir: an acceptance recorded
-	// during one phase has to keep suppressing in the next one.
-	store, err := survivor.Load(survivor.Path(root))
+	lc, v, err := classifyAndSkeleton(root, phaseID, spec, t)
 	if err != nil {
 		return err
 	}
-	accepted, err := acceptedReasons(store)
-	if err != nil {
-		return err
-	}
-	routed, err := routedSurvivors(root)
-	if err != nil {
-		return err
-	}
-	repoRoot := filepath.Dir(root)
-	lc := verify.ApplyLifecycle(t, accepted, routed, workTreeIdentifier{repoRoot: repoRoot})
-
-	testsPath, verifyPath := verify.FilePaths(root, phaseID)
-	if err := t.Save(testsPath); err != nil {
-		return err
-	}
-
-	ids := make([]string, 0, len(spec.Criteria))
-	for _, c := range spec.Criteria {
-		ids = append(ids, c.ID)
-	}
-	v := verify.Skeleton(t, ids)
-	var prof *survivor.Profile
-	if pkgs := verify.NotCoveredPackages(t); len(pkgs) > 0 {
-		prof = notCoveredProfileFn(repoRoot, pkgs)
-	}
-	verify.SplitNotCovered(v, t, profileClassifier{repoRoot: repoRoot, prof: prof})
-	appendStalenessNotes(v, repoRoot, store)
+	_, verifyPath := verify.FilePaths(root, phaseID)
 	if err := v.Save(verifyPath); err != nil {
 		return err
 	}
@@ -1179,11 +1150,65 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 	printVerifySummary(t, v)
 	printLifecycleSummary(lc, v.Summary.UnclassifiedInScope)
 	if t.MeasuredTree != "" {
-		reportTreeDrift(repoRoot, t.MeasuredTree)
+		reportTreeDrift(filepath.Dir(root), t.MeasuredTree)
 	}
 	recordVerifyOutcome(t, v)
 	// absorbs: dross issue phase sync <phase> --status uat
 	return verifyBoardUAT(phaseID)
+}
+
+// classifyAndSkeleton is the half of finishVerify that `verify reclassify`
+// shares: classify every survivor's lifecycle, write tests.json, and build the
+// verify.toml skeleton with its NOT COVERED split and staleness findings. It
+// writes tests.json but not verify.toml — the attached/detached path saves the
+// skeleton as is, while reclassify first carries the judged rows forward.
+//
+// Sharing it is the point: a reclassified verify.toml that differed from a
+// freshly measured one in any of these steps would be a second kind of
+// artefact the judgement step could not read the same way.
+func classifyAndSkeleton(root, phaseID string, spec *phase.Spec, t *verify.Tests) (*verify.Lifecycle, *verify.Verify, error) {
+	// Lifecycle classification runs BEFORE tests.json is written, so the
+	// persisted record carries each survivor's key and state. The store is read
+	// from the repo root, never from the phase dir: an acceptance recorded
+	// during one phase has to keep suppressing in the next one.
+	store, err := survivor.Load(survivor.Path(root))
+	if err != nil {
+		return nil, nil, err
+	}
+	accepted, err := acceptedReasons(store)
+	if err != nil {
+		return nil, nil, err
+	}
+	routed, err := routedSurvivors(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	repo := filepath.Dir(root)
+	lc := verify.ApplyLifecycle(t, accepted, routed, workTreeIdentifier{repoRoot: repo})
+
+	testsPath, _ := verify.FilePaths(root, phaseID)
+	if err := t.Save(testsPath); err != nil {
+		return nil, nil, err
+	}
+
+	v := verify.Skeleton(t, criterionIDs(spec))
+	var prof *survivor.Profile
+	if pkgs := verify.NotCoveredPackages(t); len(pkgs) > 0 {
+		prof = notCoveredProfileFn(repo, pkgs)
+	}
+	verify.SplitNotCovered(v, t, profileClassifier{repoRoot: repo, prof: prof})
+	appendStalenessNotes(v, repo, store)
+	return lc, v, nil
+}
+
+// criterionIDs lists the spec's criterion ids in spec order — the rows the
+// skeleton seeds for the judgement step to fill.
+func criterionIDs(spec *phase.Spec) []string {
+	ids := make([]string, 0, len(spec.Criteria))
+	for _, c := range spec.Criteria {
+		ids = append(ids, c.ID)
+	}
+	return ids
 }
 
 // exitVerifyBoardFailed is a verify whose artefacts were written but whose

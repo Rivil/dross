@@ -3,7 +3,7 @@ phases = ["scoped-commit-gate", "spec-edge-probe", "review-edge-lenses", "milest
 [milestone]
   version = "v1.9"
   title = "1.9 workflow depth — scoped commit gate, plus ideas ported from superpowers, GSD and gsd-core"
-  status = "active"
+  status = "complete"
   started = "2026-11-05"
   base = "main"
 

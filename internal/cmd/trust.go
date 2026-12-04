@@ -162,6 +162,7 @@ var execGatedCommands = []string{
 	"task status in_progress",
 	"test",
 	"verify",
+	"verify reclassify",
 	"verify results",
 }
 

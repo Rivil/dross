@@ -10,6 +10,9 @@ command: verify
 command: verify finalize
   use: finalize <phase-id>
   short: Record the resolved verdict from verify.toml as a telemetry outcome event
+command: verify reclassify
+  use: reclassify <phase-id>
+  short: Re-run survivor lifecycle classification on the last run's tests.json against current acceptances and routes, without a mutation run
 command: verify results
   use: results <phase-id>
   short: Collect a detached mutation run and write tests.json + verify.toml

@@ -7,7 +7,7 @@ Each survivor in `tests.json` carries exactly one `Lifecycle` state, and each st
 | `accepted` | recorded in `.dross/survivors.toml` with a reason | leave it; it is already silent, by decision |
 | `unclassified` | no state applies — out of the diff, unrouted, unaccepted, or its identity would not resolve | **drain it this run** |
 
-Drain an `unclassified` survivor with one of exactly two verbs, then re-run `dross verify`:
+Drain an `unclassified` survivor with one of exactly two verbs, then run `dross verify reclassify <phase>` — it re-reads this run's tests.json against the new records, keeps your judged criteria and findings, and needs no mutation re-run:
 ```
 dross survivor accept <file>:<line> --op <OP> --reason "<why it is permanently acceptable>"
 dross survivor route  <file>:<line> --op <OP> --target <phase-slug>
