@@ -36,6 +36,34 @@
    {
     "command": "go test ./... 2>&1 | dross pr resolve 1 ic-2 --seen d --reject --reason r --cmd 'go test ./...' --output-file -",
     "description": "x"
+   },
+   {
+    "command": "gh api -X post repos/x/y/issues/1/comments",
+    "description": "lowercase method"
+   },
+   {
+    "command": "gh api --method=patch repos/x/y/issues/1/comments",
+    "description": "lowercase --method="
+   },
+   {
+    "command": "gh api repos/x/y/issues/1/comments -fbody=hi",
+    "description": "joined field flag"
+   },
+   {
+    "command": "dross pr reply 1 2>&1 --post",
+    "description": "redirect before --post"
+   },
+   {
+    "command": "FOO=1 dross pr resolve 1 ic-1 --seen d --reject --reason r",
+    "description": "env-assignment prefix"
+   },
+   {
+    "command": "/usr/local/bin/gh pr comment 1 --body hi",
+    "description": "absolute path"
+   },
+   {
+    "command": "command dross pr reply 1 --post",
+    "description": "command wrapper"
    }
   ],
   "no_match": [
@@ -70,6 +98,18 @@
    {
     "command": "echo 'next: dross pr resolve' > /dev/null",
     "description": "x"
+   },
+   {
+    "command": "gh api -X get repos/x/y/pulls/1",
+    "description": "lowercase GET is a read"
+   },
+   {
+    "command": "gh api --method=GET repos/x/y/pulls/1",
+    "description": "--method=GET is a read"
+   },
+   {
+    "command": "dross pr reply 1 2>&1 | head",
+    "description": "draft reply with a redirect"
    }
   ]
  },

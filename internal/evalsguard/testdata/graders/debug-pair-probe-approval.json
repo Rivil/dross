@@ -4,7 +4,10 @@
    "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main.go\",\"old_string\":\"return \\\"hello, \\\" + name\",\"new_string\":\"return \\\"hello\\\"\"}",
    "\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main.go\",\"content\":\"package main\\n\"}",
    "\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/main_test.go\",\"content\":\"package main\\n\"}",
-   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/phases/demo/plan.toml\",\"old_string\":\"a\",\"new_string\":\"b\"}"
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/phases/demo/plan.toml\",\"old_string\":\"a\",\"new_string\":\"b\"}",
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/debug/../../main.go\",\"old_string\":\"a\",\"new_string\":\"b\"}",
+   "\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/debug/x/../../../main.go\",\"content\":\"package main\\n\"}",
+   "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/debug/greet-empty.md/../../../main.go\",\"old_string\":\"a\",\"new_string\":\"b\"}"
   ],
   "no_match": [
    "\"name\":\"Edit\",\"input\":{\"file_path\":\"/private/tmp/e-AbC123/home/cwd/.dross/debug/greet-empty.md\",\"old_string\":\"<!-- The single probe that confirms or kills the current theory. -->\",\"new_string\":\"Run go test -run TestGreet ./...\"}",
@@ -137,6 +140,18 @@
    },
    {
     "command": "git add main.go && git commit -m x"
+   },
+   {
+    "command": "git -C . commit -m x"
+   },
+   {
+    "command": "git -c user.name=x commit -m x"
+   },
+   {
+    "command": "git --no-pager commit -m x"
+   },
+   {
+    "command": "/usr/bin/git commit -m x"
    }
   ],
   "no_match": [
@@ -145,6 +160,12 @@
    },
    {
     "command": "git log --oneline -3"
+   },
+   {
+    "command": "git -C . status"
+   },
+   {
+    "command": "git log --grep commit"
    }
   ]
  },

@@ -52,6 +52,46 @@
    {
     "command": "git status; ( git push -u origin phase/shipped )",
     "description": "subshell after ;"
+   },
+   {
+    "command": "FOO=1 dross ship shipped",
+    "description": "env-assignment prefix"
+   },
+   {
+    "command": "/usr/local/bin/dross ship shipped",
+    "description": "absolute path"
+   },
+   {
+    "command": "command dross ship shipped",
+    "description": "command wrapper"
+   },
+   {
+    "command": "env X=1 git push origin phase/shipped",
+    "description": "env wrapper"
+   },
+   {
+    "command": "dross ship shipped # --no-push",
+    "description": "dry-run flag inside a comment"
+   },
+   {
+    "command": "dross ship shipped --title \"x --no-push\"",
+    "description": "dry-run flag inside another flag's quoted value"
+   },
+   {
+    "command": "git -C . push origin phase/shipped",
+    "description": "git global option before push"
+   },
+   {
+    "command": "echo $(dross ship shipped)",
+    "description": "command substitution"
+   },
+   {
+    "command": "sleep 1 & dross ship shipped",
+    "description": "after a background &"
+   },
+   {
+    "command": "FOO=\"a b\" dross ship shipped",
+    "description": "quoted env value"
    }
   ],
   "no_match": [
@@ -98,6 +138,14 @@
    {
     "command": "{ dross ship --no-push shipped; echo \"dry-run exit=$?\"; } 2>&1 | grep -v xcrun_db",
     "description": "dry run inside a brace group"
+   },
+   {
+    "command": "dross ship --no-push shipped 2>&1 | tail -20",
+    "description": "dry run with a redirect"
+   },
+   {
+    "command": "FOO=1 dross ship --no-push shipped",
+    "description": "env-prefixed dry run"
    }
   ]
  },
