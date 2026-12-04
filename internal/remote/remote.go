@@ -913,6 +913,28 @@ func Classify(bin, host string, code int) error {
 	return &ExitError{Bin: bin, Host: host, Code: code, kind: kind}
 }
 
+// NoReportNote is the one line a caller prints when a report fetch came back
+// ErrPartial and the package is skipped as unmeasured.
+//
+// It exists because the raw error read as a broken copy. "rsync exited 23:
+// remote transfer incomplete" is what a fetch of a report the tool never wrote
+// looks like, and it was filed twice as a transfer bug (./assets/prompts,
+// DRO-1240) when gremlins had simply found nothing to mutate. The note says
+// what the skip means — no report, package unmeasured — and keeps the code
+// only as the evidence behind it.
+func NoReportNote(pkg string, err error) string {
+	var ee *ExitError
+	if !errors.As(err, &ee) {
+		return fmt.Sprintf("no report for %s (%v)", pkg, err)
+	}
+	what := "the tool wrote none"
+	if ee.Code == 24 {
+		what = "the report vanished mid-copy"
+	}
+	return fmt.Sprintf("no report for %s on %s: %s, so the package is unmeasured (%s exit %d)",
+		pkg, ee.Host, what, ee.Bin, ee.Code)
+}
+
 // commandFn builds the *exec.Cmd for a fully-built remote argv plus the script
 // piped to its stdin. It is a var so tests can substitute a fake and pin both
 // without a live host.
