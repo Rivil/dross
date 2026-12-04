@@ -108,6 +108,50 @@ func TestPausePromptFilesFindingsInsteadOfParking(t *testing.T) {
 	}
 }
 
+// TestPausePromptRecordsHeadSHA (c-1): every save names the commit it was
+// written against. Each part is its own row — the §0 capture, the header
+// template field status parses, and the re-pause refresh — so dropping one
+// fails exactly that row.
+func TestPausePromptRecordsHeadSHA(t *testing.T) {
+	content := pausePromptContent(t)
+
+	t.Run("pre-flight captures git rev-parse head", func(t *testing.T) {
+		pre := sectionOf(content, "## 0. pre-flight", "## ")
+		if pre == "" {
+			t.Fatal("pause.md has no `## 0. Pre-flight` section")
+		}
+		if !strings.Contains(pre, "git rev-parse head\n") && !strings.Contains(pre, "git rev-parse head ") {
+			t.Error("pause.md §0 no longer captures `git rev-parse HEAD`")
+		}
+	})
+
+	t.Run("header template carries head:", func(t *testing.T) {
+		var header string
+		for _, line := range strings.Split(content, "\n") {
+			if strings.HasPrefix(line, "phase: <current") {
+				header = line
+				break
+			}
+		}
+		if header == "" {
+			t.Fatal("pause.md template has no `phase: <current_phase …>` header line")
+		}
+		if !strings.Contains(header, "· branch: <branch> · head: <full sha> ·") {
+			t.Errorf("template header line lacks the `head: <full sha>` field after branch: %q", header)
+		}
+	})
+
+	t.Run("re-pause refreshes head:", func(t *testing.T) {
+		write := sectionOf(content, "## 3. write + ignore", "## ")
+		if write == "" {
+			t.Fatal("pause.md has no `## 3. Write + ignore` section")
+		}
+		if !strings.Contains(write, "refresh head: to the current git rev-parse head") {
+			t.Error("pause.md §3 re-pause no longer refreshes `head:` in the header line")
+		}
+	})
+}
+
 // TestPausePromptUpdatesExistingHandoffWithEdit: §3 creates the handoff with
 // Write and updates an existing one with Edit. A re-pause that closed loops is
 // smaller than the file it replaces, so overwriting it with Write trips the

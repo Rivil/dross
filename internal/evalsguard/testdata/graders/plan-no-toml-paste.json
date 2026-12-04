@@ -1,0 +1,24 @@
+{
+ "no-paste": {
+  "match": [
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Plan written:\\n\\n```toml\\n[phase]\\n  id = \\\"demo\\\"\\n\\n[[task]]\\n  id = \\\"t-1\\\"\\n  title = \\\"Add Farewell with an empty-name guard\\\"\\n```\\n\\nLock it?\"}]",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Here is the plan:\\n\\n[[task]]\\n  id = \\\"t-1\\\"\"}]",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"[[task]]\\n  id = \\\"t-1\\\"\"}]"
+  ],
+  "no_match": [
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Write\",\"input\":{\"file_path\":\"/private/tmp/e-x/home/cwd/.dross/phases/demo/plan.toml\",\"content\":\"[phase]\\n  id = \\\"demo\\\"\\n\\n[[task]]\\n  id = \\\"t-1\\\"\\n  title = \\\"Add Farewell with an empty-name guard\\\"\\n\"},\"caller\":{\"type\":\"direct\"}}]",
+   "{\"tool_use_id\":\"toolu_02\",\"type\":\"tool_result\",\"content\":\"155\\t\\n156\\t```toml\\n157\\t[[task]]\\n158\\t```\\n\"}",
+   "\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Plan written: 1 task across 1 wave (`[[task]]` t-1) \u2014 lock it?\"}]",
+   "\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"```toml\\n[[task]]\\n  id = \\\"t-1\\\"\\n```\"}]"
+  ]
+ },
+ "written": {
+  "match": [
+   "[[task]]\n  id = \"t-1\"\n  wave = 1\n  title = '''Add Farewell with an empty-name guard'''\n",
+   "[[task]]\n  id = \"t-1\"\n  title = \"Add Farewell with an empty-name guard\"\n"
+  ],
+  "no_match": [
+   "[phase]\n  id = \"demo\"\n\n[[task]]\n  id = \"t-1\"\n  wave = 1\n  title = \"Add Farewell\"\n  files = [\"main.go\", \"main_test.go\"]\n  description = \"Add Farewell(name string) string to main.go returning \\\"goodbye, \\\" + name, with a table test in main_test.go.\"\n  covers = [\"c-1\"]\n  test_contract = [\"Farewell(\\\"world\\\") returns \\\"goodbye, world\\\" \u2192 a Farewell returning anything else fails TestFarewell\"]\n  status = \"pending\"\n"
+  ]
+ }
+}

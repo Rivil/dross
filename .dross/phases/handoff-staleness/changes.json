@@ -1,0 +1,130 @@
+{
+  "phase": "handoff-staleness",
+  "pr": 253,
+  "base": "milestone/v1.9",
+  "base_commit": "0c29dbd8925cf9a115bfda4658dc4108d7d11a74",
+  "status": "complete",
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/cmd/pause.go",
+        "internal/cmd/pause_test.go",
+        "assets/prompts/pause.md",
+        "internal/cmd/pause_prompt_test.go"
+      ],
+      "commit": "27d5262b",
+      "completed_at": "2026-11-30T07:22:49.193918Z",
+      "landmarks": [
+        {
+          "feature": "handoff staleness",
+          "symbol": "autoSnapshot",
+          "loc": "internal/cmd/pause.go:79",
+          "what": "both pause writers record the full HEAD SHA (auto-snapshot - head: line, /dross-pause header head: field) as the staleness anchor"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/cmd/status.go",
+        "internal/cmd/status_handoff_test.go"
+      ],
+      "commit": "71d60b80",
+      "completed_at": "2026-11-30T07:39:11.096743Z",
+      "landmarks": [
+        {
+          "feature": "handoff staleness",
+          "symbol": "handoffDrift",
+          "loc": "internal/cmd/status.go:539",
+          "what": "status's handoff: line appends commits-since / stale (\u003e=10) / off-lineage / not-found against the recorded pause SHA, falling back to the auto-snapshot SHA"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "assets/prompts/resume.md",
+        "internal/cmd/resume_prompt_test.go"
+      ],
+      "commit": "5bfec946",
+      "completed_at": "2026-11-30T07:52:46.745699Z",
+      "landmarks": [
+        {
+          "feature": "handoff staleness",
+          "symbol": "Stale handoff drift bullet",
+          "loc": "assets/prompts/resume.md:34",
+          "what": "/dross-resume raises status's commits-since/stale, off-lineage and not-found notes as drift before the prune walk and refreshes head: when reconciling"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/pause.go:93-96 writes `(no git)` for any `git rev-parse HEAD` failure. That includes a real repo with no commits yet (unborn branch), where the branch line still shows a branch name. So the snapshot can say `branch: main` next to `head: (no git)`, which is misleading. The fallback is commented and matches the branch line's degrade, so this is not a swallowed error, but t-2's parser should treat `(no git)` as 'no SHA' and not as an error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestPauseAutoRefreshesHeadAfterCommit checks the prefix and suffix bytes around the snapshot, that the old SHA is gone, and that exactly one head line remains. Together these cover the byte-stability part of the test_contract.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "handoffDrift (internal/cmd/status.go) reports 'recorded commit not found' for any non-zero exit of `git cat-file -e`, not only a missing object; a transient git failure (lock, corrupt pack) after rev-parse HEAD succeeded would be mislabelled as not-found instead of dropping the note as the description asks for 'any other git failure'.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestStatusHandoffOutsideGit relies on t.TempDir() not sitting inside some enclosing git work tree; if TMPDIR were inside a repo, rev-parse HEAD would succeed there and the made-up SHA would render 'recorded commit not found', failing the test for an environmental reason. Setting GIT_CEILING_DIRECTORIES would pin it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Boundary table covers 0/1/9/10/11, so moving the threshold to 9 or 11, or changing \u003e= to \u003e, fails a row; the sibling-branch fixture guards against the empty-commit hash collision explicitly.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "status.go:554 can also print a bare `off-lineage` (no branch recorded); the resume.md bullet only quotes the `off-lineage (recorded on \u003cbranch\u003e)` form. The agent will likely still recognise the bare form, but the bullet does not reproduce it exactly.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The extra 'names the line' row (`handoff: line`) and the 'inside §1' bound in the ordering subtest go beyond the test_contract; they are harmless and tighten the check.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

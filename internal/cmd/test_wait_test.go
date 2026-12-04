@@ -104,7 +104,9 @@ func recordedHolder() remote.Holder {
 }
 
 // TestTestWaitDefaultsToTenMinutes: the cap reaches the seam as a bounded
-// policy — never Forever — and --wait overrides it.
+// policy — never Forever — and --wait overrides it. The default is now one
+// minute; the name predates that and stays, because TestNoTestLost's
+// inventory pins every recorded test name.
 func TestTestWaitDefaultsToTenMinutes(t *testing.T) {
 	grantedTestFixture(t, "go test ./...")
 	installSpawnRecorder(t, nil)
@@ -115,8 +117,8 @@ func TestTestWaitDefaultsToTenMinutes(t *testing.T) {
 	if len(h.targets) != 1 {
 		t.Fatalf("hold called %d times, want 1", len(h.targets))
 	}
-	if w := h.targets[0].Lock.Wait; w.Max != 10*time.Minute || w.Forever {
-		t.Errorf("default wait = %+v, want Max 10m, Forever false", w)
+	if w := h.targets[0].Lock.Wait; w.Max != time.Minute || w.Forever {
+		t.Errorf("default wait = %+v, want Max 1m, Forever false", w)
 	}
 	if hd := h.targets[0].Lock.Holder; hd.Project != "test-app" || hd.Phase != "" || !strings.HasPrefix(hd.RunID, "t-") {
 		t.Errorf("holder = %+v, want project test-app, no phase, a t- run id", hd)
@@ -244,7 +246,7 @@ func TestExpiredWaitSpawnsAnywayNamingTheHolder(t *testing.T) {
 	if len(h.warnings) != 1 {
 		t.Fatalf("warnings = %q, want exactly one", h.warnings)
 	}
-	for _, want := range []string{"waited 10m", "r-1", "running alongside"} {
+	for _, want := range []string{"waited 1m0s", "r-1", "running alongside"} {
 		if !strings.Contains(h.warnings[0], want) {
 			t.Errorf("the alongside line lacks %q: %s", want, h.warnings[0])
 		}
@@ -342,7 +344,7 @@ func TestInFlightWarningSaysWait(t *testing.T) {
 	here := remote.Target{Host: "helicon", Workdir: "/srv/dross"}
 	runs := []detachedRun{{Phase: "p", RunID: "r-4", Host: "helicon", Workdir: "/srv/dross", State: "running"}}
 	w := inFlightRunWarning(runs, here, defaultTestWait)
-	if !strings.Contains(w, "will wait up to 10m") || strings.Contains(w, "will compete") {
+	if !strings.Contains(w, "will wait up to 1m0s") || strings.Contains(w, "will compete") {
 		t.Errorf("warning under the default cap: %q", w)
 	}
 	w0 := inFlightRunWarning(runs, here, 0)

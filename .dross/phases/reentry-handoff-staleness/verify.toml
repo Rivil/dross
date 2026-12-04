@@ -1,0 +1,95 @@
+[verify]
+  phase = "reentry-handoff-staleness"
+  generated_at = 2026-11-30T19:45:52.531683Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-11-30T19:46:40.200833Z
+  measured_commit = "e6638714cd3cd9a8d28f9faf73b639b1b545a3ff"
+  measured_tree = "9d3c108d38682608e32297201ec441494d41407d"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.951417004048583
+  mutants_killed = 235
+  mutants_survived = 12
+  mutants_not_covered = 12
+  mutants_no_block = 9
+  mutants_test_gap = 3
+  mutants_in_scope = 247
+  unclassified_in_scope = 0
+  criteria_total = 8
+  criteria_covered = 8
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 235
+    survived = 12
+    timeout = 0
+    in_scope = 247
+    score = 0.951417004048583
+    file_count = 5
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/hooks_nudge.go — adapter-lacks-range-runner", "internal/cmd/reentry.go — adapter-lacks-range-runner", "internal/cmd/reentry_handoff_test.go — adapter-lacks-range-runner", "internal/cmd/status.go — adapter-lacks-range-runner", "internal/cmd/status_handoff_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffStaleBoundary/10_commits", "internal/cmd/reentry_handoff_test.go:TestReentryHandoffStatusByteEqual"]
+  notes = "10 commits behind appends the exact stale marker after next:; a 9/11 threshold or > for >= fails the boundary rows"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffStaleBoundary/9_commits", "internal/cmd/reentry_handoff_test.go:TestReentryHandoffWithoutSHAUnchanged"]
+  notes = "9 commits, no/empty handoff, no SHA and (no git) placeholders each compared byte-equal to the no-handoff line; stray 'handoff' substring also asserted absent"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffGitFailureDropsNote/outside_git", "internal/cmd/reentry_handoff_test.go:TestReentryHandoffGitFailureDropsNote/corrupt_recorded_object"]
+  notes = "runReentry fatals on a non-nil error (exit 0) and decodes the envelope; line must equal the bare non-empty line, minus the note"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffStatusByteEqual"]
+  notes = "status last line asserted byte-equal to the reentry envelope line with the stale marker present"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffBesideDebug", "internal/cmd/reentry_handoff_test.go:TestNudgeReentryCarriesHandoffMarker"]
+  notes = "expected line = debug-only line with marker spliced before the debug segment; displacement or reordering fails"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/reentry_handoff_test.go:TestReentryHandoffDriftNotesMatchStatus"]
+  notes = "off-lineage and not-found rows assert the status handoff line and the reentry marker carry the same note verbatim"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffCorruptObjectDropsNote", "internal/cmd/reentry_handoff_test.go:TestReentryHandoffGitFailureDropsNote/corrupt_recorded_object", "internal/cmd/status_handoff_test.go:TestHandoffDriftFlagged", "internal/cmd/status_handoff_test.go:TestStatusHandoffRecordedCommitNotFound"]
+  notes = "corrupt object (bare probe exit 0) drops the note on both surfaces; genuine missing SHA still reads not found, so collapsing either branch fails"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffOutsideGit", "internal/cmd/reentry_handoff_test.go:TestReentryHandoffGitFailureDropsNote/outside_git"]
+  notes = "dross dir built inside a git-init-ed parent with GIT_CEILING_DIRECTORIES pinned; the TMPDIR-inside-a-worktree shape is constructed explicitly"
+
+[[finding]]
+  severity = "NOTE"
+  text = "mutation: 0 in-diff survivors; all 12 in-scope survivors are inherited gremlins switch-case attribution-ceiling entries (status.go:744,746,774,776,1138-1140), already accepted, outside this phase's hunks"
+
+[[finding]]
+  severity = "NOTE"
+  text = "solo review t-2: reentryLine now runs up to four git subprocesses per SessionStart/status call when a SHA-bearing handoff is open — new hook latency, accepted non-blocking"
+
+[[finding]]
+  severity = "NOTE"
+  text = "solo review t-1: a recorded SHA naming an existing non-commit object (tree/blob) now drops the note instead of reading 'recorded commit not found' — documented behaviour change"

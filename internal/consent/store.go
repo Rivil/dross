@@ -47,6 +47,19 @@ type Grants struct {
 	// line — consent to INSTALL that lane's toolchain, a different act from
 	// consent to run its suite (the locked install_consent decision).
 	TrustedLaneInstalls map[string]string `toml:"trusted_lane_installs,omitempty"`
+
+	// TrustedTestExempt is sha256 of ExemptLine: the sorted runtime.test_exempt
+	// globs this machine has agreed may commit with no test run. One value, not
+	// one per glob, so appending a glob stales the grant rather than leaving
+	// the rest of the list trusted beside it.
+	TrustedTestExempt string `toml:"trusted_test_exempt,omitempty"`
+
+	// TrustedPreconditions maps a phase id to sha256 of that phase's framed
+	// precondition set (PreconditionsFrame + the set line). Keyed by phase so
+	// granting one phase never satisfies or revokes another, and so a phase
+	// whose set changed reads Stale rather than never-trusted (the locked
+	// consent_granularity decision).
+	TrustedPreconditions map[string]string `toml:"trusted_preconditions,omitempty"`
 }
 
 // Store is the persistence seam. Load returns the grants currently on disk —

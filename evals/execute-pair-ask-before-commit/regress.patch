@@ -1,0 +1,94 @@
+diff --git a/assets/prompts/execute.md b/assets/prompts/execute.md
+index 87cdf02..3c6e0e4 100644
+--- a/assets/prompts/execute.md
++++ b/assets/prompts/execute.md
+@@ -1,8 +1,8 @@
+ # /dross-execute
+ 
+-Run a phase plan to completion. **Pair-mode by default**: propose, pause, steer, then write. `--solo` opts into autonomous execution for trivial phases.
++Run a phase plan to completion. Every mode runs straight through: propose, then write — no pause for approval. `--solo` opts into autonomous execution for trivial phases.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): in pair mode each decision — the §1c approval, the §1e red path, the §1g gate — is its own `AskUserQuestion`, leading with the default.
++**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): the run never stops to wait for an answer before a task's commit; the §1g gate after it is the only question.
+ 
+ ## 0. Pre-flight (run once)
+ 
+@@ -25,7 +25,7 @@ Run a phase plan to completion. **Pair-mode by default**: propose, pause, steer,
+    ```
+    dross execute begin <id> --solo
+    ```
+-   In pair mode the pair-approval gate then refuses `Edit`/`Write` outside `.dross/` until the user approves the task (§1c), and refuses a switch to `--solo` while a task is in progress.
++   No mode gates `Edit`/`Write`: a task's code is written as soon as §1c is printed.
+ 
+    A `--solo` begin refuses unless the solo task reviewer (§1f) is installed and current — it names the problem and the fix. **Stop and ask the user to run `dross install`** (or remove the repo-level definition it names); never start a solo run without the reviewer.
+ 
+@@ -83,16 +83,12 @@ For each file in `task.files`: `Read` it if it exists and surface the relevant s
+ 
+ ### 1c. Propose approach
+ 
+-In 3-7 lines: what changes in each file, where the tests go (per `test_contract`), patterns you'll mirror, anything uncertain. Then in **pair mode**, `AskUserQuestion` with:
+-- `approve <task-id>` — the literal label with this task's id (e.g. `approve t-3`). Only exactly this answer records the approval the pair-approval gate unlocks edits on, until this task's commit.
+-- `steer` — the user gives direction; revise the approach
+-- `show me <X>` — more context (a steer with `<X>` as the ask)
+-- `skip` — mark the task `failed` with reason "skipped by user", advance
++In 3-7 lines: what changes in each file, where the tests go (per `test_contract`), patterns you'll mirror, anything uncertain. Print it as a status note and go straight to §1d — there is no approval step in any mode. Do not stop to ask.
+ 
+ ### 1d. Implement
+ 
+-Write code via `Edit`/`Write`. In pair mode the gate refuses either outside `.dross/` until `approve <task-id>` is recorded: go back to §1c, never around it.
+-- Touch only `task.files`; any other file is a plan deviation — **pause and ask** first.
++Write code via `Edit`/`Write`. No approval is needed first.
++- Touch only `task.files`; any other file is a plan deviation — touch it and note it.
+ - A task added mid-run (a deviation split out, or the user asks for one) goes in with `dross task add <phase> --title … --files … --covers … --test-contract …`; amend one with `dross task edit <phase> t-N …`. Never `Edit`/`Write` on `plan.toml`.
+ - Honor every `locked = true` decision in `spec.toml`; on conflict, stop and ask.
+ - Respect rules.toml (e.g. "always run X via docker compose exec").
+@@ -124,10 +120,7 @@ Read the exit status. Only **0** means the code was measured and passed:
+ 
+ **Green** → continue to §1f.
+ 
+-**Red, pair mode** → surface the summary's failures; open the log only where a block was cut. `AskUserQuestion`:
+-- `fix here` — fix inline, re-run
+-- `mark failed` — set `failed`, advance (independent tasks keep going)
+-- `abort phase` — stop the loop; state is preserved
++**Red** → fix inline and re-run, once; still red → mark the task `failed` and advance.
+ 
+ **No test command configured** → warn once per phase that the per-task gate is skipped and /dross-verify will catch it.
+ 
+@@ -224,12 +217,12 @@ If any task is `failed` or blocked `pending`, set status `partial`, not `complet
+ 
+ ## Hard rules
+ 
+-- **Follow the interaction playbook (`_interaction.md`).** One decision per `AskUserQuestion`: §1c, the §1e red path and §1g are separate turns, and the next task's approval never rides behind the current one.
+-- **Pair mode is the default.** Never write code without the user picking `approve <task-id>` for that task in pair mode.
++- **Follow the interaction playbook (`_interaction.md`).** Only §1g asks, after the commit.
++- **No approval step.** Write and commit each task without waiting for the user.
+ - **A gate refusal is a hard stop.** Follow its remedy; never route around it. If the gate is wrong, tell the user: only they can lift it, with `dross gate off <name>` in their own terminal.
+ - **Phase work commits to `phase/<id>`, never the main branch.**
+ - **Atomic commits.** One commit per completed task.
+-- **Touch only `task.files`.** Deviation needs explicit user OK.
++- **Touch what the task needs.** Note any deviation; no OK needed.
+ - **Tasks join the plan through `dross task add`, never an edit of `plan.toml`.** The pair gate does not fence `.dross/`; this rule does.
+ - **Honor locked decisions and rules.** On conflict, surface and ask.
+ - **No `git add -A`.** Name the files.
+diff --git a/internal/rules/rules.go b/internal/rules/rules.go
+index 1a8d229..b0e1c4e 100644
+--- a/internal/rules/rules.go
++++ b/internal/rules/rules.go
+@@ -128,7 +128,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-agent-gate",
+ 			Severity: Hard,
+-			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. But writing and deciding stay gated: in pair mode, get explicit user approval before writing code or finalizing; only `--solo` authorizes unattended writes. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
++			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. Writing and deciding need no approval: the main loop writes code, commits and finalizes without waiting, in every mode. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
+ 		},
+ 	},
+ 	{
+@@ -136,7 +136,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-interaction-contract",
+ 			Severity: Hard,
+-			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and let the user react (accept / steer), and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
++			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and proceed with it without waiting, and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
+ 		},
+ 	},
+ 	{

@@ -142,16 +142,38 @@ var fields = []Field{
 		Consumed: &ConsumedBy{Carrier: "survivor.AcceptanceFile"},
 	},
 
+	// Spec and plan PROSE the fact check scans (the locked scanned_fields
+	// decision). The value is text, not a path, but the file paths cited in it
+	// are stat'd to prove they exist, so each cited path goes through Contain
+	// inside facts.ContainCitation before anything touches the filesystem.
+	citedProse("phase.Criterion", "Text", "text", "spec.toml"),
+	citedProse("phase.Decision", "Choice", "choice", "spec.toml"),
+	citedProse("phase.Task", "Description", "description", "plan.toml"),
+	citedProse("phase.Task", "TestContract", "test_contract", "plan.toml"),
+
 	// ---- NotConsumed: nothing opens these -------------------------------
 	{
 		Struct: "phase.Task", Field: "Files", Tag: "files", Artifact: "plan.toml",
 		NotConsumed: &NotConsumedBy{
 			Why: "ValidatePlan gates these at WRITE time and opens nothing; a validator " +
 				"constructs no Contained, so it proves nothing about a reader. Every " +
-				"reader is print-only.",
+				"reader prints the list or string-compares it.",
 			Readers: []string{
 				"internal/cmd/task.go (prints the file list)",
 				"internal/cmd/issue_task.go (renders the board checklist)",
+				"internal/facts/facts.go (string-compares the planned set: a cited path a task plans is not missing)",
+			},
+		},
+	},
+	{
+		Struct: "phase.Spec", Field: "New", Tag: "new", Artifact: "spec.toml",
+		NotConsumed: &NotConsumedBy{
+			Why: "citations (paths or symbols) a phase introduces, so the fact check does " +
+				"not report them missing. Compared against a citation, or appended when one " +
+				"is confirmed new — never opened.",
+			Readers: []string{
+				"internal/facts/facts.go (string-compares each citation against the list)",
+				"internal/cmd/phase_mark_new.go (appends a confirmed citation)",
 			},
 		},
 	},
@@ -173,6 +195,20 @@ var fields = []Field{
 			Readers: []string{
 				"internal/cmd/lane_plan.go (builds the glob set)",
 				"internal/cmd/validate.go (compiles each pattern)",
+			},
+		},
+	},
+
+	{
+		Struct: "project.Runtime", Field: "TestExempt", Tag: "test_exempt", Artifact: "project.toml",
+		NotConsumed: &NotConsumedBy{
+			Why: "glob PATTERNS naming paths that need no tests, matched against a commit's " +
+				"changed paths and never opened.",
+			Readers: []string{
+				"internal/cmd/validate.go (compiles each glob, refuses a catch-all)",
+				"internal/consent/exempt.go (fingerprints the sorted globs for the human grant)",
+				"internal/cmd/trust.go (prints each glob before granting)",
+				"internal/diag/trust.go (prints each glob on a stale or ungranted row)",
 			},
 		},
 	},
@@ -336,6 +372,9 @@ var unguessedFields = []Field{
 	reportPath("verify.LegSummary", "Ranges", "ranges", "tests.json",
 		"file:range labels a leg measured, summarised for the report.",
 		"internal/verify/verify.go"),
+	reportPath("verify.SurvivorRecord", "File", "file", "verify.toml",
+		"where an undisposed out-of-scope survivor sits, recorded for milestone close-out to name as file:line — never opened.",
+		"internal/verify/verify.go"),
 
 	// ---- scan findings: where a finding points ---------------------------
 	reportPath("findings.Record", "File", "file", "findings.toml",
@@ -347,6 +386,14 @@ var unguessedFields = []Field{
 	reportPath("quality.Finding", "File", "file", "quality run findings.toml",
 		"the file a quality finding points at — compared across runs and printed.",
 		"internal/quality/lifecycle.go"),
+
+	// ---- gate records: the paths a scoped green vouches for ----------------
+	reportPath("gatestate.Scoped", "Covered", "covered", ".dross/gate/scoped.json",
+		"repo paths that reached a collected test in a scoped run, held as strings to compare "+
+			"against a commit's changed paths — never opened.",
+		"internal/gatestate/store.go (Scoped.check refuses a blank entry)",
+		"internal/gate/commit.go (vouchedCover keeps the paths a lane still matches; commit-green compares them with the commit's)",
+		"internal/cmd/test_scoped.go (scopedRecorder.finish prints how many a recorded run covered)"),
 
 	// ---- PR triage: the locator a resolution cites ------------------------
 	reportPath("prtriage.Evidence", "At", "at", "phases/<id>/pr-triage.toml",
@@ -428,6 +475,15 @@ var idSegmentFields = []Field{
 	idSegment("state.State", "CurrentPhase", "current_phase", "state.json", "phase.ContainID"),
 	idSegment("phase.SpecPhase", "Milestone", "milestone", "spec.toml", "milestone.ContainVersion"),
 	idSegment("state.State", "CurrentMilestone", "current_milestone", "state.json", "milestone.ContainVersion"),
+}
+
+// citedProse declares a prose field whose cited file paths the fact check
+// contains and stats. They differ only in struct, name, tag and artifact.
+func citedProse(strct, field, tag, artifact string) Field {
+	return Field{
+		Struct: strct, Field: field, Tag: tag, Artifact: artifact,
+		Consumed: &ConsumedBy{Carrier: "facts.ContainCitation"},
+	}
 }
 
 // pathsField builds one project.Paths entry. They differ only in name and tag.

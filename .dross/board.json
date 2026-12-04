@@ -15,6 +15,7 @@
     "board-sync-truth": "DRO-19",
     "board-task-mirror": "DRO-32",
     "cache-budget-prune": "DRO-132",
+    "ci-timing-trend": "DRO-1200",
     "cmd-exec-baseline-drain": "DRO-708",
     "cmd-package-decomposition": "DRO-477",
     "cmd-test-duration": "DRO-634",
@@ -29,6 +30,7 @@
     "exec-trust-followups": "DRO-2",
     "extracted-package-test-parity": "DRO-726",
     "guard-remedy-ordering": "DRO-27",
+    "handoff-staleness": "DRO-1222",
     "lane-host-affinity": "DRO-317",
     "lane-prepare-step": "DRO-223",
     "lane-remote-locality": "DRO-235",
@@ -38,6 +40,7 @@
     "legacy-phase-backfill": "DRO-142",
     "main-branch-protection": "DRO-767",
     "memory-prune-advisor": "DRO-1029",
+    "milestone-closeout-check": "DRO-1148",
     "milestone-lifecycle-close": "DRO-13",
     "milestone-push-failure-tests": "DRO-263",
     "mirror-terminal-state": "DRO-149",
@@ -45,14 +48,18 @@
     "mutation-diff-scope": "DRO-9",
     "mutation-range-provenance": "DRO-430",
     "mutation-score-truth": "DRO-30",
+    "one-way-door-decisions": "DRO-1191",
     "phase-create-adoption": "DRO-31",
     "plan-gray-area-walkthrough": "DRO-29",
     "project-toml-lossless-writes": "DRO-412",
+    "prompt-behaviour-evals": "DRO-1234",
     "prompt-budgets-rest": "DRO-1067",
+    "prompt-evals-coverage": "DRO-1250",
     "prompt-partials": "DRO-992",
     "push-gates-on-origin": "DRO-392",
     "red-proof-reachability": "DRO-23",
     "red-proof-repoint": "DRO-125",
+    "reentry-handoff-staleness": "DRO-1230",
     "reentry-signal-truth": "DRO-181",
     "remote-host-mutex": "DRO-489",
     "remote-mutation-runner": "DRO-24",
@@ -61,20 +68,26 @@
     "remote-toolchain-bootstrap": "DRO-129",
     "remote-toolchain-install": "DRO-246",
     "review-comment-ingest": "DRO-903",
+    "review-edge-lenses": "DRO-1138",
     "run-block-pin-currency": "DRO-746",
     "scanner-self-exclusion": "DRO-404",
+    "scoped-commit-gate": "DRO-1094",
     "secret-detection": "DRO-459",
     "solo-task-review": "DRO-814",
     "solo-task-subagent": "DRO-1012",
+    "spec-edge-probe": "DRO-1130",
+    "spec-fact-drift": "DRO-1159",
     "supply-chain-currency": "DRO-423",
     "survivor-drain": "DRO-12",
     "survivor-lifecycle": "DRO-10",
+    "task-preconditions": "DRO-1176",
     "test-lane-config": "DRO-191",
     "test-output-summaries": "DRO-963",
     "test-summary-parsers": "DRO-1051",
     "tool-gate-hooks": "DRO-787",
     "tool-output-not-persisted": "DRO-378",
     "tracked-path-containment": "DRO-355",
+    "verify-eta": "DRO-1204",
     "verify-staleness": "DRO-873",
     "watch-bot-prs": "DRO-761"
   },
@@ -102,19 +115,16 @@
     "1.7.7.4": "DRO-446",
     "1.8.3.1": "DRO-1009",
     "1.8.4.1": "DRO-1030",
+    "1.9.1.1": "DRO-1120",
+    "1.9.1.2": "DRO-1128",
+    "1.9.11.1": "DRO-1248",
+    "1.9.11.2": "DRO-1249",
+    "1.9.12.1": "DRO-1233",
+    "1.9.5.2": "DRO-1175",
+    "1.9.5.1": "DRO-1167",
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
-    "slug:ci-timing-trend": "DRO-701",
-    "slug:handoff-staleness": "DRO-703",
-    "slug:milestone-closeout-check": "DRO-697",
-    "slug:one-way-door-decisions": "DRO-700",
-    "slug:prompt-behaviour-evals": "DRO-704",
-    "slug:review-edge-lenses": "DRO-696",
-    "slug:spec-edge-probe": "DRO-695",
-    "slug:spec-fact-drift": "DRO-698",
-    "slug:task-preconditions": "DRO-699",
-    "slug:verify-eta": "DRO-702",
     "someday:id:010e057c10c922c6": "DRO-286",
     "someday:id:014be4c1f424f656": "DRO-45",
     "someday:id:0182df9deb7a1aff": "DRO-549",
@@ -123,7 +133,6 @@
     "someday:id:031e6c4056e792cc": "DRO-470",
     "someday:id:0323e4284012842f": "DRO-208",
     "someday:id:034f42b8cd2144b1": "DRO-932",
-    "someday:id:03c01d14d87babd2": "DRO-685",
     "someday:id:048a8371efe854c7": "DRO-602",
     "someday:id:04f05bd102d7d492": "DRO-419",
     "someday:id:053bcdb6ddc5f57b": "DRO-162",
@@ -139,6 +148,7 @@
     "someday:id:0a2f86a4677cc151": "DRO-830",
     "someday:id:0ad901405561a187": "DRO-116",
     "someday:id:0b1634dcc8c4954f": "DRO-582",
+    "someday:id:0cb078095b6ae837": "DRO-1252",
     "someday:id:0cc616a86217cf25": "DRO-565",
     "someday:id:0d1268f8311bb7e4": "DRO-221",
     "someday:id:0eb3dd31220aa3bc": "DRO-101",
@@ -150,11 +160,10 @@
     "someday:id:15ce26e96bf0a5da": "DRO-827",
     "someday:id:1708546d27dd3939": "DRO-81",
     "someday:id:17e1ad6227bc1386": "DRO-605",
-    "someday:id:189f66578878a28a": "DRO-683",
+    "someday:id:18528504fb14232f": "DRO-1240",
     "someday:id:1920efcbac52f0c0": "DRO-245",
     "someday:id:1b82d94dacd3b963": "DRO-111",
     "someday:id:1bcd0f352182ecf9": "DRO-39",
-    "someday:id:1e0a0171b87ba8b1": "DRO-684",
     "someday:id:1ecc05633e1a85ed": "DRO-15",
     "someday:id:1f7da51167187ecb": "DRO-261",
     "someday:id:1fef640f34a45430": "DRO-524",
@@ -164,7 +173,6 @@
     "someday:id:21841dbf893e97db": "DRO-834",
     "someday:id:232957ce515ebfcd": "DRO-958",
     "someday:id:2385fc70268180d1": "DRO-83",
-    "someday:id:23cd8142a6ba122b": "DRO-687",
     "someday:id:245f4ad61d9e038a": "DRO-372",
     "someday:id:24a8d9c374b7a898": "DRO-630",
     "someday:id:24da6d2754488290": "DRO-41",
@@ -191,7 +199,6 @@
     "someday:id:3701d0add3074097": "DRO-91",
     "someday:id:3a0d7d3147d7b585": "DRO-115",
     "someday:id:3a9ffbbca3428cab": "DRO-806",
-    "someday:id:3d561e984ebf0d4e": "DRO-686",
     "someday:id:3d7fab45c3b0a674": "DRO-739",
     "someday:id:3d97976a9b813c12": "DRO-69",
     "someday:id:3d9baeead7292172": "DRO-109",
@@ -285,6 +292,7 @@
     "someday:id:85321d5a24e7736c": "DRO-943",
     "someday:id:8536d3cd598f4566": "DRO-568",
     "someday:id:85981310e87bb7cf": "DRO-68",
+    "someday:id:85f437451551a93c": "DRO-1190",
     "someday:id:860fbefe9a16aa80": "DRO-361",
     "someday:id:86bc9eda388c7b74": "DRO-504",
     "someday:id:87008f463c24d5b1": "DRO-262",
@@ -324,7 +332,6 @@
     "someday:id:9aa7ec98f9579798": "DRO-506",
     "someday:id:9ae1aad86e4bf770": "DRO-56",
     "someday:id:9b63c8fca4d2a808": "DRO-632",
-    "someday:id:9b6917084dd5f7cc": "DRO-688",
     "someday:id:9c1f7be59afdc8ac": "DRO-281",
     "someday:id:9f79d7ebe8e0d898": "DRO-902",
     "someday:id:9f8730a679d3366b": "DRO-502",
@@ -378,11 +385,8 @@
     "someday:id:c3db639be8343ccb": "DRO-85",
     "someday:id:c4204b7b046c8e9f": "DRO-595",
     "someday:id:c48dd0a92bf6ac08": "DRO-900",
-    "someday:id:c54759da0ff89c69": "DRO-682",
     "someday:id:c5c048e9871e7f7f": "DRO-60",
     "someday:id:c648f395c95323ea": "DRO-554",
-    "someday:id:c7348fe83200c482": "DRO-681",
-    "someday:id:c7d43efe3667c110": "DRO-680",
     "someday:id:c893c64201724fe8": "DRO-564",
     "someday:id:cca644b48f004e7c": "DRO-599",
     "someday:id:ccf2e24ffabb298f": "DRO-44",
@@ -403,7 +407,6 @@
     "someday:id:db143389f2301b3b": "DRO-600",
     "someday:id:dc676cc2a9792b26": "DRO-471",
     "someday:id:dca29970883adae7": "DRO-603",
-    "someday:id:ddf9c9e63e17d0fc": "DRO-679",
     "someday:id:de730bc44c29443c": "DRO-543",
     "someday:id:deada906586f73f1": "DRO-590",
     "someday:id:e1489451481fee30": "DRO-831",
@@ -679,6 +682,21 @@
     },
     "board-task-mirror/t-7": {
       "issue": "DRO-123"
+    },
+    "ci-timing-trend/t-1": {
+      "issue": "DRO-1201",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "ci-timing-trend/t-2": {
+      "issue": "DRO-1202",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "ci-timing-trend/t-3": {
+      "issue": "DRO-1203",
+      "plan_status": "done",
+      "board_state": "task-complete"
     },
     "cmd-exec-baseline-drain/t-1": {
       "issue": "DRO-709",
@@ -1285,6 +1303,21 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "handoff-staleness/t-1": {
+      "issue": "DRO-1223",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "handoff-staleness/t-2": {
+      "issue": "DRO-1224",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "handoff-staleness/t-3": {
+      "issue": "DRO-1227",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
     "lane-host-affinity/t-1": {
       "issue": "DRO-318",
       "plan_status": "done",
@@ -1720,6 +1753,56 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "milestone-closeout-check/t-1": {
+      "issue": "DRO-1149",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-10": {
+      "issue": "DRO-1158",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-2": {
+      "issue": "DRO-1150",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-3": {
+      "issue": "DRO-1157",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-4": {
+      "issue": "DRO-1151",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-5": {
+      "issue": "DRO-1153",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-6": {
+      "issue": "DRO-1155",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-7": {
+      "issue": "DRO-1156",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-8": {
+      "issue": "DRO-1152",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "milestone-closeout-check/t-9": {
+      "issue": "DRO-1154",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
     "milestone-push-failure-tests/t-1": {
       "issue": "DRO-264",
       "plan_status": "done",
@@ -1810,6 +1893,46 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "one-way-door-decisions/t-1": {
+      "issue": "DRO-1192",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-2": {
+      "issue": "DRO-1193",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-3": {
+      "issue": "DRO-1194",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-4": {
+      "issue": "DRO-1195",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-5": {
+      "issue": "DRO-1196",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-6": {
+      "issue": "DRO-1197",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-7": {
+      "issue": "DRO-1198",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "one-way-door-decisions/t-8": {
+      "issue": "DRO-1199",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
     "project-toml-lossless-writes/t-1": {
       "issue": "DRO-413",
       "plan_status": "done",
@@ -1842,6 +1965,41 @@
     },
     "project-toml-lossless-writes/t-7": {
       "issue": "DRO-421",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-1": {
+      "issue": "DRO-1235",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-2": {
+      "issue": "DRO-1237",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-3": {
+      "issue": "DRO-1236",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-4": {
+      "issue": "DRO-1239",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-5": {
+      "issue": "DRO-1238",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-6": {
+      "issue": "DRO-1242",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-behaviour-evals/t-7": {
+      "issue": "DRO-1241",
       "plan_status": "done",
       "board_state": "task-complete"
     },
@@ -1962,6 +2120,86 @@
     },
     "prompt-budgets-rest/t-9": {
       "issue": "DRO-1074",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-1": {
+      "issue": "DRO-1251",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-10": {
+      "issue": "DRO-1261",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-11": {
+      "issue": "DRO-1262",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-12": {
+      "issue": "DRO-1263",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-13": {
+      "issue": "DRO-1264",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-14": {
+      "issue": "DRO-1265",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-16": {
+      "issue": "DRO-1266",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-18": {
+      "issue": "DRO-1267",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-2": {
+      "issue": "DRO-1253",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-3": {
+      "issue": "DRO-1254",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-4": {
+      "issue": "DRO-1255",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-5": {
+      "issue": "DRO-1256",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-6": {
+      "issue": "DRO-1257",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-7": {
+      "issue": "DRO-1258",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-8": {
+      "issue": "DRO-1259",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "prompt-evals-coverage/t-9": {
+      "issue": "DRO-1260",
       "plan_status": "done",
       "board_state": "task-complete"
     },
@@ -2088,6 +2326,16 @@
     },
     "red-proof-repoint/t-9": {
       "issue": "DRO-128"
+    },
+    "reentry-handoff-staleness/t-1": {
+      "issue": "DRO-1231",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "reentry-handoff-staleness/t-2": {
+      "issue": "DRO-1232",
+      "plan_status": "done",
+      "board_state": "task-complete"
     },
     "reentry-signal-truth/t-1": {
       "issue": "DRO-182",
@@ -2435,6 +2683,51 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "review-edge-lenses/t-1": {
+      "issue": "DRO-1139",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-2": {
+      "issue": "DRO-1140",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-3": {
+      "issue": "DRO-1141",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-4": {
+      "issue": "DRO-1142",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-5": {
+      "issue": "DRO-1143",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-6": {
+      "issue": "DRO-1145",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-7": {
+      "issue": "DRO-1144",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-8": {
+      "issue": "DRO-1146",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "review-edge-lenses/t-9": {
+      "issue": "DRO-1147",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
     "run-block-pin-currency/t-1": {
       "issue": "DRO-747",
       "plan_status": "done",
@@ -2532,6 +2825,171 @@
     },
     "scanner-self-exclusion/t-7": {
       "issue": "DRO-411",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-1": {
+      "issue": "DRO-1095",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-10": {
+      "issue": "DRO-1104",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-11": {
+      "issue": "DRO-1105",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-12": {
+      "issue": "DRO-1109",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-13": {
+      "issue": "DRO-1115",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-14": {
+      "issue": "DRO-1114",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-15": {
+      "issue": "DRO-1117",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-16": {
+      "issue": "DRO-1118",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-17": {
+      "issue": "DRO-1119",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-18": {
+      "issue": "DRO-1123",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-19": {
+      "issue": "DRO-1100",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-2": {
+      "issue": "DRO-1096",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-20": {
+      "issue": "DRO-1102",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-21": {
+      "issue": "DRO-1108",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-22": {
+      "issue": "DRO-1103",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-23": {
+      "issue": "DRO-1113",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-24": {
+      "issue": "DRO-1101",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-25": {
+      "issue": "DRO-1116",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-26": {
+      "issue": "DRO-1107",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-27": {
+      "issue": "DRO-1121",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-28": {
+      "issue": "DRO-1122",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-29": {
+      "issue": "DRO-1124",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-3": {
+      "issue": "DRO-1097",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-30": {
+      "issue": "DRO-1125",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-31": {
+      "issue": "DRO-1126",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-32": {
+      "issue": "DRO-1127",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-33": {
+      "issue": "DRO-1129",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-4": {
+      "issue": "DRO-1098",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-5": {
+      "issue": "DRO-1099",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-6": {
+      "issue": "DRO-1110",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-7": {
+      "issue": "DRO-1111",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-8": {
+      "issue": "DRO-1106",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "scoped-commit-gate/t-9": {
+      "issue": "DRO-1112",
       "plan_status": "done",
       "board_state": "task-complete"
     },
@@ -2785,6 +3243,111 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "spec-edge-probe/t-1": {
+      "issue": "DRO-1131",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-2": {
+      "issue": "DRO-1132",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-3": {
+      "issue": "DRO-1133",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-4": {
+      "issue": "DRO-1134",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-5": {
+      "issue": "DRO-1135",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-6": {
+      "issue": "DRO-1136",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-edge-probe/t-7": {
+      "issue": "DRO-1137",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-1": {
+      "issue": "DRO-1160",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-10": {
+      "issue": "DRO-1171",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-11": {
+      "issue": "DRO-1172",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-12": {
+      "issue": "DRO-1168",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-13": {
+      "issue": "DRO-1173",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-14": {
+      "issue": "DRO-1174",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-2": {
+      "issue": "DRO-1161",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-3": {
+      "issue": "DRO-1162",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-4": {
+      "issue": "DRO-1163",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-5": {
+      "issue": "DRO-1164",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-6": {
+      "issue": "DRO-1165",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-7": {
+      "issue": "DRO-1166",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-8": {
+      "issue": "DRO-1169",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "spec-fact-drift/t-9": {
+      "issue": "DRO-1170",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
     "supply-chain-currency/t-1": {
       "issue": "DRO-424",
       "plan_status": "done",
@@ -2802,6 +3365,71 @@
     },
     "supply-chain-currency/t-4": {
       "issue": "DRO-426",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-1": {
+      "issue": "DRO-1177",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-10": {
+      "issue": "DRO-1186",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-11": {
+      "issue": "DRO-1187",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-12": {
+      "issue": "DRO-1188",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-13": {
+      "issue": "DRO-1189",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-2": {
+      "issue": "DRO-1178",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-3": {
+      "issue": "DRO-1179",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-4": {
+      "issue": "DRO-1180",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-5": {
+      "issue": "DRO-1182",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-6": {
+      "issue": "DRO-1183",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-7": {
+      "issue": "DRO-1184",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-8": {
+      "issue": "DRO-1185",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "task-preconditions/t-9": {
+      "issue": "DRO-1181",
       "plan_status": "done",
       "board_state": "task-complete"
     },
@@ -3252,6 +3880,91 @@
     },
     "tracked-path-containment/t-9": {
       "issue": "DRO-370",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-1": {
+      "issue": "DRO-1205",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-10": {
+      "issue": "DRO-1214",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-11": {
+      "issue": "DRO-1215",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-12": {
+      "issue": "DRO-1216",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-13": {
+      "issue": "DRO-1217",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-14": {
+      "issue": "DRO-1218",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-15": {
+      "issue": "DRO-1219",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-16": {
+      "issue": "DRO-1220",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-17": {
+      "issue": "DRO-1221",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-2": {
+      "issue": "DRO-1206",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-3": {
+      "issue": "DRO-1207",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-4": {
+      "issue": "DRO-1208",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-5": {
+      "issue": "DRO-1209",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-6": {
+      "issue": "DRO-1210",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-7": {
+      "issue": "DRO-1211",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-8": {
+      "issue": "DRO-1212",
+      "plan_status": "done",
+      "board_state": "task-complete"
+    },
+    "verify-eta/t-9": {
+      "issue": "DRO-1213",
       "plan_status": "done",
       "board_state": "task-complete"
     },

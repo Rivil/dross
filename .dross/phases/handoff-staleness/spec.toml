@@ -1,0 +1,84 @@
+[phase]
+  id = "handoff-staleness"
+  title = "handoff-staleness"
+  milestone = "v1.9"
+
+[[criteria]]
+  id = "c-1"
+  text = "/dross-pause records the full HEAD commit SHA in .dross/handoff.md on every save (fresh and re-pause), so the handoff names the commit it was written against."
+  deferred = ["23cd8142a6ba122b"]
+
+[[criteria]]
+  id = "c-2"
+  text = "`dross pause --auto` records the full HEAD commit SHA in its `## Auto-snapshot` section."
+
+[[criteria]]
+  id = "c-3"
+  text = "`dross status`'s handoff: line shows how many commits HEAD is past the recorded SHA (none shown at 0), and adds a staleness warning when that count is at or above the `stale_threshold`."
+
+[[criteria]]
+  id = "c-4"
+  text = "When the recorded SHA cannot be resolved in the repo (rebased or squashed away), the handoff: line says the recorded commit was not found instead of a count; status never fails on it."
+
+[[criteria]]
+  id = "c-5"
+  text = "A handoff with no recorded SHA renders the handoff: line exactly as before this phase."
+
+[[criteria]]
+  id = "c-6"
+  text = "/dross-resume surfaces the staleness, off-lineage or not-found note from status as a drift item in its reconcile step, before the prune walk."
+
+[[criteria]]
+  id = "c-7"
+  text = "When the recorded SHA exists but is not an ancestor of HEAD, the handoff: line reports the handoff as off-lineage (naming the branch it was recorded on, when known) instead of a commit count."
+
+[[criteria]]
+  id = "c-8"
+  text = "Recording the SHA leaves the rest of the handoff: line unchanged: the paused time shows only the timestamp and the open-item count is unaffected."
+
+[[decisions]]
+  key = "sha_source"
+  choice = "Status compares against the SHA /dross-pause recorded; the auto-snapshot SHA is used only when the handoff has no pause SHA."
+  why = "pause --auto refreshes on every PreCompact; using its SHA would silently un-stale an old hand-written thread."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "stale_threshold"
+  choice = "The warning fires at 10 or more commits past the recorded SHA; a fixed constant, no project.toml knob."
+  why = "Roughly half a phase of drift; no schema growth, and a constant is cheap to change later."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-3"]
+
+[[edges]]
+  class = "ordering"
+  outcome = "covered"
+  criteria = ["c-7"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[deferred]]
+  id = "5c49414b02df8f40"
+  text = "The SessionStart re-entry line (`dross reentry`) also flags a stale handoff."
+  why = "Milestone names only resume/status; re-entry is a small follow-up on the same staleness signal."
+  target = "reentry-handoff-staleness"
+
+[[deferred]]
+  id = "d5b9f99e3722882f"
+  text = "handoffDrift labels any non-zero 'git cat-file -e' exit as 'recorded commit not found' — a transient git failure (lock, corrupt pack) after rev-parse HEAD succeeds is mislabelled instead of dropping the note"
+  why = "t-2 solo review FLAG (c-4); cat-file exits 128 for both a missing object and real errors, so telling them apart needs a second probe"
+  target = "reentry-handoff-staleness"
+
+[[deferred]]
+  id = "2a7b6b28661f53ba"
+  text = "TestStatusHandoffOutsideGit assumes t.TempDir() is not inside an enclosing git work tree; set GIT_CEILING_DIRECTORIES in the test to pin it"
+  why = "t-2 solo review FLAG: a TMPDIR inside a repo would make rev-parse HEAD succeed and fail the test for an environmental reason"
+  target = "reentry-handoff-staleness"

@@ -307,3 +307,89 @@ func TestLostHoldRefusesToRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// fakeClock stands in for launcherNow: time moves only when a test says so,
+// so an hour's lock wait costs the suite nothing.
+type fakeClock struct{ now time.Time }
+
+func (c *fakeClock) advance(d time.Duration) { c.now = c.now.Add(d) }
+
+// installClock parks launcherNow on a fresh fakeClock for the test.
+func installClock(t *testing.T) *fakeClock {
+	t.Helper()
+	c := &fakeClock{now: time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)}
+	orig := launcherNow
+	launcherNow = func() time.Time { return c.now }
+	t.Cleanup(func() { launcherNow = orig })
+	return c
+}
+
+// blockingHold swaps the lock seam for one that "blocks" for wait on clk —
+// another run holding the host — and then grants.
+func blockingHold(t *testing.T, clk *fakeClock, wait time.Duration) {
+	t.Helper()
+	orig := launcherHold
+	launcherHold = func(remote.Target, remote.HoldEvents) (hostHold, error) {
+		clk.advance(wait)
+		return &fakeHold{}, nil
+	}
+	t.Cleanup(func() { launcherHold = orig })
+}
+
+// TestHoldGrantedIsStampedAfterTheWait: the launcher's heldAt is the moment
+// the hold was GRANTED, not the moment it was asked for — the wait is the
+// part a leg's wall time excludes. A local launcher takes no hold and stamps
+// nothing.
+func TestHoldGrantedIsStampedAfterTheWait(t *testing.T) {
+	clk := installClock(t)
+	asked := clk.now
+	blockingHold(t, clk, time.Hour)
+
+	l, err := newLauncher("stryker", "", helicon("/srv/dross"), t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.ensureHeld(); err != nil {
+		t.Fatal(err)
+	}
+	if want := asked.Add(time.Hour); !l.heldAt.Equal(want) {
+		t.Errorf("heldAt = %v, want the grant at %v (asked at %v)", l.heldAt, want, asked)
+	}
+	// A second ensureHeld takes no new hold and must not move the stamp.
+	clk.advance(time.Minute)
+	if err := l.ensureHeld(); err != nil {
+		t.Fatal(err)
+	}
+	if want := asked.Add(time.Hour); !l.heldAt.Equal(want) {
+		t.Errorf("a second ensureHeld moved heldAt to %v, want %v", l.heldAt, want)
+	}
+
+	local, err := newLauncher("stryker", "", nil, t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := local.ensureHeld(); err != nil {
+		t.Fatal(err)
+	}
+	if !local.heldAt.IsZero() {
+		t.Errorf("a local launcher stamped heldAt = %v", local.heldAt)
+	}
+}
+
+// TestRefusedHoldStampsNothing: a hold that is never granted has no grant
+// time, so a refused run cannot hand a leg timer a stamp.
+func TestRefusedHoldStampsNothing(t *testing.T) {
+	installClock(t)
+	var rec [][]string
+	recordHold(t, &rec, &remote.BusyError{Host: "helicon"})
+	l, err := newLauncher("stryker", "", helicon("/srv/dross"), t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.ensureHeld(); !errors.Is(err, remote.ErrHostBusy) {
+		t.Fatalf("ensureHeld = %v, want ErrHostBusy", err)
+	}
+	if !l.heldAt.IsZero() {
+		t.Errorf("a refused hold stamped heldAt = %v", l.heldAt)
+	}
+}

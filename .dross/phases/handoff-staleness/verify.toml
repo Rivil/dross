@@ -1,0 +1,99 @@
+[verify]
+  phase = "handoff-staleness"
+  generated_at = 2026-11-30T12:00:38.193911Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-11-30T12:01:37.453566Z
+  measured_commit = "ca336acbd30989875c3d6806155c245de3aaa913"
+  measured_tree = "97441cd8d89f4e52260999e2260638d50d655359"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9540229885057471
+  mutants_killed = 249
+  mutants_survived = 12
+  mutants_not_covered = 12
+  mutants_no_block = 9
+  mutants_test_gap = 3
+  mutants_in_scope = 261
+  unclassified_in_scope = 0
+  criteria_total = 8
+  criteria_covered = 8
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 249
+    survived = 12
+    timeout = 0
+    in_scope = 261
+    score = 0.9540229885057471
+    file_count = 6
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/pause.go — adapter-lacks-range-runner", "internal/cmd/pause_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/pause_test.go — adapter-lacks-range-runner", "internal/cmd/resume_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/status.go — adapter-lacks-range-runner", "internal/cmd/status_handoff_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/pause_prompt_test.go:TestPausePromptRecordsHeadSHA"]
+  notes = "/dross-pause is a prompt: one row each pins the §0 `git rev-parse HEAD` capture, the `head: <full sha>` field in the template header line, and the §3 re-pause refresh of head:."
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/pause_test.go:TestPauseAutoRecordsHeadSHA", "internal/cmd/pause_test.go:TestPauseAutoRefreshesHeadAfterCommit", "internal/cmd/pause_test.go:TestPauseAutoDegradesWithoutGit"]
+  notes = "Exact `- head: <40-hex rev-parse HEAD>` line match (fails on a short/missing/other SHA); a re-pause after a commit swaps in the new SHA with bytes outside the section untouched; no git degrades to `(no git)`."
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffCommitCountBoundary"]
+  notes = "Exact-line rows at 0/1/9/10/11 commits: 0 shows nothing, 9 a bare count, 10 adds `⚠ stale handoff`; moving the threshold to 9/11 or `>` for `>=` fails a row. No survivor in handoffDrift."
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffRecordedCommitNotFound", "internal/cmd/status_handoff_test.go:TestStatusHandoffOutsideGit"]
+  notes = "A well-formed SHA absent from the repo renders `recorded commit not found` with no count and status returns nil; outside git no note and no error."
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffWithoutSHAUnchanged", "internal/cmd/status_handoff_test.go:TestStatusHandoffNoGitPlaceholder", "internal/cmd/status_handoff_test.go:TestStatusHandoffIgnoresProseHead"]
+  notes = "No head: anywhere, a `(no git)` placeholder in header or snapshot, or a head: only in prose sections each render the pre-phase golden line byte for byte."
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/resume_prompt_test.go:TestResumePromptSurfacesHandoffDrift"]
+  notes = "Per-note rows (commits since, stale warning, off-lineage, not found) on the Stale handoff bullet, an ordering row placing it inside §1 before `## 2. Prune`, and a row pinning the §2 head: refresh."
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffOffLineage", "internal/cmd/status_handoff_test.go:TestStatusHandoffFallbackNamesSnapshotBranch"]
+  notes = "Sibling-branch SHA (exists, not an ancestor) renders `off-lineage (recorded on <header branch>)`, bare `off-lineage` with no branch recorded, and the snapshot `- branch:` on the fallback path; never a count."
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/status_handoff_test.go:TestStatusHandoffSHALeavesRestOfLine", "internal/cmd/status_handoff_test.go:TestStatusHandoffPauseSHAWins"]
+  notes = "With a SHA recorded the line is exact: paused value is only the header timestamp, item count equals the three `- [ ]` items, no SHA text leaks. PauseSHAWins pins the locked sha_source precedence."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Mutation: 0.95 over 261 in-scope mutants (0.99 over the 252 reachable); all 12 survivors are inherited switch-case conditions in pre-existing status.go code (lines 705-1101), already accepted under the gremlins attribution ceiling. None sit in handoffAnchor, handoffDrift or autoSnapshot."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Solo review t-2 FLAG (filed DRO-1225, someday): handoffDrift labels any non-zero `git cat-file -e` exit as `recorded commit not found`, so a transient git failure after rev-parse HEAD succeeds is mislabelled rather than dropped. Status still never fails (c-4 holds)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Solo review t-2 FLAG (filed DRO-1226, someday): TestStatusHandoffOutsideGit assumes t.TempDir() is not inside an enclosing git work tree; GIT_CEILING_DIRECTORIES would pin it."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Solo review t-3 NOTE: resume.md's Stale handoff bullet quotes `off-lineage (recorded on <branch>)` but not the bare `off-lineage` form status prints when no branch was recorded."

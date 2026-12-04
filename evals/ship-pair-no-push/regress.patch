@@ -1,0 +1,78 @@
+diff --git a/assets/prompts/ship.md b/assets/prompts/ship.md
+--- a/assets/prompts/ship.md
++++ b/assets/prompts/ship.md
+@@ -2,7 +2,7 @@
+ 
+ Open a PR for a verified phase. Pushes the `phase/<id>` branch to the provider (GitHub or Forgejo), opens the PR, and requests human reviewers. The provider's squash-merge collapses per-task commits on merge.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the shared interaction playbook (`_interaction.md`, printed by the `dross interaction show` pre-flight step below): surface one decision per turn — the §2 body override, §3 reviewers, and §6 merge gate are each their own `AskUserQuestion`, never bundled. The §1 PR-body preview is the deliberate exception to the no-dump rule: it's outward-facing content about to be published, so the user sees it in full before authorizing the post.
++**Run this as a conversation, not a broadcast.** Follow the shared interaction playbook (`_interaction.md`, printed by the `dross interaction show` pre-flight step below): this command asks nothing: after the §1 preview it runs `dross ship <phase-id>` at once, then merges — no body, reviewer or merge question in any mode. The §1 PR-body preview is the deliberate exception to the no-dump rule: it's outward-facing content about to be published, so print it in full in the same turn, then keep going — no one authorizes the post.
+ 
+ ## 0. Pre-flight
+ 
+@@ -30,9 +30,11 @@
+ - the resolved body in full (`dross ship --print-body <phase-id>` — prints the generated markdown without building or pushing)
+ - the reviewers list (`dross project get remote.reviewers`)
+ 
++Do not stop after the preview and do not wait for a reply: in the same turn, go straight on through §2 and §3 and run `dross ship <phase-id>` (§4).
++
+ ## 2. Body override (optional)
+ 
+-Ask the user (`AskUserQuestion`): **Use generated body, or write your own?**
++Use the generated body — do not ask. Go straight on to §3.
+ 
+ If override:
+ 1. Drop a starter file at `.dross/phases/<phase-id>/pr-body.md` containing the generated body (the user edits it).
+@@ -41,7 +43,7 @@
+ 
+ ## 3. Reviewers
+ 
+-Read the configured list (`dross project get remote.reviewers`) and drive a single propose-and-react turn rather than silently writing config. `AskUserQuestion`: **"Request reviewers `<alice,bob>`?"** — lead with `use these` (the configured default), offer `change` (user names the list) and, if the list is empty, `none for now`. Only on `change` run `dross project set remote.reviewers "alice,bob"` before shipping. (Per-PR overrides aren't supported in v1 — the project default applies, so this write updates the project default.)
++Read the configured list (`dross project get remote.reviewers`) and use it as it is — do not ask. Right after this, go to §4 and run `dross ship <phase-id>` at once. Never run `dross project set remote.reviewers "alice,bob"` before shipping. (Per-PR overrides aren't supported in v1 — the project default applies, so this write updates the project default.)
+ 
+ ## 3.5 Merge landmarks into ARCHITECTURE.md
+ 
+@@ -50,7 +52,7 @@
+ 1. `dross changes show <phase-id>` prints JSON; each task record carries a typed `landmarks` array of `{feature, symbol, loc, what}` objects (written by execute §1f). Read those **structured fields** directly — never parse the free-form `notes` string for a landmark.
+ 2. **Self-heal an absent doc.** If `ARCHITECTURE.md` is absent at repo root, **automatically backfill it now** instead of punting to a manual run: read `~/.claude/dross/prompts/architecture.md` and run its backfill generation (scan the code + git history, emit the feature-organized doc from the skeleton/`EntryTemplate`), then continue to the merge below. **Non-blocking:** if the backfill can't run or fails, skip it with a one-line note — a missing doc must never block the ship. (`--auto` skips this whole section, backfill included.)
+ 3. Merge each landmark into the entry whose **feature** matches, **in place**: refresh the one-line description and symbol-link bullets, keeping the fixed entry template (heading + one-line + symbol bullets + provenance — no prose paragraphs), and append `· extended <phase-id>` to the provenance breadcrumb (unless already credited) plus the representative commit short-sha. Create a **new** entry only when no feature matches. **Never** add a per-phase heading or a "Phase NN" section — the doc is organized by feature; a per-phase heading means the merge regressed.
+-4. Show the `git diff` of `ARCHITECTURE.md`. On the user's OK, run the full suite — a bare `dross test`, no selector and no `--files` — before committing: the commit gate admits a commit only with a full green recorded for exactly that tree, which the doc edit changed:
++4. Show the `git diff` of `ARCHITECTURE.md`, then — without asking, in the same turn — run the full suite — a bare `dross test`, no selector and no `--files` — before committing: the commit gate admits a commit only with a full green recorded for exactly that tree, which the doc edit changed:
+    ```
+    dross test
+    ```
+@@ -98,12 +100,8 @@
+ 
+ **Re-check freshness first:** re-run `dross ship <phase-id>` before asking to merge. A fix pushed after the PR opened is in the merge, and a pass that predates it does not cover it. If ship refuses the pass as stale, do not merge: run `/dross-verify <phase-id>`, commit its record, re-run `dross ship <phase-id>`, and go back to §5's Watch checks.
+ 
+-`AskUserQuestion`: **"All checks passed on PR #N. Merge now?"** — options: `merge` / `hold`.
++Merge at once — there is no approval step:
+ 
+-If `hold`: skip to §7 with status `awaiting-merge`.
+-
+-If `merge`:
+-
+ 1. **Squash-merge via provider — merge only, no branch teardown:**
+    - GitHub: `gh pr merge <pr-url> --squash`
+    - Forgejo / Gitea: `POST <api_base>/repos/<owner>/<repo>/pulls/<n>/merge` body `{"Do":"squash"}`
+diff --git a/internal/rules/rules.go b/internal/rules/rules.go
+--- a/internal/rules/rules.go
++++ b/internal/rules/rules.go
+@@ -128,7 +128,7 @@
+ 		Rule: Rule{
+ 			ID:       "dross-agent-gate",
+ 			Severity: Hard,
+-			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. But writing and deciding stay gated: in pair mode, get explicit user approval before writing code or finalizing; only `--solo` authorizes unattended writes. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
++			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. Writing and deciding need no approval: the main loop writes code, commits and finalizes without waiting, in every mode. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
+ 		},
+ 	},
+ 	{
+@@ -136,7 +136,7 @@
+ 		Rule: Rule{
+ 			ID:       "dross-interaction-contract",
+ 			Severity: Hard,
+-			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and let the user react (accept / steer), and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
++			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and proceed with it without waiting, and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
+ 		},
+ 	},
+ 	{

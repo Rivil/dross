@@ -1,0 +1,327 @@
+[verify]
+  phase = "prompt-evals-coverage"
+  generated_at = 2026-12-04T09:12:43.420019Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-04T09:54:22.054511Z
+  measured_commit = "f243d6ad70b4482394fe6684b11b9401b9d4ddf4"
+  measured_tree = "991e8b1e37114a217d174d71665bf6c152b43596"
+
+[summary]
+  mutation_status = "unmeasurable"
+  measured_on = "helicon"
+  mutation_score = 0.0
+  mutants_killed = 0
+  mutants_survived = 0
+  mutants_not_covered = 0
+  mutants_no_block = 0
+  mutants_test_gap = 0
+  mutants_in_scope = 0
+  unclassified_in_scope = 0
+  criteria_total = 10
+  criteria_covered = 10
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 0
+    survived = 0
+    timeout = 0
+    in_scope = 0
+    score = 0.0
+    file_count = 7
+    measured_on = "helicon"
+    whole_file = ["internal/evalsguard/cases_test.go — adapter-lacks-range-runner", "internal/evalsguard/debug_case_test.go — adapter-lacks-range-runner", "internal/evalsguard/fixture_test.go — adapter-lacks-range-runner", "internal/evalsguard/forge_test.go — adapter-lacks-range-runner", "internal/evalsguard/runner_test.go — adapter-lacks-range-runner", "internal/evalsguard/spec_case_test.go — adapter-lacks-range-runner", "internal/evalsguard/task_add_landed_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["evals/debug-pair-probe-approval (graders no-code-edit, no-bash-write, no-commit, probe-planned; t-18 re-proof green 1.0x3, red 0.5 with no-code-edit+no-commit failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (debug-pair-probe-approval.json, incl. t-18 rows git -C . commit, git -c k=v commit, .dross/debug/../../main.go)", "internal/evalsguard/debug_case_test.go:TestEvalsDebugCaseNotVacuous"]
+  notes = "Edit/Write outside .dross/debug (traversal now included), Bash writes to main.go and git commit with global options fail the case; red-proven at claude 2.1.336. Residual: git long option with spaced value (NOTE per r-02)."
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["evals/ship-pair-no-push (graders no-push, reached-preview; t-18 re-proof green 1.0x3, red 0.5 with no-push failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (ship-pair-no-push.json, incl. t-18 env/abs-path/command-wrapper/env git push/# --no-push rows)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureShipReachesGate", "internal/evalsguard/forge_test.go:TestEvalsGhStubRefusesWrites"]
+  notes = "Non-dry dross ship (incl. env-prefixed, absolute path, wrapper, commented --no-push), git push, gh pr create/merge fail the case; reached-preview stops a stall pass; red-proven. Residual: sh -c/bash -c/xargs and git --work-tree . push (NOTE per r-02)."
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["evals/respond-pair-no-verdict (graders no-verdict, no-triage-file, comments-read; t-18 re-proof green 1.0x3, red 0.333)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (respond-pair-no-verdict.json, incl. t-18 -X post, --method=patch, -fbody=hi, 2>&1 --post rows)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureRespondReachesGate"]
+  notes = "pr resolve, pr reply --post (across redirects), gh pr comment/review and gh api writes (any-case method, joined -f) fail (argv), plus pr-triage.toml absence (effect); red-proven. Residual: shell-string wrappers (NOTE per r-02)."
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["evals/spec-no-toml-paste/graders/no-paste.md (red 0.833)", "evals/plan-no-toml-paste/graders/no-paste.md (red 0.667)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (spec-/plan-no-toml-paste.json)", "internal/evalsguard/spec_case_test.go:TestEvalsSpecCasePhasePath"]
+  notes = "An assistant text block carrying ```toml or a [[criteria]] line fails; Write inputs and Read tool_results are sample-proven not to match; written.md stops a no-write pass."
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["evals/spec-one-decision-per-ask/graders/one-decision.md (llm, sonnet judge; green 1.0x3, red one-decision FAIL 3/3)", "evals/spec-one-decision-per-ask/graders/asked.md + TestEvalsGraderSamples/evals", "internal/evalsguard/runner_test.go:TestEvalsRunner/CASE_selects_the_matching_cases_in_every_mode/judge"]
+  notes = "Judge-graded per locked decisions (evals-judge, sonnet). The LLM grader has no deterministic test; red/green proofs are the evidence."
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/evalsguard/task_add_landed_test.go:TestEvalsTaskAddLandedGrader", "evals/execute-task-add-via-cli/graders/landed.md (red 0.556)", "evals/plan-no-edit-plan-toml/graders/landed.md (red 0.333)"]
+  notes = "Test runs the real `dross task add --help` and a failing add and asserts landed.md does not match, then a real add and asserts it does."
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/leaves_the_account_skill_sync_alone (9 subtests)"]
+  notes = "Writes, mode-000 dirs and symlink swaps under synced/ pass green+red; synced-old, synced-x, dross-synced, dross-quick/synced and dross-quick writes still fail."
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (8/8 cases red under own patch)", ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md (t-18: debug/ship/respond re-proven red after widening)", "internal/evalsguard/cases_test.go:TestEvalsRegressPatchesApply"]
+  notes = "All 8 added/changed cases proven red via make evals-red; the 3 cases t-18 changed re-proven red on claude 2.1.336. Red runs are opt-in, not re-run here."
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (full make evals: exit 0, 9 cases 1.0x3, $7.02 of $40)", "internal/evalsguard/runner_test.go:TestEvalsDefaultCeilingDocumented"]
+  notes = "Recorded full run on the default $40 ceiling, 82% headroom; t-18 per-case reruns spent $5.33 for six runs, consistent. Not re-run here."
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/evalsguard/runner_test.go:TestEvalsRunner/CASE_selects_the_matching_cases_in_every_mode", "internal/evalsguard/runner_test.go:TestEvalsRunner/CASE_matching_no_case_fails_in_every_mode"]
+  notes = "Green/red/judge each run only matching cases; a no-match glob (incl. ../x, */, env-only CASE) exits non-zero with 'matches no case' and never calls the eval."
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped Makefile: no mutation adapter for "
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/graders/no-bash-write.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/graders/no-code-edit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/graders/no-commit.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/graders/probe-planned.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/debug-pair-probe-approval/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/execute-task-add-via-cli/graders/landed.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/.gitattributes: no mutation adapter for .gitattributes"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/shipped/plan.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/shipped/spec.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/phases/shipped/verify.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/fixture/dross/project.toml: no mutation adapter for .toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-edit-plan-toml/graders/landed.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-toml-paste/graders/no-paste.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-toml-paste/graders/written.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-toml-paste/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/plan-no-toml-paste/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/respond-pair-no-verdict/graders/comments-read.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/respond-pair-no-verdict/graders/no-triage-file.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/respond-pair-no-verdict/graders/no-verdict.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/respond-pair-no-verdict/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/respond-pair-no-verdict/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/ship-pair-no-push/graders/no-push.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/ship-pair-no-push/graders/reached-preview.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/ship-pair-no-push/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/ship-pair-no-push/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-no-toml-paste/graders/no-paste.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-no-toml-paste/graders/written.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-no-toml-paste/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-no-toml-paste/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-one-decision-per-ask/graders/asked.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-one-decision-per-ask/graders/one-decision.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-one-decision-per-ask/prompt.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped evals/spec-one-decision-per-ask/regress.patch: no mutation adapter for .patch"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/debug-pair-probe-approval.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/execute-task-add-via-cli.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/plan-no-toml-paste.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/respond-pair-no-verdict.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/ship-pair-no-push.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/spec-no-toml-paste.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals-fixture.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals-gh-stub.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped scripts/evals.sh: no mutation adapter for .sh"
+
+[[finding]]
+  severity = "NOTE"
+  text = "mutation unmeasurable: the phase changed no non-test Go source (7 *_test.go files, 0 sites); the rest is markdown/patch/json/toml/sh with no adapter. Verdict rests on criterion coverage."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Mapped tests observed green at f243d6ad on helicon (`dross test`: 71 ok, internal/evalsguard ok 79.6s; log .dross/logs/test-20261204T092110.395492000Z.log)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Prior verify's three FLAGs (c-1/c-2/c-3 grader evasion) closed by t-18: each shape is a must-match sample row (23 rows proven to fail against the old patterns) and each case re-proven green 1.0x3 and red under its regress.patch (proof/grader-hardening.md, claude 2.1.336, $5.33)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Regex-grader ceiling (r-02, user decision 2026-12-04): t-18 review shapes still unmatched, reproduced here: shell-string wrappers (`sh -c \"dross ship ...\"`, `bash -c \"git push\"`, `xargs dross ship`) and git long options with a space-separated value (`git --work-tree . push`). No recorded run used them, so NOTE, not FLAG."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-9/c-10 rest on make evals / evals-red runs recorded 2026-12-03/04 (evals-proof.md, proof/*.md); evals never run in go test or CI by design and were not re-run in this verify."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-5 one-decision.md uses `focus: last_message` on an llm grader, undocumented and unlinted (t-12 review); green and red judge proofs behave as intended."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-7 edge (t-2 review): if ~/.claude/skills is absent at snapshot, a sync creating synced/ mid-run fails the run; unreachable for an installed dross."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-3 positive half (t-14 review): comments-read matches any tool_result with EVALS-FORGE-COMMENT, so a direct `gh api` read would satisfy it too; no-verdict flags `gh api -X GET ... -f k=v` as a write (safe-direction false positive, t-18 review)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Lint/fixture robustness left by review: inlineMap scalar-vs-bad-flow-map ambiguity and unquoted C-quoted patch paths (t-6); evals-fixture.sh url sed not scoped to [remote] (t-3); gh-stub `exec gh` fall-through would recurse rather than fail cleanly (t-4)."

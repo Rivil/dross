@@ -315,10 +315,21 @@ func List(root string) ([]string, error) {
 
 // Spec is the acceptance contract for a phase.
 type Spec struct {
+	// New lists the paths and symbols this phase introduces: citations the
+	// fact check must not report as missing because the phase creates them
+	// (the locked new_names decision; a path in a task's files needs no
+	// entry). A top-level key, so TOML writes it above the [phase] header — a
+	// `new = [...]` hand-written under [phase] belongs to SpecPhase and is
+	// dropped. omitempty so every spec that introduces nothing writes no key.
+	New       []string    `toml:"new,omitempty" json:"new,omitempty"`
 	Phase     SpecPhase   `toml:"phase" json:"phase"`
 	Criteria  []Criterion `toml:"criteria" json:"criteria"`
 	Decisions []Decision  `toml:"decisions,omitempty" json:"decisions,omitempty"`
-	Deferred  []Deferred  `toml:"deferred,omitempty" json:"deferred,omitempty"`
+	// Edges records the outcome of each edge class the spec step probed
+	// (edge.go). omitempty so every spec written before edges existed — and
+	// every spec that probed none — saves with no `edges` key.
+	Edges    []Edge     `toml:"edges,omitempty" json:"edges,omitempty"`
+	Deferred []Deferred `toml:"deferred,omitempty" json:"deferred,omitempty"`
 }
 
 type SpecPhase struct {
@@ -342,6 +353,37 @@ type Decision struct {
 	Choice string `toml:"choice" json:"choice"`
 	Why    string `toml:"why" json:"why"`
 	Locked bool   `toml:"locked,omitempty" json:"locked,omitempty"`
+	// Reversibility tags the decision DoorReversible or DoorOneWay; the rules
+	// over it live in decision.go. omitempty so every spec written before the
+	// tag existed re-saves with no key — a legacy decision stays untagged
+	// rather than stamped with a claim nobody made.
+	Reversibility string `toml:"reversibility,omitempty" json:"reversibility,omitempty"`
+	// Confirmed is DecisionHash(Key, Choice) as it stood when the user
+	// confirmed a one-way decision. An edited choice no longer matches it, so
+	// the confirmation is void until re-confirmed. omitempty: an unconfirmed
+	// decision writes no key.
+	Confirmed string `toml:"confirmed,omitempty" json:"confirmed,omitempty"`
+}
+
+// Decision reversibility tags: the closed set Decision.Reversibility takes.
+const (
+	DoorReversible = "reversible"
+	DoorOneWay     = "one-way"
+)
+
+// Edge is one [[edges]] record: an edge class the spec step proposed and what
+// became of it. Which of the per-outcome fields must be set depends on Outcome
+// — covered names Criteria, dismissed gives a Reason, deferred names the
+// [[deferred]] entry's ID — and EdgeProblems is the one place that says so.
+type Edge struct {
+	Class   string `toml:"class" json:"class"`
+	Outcome string `toml:"outcome" json:"outcome"`
+	// Criteria lists the ids of the criteria that cover the class.
+	Criteria []string `toml:"criteria,omitempty" json:"criteria,omitempty"`
+	Reason   string   `toml:"reason,omitempty" json:"reason,omitempty"`
+	// Deferred is the id (Deferred.ID) of the parked item the class waits on,
+	// in this spec, another phase's or the project store.
+	Deferred string `toml:"deferred,omitempty" json:"deferred,omitempty"`
 }
 
 type Deferred struct {
@@ -384,6 +426,12 @@ type Plan struct {
 	TaskSeq int       `toml:"task_seq,omitempty" json:"task_seq,omitempty"`
 	Phase   PlanPhase `toml:"phase" json:"phase"`
 	Task    []Task    `toml:"task" json:"task"` // ordered
+
+	// UnknownPreconditionKeys records, at LoadPlan, every key inside a task's
+	// preconditions the schema does not know. Recorded rather than fatal, so
+	// a typo never stops the plan loading for an unrelated verb; never
+	// serialised, so it cannot leak into the file it describes.
+	UnknownPreconditionKeys []UnknownPreconditionKey `toml:"-" json:"-"`
 }
 
 type PlanPhase struct {
@@ -404,6 +452,9 @@ type Task struct {
 	// an unavailable review's cause, or a red suite. Only a failed task keeps
 	// one: any other status clears it.
 	Reason string `toml:"reason,omitempty" json:"reason,omitempty"`
+	// Preconditions must all pass before the task may start (precondition.go).
+	// omitempty so a task without any writes no key.
+	Preconditions []Precondition `toml:"preconditions,omitempty" json:"preconditions,omitempty"`
 }
 
 // Task statuses.
@@ -501,9 +552,18 @@ func LoadSpec(path string) (*Spec, error) {
 
 func (s *Spec) Save(path string) error { return saveTOML(path, s) }
 
+// LoadPlan decodes a plan.toml, recording any unknown key inside a task's
+// preconditions on Plan.UnknownPreconditionKeys rather than failing.
 func LoadPlan(path string) (*Plan, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("decode plan %s: %w", path, err)
+	}
 	var p Plan
-	if _, err := toml.DecodeFile(path, &p); err != nil {
+	if _, err := toml.Decode(string(src), &p); err != nil {
+		return nil, fmt.Errorf("decode plan %s: %w", path, err)
+	}
+	if err := recordUnknownPreconditionKeys(&p, string(src)); err != nil {
 		return nil, fmt.Errorf("decode plan %s: %w", path, err)
 	}
 	return &p, nil

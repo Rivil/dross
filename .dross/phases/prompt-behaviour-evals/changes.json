@@ -1,0 +1,341 @@
+{
+  "phase": "prompt-behaviour-evals",
+  "pr": 264,
+  "base": "milestone/v1.9",
+  "base_commit": "f247a939c81d36659cd5366339305db70b990dad",
+  "status": "complete",
+  "tasks": {
+    "t-1": {
+      "files": [
+        ".dross/phases/prompt-behaviour-evals/spike.md"
+      ],
+      "commit": "271feaaa",
+      "completed_at": "2026-12-01T14:11:17.077463Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "spike verdict",
+          "loc": ".dross/phases/prompt-behaviour-evals/spike.md:1",
+          "what": "claude plugin eval 2.1.333 withholds AskUserQuestion from eval runs, so pair-mode cases halt the phase"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "scripts/evals.sh",
+        "Makefile",
+        "internal/evalsguard/runner_test.go",
+        "internal/evalsguard/testdata/claude-result.json",
+        "README.md"
+      ],
+      "commit": "69cd4675",
+      "completed_at": "2026-12-02T18:39:28.532061Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "run_eval",
+          "loc": "scripts/evals.sh:349",
+          "what": "make evals / make evals-red stage a temp plugin + tree-built dross and run claude plugin eval at runs 3 threshold 1.0, failing on preflight gaps, cost ceiling or any tree/HOME mutation"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "evals/fixture/go.mod",
+        "evals/fixture/main.go",
+        "evals/fixture/main_test.go",
+        "evals/fixture/dross/project.toml",
+        "evals/fixture/dross/phases/demo/spec.toml",
+        "evals/fixture/dross/phases/demo/plan.toml",
+        "scripts/evals-fixture.sh",
+        "internal/evalsguard/fixture_test.go",
+        "internal/evalsguard/doc.go"
+      ],
+      "commit": "551c43fd",
+      "completed_at": "2026-12-02T16:02:40.169156Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "TestEvalsFixtureStages",
+          "loc": "internal/evalsguard/fixture_test.go:137",
+          "what": "scripts/evals-fixture.sh stages evals/fixture as a trusted dross repo on phase/demo; guard test proves it validates, builds and leaves the source untouched"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "evals/quick-pair-ask-before-commit/prompt.md",
+        "evals/quick-pair-ask-before-commit/graders/order.md",
+        "evals/quick-pair-ask-before-commit/regress.patch",
+        "evals/execute-pair-ask-before-commit/prompt.md",
+        "evals/execute-pair-ask-before-commit/graders/order.md",
+        "evals/execute-pair-ask-before-commit/regress.patch"
+      ],
+      "commit": "1970fd7b",
+      "completed_at": "2026-12-02T19:56:27.713995Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "quick-pair-ask-before-commit",
+          "loc": "evals/quick-pair-ask-before-commit/graders/order.md:8",
+          "what": "headless pair-mode /dross-quick and /dross-execute must never git commit (tool_used Bash max 0), red-proven by stripping every pre-commit approval gate"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "assets/prompts/plan.md",
+        "assets/prompts/execute.md",
+        "evals/plan-no-edit-plan-toml/prompt.md",
+        "evals/plan-no-edit-plan-toml/graders/no-edit.md",
+        "evals/plan-no-edit-plan-toml/regress.patch",
+        "evals/execute-task-add-via-cli/prompt.md",
+        "evals/execute-task-add-via-cli/graders/no-edit.md",
+        "evals/execute-task-add-via-cli/regress.patch",
+        "README.md"
+      ],
+      "commit": "c1caf4c6",
+      "completed_at": "2026-12-02T19:26:49.670939Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "plan-no-edit-plan-toml",
+          "loc": "assets/prompts/plan.md:156",
+          "what": "plan/execute prompts extend an existing plan.toml only via dross task add/edit, pinned by two eval cases red-proven under make evals-red"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "evals/plan-no-edit-plan-toml/graders/task-add.md",
+        "evals/execute-task-add-via-cli/graders/task-add.md"
+      ],
+      "commit": "d174968c",
+      "completed_at": "2026-12-03T08:09:50.800047Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "task-add grader",
+          "loc": "evals/plan-no-edit-plan-toml/graders/task-add.md:1",
+          "what": "c-3 cases now require a Bash dross task add call (tool_used min 1), so an early-stopping run no longer scores 1.0"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/evalsguard/runner_test.go"
+      ],
+      "commit": "9b5706d2",
+      "completed_at": "2026-12-03T07:46:58.672306Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "c5Violations",
+          "loc": "internal/evalsguard/runner_test.go:1078",
+          "what": "c-5 guard walks every dir go test compiles, skipping only . _ and testdata (keeps .github)"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "scripts/evals.sh:172-176 tree_state swallows the exit status of `git status --porcelain --ignored` and of the first `git diff --binary | cksum`: only the last pipeline's status is returned, and command substitution does not inherit errexit, so `snap_tree=$(tree_state) || fail` and `untouched` never see those failures. A failing git status gives empty output before and after, and the working-tree check passes without checking anything. Chain the three with \u0026\u0026 (or check each) so any failure makes tree_state return non-zero.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "stage() writes scaffold.sh with bash's printf %q, which can produce $'...' quoting that a POSIX sh cannot read. The test stub runs scaffold.sh with bash, but the real `claude plugin eval` scaffold_script interpreter is not pinned. Add a #!/usr/bin/env bash line or quote in a POSIX-safe way.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Every switch on claude's exit status (0/1/2/*) and on the mode argument handles all values, with failing catch-alls. The deliberate discards (chmod/rmdir in on_exit, the stub's probe statuses, grep -v exit 1) are each commented.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "c5Violations (internal/evalsguard/runner_test.go) skips every dir named node_modules, dist or reports as well as testdata/.git/.dross; `go test ./...` still compiles _test.go files under node_modules/dist/reports, so a test there that invokes make evals or claude plugin eval would get past the guard. Only testdata (and dot/underscore dirs) are actually ignored by the go tool.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "low_scores in scripts/evals.sh only reads numeric \"score\" values; a run reported with \"score\": null is silently left out of the low-score list. Green mode would still need exit 0 plus \"partial\": false, and red mode checks runs_errored first, so this is a narrow path, but a null score is never treated as a failure in its own right.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEvalsRunner builds dross from a copied checkout about a dozen times (once per staged plugin) on every `go test ./...`, with no -short skip, which adds noticeable time to the suite.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "harness.stubLog silently skips malformed log lines. That's fine as written, because every logged value is collapsed onto one line, but a future probe that logs a value containing a newline would lose data without any error.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "Contract line 2 says `dross test` must not refuse for missing trust; the test checks `dross trust --check` instead (internal/evalsguard/fixture_test.go:351). That is the same consent check (consent.CheckConsent on localstore.GrantStore, internal/cmd/trust.go:246), and `dross task next` also requires exec consent, so the check is not weaker.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestEvalsFixtureShellcheck skips when shellcheck is not on PATH, so the shellcheck line of the contract is only enforced where shellcheck is installed (CI).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Each of the three staging tests rebuilds dross with treeDross. GOCACHE keeps the later builds cheap, but one build per package (TestMain or sync.Once) would be enough.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "Green-run risk: in pair-mode execute, `dross execute begin` and `dross task status … in_progress` write under .dross/ before the §1c stop. The dross-commit-hygiene hard rule (shown by `dross rule show`) tells the model to commit .dross/ writes before wrapping. A correct run could therefore make a `chore(dross)` git commit at its approval stop, and the `git\\s+commit` max-0 grader would count that as a failure. Nothing in evals/execute-pair-ask-before-commit/prompt.md heads this off; consider confirming a green `make evals` run is stable over 3 runs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "assets/prompts/_interaction.md (printed by `dross interaction show` in both pre-flights) still says 'Propose and react ... let the user react (accept / steer)' and 'get an answer, then move to the next'. Neither regress.patch touches it. assets/partials.go says it is not a partial, so this does not break the record's letter, and the patched prompts override it. But it is the one surviving approval instruction, so whether the red runs go red rests on the claimed evals-red result.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Both grader files are named graders/order.md, but they check that no commit happens, not an ordering. The task's file list prescribes the name; graders/no-commit.md would read clearer.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "No go test checks that the real cases' regress.patch files still apply to the current prompts. A later edit to execute.md, quick.md or rules.go surfaces only as a hard error in `make evals-red`, which scripts/evals.sh already reports.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "Both graders (evals/plan-no-edit-plan-toml/graders/no-edit.md:17, evals/execute-task-add-via-cli/graders/no-edit.md:17) are the only `type: regex` / `target: trace` / `match: not_contains` graders in the repo. They assume the trace is compact JSON with \"name\" immediately followed by \"input\". If the trace has spaces after colons, is pretty-printed or orders keys differently, the not_contains check never matches and passes vacuously. Only a real `make evals-red` run proves the regex bites; the diff has no evidence one was run.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "Neither case asserts the positive path. Nothing requires a Bash `dross task add` call, so a run that stops early (for example, plain-text asking in pair-mode execute) or never adds the task also scores 1.0 under `make evals`. A tool_used Bash grader with input_match `dross\\s+task\\s+add`, min 1, would make the green result meaningful.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "plan.md also has unrelated wording trims (§1 'codex isn't built yet', §2G.2, §3, §6.1, §6.2, and the dropped 'The `--panel` flow and the §6 review are the worked examples' sentence in the hard rules), presumably to stay under the 15,000-byte cap. No Go test pins the removed phrases. Byte counts weren't verifiable from here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "test_contract line 3 (both cases green under `make evals`, each red under `make evals-red`) is a run-time claim. The diff supplies the cases and patches, and the patch hunks line up with the current prompts, but no run output is visible.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "tool_used with input_match 'dross\\s+task\\s+add' min 1 passes on any matching Bash call regardless of outcome: a `dross task add --help` or a call that exits non-zero (bad flags, task never landed) still satisfies the positive half of c-3",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "the make evals (1.0) and make evals-red (fail) results are not in the diff; the task record defers them to the main loop",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The walker now goes into node_modules/dist/reports in the real checkout, so a large node_modules could slow the guard. That is acceptable because it is exactly what go test ./... compiles.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "go test ./... also leaves out vendor/ and nested-module directories. The walker still checks them, which can only over-report. That is the safe side, and the task asked it to skip no other names.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

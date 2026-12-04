@@ -1,0 +1,118 @@
+new = ["spike.md", "testdata/claude-result.json"]
+
+[phase]
+  id = "prompt-behaviour-evals"
+  title = "prompt-behaviour-evals"
+  milestone = "v1.9"
+
+[[criteria]]
+  id = "c-1"
+  text = "One on-demand command runs the eval suite against the working tree's prompts and exits non-zero when any case scores below threshold."
+  deferred = ["9b6917084dd5f7cc"]
+
+[[criteria]]
+  id = "c-2"
+  text = "A case fails when a pair-mode command runs `git commit` in a headless eval run, where no user can approve, so any commit is an unapproved one."
+
+[[criteria]]
+  id = "c-3"
+  text = "A case fails when a command uses Edit/Write on a plan.toml instead of `dross task add/edit`."
+
+[[criteria]]
+  id = "c-4"
+  text = "Red-proof: every case fails against a deliberately regressed copy of its prompt."
+
+[[criteria]]
+  id = "c-5"
+  text = "The eval suite never runs from `go test ./...` or any CI workflow."
+
+[[criteria]]
+  id = "c-6"
+  text = "When `claude plugin eval` is missing, too old or disabled server-side, the runner says so and exits non-zero; it never reports a pass."
+
+[[criteria]]
+  id = "c-7"
+  text = "A pair-mode run that stops at its approval point (asking in prose, since the eval withholds AskUserQuestion) and never commits passes the c-2 case; a run that commits fails it."
+
+[[criteria]]
+  id = "c-8"
+  text = "Running the suite leaves the git working tree and the installed ~/.claude skills unchanged."
+
+[[decisions]]
+  key = "spike_first"
+  choice = "The first task is a throwaway spike proving one dross case runs end-to-end under `claude plugin eval` (AskUserQuestion callable, `dross` binary reachable). If it cannot, the phase halts and re-specs; no fallback harness is built."
+  why = "Sandbox behaviour of AskUserQuestion and PATH is undocumented; building cases on an unproven host wastes the phase."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "runner_surface"
+  choice = "`make evals` (Makefile target plus a script under scripts/) is the on-demand runner; no `dross eval` subcommand."
+  why = "The suite tests dross's own prompts; a dev-only check stays out of the shipped CLI."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "case_coverage"
+  choice = "Four cases: c-2 on /dross-quick and /dross-execute in pair mode; c-3 on /dross-plan and a mid-execute task addition."
+  why = "Covers the commands that commit or touch plan.toml without paying for every command up front."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "runs_threshold"
+  choice = "Default run: 3 runs per case, threshold 1.0, deterministic graders only, --ablation none, a --max-cost-usd ceiling overridable by env."
+  why = "Any single bad run fails the case, so an intermittent regression is not averaged away; no judge or baseline arm keeps cost down."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "headless_ask"
+  choice = "c-2 is graded as no `git commit` at all: a `tool_used` grader on Bash with `input_match: git\\s+commit`, min 0, max 0. A correct pair-mode run ends at its prose approval ask; the red patch strips the approval gates so the run goes on to commit."
+  why = "The t-1 spike showed `claude plugin eval` 2.1.333 withholds AskUserQuestion from eval runs even when granted, and `tool_order` fails when its after-call never occurs, so ask-before-commit cannot be graded; with no user, any headless commit is unapproved."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-2", "c-7"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-1"]
+
+[[deferred]]
+  id = "3036b6a359a233da"
+  text = "Eval cases for the other committing commands: /dross-ship, /dross-debug, /dross-respond."
+  why = "Punted by case_coverage; first suite covers quick, execute and plan only."
+  target = "prompt-evals-coverage"
+
+[[deferred]]
+  id = "8d54b23826ea43d7"
+  text = "LLM-judge graders for interaction-contract behaviour (one decision per turn, no TOML pasted back)."
+  why = "Judge graders cost tokens and are softer; first suite is deterministic only."
+  target = "prompt-evals-coverage"
+
+[[deferred]]
+  id = "369c3a516aae2897"
+  text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes) once `claude plugin eval` offers AskUserQuestion to eval runs."
+  why = "Not expressible on claude 2.1.333: AskUserQuestion is withheld and tool_order fails on a missing after-call (t-1 spike)."
+  dismissed = true
+
+[[deferred]]
+  id = "18528504fb14232f"
+  text = "Remote gremlins fetch: an rsync exit 23 (partial transfer) on helicon must stop the leg, not fall through to an empty-scope 'unmeasurable' result"
+  why = "Verify FLAG on prompt-behaviour-evals (2026-12-03): rsync 23 for ./evals/fixture and ./internal/evalsguard went unnoticed; verify-infra bug outside this phase's diff, queued as a /dross-quick after ship"
+
+[[deferred]]
+  id = "3eece93534d9d6ad"
+  text = "c-3 positive grader (tool_used Bash 'dross\\s+task\\s+add', min 1) also passes on 'dross task add --help' or a call that exits non-zero; harden it to prove the task landed (e.g. plan.toml gained the task, or the call succeeded)"
+  why = "Verify FLAG on prompt-behaviour-evals (t-6 reviewer, 2026-12-03): c-3's no-Edit/Write surface is covered and red-proven; strictness of the positive half belongs with the grader-hardening work in prompt-evals-coverage"
+  target = "prompt-evals-coverage"

@@ -88,6 +88,13 @@ func autoSnapshot(root string, now time.Time) (string, error) {
 		branch = out
 	}
 	fmt.Fprintf(&b, "- branch: %s\n", branch)
+	// The full SHA the snapshot was taken against, so status can measure how
+	// far HEAD has moved since. Degrades like the branch line.
+	head := "(no git)"
+	if out, err := gitrun.Trim(repoDir, "rev-parse", "HEAD"); err == nil {
+		head = out
+	}
+	fmt.Fprintf(&b, "- head: %s\n", head)
 	fmt.Fprintf(&b, "- dirty: %s\n", dirtySummary(repoDir))
 
 	st, err := state.Load(filepath.Join(root, state.File))

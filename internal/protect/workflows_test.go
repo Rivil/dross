@@ -76,7 +76,7 @@ func TestPullRequestTargetExcluded(t *testing.T) {
 		{"block map", "on:\n  pull_request_target:\n    types: [opened, synchronize]\n" + twoJobs},
 		{"flow map", "on: {pull_request_target: {}}\n" + twoJobs},
 		{"review events", "on: [pull_request_review, pull_request_review_comment]\n" + twoJobs},
-		{"dependabot-automerge.yml shape", `name: dependabot-automerge
+		{"pull_request_target automerge shape", `name: dependabot-automerge
 
 on: pull_request_target
 
@@ -106,6 +106,53 @@ jobs:
 				t.Errorf("got %+v, %v; want 0 jobs and no error", got, err)
 			}
 		})
+	}
+}
+
+// A pull_request job whose if: admits a single PR author skips, which a
+// required check reads as passed, on every other PR, so it is never required.
+// Any other condition keeps the job: dropping a real gate would leave PRs
+// merging unchecked.
+func TestAuthorOnlyJobExcluded(t *testing.T) {
+	src := func(cond string) string {
+		return "on: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n" +
+			"  automerge:\n    if: " + cond + "\n    runs-on: ubuntu-latest\n"
+	}
+	testOnly := []Job{{Workflow: "ci.yml", ID: "test", Context: "test"}}
+	both := append(append([]Job{}, testOnly...), Job{Workflow: "ci.yml", ID: "automerge", Context: "automerge"})
+
+	for _, tc := range []struct {
+		name, cond string
+		want       []Job
+	}{
+		{"bare author guard", "github.event.pull_request.user.login == 'dependabot[bot]'", testOnly},
+		{"expression author guard", "${{ github.event.pull_request.user.login == 'dependabot[bot]' }}", testOnly},
+		{"quoted author guard", `"github.event.pull_request.user.login == 'renovate[bot]'"`, testOnly},
+		{"event-name gate", "github.event_name == 'pull_request'", both},
+		{"actor, not author", "github.actor == 'dependabot[bot]'", both},
+		{"author guard and more", "github.event.pull_request.user.login == 'dependabot[bot]' && github.base_ref == 'main'", both},
+		{"author guard or more", "github.event.pull_request.user.login == 'dependabot[bot]' || github.base_ref == 'main'", both},
+		{"author excluded", "github.event.pull_request.user.login != 'dependabot[bot]'", both},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := scanOne(t, src(tc.cond))
+			if err != nil {
+				t.Fatalf("unexpected refusal: %v", err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("if: %s\ngot  %+v\nwant %+v", tc.cond, got, tc.want)
+			}
+		})
+	}
+
+	// An author-only job is dropped even when a key before its if: would make
+	// its check name unreadable: it is never required, so it is never refused.
+	matrixFirst := "on: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n" +
+		"  automerge:\n    strategy:\n      matrix:\n        go: [1, 2]\n" +
+		"    if: github.event.pull_request.user.login == 'dependabot[bot]'\n    runs-on: ubuntu-latest\n"
+	got, err := scanOne(t, matrixFirst)
+	if err != nil || !reflect.DeepEqual(got, testOnly) {
+		t.Errorf("matrix before the author guard: got %+v, %v; want %+v and no refusal", got, err, testOnly)
 	}
 }
 

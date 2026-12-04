@@ -20,6 +20,7 @@ import (
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
+	"github.com/Rivil/dross/internal/mutationtiming"
 	"github.com/Rivil/dross/internal/pathfence"
 	"github.com/Rivil/dross/internal/phase"
 	"github.com/Rivil/dross/internal/project"
@@ -37,11 +38,12 @@ import (
 // Verify registers `dross verify <phase>`.
 //
 // What this command does (mechanical only — LLM does criterion mapping):
-//  1. Read project.toml + phases/<id>/spec.toml + phases/<id>/changes.json
-//  2. Group touched files by language
-//  3. For each language with an adapter: run mutation testing
-//  4. Aggregate into tests.json
-//  5. Write a verify.toml skeleton (verdict = pending) for /dross-verify
+//  1. Read project.toml; with a vouching lane, refuse a HEAD tree no full green ran on
+//  2. Read phases/<id>/spec.toml + phases/<id>/changes.json
+//  3. Group touched files by language
+//  4. For each language with an adapter: run mutation testing
+//  5. Aggregate into tests.json
+//  6. Write a verify.toml skeleton (verdict = pending) for /dross-verify
 //     to fill in criterion-to-test mappings + final verdict.
 func Verify() *cobra.Command {
 	var skipMutation bool
@@ -81,6 +83,12 @@ func Verify() *cobra.Command {
 			}
 			proj, err := project.Load(filepath.Join(root, project.File))
 			if err != nil {
+				return err
+			}
+			// On the path every flag shares, so --detach and --skip-mutation
+			// take this check too, and before the phase is read, so no adapter
+			// is built and no tree pushed for a run it would refuse.
+			if err := requireFullGreen(proj, filepath.Dir(root)); err != nil {
 				return err
 			}
 			specPath := filepath.Join(phase.Dir(root, phaseID), "spec.toml")
@@ -164,7 +172,8 @@ func Verify() *cobra.Command {
 				if len(steps) == 0 {
 					return fmt.Errorf("nothing to mutate for phase %s — no Go packages in scope", phaseID)
 				}
-				return dispatchDetached(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore)
+				eta := announceGremlinsETA(filepath.Dir(root), files, adapters)
+				return dispatchDetachedETA(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore, eta)
 			}
 
 			if tuning.FellBackFrom != "" {
@@ -178,6 +187,12 @@ func Verify() *cobra.Command {
 			measured, err := captureMeasuredTree(filepath.Dir(root))
 			if err != nil {
 				return err
+			}
+			if skipMutation {
+				previewGremlinsETA(proj, root, phaseID, wait, files)
+			} else {
+				g := announceGremlinsETA(filepath.Dir(root), files, adapters)
+				announceStrykerETAs(filepath.Dir(root), files, adapters, g != nil)
 			}
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
 			t, err := verify.RunScoped(phaseID, files, adapters, scope)
@@ -194,6 +209,8 @@ func Verify() *cobra.Command {
 				}
 				return err
 			}
+			recordAttachedTimings(filepath.Dir(root), adapters)
+			recordStrykerLegs(filepath.Dir(root), adapters, t)
 			t.MeasuredCommit, t.MeasuredTree = measured.Commit, measured.Tree
 			// Stamped from the adapters the run actually used, not from the
 			// grant on disk: a --local run has a grant and ignores it, and a
@@ -351,6 +368,12 @@ func detachSequence(steps []mutation.PackageStep) string {
 // and DetachScript refuses an anonymous holder, so the stamp and its only
 // caller land together.
 func dispatchDetached(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time) error {
+	return dispatchDetachedETA(root, projectName, phaseID, steps, target, notBefore, nil)
+}
+
+// dispatchDetachedETA is dispatchDetached carrying the estimate printed before
+// it, which the record keeps for `verify status`. A nil eta records none.
+func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, eta *gremlinsETA) error {
 	repoDir := filepath.Dir(root)
 
 	// Checked before the push, which is the expensive part: a phase that
@@ -431,6 +454,9 @@ func dispatchDetached(root, projectName, phaseID string, steps []mutation.Packag
 		State:          state,
 		MeasuredCommit: measured.Commit,
 		MeasuredTree:   measured.Tree,
+	}
+	if eta != nil {
+		eta.stamp(&rec)
 	}
 	if err := localstore.RecordDetachedRun(root, repoDir, rec); err != nil {
 		return err
@@ -559,7 +585,7 @@ var detachFetchReports = func(t remote.Target, localRoot string, steps []mutatio
 			if !errors.Is(ferr, remote.ErrPartial) {
 				return fmt.Errorf("fetching %s's report from %s: %w", s.Package, t.Host, ferr)
 			}
-			Printf("collect: no report fetched for %s (%v)\n", s.Package, ferr)
+			Printf("collect: %s\n", remote.NoReportNote(s.Package, ferr))
 		}
 
 		// The exit code travels with the report, and its absence is tolerated
@@ -779,6 +805,8 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			"run %s on %s exited %d and produced no measurable report — nothing was collected",
 			rec.RunID, rec.Host, st.ExitCode)}
 	}
+	// After the refusal, so a run that measured nothing records nothing.
+	recordCollectedTimings(repoDir, *rec, g.Timings)
 
 	t := &verify.Tests{
 		Phase:       phaseID,
@@ -878,12 +906,24 @@ func verifyStatus() *cobra.Command {
 	return c
 }
 
+// statusNow is the laptop clock `verify status` reads. Elapsed time comes from
+// the host's own clock whenever the host stamped a start; this is only the
+// fallback for a run that has none, and the reference for whether an --at
+// instant is still ahead. A seam so both are testable.
+var statusNow = time.Now
+
 // printDetachedStatus lists what this machine has in flight.
 //
 // The recorded fields are printed WITHOUT asking the host, and the live state
 // is added only when the host answers. A status that needed the network would
 // be useless in the one situation it is most wanted — a laptop somewhere else,
 // wondering whether last night's run is worth waiting for.
+//
+// A scheduled run carries the ETA stated at dispatch, and a running one sets
+// its elapsed time beside it. Any other state the host reports — finished,
+// gone, empty or unknown — prints no ETA: there is nothing left to plan
+// around. An unreachable host is the one exception: its recorded ETA is all
+// status has, so it is printed beside the labelled recorded state.
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -910,6 +950,9 @@ func printDetachedStatus() error {
 			// recorded value unqualified would present a dispatch-time guess
 			// as an observation.
 			Printf("  state    %s (recorded — %s did not answer)\n", r.State, r.Host)
+			// The ETA is the record's own, so it survives an unreachable
+			// host; elapsed needs the host's clock and does not.
+			Printf("  %s\n", statedETA(r))
 		case !st.DirExists:
 			Printf("  state    gone (the run directory is no longer on %s)\n", r.Host)
 		case st.HasExit:
@@ -919,14 +962,69 @@ func printDetachedStatus() error {
 			// One reason per line: the --at line above already explains a
 			// run waiting for its instant, so only a run past that (or with
 			// none) says what else it waits on.
-			if why := scheduledWaitLine(r, st, time.Now()); why != "" {
+			if why := scheduledWaitLine(r, st, statusNow()); why != "" {
 				Printf("  %s\n", why)
 			}
+			// Not started, so nothing has elapsed: however long ago the
+			// dispatch was, the time went on the lock or the --at wait.
+			Printf("  %s\n", statedETA(r))
 		default:
 			Printf("  state    %s\n", st.State)
+			// Only a running run sets anything beside its state. Any other
+			// state here — "finished" with no exit file read yet, an empty
+			// state file — is not one still waiting to start, so a stated
+			// ETA would be advice about a run nobody can plan around.
+			if st.State == "running" {
+				Printf("  %s\n", runningETALine(r, st, statusNow()))
+			}
 		}
 	}
 	return nil
+}
+
+// statedETA renders the estimate a run's record kept from dispatch: the
+// rounded figure with its basis, or why there was none. An ETA is only ever
+// printed with its basis, so a record holding minutes but no basis — which
+// stamp never writes — reads as no ETA rather than a bare number. A record
+// with neither predates the estimate.
+func statedETA(r localstore.DetachedRun) string {
+	switch {
+	case r.ETAMinutes > 0 && r.ETABasis != "":
+		return fmt.Sprintf("ETA ~%s (%s, stated at dispatch)", mutationtiming.FormatMinutes(r.ETAMinutes), r.ETABasis)
+	case r.ETAMinutes == 0 && r.ETABasis != "":
+		return "no ETA (" + r.ETABasis + ")"
+	default:
+		return "no ETA was stated at dispatch"
+	}
+}
+
+// runningETALine sets a running run's elapsed time beside its stated ETA.
+//
+// Elapsed is host now − host started, both read in the one status round trip,
+// so neither the wait for the host lock nor skew between this machine and the
+// host is counted. A run whose host wrote no started stamp — dispatched by a
+// dross from before the stamp existed — falls back to now − DispatchedAt on
+// this machine's clock, labelled "since dispatch". That figure includes any
+// lock wait, so it is never judged past the ETA: a run that queued for an hour
+// is not late.
+func runningETALine(r localstore.DetachedRun, st remote.RunStatus, now time.Time) string {
+	elapsed, since := st.Now.Sub(st.Started), ""
+	if st.Started.IsZero() || st.Now.IsZero() {
+		elapsed, since = now.Sub(r.DispatchedAt), " since dispatch"
+	}
+	mins := max(int(elapsed/time.Minute), 0)
+	head := "elapsed " + mutationtiming.FormatMinutes(mins) + since
+	eta := statedETA(r)
+	switch {
+	case r.ETAMinutes == 0 || r.ETABasis == "":
+		return head + "; " + eta
+	case since != "":
+		return head + ", " + eta
+	case mins > r.ETAMinutes:
+		return head + ", past " + eta
+	default:
+		return head + " of " + eta
+	}
 }
 
 // scheduledWaitLine is what a scheduled run is waiting on, beyond a future

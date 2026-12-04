@@ -78,9 +78,38 @@ jobs:
       # before it (decision timeout_ceiling). TestCIGoTestStepsLive pins this
       # line. -coverprofile is plain per-package (no -coverpkg) and feeds the
       # coverage floor step below.
+      #
+      # Timing history (phase ci-timing-trend, locked decision history_store):
+      # testsummary reads per-package totals of past main runs from
+      # TESTSUMMARY_HISTORY for the baseline column and the trend warning, and
+      # writes this run's totals back under $GITHUB_SHA. Every run restores the
+      # newest test-timing- cache (a PR reads main's); only main saves. The
+      # path is spelled `${{ runner.temp }}` in all three places — a literal
+      # $RUNNER_TEMP in env:/with: is never shell-expanded. TestCITimingCacheLive
+      # pins the restore → go test → save wiring.
+      - name: restore test timing history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/test-timing/history.json
+          key: test-timing-${{ github.sha }}
+          restore-keys: test-timing-
+
       - name: go test
         shell: bash
+        env:
+          TESTSUMMARY_HISTORY: ${{ runner.temp }}/test-timing/history.json
         run: set -o pipefail; go test -race -count=1 -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
+
+      # always(): a red run's timings are still real timings. Main pushes only,
+      # and first attempts only: a cache key is immutable, so a re-run's save
+      # under the same test-timing-<sha> would collide. One entry per commit
+      # inside the file is testsummary's job: it replaces, never appends (c-6).
+      - name: save test timing history
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/test-timing/history.json
+          key: test-timing-${{ github.sha }}
 
       # Own-package coverage floor: no non-test file under internal/ outside
       # internal/cmd may sit below 50% statement coverage from its OWN package's
@@ -154,13 +183,53 @@ jobs:
         working-directory: internal/mutation/testdata/ts-project
         run: npm ci --ignore-scripts
 
-      # No allowlist and no `|| true`: a high-or-critical advisory fails the
-      # build and the dependency gets upgraded. --omit=dev is deliberately NOT
-      # passed — every dependency here is a devDependency, so omitting them
-      # would audit nothing and pass by construction.
+      # A high-or-critical advisory fails the build and the dependency gets
+      # upgraded. The one exception is an advisory with NO patched release
+      # this repo may take yet — none at all, or one still inside the 7-day npm
+      # min-release-age cooldown: list its GHSA id in `allow`, and drop it as
+      # soon as a fix ships and clears the cooldown. Every allowlisted hit
+      # prints a warning annotation on each run, so the exception stays visible. A missing or unreadable
+      # report fails rather than passing as empty. --omit=dev is deliberately
+      # NOT passed — every dependency here is a devDependency, so omitting
+      # them would audit nothing and pass by construction.
+      #   GHSA-fc5q-39xc-vjpf — picomatch <= 4.0.7 ReDoS (published
+      #   2026-10-19, no patched version); reached via vitest/vite, matching
+      #   only this repo's own globs in a fixture that never ships.
+      #   GHSA-ghv9-86vm-4v8m — cross-spawn 7.0.x command injection when
+      #   spawning batch files on Windows (critical); reached via
+      #   @stryker-mutator/core > execa. Fixed in 7.1.0 (2026-11-28), inside the
+      #   cooldown until 2026-12-05: bump the lockfile then and drop this entry.
+      #   This fixture never runs on Windows.
+      #   GHSA-m6qr-m48x-3xhh — cross-spawn 7.0.4-7.0.x argument injection on
+      #   Windows via backslashes before a double quote (high, published
+      #   2026-12-04); same path and same fix (7.1.0) as the entry above, so it
+      #   clears the cooldown on 2026-12-05 too: drop both with that bump.
       - name: npm audit (fixture)
         working-directory: internal/mutation/testdata/ts-project
-        run: npm audit --audit-level=high
+        shell: bash
+        run: |
+          set -euo pipefail
+          allow='GHSA-fc5q-39xc-vjpf
+          GHSA-ghv9-86vm-4v8m
+          GHSA-m6qr-m48x-3xhh'
+          report="$RUNNER_TEMP/npm-audit.json"
+          npm audit --json > "$report" || true
+          if ! jq -e 'has("vulnerabilities")' "$report" > /dev/null; then
+            echo "::error::npm audit produced no report"; cat "$report"; exit 1
+          fi
+          ids=$(jq -r '[.vulnerabilities[].via[] | objects
+            | select(.severity == "high" or .severity == "critical")
+            | .url | sub(".*/"; "")] | unique | .[]' "$report")
+          blocking=0
+          for id in $ids; do
+            if grep -qxF -- "$id" <<< "$allow"; then
+              echo "::warning::$id is allowlisted (no patched release) — drop it once a fix ships"
+            else
+              echo "::error::$id is a high/critical advisory"
+              blocking=1
+            fi
+          done
+          exit "$blocking"
 
       # Both node-gated legs: the adapter's whole-file run, and the
       # construct-range proof (three Stryker runs against the real

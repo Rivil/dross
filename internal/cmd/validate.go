@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -63,6 +65,8 @@ func Validate() *cobra.Command {
 				}
 				problems = append(problems, enumProblems(p)...)
 				problems = append(problems, laneProblems(p)...)
+				problems = append(problems, vouchFullRunProblems(p)...)
+				problems = append(problems, testExemptProblems(p.Runtime.TestExempt)...)
 				warnings = append(warnings, laneWarnings(p)...)
 			}
 
@@ -97,6 +101,17 @@ func Validate() *cobra.Command {
 			// same broken file twice — or call every absorbed id unknown.
 			absorbable, _ := deferredByID(root)
 
+			// The same project-wide id set resolves deferred edges: an edge may
+			// park its work in another phase or the _project store. On a Collect
+			// failure only the id-exists check stands down (see
+			// unverifiedDeferredIDs): judging links against a partial set would
+			// call every deferred edge dangling, but the other edge defects need
+			// no set and are still reported.
+			knownDeferred := make(map[string]bool, len(absorbable))
+			for id := range absorbable {
+				knownDeferred[id] = true
+			}
+
 			for _, id := range phaseIDs {
 				dir := phase.Dir(root, id)
 				specPath := filepath.Join(dir, "spec.toml")
@@ -116,6 +131,9 @@ func Validate() *cobra.Command {
 				if plan != nil && !strings.HasPrefix(id, plan.Phase.ID) && id != plan.Phase.ID {
 					problems = append(problems, fmt.Sprintf("%s: plan.phase.id (%s) does not match directory (%s)", planPath, plan.Phase.ID, id))
 				}
+				if plan != nil {
+					problems = append(problems, preconditionPlanProblems(planPath, plan)...)
+				}
 				if spec != nil && plan != nil {
 					ids := map[string]bool{}
 					for _, c := range spec.Criteria {
@@ -131,9 +149,14 @@ func Validate() *cobra.Command {
 				}
 				if spec != nil {
 					problems = append(problems, danglingTargets(specPath, spec, validTargets)...)
+					known := knownDeferred
 					if absorbable != nil {
 						problems = append(problems, absorbedProblems(root, id, specPath, spec, absorbable)...)
+					} else {
+						known = unverifiedDeferredIDs(spec)
 					}
+					problems = append(problems, edgeLines(specPath, spec, known)...)
+					problems = append(problems, reversibilityLines(root, id, specPath, spec)...)
 				}
 				// A spec or plan that did not decode is reported above; its ids
 				// are unknown, so the record is not judged against them — that
@@ -198,6 +221,20 @@ func Validate() *cobra.Command {
 			return fmt.Errorf("%d problem(s) found", len(problems))
 		},
 	}
+}
+
+// preconditionPlanProblems is every malformed precondition in a plan — shape
+// defects and keys the schema does not know — each prefixed by the plan's
+// path. It only reads the plan: validate never runs a precondition.
+func preconditionPlanProblems(planPath string, plan *phase.Plan) []string {
+	var out []string
+	for _, p := range phase.PreconditionProblems(plan) {
+		out = append(out, planPath+" "+p)
+	}
+	for _, u := range plan.UnknownPreconditionKeys {
+		out = append(out, planPath+" "+u.String())
+	}
+	return out
 }
 
 // triageProblems checks a phase's pr-triage.toml against the task ids of its
@@ -332,6 +369,7 @@ func laneProblems(p *project.Project) []string {
 		}
 		problems = append(problems, laneSelectorProblems(label, lane)...)
 		problems = append(problems, laneToolchainProblems(label, lane)...)
+		problems = append(problems, laneVouchProblems(label, lane)...)
 		for _, pattern := range lane.Match {
 			if err := checkGlob(pattern); err != nil {
 				// Named by pattern as well as by lane: a broken glob
@@ -458,6 +496,102 @@ func laneToolchainProblems(label string, lane project.TestLane) []string {
 	return problems
 }
 
+// laneVouchProblems reports why one lane cannot vouch for a commit. A green may
+// only admit a commit if it measured the paths it names, so each rule closes a
+// way to report green having measured nothing. empty_exit is not required:
+// relate is what says a path has no test.
+//
+// Only properties of the lane itself are judged here, so the rule holds on the
+// one-lane project `laneRefusal` builds. vouchFullRunProblem is the half that
+// needs the rest of the repo.
+//
+// A lane that does not vouch answers for one thing only, carrying a relate
+// nothing would run. The field is opt-in, and empty_exit = [1] stays legal on a
+// lane no commit depends on. That check reads the raw value, so a blank relate
+// is dead config here and a missing one on a vouching lane.
+func laneVouchProblems(label string, lane project.TestLane) []string {
+	if !lane.Vouch {
+		if lane.Relate == "" {
+			return nil
+		}
+		return []string{fmt.Sprintf("project.toml: %s declares relate with no vouch — only a vouching lane runs relate, so this line would never fire; set vouch = true or drop the key", label)}
+	}
+	var problems []string
+	switch configenum.Normalize(lane.Selector) {
+	case "path":
+	case "":
+		problems = append(problems, fmt.Sprintf("project.toml: %s sets vouch with no selector — the lane runs the same line whatever changed, so its green says nothing about the paths in a commit; declare selector = \"path\"", label))
+	default:
+		// Aggregates are refused rather than trusted to report a miss: `go
+		// test` exits 0 on `[no test files]`, so a package holding no test for
+		// the changed file comes back green.
+		problems = append(problems, fmt.Sprintf("project.toml: %s sets vouch with selector = %q — only a \"path\" lane can vouch, because a run over a whole directory or package can pass without reaching the changed file: `go test` exits 0 on `[no test files]`", label, lane.Selector))
+	}
+	if strings.TrimSpace(lane.Relate) == "" {
+		problems = append(problems, fmt.Sprintf("project.toml: %s sets vouch with no relate — nothing says which tests measure which path, so a green could name a path no test reached; declare the command that maps each path to its tests", label))
+	}
+	if slices.Contains(lane.EmptyExit, 1) {
+		problems = append(problems, fmt.Sprintf("project.toml: %s sets vouch with empty_exit listing 1 — 1 is how runners report failing tests, so a red would read as collecting nothing; have the lane exit a code of its own", label))
+	}
+	return problems
+}
+
+// vouchFullRunProblem reports a vouching lane in a repo with no test_command,
+// or "" when there is nothing to say. Bare `dross test` falls back to the lanes
+// there, so the full run a scoped green defers to would be the same lanes.
+//
+// It is apart from laneVouchProblems because it reads the repo, not the lane:
+// the project laneRefusal builds has no test_command, so folding this in would
+// refuse every vouching lane that verb touched.
+func vouchFullRunProblem(label string, lane project.TestLane, testCommand string) string {
+	if !lane.Vouch || strings.TrimSpace(testCommand) != "" {
+		return ""
+	}
+	return fmt.Sprintf("project.toml: %s sets vouch in a repo with no runtime.test_command — a vouching lane defers to a full run, so the full run cannot be the lanes themselves; set runtime.test_command", label)
+}
+
+// vouchFullRunProblems is vouchFullRunProblem over every declared lane.
+func vouchFullRunProblems(p *project.Project) []string {
+	var problems []string
+	for i, lane := range p.Runtime.TestLane {
+		if problem := vouchFullRunProblem(laneLabel(i, lane.Name), lane, p.Runtime.TestCommand); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+	return problems
+}
+
+// exemptNamesNothing matches a glob holding no literal name: only wildcards,
+// bracket classes, separators and dots. `.` counts as a wildcard here because
+// `**/*.*` and `./**` pick out no directory or file type either. A class may
+// hold an escaped `]`, so `[\]a-z]*` is one class and not a literal name. An
+// escaped dot, separator or glob metacharacter adds no name either, so `**/*\.*`
+// is `**/*.*` again, while the `\d` of `\docs/**` is still the letter d.
+var exemptNamesNothing = regexp.MustCompile(`^(?:[*?./]|\\[*?./\[\]\\]|\[(?:\\.|[^\]\\])*\])*$`)
+
+// testExemptProblems reports every runtime.test_exempt glob that cannot be
+// used. An exempt path needs no tests at all, so a catch-all would turn the
+// commit gate off for the whole repo, and a glob that does not compile would
+// exempt nothing while looking configured.
+//
+// A catch-all is judged by shape, not by what it matches: `*` only reaches the
+// repo root, yet it names nothing, and a glob that names nothing is not a
+// statement about which paths need no tests.
+func testExemptProblems(globs []string) []string {
+	var problems []string
+	for _, glob := range globs {
+		trimmed := filepath.ToSlash(strings.TrimSpace(glob))
+		if trimmed == "" {
+			problems = append(problems, "project.toml: runtime.test_exempt lists a blank entry — a blank glob matches no path; drop it")
+		} else if err := checkGlob(trimmed); err != nil {
+			problems = append(problems, fmt.Sprintf("project.toml: runtime.test_exempt glob %q does not compile: %v", glob, err))
+		} else if exemptNamesNothing.MatchString(trimmed) {
+			problems = append(problems, fmt.Sprintf("project.toml: runtime.test_exempt glob %q names no directory or file type — it would exempt the whole repo from testing; list what needs no tests, like docs/** or *.md", glob))
+		}
+	}
+	return problems
+}
+
 // laneLabel names a lane for a problem line: by name when it has one, by
 // ordinal when it does not, so every problem points at a specific block.
 func laneLabel(i int, name string) string {
@@ -507,6 +641,32 @@ func deferredByID(root string) (map[string]deferred.Entry, error) {
 	return out, nil
 }
 
+// edgeLines reports every unresolved [[edges]] record of spec, prefixed with
+// its path. The rules are phase.EdgeProblems — the one rule set the plan-lock
+// gate and `dross phase edges` share — so validate cannot disagree with them.
+// Unlike absorbedProblems it checks complete phases too: an edge record is
+// written once, at spec time, so a bad one is wrong whenever it is found.
+func edgeLines(path string, spec *phase.Spec, knownDeferred map[string]bool) []string {
+	var out []string
+	for _, p := range phase.EdgeProblems(spec, knownDeferred) {
+		out = append(out, fmt.Sprintf("%s: %s", path, p))
+	}
+	return out
+}
+
+// unverifiedDeferredIDs stands in for the project-wide id set when Collect
+// failed: every id this spec's edges name counts as known, so only the
+// id-exists check stands down and an unverifiable link is not called dangling.
+// Every other edge defect — including a deferred edge naming no id, which
+// EdgeProblems rejects whatever the set holds — is still reported.
+func unverifiedDeferredIDs(spec *phase.Spec) map[string]bool {
+	out := make(map[string]bool, len(spec.Edges))
+	for _, e := range spec.Edges {
+		out[e.Deferred] = true
+	}
+	return out
+}
+
 // absorbedProblems checks every id a criterion of phaseID's spec absorbs: it
 // must name a deferred item routed to phaseID (locked absorption_record).
 //
@@ -540,6 +700,24 @@ func absorbedProblems(root, phaseID, path string, spec *phase.Spec, byID map[str
 		}
 	}
 	return problems
+}
+
+// reversibilityLines reports phaseID's decisions whose reversibility tag is
+// wrong (locked legacy_boundary). A missing tag on a locked decision is
+// reported only while the phase is open — the same completeness predicate
+// absorbedProblems uses — since a complete phase's decisions predate the tag
+// and backfilling them would stamp claims nobody made. An unknown value is
+// reported everywhere. An unconfirmed one-way decision is not a validate
+// problem: refusing it is plan-lock's job.
+func reversibilityLines(root, phaseID, path string, spec *phase.Spec) []string {
+	if len(spec.Decisions) == 0 {
+		return nil
+	}
+	var lines []string
+	for _, p := range phase.ReversibilityProblems(spec, !changes.Complete(root, phaseID)) {
+		lines = append(lines, fmt.Sprintf("%s: %s", path, p))
+	}
+	return lines
 }
 
 // loadIfExists skips missing files quietly.

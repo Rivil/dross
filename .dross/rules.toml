@@ -3,3 +3,9 @@
   text = "Prompt/command edits under assets/ are not live until 'make install' re-links them into ~/.claude; the installed dross binary can also be stale vs source (see 'make doctor'). After editing a prompt or Go code, run 'make install' before relying on the change."
   severity = "hard"
   created = "2026-06-19"
+
+[[rule]]
+  id = "r-02"
+  text = "Eval grader evasion shapes (regex tool_used/regex graders vs. shell spellings: wrappers like sh -c/bash -c/xargs, git long options with space-separated values, and similar) are a known ceiling of regex grading. In /dross-verify, once a case is proven green and red under its own regress.patch, a newly found evasion shape that no real run has used is a NOTE, not a FLAG; it does not downgrade the criterion or force partial. Escalate to FLAG only when a recorded eval run actually used the shape."
+  severity = "soft"
+  created = "2026-12-04"

@@ -5,9 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/assets"
+	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
+	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/verify"
 )
 
@@ -501,11 +504,92 @@ func TestVerifyShowsReviews(t *testing.T) {
 	}
 }
 
+// verifyFullRunProblems lists what §1 sec gets wrong about the full run verify
+// needs. requireFullGreen refuses a vouching repo's HEAD tree with no full green,
+// so a bare run has to come ahead of `dross verify`, over committed work: a run
+// over uncommitted work records the work tree, and that is refused too. It is
+// stated for a vouching repo only, because every other repo already paid for its
+// full greens commit by commit.
+func verifyFullRunProblems(sec string) []string {
+	var out []string
+	verify := strings.Index(sec, "dross verify <phase> [--skip-mutation]\n")
+	if verify < 0 {
+		out = append(out, "§1 lost `dross verify <phase>`")
+	}
+	runs := bareDrossTestRE.FindAllStringIndex(sec, -1)
+	if len(runs) == 0 {
+		out = append(out, "§1 has no fenced bare `dross test`")
+	}
+	for _, run := range runs {
+		if run[0] > verify {
+			out = append(out, "§1's bare `dross test` is not ahead of `dross verify <phase>`")
+		}
+		lead := fenceLead(sec, run[0])
+		for _, cond := range []string{"There only", "with the work committed"} {
+			if !strings.Contains(lead, cond) {
+				out = append(out, "§1's bare run lost "+cond+": "+lead)
+			}
+		}
+		for _, cond := range []string{"vouching lane", "`dross test lane list`"} {
+			if !strings.Contains(lead, cond) {
+				out = append(out, "§1's bare run is not conditional on "+cond+": "+lead)
+			}
+		}
+	}
+	return out
+}
+
+// TestVerifyPromptRunsFullSuiteFirst (c-6): verify would otherwise hit its own
+// refusal in a vouching repo, and in any other repo the run is a cost with no
+// gate behind it. Each mutation below is a §1 the check must refuse.
+func TestVerifyPromptRunsFullSuiteFirst(t *testing.T) {
+	sec := sectionOf(verifyPromptBody(t), "## 1. Mechanical pass", "## 2.")
+	if sec == "" {
+		t.Fatal("verify.md has no §1 section")
+	}
+	for _, p := range verifyFullRunProblems(sec) {
+		t.Error(p)
+	}
+	run := bareDrossTestRE.FindStringIndex(sec)
+	if run == nil {
+		t.Fatal("§1 has no fenced bare `dross test` to mutate")
+	}
+	const fence = "```\ndross test\n```\n\n"
+	lead := fenceLead(sec, run[0])
+	for name, mutant := range map[string]string{
+		"no bare run":              bareDrossTestRE.ReplaceAllString(sec, ""),
+		"an unconditional run":     strings.Replace(sec, lead, "Run the whole suite first:", 1),
+		"the run after verify":     strings.Replace(sec, fence, "", 1) + "\n" + fence,
+		"no lane check":            strings.ReplaceAll(sec, "`dross test lane list`", "project.toml"),
+		"a run over uncommitted":   strings.ReplaceAll(sec, "with the work committed", "as the tree stands"),
+		"a scoped run in its seat": bareDrossTestRE.ReplaceAllString(sec, "dross test --files <paths>"),
+	} {
+		if mutant == sec {
+			t.Fatalf("the %q mutation changed nothing", name)
+		}
+		if len(verifyFullRunProblems(mutant)) == 0 {
+			t.Errorf("a §1 with %s passed the check", name)
+		}
+	}
+}
+
 // TestVerifyPromptKeepsTheMeasuredTree (c-1): /dross-verify hand-edits
 // verify.toml, and an edit that drops the recorded tree turns ship's stale
 // refusal into a freshness-unknown warning. §3 tells the agent to leave both
 // fields exactly as written.
 func TestVerifyPromptKeepsTheMeasuredTree(t *testing.T) {
+	sec := verifyUpdateSection(t)
+	for _, needle := range []string{"`[verify].measured_commit`", "`[verify].measured_tree`", "exactly as `dross verify` wrote them"} {
+		if !strings.Contains(sec, needle) {
+			t.Errorf("verify.md §3 must tell the agent to keep the measured tree — missing %q", needle)
+		}
+	}
+}
+
+// verifyUpdateSection returns verify.md's §3, the section where the agent
+// hand-edits verify.toml, up to the next top-level heading.
+func verifyUpdateSection(t *testing.T) string {
+	t.Helper()
 	body := verifyPromptBody(t)
 	const heading = "## 3. Update `verify.toml`"
 	at := strings.Index(body, heading)
@@ -516,9 +600,106 @@ func TestVerifyPromptKeepsTheMeasuredTree(t *testing.T) {
 	if next := strings.Index(sec, "\n## "); next >= 0 {
 		sec = sec[:next]
 	}
-	for _, needle := range []string{"`[verify].measured_commit`", "`[verify].measured_tree`", "exactly as `dross verify` wrote them"} {
-		if !strings.Contains(sec, needle) {
-			t.Errorf("verify.md §3 must tell the agent to keep the measured tree — missing %q", needle)
+	return sec
+}
+
+// TestVerifyPromptKeepsSurvivorRecords (c-3): milestone close-out reads the
+// `[[survivor]]` records `dross verify` writes, and /dross-verify hand-edits
+// the same file. An agent that tidies them away hides undisposed survivors
+// from close-out, so §3 tells it to leave them exactly as written.
+func TestVerifyPromptKeepsSurvivorRecords(t *testing.T) {
+	const line = "Leave every `[[survivor]]` record exactly as written"
+	if !strings.Contains(verifyUpdateSection(t), line) {
+		t.Errorf("verify.md §3 must tell the agent to leave the survivor records alone — missing %q", line)
+	}
+}
+
+// TestVerifyPromptReadsPrintedETA (verify-eta c-7/c-8): `dross verify` now
+// prints the leg's counts and ETA itself, so the prompt must send the agent to
+// that block — the one --detach prints before dispatch, never a --skip-mutation
+// run, which rewrites the verify artefacts — not have it estimate by hand from
+// the mutant-site count, and
+// the detached partial must teach the elapsed-vs-ETA reading of `dross verify
+// status`, quoting the very fragments runningETALine prints.
+func TestVerifyPromptReadsPrintedETA(t *testing.T) {
+	points, err := assets.FetchPoints(assets.FS, "verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := assets.FS.ReadFile("prompts/verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "estimate it from the mutant-site count") {
+		t.Error("verify.md still has the agent estimate the leg by hand; it reads the printed ETA now")
+	}
+	lines := strings.Split(string(raw), "\n")
+	found := false
+	for _, p := range points {
+		if p.Partial != "detached" || p.Refetch {
+			continue
+		}
+		found = true
+		line := lines[p.Line-1]
+		if !strings.Contains(line, "`dross verify <phase> --detach` prints its ETA block before it dispatches") {
+			t.Errorf("verify.md:%d decides leg=detached without the ETA block `--detach` prints before dispatch:\n%s", p.Line, line)
+		}
+		if strings.Contains(line, "--skip-mutation") {
+			t.Errorf("verify.md:%d sends the agent to --skip-mutation for an ETA:\n%s", p.Line, line)
+		}
+	}
+	if !found {
+		t.Fatal("verify.md has no When line fetching the detached partial")
+	}
+
+	// --skip-mutation runs the whole suite and rewrites tests.json and
+	// verify.toml, so it is never an ETA source: across the expanded prompt,
+	// the one line naming both is the warning against it.
+	const never = "Never read an ETA off `--skip-mutation`: it runs the whole suite and rewrites `tests.json` and `verify.toml`"
+	expanded, err := assets.Expand(assets.FS, "verify")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(expanded), never) {
+		t.Errorf("verify.md does not warn against reading an ETA from --skip-mutation — missing %q", never)
+	}
+	for i, l := range strings.Split(string(expanded), "\n") {
+		if strings.Contains(l, "--skip-mutation") && strings.Contains(l, "ETA") && !strings.HasPrefix(l, never) {
+			t.Errorf("expanded verify.md line %d reads an ETA from --skip-mutation:\n%s", i+1, l)
+		}
+	}
+
+	part, err := assets.FS.ReadFile("prompts/_verify.detached.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	detached := strings.Join(strings.Fields(string(part)), " ")
+	for _, want := range []string{
+		"**Judge a running run by `dross verify status`, not by the clock.**",
+		"`elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`",
+		"compare elapsed against the ETA stated at dispatch",
+		"`past ETA` means the run is taking longer than its basis predicted, not that it failed",
+		"`since dispatch` includes any lock wait and is never judged late",
+	} {
+		if !strings.Contains(detached, want) {
+			t.Errorf("_verify.detached.md lost the elapsed-vs-ETA instruction %q", want)
+		}
+	}
+
+	// The quoted fragments must be what status really prints.
+	r := localstore.DetachedRun{ETAMinutes: 30, ETABasis: "basis", DispatchedAt: time.Unix(0, 0)}
+	start := time.Unix(1_000_000, 0)
+	for _, c := range []struct {
+		st   remote.RunStatus
+		want string
+	}{
+		{remote.RunStatus{Started: start, Now: start.Add(10 * time.Minute)}, " of ETA ~"},
+		{remote.RunStatus{Started: start, Now: start.Add(10 * time.Minute)}, ", stated at dispatch)"},
+		{remote.RunStatus{Started: start, Now: start.Add(60 * time.Minute)}, ", past ETA ~"},
+		{remote.RunStatus{}, " since dispatch"},
+	} {
+		if got := runningETALine(r, c.st, start.Add(time.Hour)); !strings.Contains(got, c.want) {
+			t.Errorf("runningETALine no longer prints %q, which _verify.detached.md quotes:\n%s", c.want, got)
 		}
 	}
 }

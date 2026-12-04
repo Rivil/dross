@@ -44,6 +44,17 @@ changes.TaskReview.Outcome outcome
 changes.TaskRecord.Notes notes
 
 # ---- cmd — command-local records: ids, hosts, states, prose, report labels, hook payloads
+cmd.edgeClassRow.Class class
+cmd.edgeClassRow.Hint hint
+cmd.edgesReport.Resolved resolved
+cmd.edgesReport.Unresolved unresolved
+cmd.factsReport.Checked checked
+cmd.factsReport.DegradedWhy degraded_why
+cmd.factsReport.Phase phase
+cmd.factsRow.Citation citation
+cmd.factsRow.Field field
+cmd.factsRow.Kind kind
+cmd.factsRow.Line line
 cmd.milestoneProgressReport.Remaining remaining
 cmd.milestoneProgressReport.Status status
 cmd.milestoneProgressReport.Unscaffolded unscaffolded
@@ -54,6 +65,7 @@ cmd.previewLaneReport.FenceErr fence_err
 cmd.previewLaneReport.Line line
 cmd.previewLaneReport.Locality locality
 cmd.previewLaneReport.Name name
+cmd.previewLaneReport.Relate relate
 cmd.previewReport.Host host
 cmd.previewReport.HostState host_state
 cmd.sessionStartHookOutput.AdditionalContext additionalcontext
@@ -74,12 +86,7 @@ cmd.watchDigest.Suggested suggested_command
 consent.Grants.TrustedReplayCommands trusted_replay_commands
 consent.Grants.TrustedRunCommands trusted_run_commands
 consent.Grants.TrustedTestCommand trusted_test_command
-
-# ---- ctxnudge — a transcript entry's kind ("assistant", "user", …) and the hook envelope's event name and nudge line, never paths
-ctxnudge.entry.Type type
-ctxnudge.envelope.SystemMessage systemmessage
-ctxnudge.hookOutput.AdditionalContext additionalcontext
-ctxnudge.hookOutput.HookEventName hookeventname
+consent.Grants.TrustedTestExempt trusted_test_exempt
 
 # ---- defaults — machine defaults: provider names, API base URLs, env-var names, reviewers, timestamps
 defaults.RemoteDefaults.APIBase api_base
@@ -132,7 +139,7 @@ gate.listFile.SecretTools secret_tools
 gate.Override.Name name
 gate.Override.Repo repo
 
-# ---- gatestate — machine-local gate records: tree object ids, phase/task ids, HEAD SHAs, modes, runner labels, review kinds and attempt keys, quick descriptions, reply digests, writer agent ids and states
+# ---- gatestate — machine-local gate records: tree object ids, phase/task ids, HEAD SHAs, modes, runner labels, lane fingerprints, review kinds and attempt keys, quick descriptions, reply digests, writer agent ids and states
 gatestate.Approval.Head head
 gatestate.Approval.Phase phase
 gatestate.Approval.Task task
@@ -151,6 +158,9 @@ gatestate.Review.Attempt attempt
 gatestate.Review.Kind kind
 gatestate.Review.Phase phase
 gatestate.Review.Task task
+gatestate.Scoped.Lanes lanes
+gatestate.Scoped.Runner runner
+gatestate.Scoped.Tree tree
 gatestate.Writer.AgentID agent_id
 gatestate.Writer.Phase phase
 gatestate.Writer.State state
@@ -160,7 +170,8 @@ gatestate.Writer.Task task
 hooks.hookCommand.Command command
 hooks.hookCommand.Type type
 
-# ---- localstore — local.toml's machine-local settings and detached-run records: hosts, env-var names, worker counts, ids, states
+# ---- localstore — local.toml's machine-local settings and detached-run records: hosts, env-var names, worker counts, ids, states, dispatch ETA bases
+localstore.DetachedRun.ETABasis eta_basis
 localstore.DetachedRun.Host host
 localstore.DetachedRun.MeasuredCommit measured_commit
 localstore.DetachedRun.MeasuredTree measured_tree
@@ -176,12 +187,17 @@ localstore.Store.MutationWorkers mutation_workers
 localstore.Store.QuickBase quick_base
 localstore.Store.RemoteHost remote_host
 
+# ---- main (cmd/testsummary) — the CI timing history's entry key: a commit SHA, never a path
+main.historyEntry.SHA sha
+
 # ---- memadvise — the turn cache's recent message ids, and a transcript line's kind ("assistant", "user", …) and timestamp, never paths
 memadvise.fileEntry.Tail tail
 memadvise.transcriptLine.Timestamp timestamp
 memadvise.transcriptLine.Type type
 
-# ---- milestone — milestone metadata: titles, versions, statuses, dates, phase ids, prose
+# ---- milestone — milestone metadata: titles, versions, statuses, dates, phase ids, prose; close-out ack item ids (matched against collected items, printed, never opened) and reasons
+milestone.CloseoutAck.Item item
+milestone.CloseoutAck.Reason reason
 milestone.Meta.Base base
 milestone.Meta.Shipped shipped
 milestone.Meta.Started started
@@ -207,25 +223,35 @@ mutation.strykerMutant.Status status
 mutation.strykerMutant.StatusReason statusreason
 mutation.strykerReport.SchemaVersion schemaversion
 
-# ---- phase — spec and plan prose and ids: criteria, decisions, deferred items, task ids, titles, statuses
+# ---- mutationtiming — the machine-local timing store's run ids
+mutationtiming.legDoc.Run run
+mutationtiming.sampleDoc.Run run
+
+# ---- phase — spec and plan ids, the prose the fact check does not scan (decision whys, reversibility tags and confirmation hashes, edge records, deferred items, task reasons, precondition whys), titles, statuses, precondition COMMANDS and timeouts; the scanned prose is in pathfence.Fields()
 phase.Criterion.Deferred deferred
 phase.Criterion.ID id
-phase.Criterion.Text text
-phase.Decision.Choice choice
+phase.Decision.Confirmed confirmed
 phase.Decision.Key key
+phase.Decision.Reversibility reversibility
 phase.Decision.Why why
+phase.Edge.Class class
+phase.Edge.Criteria criteria
+phase.Edge.Deferred deferred
+phase.Edge.Outcome outcome
+phase.Edge.Reason reason
 phase.Deferred.Survivor survivor
 phase.Deferred.Text text
 phase.Deferred.Why why
 phase.PlanPhase.ID id
+phase.Precondition.Run run
+phase.Precondition.Timeout timeout
+phase.Precondition.Why why
 phase.SpecPhase.ID id
 phase.SpecPhase.Title title
 phase.Task.Covers covers
 phase.Task.DependsOn depends_on
-phase.Task.Description description
 phase.Task.Reason reason
 phase.Task.Status status
-phase.Task.TestContract test_contract
 phase.Task.Title title
 
 # ---- pincheck — upstream release documents: version strings and publish dates
@@ -315,6 +341,7 @@ project.TestLane.Command command
 project.TestLane.Install install
 project.TestLane.Name name
 project.TestLane.Prepare prepare
+project.TestLane.Relate relate
 project.TestLane.Selector selector
 project.TestLane.SelectorJoin selector_join
 project.TestLane.SelectorTemplate selector_template
@@ -513,6 +540,8 @@ verify.ProvenanceLeg.Tool tool
 verify.Scope.Base base
 verify.Scope.Degraded degraded
 verify.SkippedFile.Reason reason
+verify.SurvivorRecord.Key key
+verify.SurvivorRecord.Op op
 verify.Tests.MeasuredCommit measured_commit
 verify.Tests.MeasuredOn measured_on
 verify.Tests.MeasuredTree measured_tree

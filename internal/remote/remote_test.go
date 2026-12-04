@@ -370,6 +370,40 @@ func TestClassifyReadsTheCodeNotTheProse(t *testing.T) {
 	}
 }
 
+// TestNoReportNoteReadsAsAbsenceNotABrokenCopy: an absent report fetches as
+// rsync 23, which printed as "remote transfer incomplete" and was filed twice
+// as a transfer bug (DRO-1240). The skip line must say the package is
+// unmeasured for want of a report, and name package, host and code.
+func TestNoReportNoteReadsAsAbsenceNotABrokenCopy(t *testing.T) {
+	for _, tc := range []struct {
+		code int
+		want string
+	}{
+		{23, "the tool wrote none"},
+		{24, "the report vanished mid-copy"},
+	} {
+		t.Run(fmt.Sprintf("rsync-%d", tc.code), func(t *testing.T) {
+			note := NoReportNote("./internal/evalsguard", Classify("rsync", host, tc.code))
+			for _, s := range []string{"no report for ./internal/evalsguard", host, tc.want,
+				"unmeasured", fmt.Sprintf("rsync exit %d", tc.code)} {
+				if !strings.Contains(note, s) {
+					t.Errorf("note %q lacks %q", note, s)
+				}
+			}
+			for _, s := range []string{"incomplete", "partial"} {
+				if strings.Contains(strings.ToLower(note), s) {
+					t.Errorf("note %q still reads as a broken copy (%q)", note, s)
+				}
+			}
+		})
+	}
+	// An error that is not an *ExitError still names the package and keeps
+	// the cause rather than dropping it.
+	if note := NoReportNote("./p", ErrPartial); !strings.Contains(note, "./p") || !strings.Contains(note, ErrPartial.Error()) {
+		t.Errorf("unclassified fallback lost package or cause: %q", note)
+	}
+}
+
 // TestClassifyKeepsTransportApartFromTheProgram is the distinction the whole
 // phase turns on: exit 1 is a mutation tool reporting survivors and is
 // tolerated; exit 255 is a leg that never ran and must never look like a clean
@@ -1275,7 +1309,7 @@ func TestDetachedNoflockFinishesWith127(t *testing.T) {
 		t.Errorf("the noflock log line does not name flock and dross doctor:\n%s", inner)
 	}
 	// The tool runs ONLY in the acquired branch.
-	if !strings.Contains(inner, "else\nprintf '%s' running > '.dross-runs/r1/state'; 'gremlins' 'unleash'; __c=$?") {
+	if !strings.Contains(inner, "else\ndate +%s > '.dross-runs/r1/started'; printf '%s' running > '.dross-runs/r1/state'; 'gremlins' 'unleash'; __c=$?") {
 		t.Errorf("the tool is not confined to the acquired branch:\n%s", inner)
 	}
 }
@@ -1363,5 +1397,110 @@ func TestParseStatusWithoutLockLinesIsUnchanged(t *testing.T) {
 	_, err = ParseStatus("dir=yes\nstate=scheduled\ntool=yes\nlock=busy\nholder.run=r\nholder.since=abc\n")
 	if err == nil || !strings.Contains(err.Error(), "since") {
 		t.Errorf("a bad holder.since did not fail naming the key: %v", err)
+	}
+}
+
+// --- the started stamp `verify status` measures elapsed time from ------------
+
+// TestDetachScriptStampsStartedInTheAcquiredBranch: elapsed time is host now −
+// host started, and it excludes the lock wait only if the stamp is taken once
+// the lock is held. A stamp written before flock — or in the outer chain, at
+// dispatch — would count every hour spent queued behind another project as
+// time the run had been working. It belongs in the branch that writes running,
+// just ahead of it, so a reader that sees running always finds a stamp.
+func TestDetachScriptStampsStartedInTheAcquiredBranch(t *testing.T) {
+	script, err := DetachScript(lockedTarget(), ".dross-runs/r1", []string{"gremlins", "unleash"}, time.Time{})
+	if err != nil {
+		t.Fatalf("DetachScript = %v", err)
+	}
+	stamp := "date +%s > '.dross-runs/r1/started'"
+	// unquoted blanks every quoted span, the whole job included, so what is
+	// left is the outer chain alone: it must not stamp at dispatch.
+	if strings.Contains(unquoted(script), "started") {
+		t.Errorf("the outer chain writes a started stamp at dispatch:\n%s", unquoted(script))
+	}
+	inner := detachInner(t, script)
+	if n := strings.Count(inner, stamp); n != 1 {
+		t.Fatalf("the job writes the started stamp %d times, want once:\n%s", n, inner)
+	}
+	lock := strings.Index(inner, "flock -x")
+	acquired := strings.Index(inner, `elif [ "$__lock" != acquired ]; then`)
+	// The lock prelude has else branches of its own; the acquired branch is
+	// the first one after the refusal arm.
+	branch := -1
+	if acquired >= 0 {
+		if i := strings.Index(inner[acquired:], "else\n"); i >= 0 {
+			branch = acquired + i
+		}
+	}
+	started := strings.Index(inner, stamp)
+	running := strings.Index(inner, "printf '%s' running")
+	tool := strings.Index(inner, "'gremlins'")
+	if lock < 0 || acquired < 0 || branch < 0 || running < 0 || tool < 0 {
+		t.Fatalf("inner script is missing a landmark (flock %d, refusal %d, else %d, running %d, tool %d):\n%s",
+			lock, acquired, branch, running, tool, inner)
+	}
+	if !(lock < acquired && acquired < branch && branch < started && started < running && running < tool) {
+		t.Errorf("order is flock=%d refusal=%d else=%d started=%d running=%d tool=%d; "+
+			"want the stamp inside the acquired branch, before running:\n%s",
+			lock, acquired, branch, started, running, tool, inner)
+	}
+}
+
+// TestStatusScriptReportsStartedAndHostNow: both readings come from the host,
+// in the one round trip, so elapsed never subtracts the laptop's clock from
+// the host's.
+func TestStatusScriptReportsStartedAndHostNow(t *testing.T) {
+	script, err := StatusScript(target(), ".dross-runs/r1")
+	if err != nil {
+		t.Fatalf("StatusScript = %v", err)
+	}
+	for _, want := range []string{
+		`printf 'started=%s\n' "$(cat '.dross-runs/r1/started' 2>/dev/null)"`,
+		`printf 'now=%s\n' "$(date +%s)"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("the status script does not emit %s:\n%s", want, script)
+		}
+	}
+}
+
+// TestParseStatusReadsStartedAndNow: the two stamps arrive as epoch seconds;
+// an output without them — a job dispatched before the stamp existed, or a
+// run still waiting — leaves both zero, which status reads as "measure from
+// dispatch"; a garbled stamp is refused by name like a garbled pid.
+func TestParseStatusReadsStartedAndNow(t *testing.T) {
+	st, err := ParseStatus("dir=yes\nstate=running\nexit=\npid=7\nstarted=1700000000\nnow=1700002820\n")
+	if err != nil {
+		t.Fatalf("ParseStatus = %v", err)
+	}
+	if !st.Started.Equal(time.Unix(1700000000, 0)) {
+		t.Errorf("Started = %v, want %v", st.Started, time.Unix(1700000000, 0))
+	}
+	if !st.Now.Equal(time.Unix(1700002820, 0)) {
+		t.Errorf("Now = %v, want %v", st.Now, time.Unix(1700002820, 0))
+	}
+
+	old, err := ParseStatus("dir=yes\nstate=running\nexit=\npid=7\n")
+	if err != nil {
+		t.Fatalf("ParseStatus = %v", err)
+	}
+	if !old.Started.IsZero() || !old.Now.IsZero() {
+		t.Errorf("an output without stamps read Started=%v Now=%v, want zero", old.Started, old.Now)
+	}
+	empty, err := ParseStatus("dir=yes\nstate=scheduled\nstarted=\nnow=1700002820\n")
+	if err != nil {
+		t.Fatalf("ParseStatus = %v", err)
+	}
+	if !empty.Started.IsZero() {
+		t.Errorf("an empty started line read as %v, want zero", empty.Started)
+	}
+
+	for _, bad := range []string{"started=soon", "now=1.5"} {
+		_, err := ParseStatus("dir=yes\nstate=running\n" + bad + "\n")
+		key, _, _ := strings.Cut(bad, "=")
+		if err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("ParseStatus(%q) = %v, want a refusal naming %s", bad, err, key)
+		}
 	}
 }

@@ -209,6 +209,18 @@ type DetachedRun struct {
 	// detached_baseline). Empty on a run dispatched before they were kept.
 	MeasuredCommit string `toml:"measured_commit,omitempty"`
 	MeasuredTree   string `toml:"measured_tree,omitempty"`
+	// ETAMinutes and ETABasis are the estimate printed at dispatch, kept so
+	// `verify status` can set the elapsed time beside the figure the user
+	// planned around. ETAMinutes is zero when no ETA was stated; ETABasis then
+	// holds the reason ("first run on helicon"), so a run that had no ETA
+	// reads differently from one dispatched before the estimate existed,
+	// which carries neither. Workers is the gremlins --workers value the run
+	// was dispatched with: the throughput its timings are recorded under.
+	// The ints are omitzero, not omitempty: the toml encoder's omitempty
+	// does not drop a zero number, and a record with no ETA writes no keys.
+	ETAMinutes int    `toml:"eta_minutes,omitzero"`
+	ETABasis   string `toml:"eta_basis,omitempty"`
+	Workers    int    `toml:"workers,omitzero"`
 }
 
 // Scheduled reports whether this run is waiting for its start time rather than

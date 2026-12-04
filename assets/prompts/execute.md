@@ -8,7 +8,7 @@ Run a phase plan to completion. **Pair-mode by default**: propose, pause, steer,
 
 1. Run `dross rule show` and `dross interaction show`; the rules are MUST-FOLLOW and the playbook governs every turn.
 2. Resolve the phase from `$ARGUMENTS` or `state.json`'s `current_phase`; fail if neither is set.
-3. Read `.dross/phases/<id>/spec.toml` and `plan.toml`. No `plan.toml` → route the user to `/dross-plan` and stop.
+3. Read `.dross/phases/<id>/spec.toml` and `plan.toml`. No `plan.toml` → route the user to `/dross-plan` and stop. A task the user asks to add joins the plan with `dross task add <phase> …` (§1d), never an `Edit`/`Write` of `plan.toml`.
 4. Read `.dross/project.toml`: `runtime.*`, `paths.*`, `repo.commit_convention`, `repo.git_main_branch`, `stack.locked`.
 5. **Verify current branch is `phase/<id>`** with `git symbolic-ref --short HEAD`. Phase work must never land on the main branch.
 6. Check the tree is clean with `git status --porcelain`.
@@ -55,11 +55,24 @@ Repeat until `dross task next <phase>` returns nothing.
 ```
 TASK_ID=$(dross task next <phase>)
 ```
-Empty → step 2. Otherwise mark it in progress; the second line moves its board card, so call it unconditionally:
+Empty → step 2. Otherwise mark it in progress:
 ```
 dross task status <phase> $TASK_ID in_progress
+```
+Only on exit 0, move its board card:
+```
 dross issue task sync <phase> $TASK_ID --status task-in-progress
 ```
+That start runs the task's preconditions, and it is the only way a task starts. A refusal leaves the task `pending` and its card where it was; stderr names the failing precondition:
+
+- **Exit 3 — a precondition refused.** Surface its verdict. **Pair** → `AskUserQuestion`:
+  - `fix` — fix the condition; or, if the precondition itself is wrong, correct it with `dross task edit <phase> $TASK_ID --precondition …` and let them run `dross trust --preconditions <phase>`. Re-check with `dross task check <phase> $TASK_ID`, then re-run this step.
+  - `replan` — stop the loop; route the user to `/dross-plan`.
+  - `fail` — `dross task status <phase> $TASK_ID failed --reason "precondition: <the failing one>"`, then advance.
+
+  **Solo** → halt the run (the solo partial's refusal arm).
+- **Exit 4 — no precondition consent.** Stop, show the user `dross task show <phase> $TASK_ID`, and let them run `dross trust --preconditions <phase>`. Never run `dross trust` on their behalf.
+
 Show the user its full record: `dross task show <phase> $TASK_ID`.
 
 ### 1b. Code insight
@@ -80,6 +93,7 @@ In 3-7 lines: what changes in each file, where the tests go (per `test_contract`
 
 Write code via `Edit`/`Write`. In pair mode the gate refuses either outside `.dross/` until `approve <task-id>` is recorded: go back to §1c, never around it.
 - Touch only `task.files`; any other file is a plan deviation — **pause and ask** first.
+- A task added mid-run (a deviation split out, or the user asks for one) goes in with `dross task add <phase> --title … --files … --covers … --test-contract …`; amend one with `dross task edit <phase> t-N …`. Never `Edit`/`Write` on `plan.toml`.
 - Honor every `locked = true` decision in `spec.toml`; on conflict, stop and ask.
 - Respect rules.toml (e.g. "always run X via docker compose exec").
 - Guessing a library API? Query `mcp__plugin_context7_context7__query-docs` first when available — stale training data ships wrong signatures past the test gate.
@@ -119,11 +133,16 @@ Read the exit status. Only **0** means the code was measured and passed:
 
 ### 1f. Commit + record
 
-The commit gate admits a code commit only after a **full** green `dross test` on exactly the tree being committed. With no lanes, §1e's run was that. With `[[runtime.test_lane]]` declared, §1e's `--files` run recorded nothing, so run the full suite bare first:
+The commit gate admits a code commit only on a green for exactly the tree being committed; re-run if anything outside `.dross/` changed since. Which green it takes depends on the repo — `dross test lane list` prints `vouch: true` on a vouching lane:
+
+- **Vouching lane** — §1e's `--files` run is enough: `scoped green: <n> covered` says it recorded one, and the commit needs no full run. `uncovered:` reports the asked list, not the commit, so it alone never triggers a bare run: commit and let the gate judge.
+- **No vouching lane** — with no lanes, §1e's run was the full green. With `[[runtime.test_lane]]` declared it recorded nothing.
+
+Run bare where a scoped green cannot do: before the commit in a laned repo with no vouching lane; in a vouching repo only after a refused `git commit` names a path only a full run clears (build config, a deletion, a path with no related test):
 ```
 dross test
 ```
-Only exit **0** lets you commit; re-run if anything outside `.dross/` changed since. A refused `git commit` is a hard stop, never something to route around.
+Only exit **0** lets you commit. A refused `git commit` is a hard stop, never something to route around: follow its remedy.
 
 A solo run reviews here, before the commit.
 **Re-fetch** if context was compacted: `dross prompt partial execute solo`
@@ -170,7 +189,7 @@ The commit is a durable boundary. In **pair mode**, one `AskUserQuestion`:
   ```
 - `stop` — halt here; state is preserved.
 
-**Option order follows the wave boundary (checkpoint_posture).** When the task closes its wave — `dross task next` names a *higher* wave, or nothing — lead with `checkpoint`. Mid-wave, lead with `continue`.
+**Lead with `continue`** at every task boundary, wave boundaries included; `checkpoint` and `stop` follow it.
 
 ## 2. Phase completion
 
@@ -211,6 +230,7 @@ If any task is `failed` or blocked `pending`, set status `partial`, not `complet
 - **Phase work commits to `phase/<id>`, never the main branch.**
 - **Atomic commits.** One commit per completed task.
 - **Touch only `task.files`.** Deviation needs explicit user OK.
+- **Tasks join the plan through `dross task add`, never an edit of `plan.toml`.** The pair gate does not fence `.dross/`; this rule does.
 - **Honor locked decisions and rules.** On conflict, surface and ask.
 - **No `git add -A`.** Name the files.
 - **No `--no-verify`** unless the user asks.

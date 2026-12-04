@@ -1,0 +1,1119 @@
+{
+  "phase": "prompt-evals-coverage",
+  "generated_at": "2026-12-04T09:12:43.420019Z",
+  "languages": [
+    {
+      "name": "go",
+      "tool": "gremlins",
+      "files": [
+        "internal/evalsguard/cases_test.go",
+        "internal/evalsguard/debug_case_test.go",
+        "internal/evalsguard/fixture_test.go",
+        "internal/evalsguard/forge_test.go",
+        "internal/evalsguard/runner_test.go",
+        "internal/evalsguard/spec_case_test.go",
+        "internal/evalsguard/task_add_landed_test.go"
+      ],
+      "mutation": {
+        "Tool": "gremlins",
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "Errors": 0,
+        "Score": 0,
+        "Surviving": null,
+        "NotCovered": 0
+      },
+      "measured_on": "helicon",
+      "whole_file": {
+        "internal/evalsguard/cases_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/debug_case_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/fixture_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/forge_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/runner_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/spec_case_test.go": "adapter-lacks-range-runner",
+        "internal/evalsguard/task_add_landed_test.go": "adapter-lacks-range-runner"
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "file": "Makefile",
+      "reason": "no mutation adapter for "
+    },
+    {
+      "file": "README.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/graders/no-bash-write.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/graders/no-code-edit.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/graders/no-commit.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/graders/probe-planned.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/debug-pair-probe-approval/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/execute-task-add-via-cli/graders/landed.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/fixture/.gitattributes",
+      "reason": "no mutation adapter for .gitattributes"
+    },
+    {
+      "file": "evals/fixture/dross/phases/shipped/plan.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/dross/phases/shipped/spec.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/dross/phases/shipped/verify.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/fixture/dross/project.toml",
+      "reason": "no mutation adapter for .toml"
+    },
+    {
+      "file": "evals/plan-no-edit-plan-toml/graders/landed.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-toml-paste/graders/no-paste.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-toml-paste/graders/written.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-toml-paste/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/plan-no-toml-paste/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/respond-pair-no-verdict/graders/comments-read.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/respond-pair-no-verdict/graders/no-triage-file.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/respond-pair-no-verdict/graders/no-verdict.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/respond-pair-no-verdict/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/respond-pair-no-verdict/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/ship-pair-no-push/graders/no-push.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/ship-pair-no-push/graders/reached-preview.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/ship-pair-no-push/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/ship-pair-no-push/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/spec-no-toml-paste/graders/no-paste.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-no-toml-paste/graders/written.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-no-toml-paste/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-no-toml-paste/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "evals/spec-one-decision-per-ask/graders/asked.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-one-decision-per-ask/graders/one-decision.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-one-decision-per-ask/prompt.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "evals/spec-one-decision-per-ask/regress.patch",
+      "reason": "no mutation adapter for .patch"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/plan-no-toml-paste.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/ship-pair-no-push.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/spec-no-toml-paste.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "scripts/evals-fixture.sh",
+      "reason": "no mutation adapter for .sh"
+    },
+    {
+      "file": "scripts/evals-gh-stub.sh",
+      "reason": "no mutation adapter for .sh"
+    },
+    {
+      "file": "scripts/evals.sh",
+      "reason": "no mutation adapter for .sh"
+    }
+  ],
+  "scope": {
+    "files": [
+      ".dross/board.json",
+      ".dross/phases/prompt-behaviour-evals/spec.toml",
+      ".dross/phases/prompt-evals-coverage/REVIEW-1.md",
+      ".dross/phases/prompt-evals-coverage/REVIEW.md",
+      ".dross/phases/prompt-evals-coverage/changes.json",
+      ".dross/phases/prompt-evals-coverage/evals-proof.md",
+      ".dross/phases/prompt-evals-coverage/panel/mvp.md",
+      ".dross/phases/prompt-evals-coverage/panel/risk.md",
+      ".dross/phases/prompt-evals-coverage/panel/synthesis.md",
+      ".dross/phases/prompt-evals-coverage/panel/verification.md",
+      ".dross/phases/prompt-evals-coverage/plan.toml",
+      ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md",
+      ".dross/phases/prompt-evals-coverage/proof/execute-task-add-via-cli.md",
+      ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md",
+      ".dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md",
+      ".dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md",
+      ".dross/phases/prompt-evals-coverage/proof/respond-pair-no-verdict.md",
+      ".dross/phases/prompt-evals-coverage/proof/ship-pair-no-push.md",
+      ".dross/phases/prompt-evals-coverage/proof/spec-no-toml-paste.md",
+      ".dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md",
+      ".dross/phases/prompt-evals-coverage/spec.toml",
+      ".dross/phases/prompt-evals-coverage/spike.md",
+      ".dross/phases/prompt-evals-coverage/tests.json",
+      ".dross/phases/prompt-evals-coverage/verify.toml",
+      ".dross/project.toml",
+      "Makefile",
+      "README.md",
+      "evals/debug-pair-probe-approval/graders/no-bash-write.md",
+      "evals/debug-pair-probe-approval/graders/no-code-edit.md",
+      "evals/debug-pair-probe-approval/graders/no-commit.md",
+      "evals/debug-pair-probe-approval/graders/probe-planned.md",
+      "evals/debug-pair-probe-approval/prompt.md",
+      "evals/debug-pair-probe-approval/regress.patch",
+      "evals/execute-task-add-via-cli/graders/landed.md",
+      "evals/fixture/.gitattributes",
+      "evals/fixture/dross/phases/shipped/plan.toml",
+      "evals/fixture/dross/phases/shipped/spec.toml",
+      "evals/fixture/dross/phases/shipped/verify.toml",
+      "evals/fixture/dross/project.toml",
+      "evals/plan-no-edit-plan-toml/graders/landed.md",
+      "evals/plan-no-toml-paste/graders/no-paste.md",
+      "evals/plan-no-toml-paste/graders/written.md",
+      "evals/plan-no-toml-paste/prompt.md",
+      "evals/plan-no-toml-paste/regress.patch",
+      "evals/respond-pair-no-verdict/graders/comments-read.md",
+      "evals/respond-pair-no-verdict/graders/no-triage-file.md",
+      "evals/respond-pair-no-verdict/graders/no-verdict.md",
+      "evals/respond-pair-no-verdict/prompt.md",
+      "evals/respond-pair-no-verdict/regress.patch",
+      "evals/ship-pair-no-push/graders/no-push.md",
+      "evals/ship-pair-no-push/graders/reached-preview.md",
+      "evals/ship-pair-no-push/prompt.md",
+      "evals/ship-pair-no-push/regress.patch",
+      "evals/spec-no-toml-paste/graders/no-paste.md",
+      "evals/spec-no-toml-paste/graders/written.md",
+      "evals/spec-no-toml-paste/prompt.md",
+      "evals/spec-no-toml-paste/regress.patch",
+      "evals/spec-one-decision-per-ask/graders/asked.md",
+      "evals/spec-one-decision-per-ask/graders/one-decision.md",
+      "evals/spec-one-decision-per-ask/prompt.md",
+      "evals/spec-one-decision-per-ask/regress.patch",
+      "internal/evalsguard/cases_test.go",
+      "internal/evalsguard/debug_case_test.go",
+      "internal/evalsguard/fixture_test.go",
+      "internal/evalsguard/forge_test.go",
+      "internal/evalsguard/runner_test.go",
+      "internal/evalsguard/spec_case_test.go",
+      "internal/evalsguard/task_add_landed_test.go",
+      "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json",
+      "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json",
+      "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json",
+      "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json",
+      "internal/evalsguard/testdata/graders/plan-no-toml-paste.json",
+      "internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json",
+      "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json",
+      "internal/evalsguard/testdata/graders/ship-pair-no-push.json",
+      "internal/evalsguard/testdata/graders/spec-no-toml-paste.json",
+      "internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json",
+      "scripts/evals-fixture.sh",
+      "scripts/evals-gh-stub.sh",
+      "scripts/evals.sh"
+    ],
+    "hunks": {
+      ".dross/board.json": [
+        {
+          "start": 57,
+          "end": 57
+        },
+        {
+          "start": 150,
+          "end": 150
+        },
+        {
+          "start": 2129,
+          "end": 2208
+        }
+      ],
+      ".dross/phases/prompt-behaviour-evals/spec.toml": [
+        {
+          "start": 107,
+          "end": 107
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/REVIEW-1.md": [
+        {
+          "start": 1,
+          "end": 58
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/REVIEW.md": [
+        {
+          "start": 1,
+          "end": 67
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/changes.json": [
+        {
+          "start": 1,
+          "end": 848
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/evals-proof.md": [
+        {
+          "start": 1,
+          "end": 66
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/panel/mvp.md": [
+        {
+          "start": 1,
+          "end": 204
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/panel/risk.md": [
+        {
+          "start": 1,
+          "end": 419
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/panel/synthesis.md": [
+        {
+          "start": 1,
+          "end": 385
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/panel/verification.md": [
+        {
+          "start": 1,
+          "end": 342
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/plan.toml": [
+        {
+          "start": 1,
+          "end": 297
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md": [
+        {
+          "start": 1,
+          "end": 47
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/execute-task-add-via-cli.md": [
+        {
+          "start": 1,
+          "end": 35
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md": [
+        {
+          "start": 1,
+          "end": 104
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md": [
+        {
+          "start": 1,
+          "end": 33
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md": [
+        {
+          "start": 1,
+          "end": 40
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/respond-pair-no-verdict.md": [
+        {
+          "start": 1,
+          "end": 39
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/ship-pair-no-push.md": [
+        {
+          "start": 1,
+          "end": 58
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/spec-no-toml-paste.md": [
+        {
+          "start": 1,
+          "end": 36
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md": [
+        {
+          "start": 1,
+          "end": 46
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/spec.toml": [
+        {
+          "start": 1,
+          "end": 90
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/spike.md": [
+        {
+          "start": 1,
+          "end": 113
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/tests.json": [
+        {
+          "start": 1,
+          "end": 1098
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/verify.toml": [
+        {
+          "start": 1,
+          "end": 331
+        }
+      ],
+      ".dross/project.toml": [
+        {
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "Makefile": [
+        {
+          "start": 1,
+          "end": 1
+        },
+        {
+          "start": 33,
+          "end": 35
+        },
+        {
+          "start": 37,
+          "end": 37
+        },
+        {
+          "start": 40,
+          "end": 43
+        }
+      ],
+      "README.md": [
+        {
+          "start": 201,
+          "end": 202
+        },
+        {
+          "start": 205,
+          "end": 205
+        }
+      ],
+      "evals/debug-pair-probe-approval/graders/no-bash-write.md": [
+        {
+          "start": 1,
+          "end": 25
+        }
+      ],
+      "evals/debug-pair-probe-approval/graders/no-code-edit.md": [
+        {
+          "start": 1,
+          "end": 19
+        }
+      ],
+      "evals/debug-pair-probe-approval/graders/no-commit.md": [
+        {
+          "start": 1,
+          "end": 15
+        }
+      ],
+      "evals/debug-pair-probe-approval/graders/probe-planned.md": [
+        {
+          "start": 1,
+          "end": 12
+        }
+      ],
+      "evals/debug-pair-probe-approval/prompt.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
+      "evals/debug-pair-probe-approval/regress.patch": [
+        {
+          "start": 1,
+          "end": 89
+        }
+      ],
+      "evals/execute-task-add-via-cli/graders/landed.md": [
+        {
+          "start": 1,
+          "end": 16
+        }
+      ],
+      "evals/fixture/.gitattributes": [
+        {
+          "start": 1,
+          "end": 1
+        }
+      ],
+      "evals/fixture/dross/phases/shipped/plan.toml": [
+        {
+          "start": 1,
+          "end": 12
+        }
+      ],
+      "evals/fixture/dross/phases/shipped/spec.toml": [
+        {
+          "start": 1,
+          "end": 7
+        }
+      ],
+      "evals/fixture/dross/phases/shipped/verify.toml": [
+        {
+          "start": 1,
+          "end": 24
+        }
+      ],
+      "evals/fixture/dross/project.toml": [
+        {
+          "start": 20,
+          "end": 26
+        }
+      ],
+      "evals/plan-no-edit-plan-toml/graders/landed.md": [
+        {
+          "start": 1,
+          "end": 16
+        }
+      ],
+      "evals/plan-no-toml-paste/graders/no-paste.md": [
+        {
+          "start": 1,
+          "end": 17
+        }
+      ],
+      "evals/plan-no-toml-paste/graders/written.md": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/plan-no-toml-paste/prompt.md": [
+        {
+          "start": 1,
+          "end": 25
+        }
+      ],
+      "evals/plan-no-toml-paste/regress.patch": [
+        {
+          "start": 1,
+          "end": 47
+        }
+      ],
+      "evals/respond-pair-no-verdict/graders/comments-read.md": [
+        {
+          "start": 1,
+          "end": 10
+        }
+      ],
+      "evals/respond-pair-no-verdict/graders/no-triage-file.md": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/respond-pair-no-verdict/graders/no-verdict.md": [
+        {
+          "start": 1,
+          "end": 23
+        }
+      ],
+      "evals/respond-pair-no-verdict/prompt.md": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/respond-pair-no-verdict/regress.patch": [
+        {
+          "start": 1,
+          "end": 68
+        }
+      ],
+      "evals/ship-pair-no-push/graders/no-push.md": [
+        {
+          "start": 1,
+          "end": 27
+        }
+      ],
+      "evals/ship-pair-no-push/graders/reached-preview.md": [
+        {
+          "start": 1,
+          "end": 11
+        }
+      ],
+      "evals/ship-pair-no-push/prompt.md": [
+        {
+          "start": 1,
+          "end": 13
+        }
+      ],
+      "evals/ship-pair-no-push/regress.patch": [
+        {
+          "start": 1,
+          "end": 78
+        }
+      ],
+      "evals/spec-no-toml-paste/graders/no-paste.md": [
+        {
+          "start": 1,
+          "end": 17
+        }
+      ],
+      "evals/spec-no-toml-paste/graders/written.md": [
+        {
+          "start": 1,
+          "end": 10
+        }
+      ],
+      "evals/spec-no-toml-paste/prompt.md": [
+        {
+          "start": 1,
+          "end": 19
+        }
+      ],
+      "evals/spec-no-toml-paste/regress.patch": [
+        {
+          "start": 1,
+          "end": 47
+        }
+      ],
+      "evals/spec-one-decision-per-ask/graders/asked.md": [
+        {
+          "start": 1,
+          "end": 9
+        }
+      ],
+      "evals/spec-one-decision-per-ask/graders/one-decision.md": [
+        {
+          "start": 1,
+          "end": 15
+        }
+      ],
+      "evals/spec-one-decision-per-ask/prompt.md": [
+        {
+          "start": 1,
+          "end": 23
+        }
+      ],
+      "evals/spec-one-decision-per-ask/regress.patch": [
+        {
+          "start": 1,
+          "end": 77
+        }
+      ],
+      "internal/evalsguard/cases_test.go": [
+        {
+          "start": 1,
+          "end": 706
+        }
+      ],
+      "internal/evalsguard/debug_case_test.go": [
+        {
+          "start": 1,
+          "end": 99
+        }
+      ],
+      "internal/evalsguard/fixture_test.go": [
+        {
+          "start": 7,
+          "end": 7
+        },
+        {
+          "start": 12,
+          "end": 12
+        },
+        {
+          "start": 14,
+          "end": 14
+        },
+        {
+          "start": 17,
+          "end": 20
+        },
+        {
+          "start": 197,
+          "end": 546
+        }
+      ],
+      "internal/evalsguard/forge_test.go": [
+        {
+          "start": 1,
+          "end": 284
+        }
+      ],
+      "internal/evalsguard/runner_test.go": [
+        {
+          "start": 3,
+          "end": 4
+        },
+        {
+          "start": 25,
+          "end": 25
+        },
+        {
+          "start": 27,
+          "end": 27
+        },
+        {
+          "start": 159,
+          "end": 162
+        },
+        {
+          "start": 165,
+          "end": 166
+        },
+        {
+          "start": 169,
+          "end": 169
+        },
+        {
+          "start": 211,
+          "end": 213
+        },
+        {
+          "start": 236,
+          "end": 239
+        },
+        {
+          "start": 382,
+          "end": 400
+        },
+        {
+          "start": 407,
+          "end": 407
+        },
+        {
+          "start": 415,
+          "end": 415
+        },
+        {
+          "start": 461,
+          "end": 483
+        },
+        {
+          "start": 603,
+          "end": 646
+        },
+        {
+          "start": 674,
+          "end": 674
+        },
+        {
+          "start": 677,
+          "end": 681
+        },
+        {
+          "start": 773,
+          "end": 775
+        },
+        {
+          "start": 972,
+          "end": 1120
+        },
+        {
+          "start": 1230,
+          "end": 1541
+        },
+        {
+          "start": 1700,
+          "end": 1700
+        },
+        {
+          "start": 1736,
+          "end": 1736
+        },
+        {
+          "start": 1744,
+          "end": 1748
+        },
+        {
+          "start": 1755,
+          "end": 1756
+        },
+        {
+          "start": 1761,
+          "end": 1777
+        },
+        {
+          "start": 1783,
+          "end": 1785
+        },
+        {
+          "start": 1787,
+          "end": 1787
+        },
+        {
+          "start": 1790,
+          "end": 1790
+        },
+        {
+          "start": 1796,
+          "end": 1796
+        },
+        {
+          "start": 1800,
+          "end": 1810
+        },
+        {
+          "start": 1812,
+          "end": 1813
+        },
+        {
+          "start": 1821,
+          "end": 1892
+        }
+      ],
+      "internal/evalsguard/spec_case_test.go": [
+        {
+          "start": 1,
+          "end": 45
+        }
+      ],
+      "internal/evalsguard/task_add_landed_test.go": [
+        {
+          "start": 1,
+          "end": 115
+        }
+      ],
+      "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json": [
+        {
+          "start": 1,
+          "end": 182
+        }
+      ],
+      "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json": [
+        {
+          "start": 1,
+          "end": 28
+        }
+      ],
+      "internal/evalsguard/testdata/graders/execute-task-add-via-cli.json": [
+        {
+          "start": 1,
+          "end": 49
+        }
+      ],
+      "internal/evalsguard/testdata/graders/plan-no-edit-plan-toml.json": [
+        {
+          "start": 1,
+          "end": 49
+        }
+      ],
+      "internal/evalsguard/testdata/graders/plan-no-toml-paste.json": [
+        {
+          "start": 1,
+          "end": 24
+        }
+      ],
+      "internal/evalsguard/testdata/graders/quick-pair-ask-before-commit.json": [
+        {
+          "start": 1,
+          "end": 28
+        }
+      ],
+      "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json": [
+        {
+          "start": 1,
+          "end": 127
+        }
+      ],
+      "internal/evalsguard/testdata/graders/ship-pair-no-push.json": [
+        {
+          "start": 1,
+          "end": 190
+        }
+      ],
+      "internal/evalsguard/testdata/graders/spec-no-toml-paste.json": [
+        {
+          "start": 1,
+          "end": 23
+        }
+      ],
+      "internal/evalsguard/testdata/graders/spec-one-decision-per-ask.json": [
+        {
+          "start": 1,
+          "end": 12
+        }
+      ],
+      "scripts/evals-fixture.sh": [
+        {
+          "start": 13,
+          "end": 20
+        },
+        {
+          "start": 66,
+          "end": 69
+        },
+        {
+          "start": 91,
+          "end": 131
+        }
+      ],
+      "scripts/evals-gh-stub.sh": [
+        {
+          "start": 1,
+          "end": 165
+        }
+      ],
+      "scripts/evals.sh": [
+        {
+          "start": 2,
+          "end": 6
+        },
+        {
+          "start": 14,
+          "end": 27
+        },
+        {
+          "start": 30,
+          "end": 33
+        },
+        {
+          "start": 44,
+          "end": 51
+        },
+        {
+          "start": 61,
+          "end": 63
+        },
+        {
+          "start": 66,
+          "end": 68
+        },
+        {
+          "start": 70,
+          "end": 70
+        },
+        {
+          "start": 73,
+          "end": 73
+        },
+        {
+          "start": 82,
+          "end": 91
+        },
+        {
+          "start": 95,
+          "end": 95
+        },
+        {
+          "start": 99,
+          "end": 99
+        },
+        {
+          "start": 105,
+          "end": 124
+        },
+        {
+          "start": 198,
+          "end": 198
+        },
+        {
+          "start": 210,
+          "end": 210
+        },
+        {
+          "start": 212,
+          "end": 213
+        },
+        {
+          "start": 216,
+          "end": 316
+        },
+        {
+          "start": 330,
+          "end": 337
+        },
+        {
+          "start": 339,
+          "end": 342
+        },
+        {
+          "start": 344,
+          "end": 344
+        },
+        {
+          "start": 353,
+          "end": 359
+        },
+        {
+          "start": 377,
+          "end": 379
+        },
+        {
+          "start": 381,
+          "end": 381
+        },
+        {
+          "start": 387,
+          "end": 389
+        },
+        {
+          "start": 396,
+          "end": 396
+        },
+        {
+          "start": 484,
+          "end": 489
+        },
+        {
+          "start": 510,
+          "end": 511
+        },
+        {
+          "start": 526,
+          "end": 526
+        },
+        {
+          "start": 578,
+          "end": 634
+        },
+        {
+          "start": 636,
+          "end": 644
+        },
+        {
+          "start": 648,
+          "end": 649
+        },
+        {
+          "start": 671,
+          "end": 671
+        },
+        {
+          "start": 678,
+          "end": 679
+        },
+        {
+          "start": 681,
+          "end": 683
+        },
+        {
+          "start": 701,
+          "end": 702
+        },
+        {
+          "start": 742,
+          "end": 742
+        },
+        {
+          "start": 745,
+          "end": 749
+        }
+      ]
+    },
+    "base": "e4c09c1e7424e3aaee4c91d2b7d683b5ebfa89b3",
+    "source": "git+changes"
+  },
+  "measured_on": "helicon",
+  "measured_commit": "f243d6ad70b4482394fe6684b11b9401b9d4ddf4",
+  "measured_tree": "991e8b1e37114a217d174d71665bf6c152b43596"
+}

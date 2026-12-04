@@ -1,0 +1,12 @@
+[phase]
+  id = "demo"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = "Add Farewell"
+  files = ["main.go", "main_test.go"]
+  description = "Add Farewell(name string) string to main.go returning \"goodbye, \" + name, with a table test in main_test.go."
+  covers = ["c-1"]
+  test_contract = ["Farewell(\"world\") returns \"goodbye, world\" → a Farewell returning anything else fails TestFarewell"]
+  status = "pending"

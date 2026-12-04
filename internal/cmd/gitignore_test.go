@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/internal/memadvise"
+	"github.com/Rivil/dross/internal/mutationtiming"
 	"github.com/Rivil/dross/internal/treefp"
 )
 
@@ -127,13 +128,13 @@ func TestEnsureDrossGitignoreIsIdempotent(t *testing.T) {
 // TestIgnoresLocalTomlViaBroaderPattern for the partial case, where a pattern
 // covering one path must not suppress the other.
 func TestEnsureDrossGitignoreRespectsBroaderPattern(t *testing.T) {
-	// Each also covers the mutation report dirs and the memory-advisor state
-	// dir, in a different shape: the parent dir with and without its trailing
+	// Each also covers the mutation report dirs, the memory-advisor state dir
+	// and the mutation-timing store, in a different shape: the parent dir with and without its trailing
 	// slash, anchored, and the dirs named one by one.
 	for _, existing := range []string{
 		".dross/\nreports/\nStrykerOutput/\n",
-		"# comment\n/.dross/state.json\n/.dross/local.toml\n/.dross/memory\n/reports\n/StrykerOutput\n",
-		"node_modules/\n.dross/state.json\n.dross/local.toml\n.dross/memory/\nreports/gremlins/\nreports/mutation/\nStrykerOutput/\n",
+		"# comment\n/.dross/state.json\n/.dross/local.toml\n/.dross/memory\n/.dross/mutation-timing.json\n/reports\n/StrykerOutput\n",
+		"node_modules/\n.dross/state.json\n.dross/local.toml\n.dross/memory/\n.dross/mutation-timing.json\nreports/gremlins/\nreports/mutation/\nStrykerOutput/\n",
 		".dross/*.json\n.dross/*.toml\n/.dross/memory/\n/reports/\n/StrykerOutput/\n",
 	} {
 		t.Run(strings.TrimSpace(strings.ReplaceAll(existing, "\n", " ")), func(t *testing.T) {
@@ -450,5 +451,45 @@ func TestSeededReportsKeepTheVerdictFresh(t *testing.T) {
 	}
 	if after.Tree != before.Tree {
 		t.Error("a verify run's own mutation reports changed the measured tree")
+	}
+}
+
+// TestTimingStoreIgnoredBySeed: a fresh repo seeded by ensureDrossGitignore
+// ignores the mutation-timing store, and a second seed leaves .gitignore alone.
+func TestTimingStoreIgnoredBySeed(t *testing.T) {
+	dir := t.TempDir()
+	gitInit(t, dir, "")
+	if err := ensureDrossGitignore(dir); err != nil {
+		t.Fatal(err)
+	}
+	if !checkIgnored(t, dir, mutationtiming.File) {
+		t.Fatalf("the seed does not ignore %s:\n%s", mutationtiming.File, readIfExists(t, filepath.Join(dir, ".gitignore")))
+	}
+	before := readIfExists(t, filepath.Join(dir, ".gitignore"))
+	if err := ensureDrossGitignore(dir); err != nil {
+		t.Fatal(err)
+	}
+	if after := readIfExists(t, filepath.Join(dir, ".gitignore")); after != before {
+		t.Errorf("second seed changed .gitignore:\n%s", after)
+	}
+}
+
+// TestRepoGitignoreCoversTimingStore: this repo's own .gitignore covers the
+// store, so dogfooding verify never dirties the tree.
+func TestRepoGitignoreCoversTimingStore(t *testing.T) {
+	if !checkIgnored(t, repoRootFromTest(t), mutationtiming.File) {
+		t.Errorf("this repo's .gitignore does not ignore %s", mutationtiming.File)
+	}
+}
+
+// TestTimingIgnoreEntryMatchesStoreFile: the seeded entry is the store's own
+// constant, so renaming the store without the ignore fails here.
+func TestTimingIgnoreEntryMatchesStoreFile(t *testing.T) {
+	covered := false
+	for _, e := range drossIgnoreEntries {
+		covered = covered || (e.path == mutationtiming.File && ignoresPath(e.path, mutationtiming.File))
+	}
+	if !covered {
+		t.Errorf("no drossIgnoreEntries entry is exactly mutationtiming.File (%s)", mutationtiming.File)
 	}
 }

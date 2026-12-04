@@ -2490,15 +2490,6 @@
   accepted_in = "remote-host-mutex"
 
 [[accepted]]
-  key = "2caf9845fdcc836e"
-  file = "internal/cmd/test.go"
-  op = "ARITHMETIC_BASE"
-  text = "const defaultTestWait = 10 * time.Minute"
-  line = 913
-  category = "const-initializer-arithmetic"
-  accepted_in = "remote-host-mutex"
-
-[[accepted]]
   key = "982d869c110b84f2"
   file = "internal/remote/hold.go"
   op = "ARITHMETIC_BASE"
@@ -3125,15 +3116,6 @@
   op = "CONDITIONALS_NEGATION"
   text = "case runErr == nil:"
   line = 1178
-  category = "gremlins-attribution-ceiling"
-  accepted_in = "tool-gate-hooks"
-
-[[accepted]]
-  key = "c10285dfc822967b"
-  file = "internal/cmd/test.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case errors.As(runErr, &ec) && ec.Code == exitSuiteFailed:"
-  line = 1197
   category = "gremlins-attribution-ceiling"
   accepted_in = "tool-gate-hooks"
 
@@ -4587,33 +4569,6 @@
   category = "gremlins-attribution-ceiling"
 
 [[accepted]]
-  key = "774dd92e98503b96"
-  file = "internal/cmd/doctor.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case !present && h.command == NudgeHook:"
-  line = 1162
-  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test drives that arm — go-cover gives the condition's columns no block (dross_gremlins_switchcase_ceiling). hooksSection's missing-nudge arm is asserted by the \"no nudge\" row of TestDoctorMissingConvenienceHooksWarnOnly, which requires the exact ⚠ \"context-threshold nudges are off\" line and a zero exit."
-  accepted_in = "context-boundaries"
-
-[[accepted]]
-  key = "928c1940e2ae8d55"
-  file = "internal/cmd/doctor.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case n == 0:"
-  line = 1209
-  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test drives that arm — go-cover gives the condition's columns no block (dross_gremlins_switchcase_ceiling). contextThresholdLine's off arm is asserted by TestDoctorContextThreshold's \"off\" row (threshold = 0 → \"✓ context nudge: off (threshold 0)\")."
-  accepted_in = "context-boundaries"
-
-[[accepted]]
-  key = "4e34f76031ada531"
-  file = "internal/cmd/doctor.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case d.Context.Threshold == nil:"
-  line = 1211
-  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test drives that arm — go-cover gives the condition's columns no block (dross_gremlins_switchcase_ceiling). contextThresholdLine's unset arm is asserted by TestDoctorContextThreshold's \"absent\" row (\"✓ context nudge: 150k (default)\"), and its default arm by the \"explicit\" row (\"90k\")."
-  accepted_in = "context-boundaries"
-
-[[accepted]]
   key = "ee32013f36033e7f"
   file = "internal/runsummary/gotest.go"
   op = "CONDITIONALS_NEGATION"
@@ -5206,3 +5161,705 @@
   line = 181
   reason = "gremlins switch-case attribution ceiling: a bare switch{} case condition gets no go-cover block; the shipped-phase arm is asserted by internal/cmd/quick_test.go TestQuickEndShippedIsStandalone (\"phase p is shipped\") and the no-phase arm by TestQuickEndMatchesPRBranch (\"changes: none (standalone)\")"
   accepted_in = "prompt-budgets-rest"
+
+[[accepted]]
+  key = "3a5711d7b8d699b6"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(outside) > 0:"
+  line = 304
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "97828ea33c08e131"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(outside) > 0:"
+  line = 304
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "a1627e94e6a9837c"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(source) > 0:"
+  line = 307
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "aaa5358518b3e6db"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(source) > 0:"
+  line = 307
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "2a21cffc5bee8382"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(missing) > 0:"
+  line = 313
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "8bf6a2203c5dbdd2"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(missing) > 0:"
+  line = 313
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "b7f8c90884003d33"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ext == \".py\" && (strings.HasPrefix(base, \"test_\") || base == \"conftest.py\"):"
+  line = 352
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "a6807f2e71ad821e"
+  file = "internal/cmd/test_redproof.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case (ext == \".kt\" || ext == \".java\" || ext == \".scala\") && (strings.HasSuffix(stem, \"Test\") || strings.HasSuffix(stem, \"Tests\")):"
+  line = 354
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "04fd2dd0036c1ce3"
+  file = "internal/cmd/trust.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case lane.Prepare != \"\":"
+  line = 369
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "5a1ac5930caeb0b7"
+  file = "internal/cmd/test_lane.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case clearedRelate != \"\":"
+  line = 656
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "83673c6d8a500d98"
+  file = "internal/cmd/test_lane.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case setsRelate && lane.Relate == \"\":"
+  line = 658
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "6a566397e274a7b4"
+  file = "internal/gate/selfguard.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case args[i] == \"--\":"
+  line = 78
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "4177c08c5d04a8d8"
+  file = "internal/gate/selfguard.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case args[i] == \"--help\" || args[i] == \"-h\":"
+  line = 80
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "712d8e4847df04f4"
+  file = "internal/gate/selfguard.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case name == \"--check\":"
+  line = 82
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "b470262c1f1fb017"
+  file = "internal/gate/selfguard.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case args[i] == \"trust\":"
+  line = 101
+  reason = "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap (TestAttributionCeilingIsReal). Arm exercised at verify 2026-11-10 by the named tests in its package."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "003635f8e6a3116a"
+  file = "internal/pathfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "Why: \"glob PATTERNS naming paths that need no tests, matched against a commit's \" +"
+  line = 183
+  reason = "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "bce699b195237f10"
+  file = "internal/pathfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"repo paths that reached a collected test in a scoped run, held as strings to compare \"+"
+  line = 367
+  reason = "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "8403ef851f4737a8"
+  file = "internal/cmd/lane_preview.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case l.Relate != \"\":"
+  line = 277
+  reason = "gremlins switch-case ceiling: case-condition marked NOT COVERED though both arms are asserted (TestPreviewShowsThePlansRelateLine, TestPreviewOfAPlainLaneNeverMentionsRelate)"
+  accepted_in = "scoped-commit-gate"
+
+[[accepted]]
+  key = "b55e2338f2b717bd"
+  file = "internal/phase/edge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case e.Deferred == \"\":"
+  line = 151
+  reason = "Attribution ceiling, proven per-mutant: this is a switch{} case condition (case e.Deferred == \"\") in EdgeProblems, so go-cover attributes no block to its columns and gremlins never builds or runs the mutant (NOT COVERED, not executed-and-survived). Applying == -> != by hand and running go test ./internal/phase -run Edge turns TestEdgeProblemsTable red in five subtests (deferred to a known id, unknown id, the empty id, nil known set, one well-formed record per outcome). The test that would catch this breakage already exists and already catches it."
+  accepted_in = "spec-edge-probe"
+
+[[accepted]]
+  key = "92d70c62b64ad56c"
+  file = "internal/cmd/milestone_closeout.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 200
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; the ErrNotExist arm is asserted by TestCloseoutNotDoneKind (ghost detail 'unscaffolded') and TestCloseoutNotDoneNamesOtherStatErrors"
+  accepted_in = "milestone-closeout-check"
+
+[[accepted]]
+  key = "6bc719d440e7fad7"
+  file = "internal/cmd/milestone_closeout.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 207
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; the changes.json parse-error arm is asserted by TestCloseoutNotDoneKind (broken detail 'will not parse')"
+  accepted_in = "milestone-closeout-check"
+
+[[accepted]]
+  key = "020d3f587ebe74be"
+  file = "internal/cmd/milestone_closeout.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case key == \"\":"
+  line = 374
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; the keyless arm is asserted by TestCloseoutClearingCommands (survivor:g.go:7:neg must never name dross survivor accept)"
+  accepted_in = "milestone-closeout-check"
+
+[[accepted]]
+  key = "435c97f2d7a50578"
+  file = "internal/cmd/milestone_closeout.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ch.Status == \"\":"
+  line = 209
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; the empty-status arm is asserted by TestCloseoutNotDoneKind (built detail == 'no shipped or complete record')"
+  accepted_in = "milestone-closeout-check"
+
+[[accepted]]
+  key = "75f4f7e5f8b03d38"
+  file = "internal/facts/extract.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case s == \"\","
+  line = 210
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; isPath's empty/no-path-chars arm — negating it rejects every path, killed in effect by TestExtractStripsWrappingPunctuation and TestExtractExcludesNonPaths"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "1c51b95ea5aa1298"
+  file = "internal/facts/extract.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case span == \"\":"
+  line = 159
+  reason = "gremlins attributes the case condition to the empty arm's count-0 block; negating span == \"\" routes every non-empty backtick span into the no-op arm, which TestExtractSymbols and TestExtractStripsWrappingPunctuation catch; the empty arm itself is behaviour-equivalent to the default (an empty token yields no citation)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "c51e66be1d57b210"
+  file = "internal/facts/facts.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case k == KindPath:"
+  line = 141
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; kindFor path arm asserted by TestKindMapping (KindPath/Unresolved -> missing)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "4e4bcc721563e95d"
+  file = "internal/facts/facts.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case k == KindLine && st == architecture.StatusMoved:"
+  line = 143
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; kindFor moved arm asserted by TestKindMapping (KindLine/Moved -> moved) and TestCheckEndToEnd"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "f8efb49d5623804a"
+  file = "internal/facts/facts.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case k == KindLine:"
+  line = 145
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; kindFor gone arm asserted by TestKindMapping (KindLine/Unresolved -> gone) and TestCheckEndToEnd"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "4c794a29b8646f98"
+  file = "internal/facts/facts.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case k == KindSymbol && st == architecture.StatusUnresolved:"
+  line = 147
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; kindFor symbol arm asserted by TestKindMapping (KindSymbol/Unresolved -> unresolved, Ambiguous/Skipped/OK -> silent)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "886878b47d18c561"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(cands) == 0:"
+  line = 125
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Line no-candidate arm asserted by TestResolverAmbiguityMovesAndSkips (line into a missing file = unresolved)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "b562b71a04b4d98a"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(cands) > 1:"
+  line = 127
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Line multi-candidate arm asserted by TestResolverAmbiguityMovesAndSkips (bare changes.go in two files = ambiguous, unique links.go = moved)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "d4467e1f53db87ea"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(cands) > 1:"
+  line = 127
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Line multi-candidate arm asserted by TestResolverAmbiguityMovesAndSkips (bare changes.go in two files = ambiguous)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "678d07ed5f4a1aa1"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case n == 1:"
+  line = 156
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Symbol single-match arm asserted by TestStrictMatchNoLastComponentFallback and TestStrictMatchOnRealTree (exact match = ok)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "cb294ade9dc1a1a9"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case n > 1:"
+  line = 158
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Symbol multi-match arm asserted by TestResolverAmbiguityMovesAndSkips (Changes.Record in two files = ambiguous)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "38a4bc5150010b0f"
+  file = "internal/facts/resolve.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case n > 1:"
+  line = 158
+  reason = "gremlins switch-case attribution ceiling: bare switch{} case condition has no go-cover block; Resolver.Symbol multi-match arm asserted by TestResolverAmbiguityMovesAndSkips (Changes.Record in two files = ambiguous)"
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "95a13781d46e3105"
+  file = "internal/pathfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "Why: \"citations (paths or symbols) a phase introduces, so the fact check does \" +"
+  line = 171
+  accepted_in = "spec-fact-drift"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "d8daa332659e6358"
+  file = "internal/pathfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"not report them missing. Compared against a citation, or appended when one \" +"
+  line = 172
+  accepted_in = "spec-fact-drift"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "c5bc97f4822cfb76"
+  file = "internal/facts/paths.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 100
+  reason = "Attribution ceiling, proven per-mutant rather than by category: this is a switch{} case condition in containBasename, so go-cover attributes no block to its columns and gremlins never builds or runs the mutant (reported NOT COVERED, not executed-and-survived). Applying err == nil -> err != nil by hand and running go test ./internal/facts -run ContainCitation turns the suite red: TestContainCitationResolution fails, because a successful ignored-file lookup then falls into the error arm. The test that would catch this breakage already exists and already catches it."
+  accepted_in = "spec-fact-drift"
+
+[[accepted]]
+  key = "4f711f97a83c6160"
+  file = "internal/cmd/trust.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case cerr == nil, state == consent.NotApplicable:"
+  line = 308
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e9999f5225230279"
+  file = "internal/cmd/trust.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case state == consent.Absent, state == consent.Stale:"
+  line = 310
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "dc30db16420572a1"
+  file = "internal/phase/precondition.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case run == \"\":"
+  line = 67
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "0bb8c09314bcb5cb"
+  file = "internal/precond/precond.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ctx.Err() != nil:"
+  line = 158
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b72f60a77030b11b"
+  file = "internal/precond/precond.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case runErr != nil:"
+  line = 164
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "07008d41437a8283"
+  file = "internal/project/patch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !last && isArray && (i != len(o.table)-2 || !addressesElem || len(o.outer) != 1):"
+  line = 695
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "aab06413feac2103"
+  file = "internal/project/patch.go"
+  op = "INVERT_NEGATIVES"
+  text = "case !last && isArray && (i != len(o.table)-2 || !addressesElem || len(o.outer) != 1):"
+  line = 695
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "12d68c3caef0ca26"
+  file = "internal/project/patch.go"
+  op = "ARITHMETIC_BASE"
+  text = "case !last && isArray && (i != len(o.table)-2 || !addressesElem || len(o.outer) != 1):"
+  line = 695
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "352c633ef1800563"
+  file = "internal/project/patch.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case !last && isArray && o.outer[0] >= n:"
+  line = 698
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "d3380df52f2146cd"
+  file = "internal/project/patch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !last && isArray && o.outer[0] >= n:"
+  line = 698
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b2790b1b242e35a5"
+  file = "internal/project/patch_diff.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case kind == kindLeaf:"
+  line = 471
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "a14102f653a7524e"
+  file = "internal/project/patch_diff.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case kind == kindArrayOfTables && !inner && d.keyed(path):"
+  line = 473
+  accepted_in = "task-preconditions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "19017565ae9abc86"
+  file = "internal/phase/decision.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case d.Reversibility == \"\":"
+  line = 86
+  accepted_in = "one-way-door-decisions"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "378c2b2baa6f9392"
+  file = "cmd/testsummary/history.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 59
+  accepted_in = "ci-timing-trend"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "ee81a78d9e3ac983"
+  file = "cmd/testsummary/history.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(b) == 0:"
+  line = 61
+  accepted_in = "ci-timing-trend"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "59b5ed47dbfee832"
+  file = "cmd/testsummary/table.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.Test != \"\":"
+  line = 93
+  accepted_in = "ci-timing-trend"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f051576bfbb6ef4d"
+  file = "cmd/testsummary/table.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case r.Elapsed >= capWarnSeconds:"
+  line = 94
+  accepted_in = "ci-timing-trend"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "c612cba72b940262"
+  file = "cmd/testsummary/table.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.Elapsed >= capWarnSeconds:"
+  line = 94
+  accepted_in = "ci-timing-trend"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f59adae91f76a88d"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case r.ETAMinutes > 0 && r.ETABasis != \"\":"
+  line = 988
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "845005fd5cfff4e8"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes > 0 && r.ETABasis != \"\":"
+  line = 988
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f74a23af42c08b38"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes == 0 && r.ETABasis != \"\":"
+  line = 990
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1b6dec7e877b414c"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.ETAMinutes == 0 || r.ETABasis == \"\":"
+  line = 1015
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "6c342180d78f119b"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case since != \"\":"
+  line = 1017
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "7eb121bfcc85ce36"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case mins > r.ETAMinutes:"
+  line = 1019
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "df1f6177bd79a3bf"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case mins > r.ETAMinutes:"
+  line = 1019
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "4083bbb1536bafea"
+  file = "internal/mutation/sitecount.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 192
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "c0f1981f8ffbb531"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Err != nil:"
+  line = 211
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "d6c1eec26ab59af9"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Sites == 0 || !hasHistory:"
+  line = 213
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e6c1660ccaad0e2b"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(fallbacks) == 0:"
+  line = 255
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9da768e69a1f7df4"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case nHistory == 0:"
+  line = 257
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f7bd8810f7e4f90e"
+  file = "internal/mutationtiming/estimate.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case b.Basis == \"\":"
+  line = 336
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "7f3835aa37a0ad21"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == 0:"
+  line = 115
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "4f05b6ad4c868244"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == 1 || !inGit(root):"
+  line = 117
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f15536b32868da92"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case doc.Version > Version:"
+  line = 155
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "725d1d01976b0dc3"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case doc.Version > Version:"
+  line = 155
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b04a8d65d2ba45ee"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case doc.Version < 1:"
+  line = 157
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "068c10c7a4531dc4"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case doc.Version < 1:"
+  line = 157
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "3f0ba97eee7ff90a"
+  file = "internal/mutationtiming/store.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 281
+  accepted_in = "verify-eta"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "54b4660ac0831854"
+  file = "internal/cmd/gitignore.go"
+  op = "ARITHMETIC_BASE"
+  text = "comment: \"# dross mutation-timing history — per-host mutation throughput behind the\\n\" +"
+  line = 100
+  accepted_in = "verify-eta"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "81a2e54e5824b6b8"
+  file = "internal/cmd/gitignore.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"# verify ETA. Machine-local: a rate measured on one host is wrong on another,\\n\" +"
+  line = 101
+  accepted_in = "verify-eta"
+  category = "const-initializer-arithmetic"

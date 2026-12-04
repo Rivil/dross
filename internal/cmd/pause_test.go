@@ -282,6 +282,92 @@ func TestPauseAutoDegradesWithoutGit(t *testing.T) {
 	if !strings.Contains(string(b), "- branch: (no git)") {
 		t.Errorf("snapshot should degrade the branch line to (no git):\n%s", b)
 	}
+	if !strings.Contains(string(b), "- head: (no git)\n") {
+		t.Errorf("snapshot should degrade the head line to (no git):\n%s", b)
+	}
+}
+
+// looksLikeFullSHA reports whether s is a 40-character lowercase hex object name.
+func looksLikeFullSHA(s string) bool {
+	if len(s) != 40 {
+		return false
+	}
+	for _, r := range s {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return false
+		}
+	}
+	return true
+}
+
+// TestPauseAutoRecordsHeadSHA (c-2): the snapshot names the full commit it was
+// taken against. The exact-line match fails on a short SHA, a missing line, or
+// a SHA from any other commit.
+func TestPauseAutoRecordsHeadSHA(t *testing.T) {
+	dir := pauseRepo(t)
+	gitInit(t, dir, "https://forge.example/me/p.git")
+	mustGit(t, dir, "add", "-A")
+	mustGit(t, dir, "commit", "-qm", "baseline")
+	head := mustGit(t, dir, "rev-parse", "HEAD")
+	if !looksLikeFullSHA(head) {
+		t.Fatalf("fixture HEAD %q is not a full SHA", head)
+	}
+
+	if err := pauseAuto(pauseNow); err != nil {
+		t.Fatalf("pauseAuto: %v", err)
+	}
+	got := mustRead(t, filepath.Join(dir, ".dross", "handoff.md"))
+	if !strings.Contains(got, "\n- head: "+head+"\n") {
+		t.Errorf("snapshot should carry `- head: %s`:\n%s", head, got)
+	}
+}
+
+// TestPauseAutoRefreshesHeadAfterCommit (c-2): a re-pause after a new commit
+// replaces the head line with the new SHA and leaves every byte outside the
+// auto-snapshot section exactly as it was.
+func TestPauseAutoRefreshesHeadAfterCommit(t *testing.T) {
+	dir := pauseRepo(t)
+	gitInit(t, dir, "https://forge.example/me/p.git")
+	mustGit(t, dir, "add", "-A")
+	mustGit(t, dir, "commit", "-qm", "baseline")
+	oldHead := mustGit(t, dir, "rev-parse", "HEAD")
+
+	handoff := filepath.Join(dir, ".dross", "handoff.md")
+	thread := "# Handoff — paused 2026-07-22 09:00\n\n## Thread\nmid-task\n\n"
+	loops := "## Open loops\n- [ ] revisit the exempt list\n"
+	mustWrite(t, handoff, thread+"## Auto-snapshot\n- captured: old\n\n"+loops)
+
+	if err := pauseAuto(pauseNow); err != nil {
+		t.Fatalf("first pauseAuto: %v", err)
+	}
+	if got := mustRead(t, handoff); !strings.Contains(got, "- head: "+oldHead+"\n") {
+		t.Fatalf("first snapshot should record %s:\n%s", oldHead, got)
+	}
+
+	mustWrite(t, filepath.Join(dir, "next.txt"), "x")
+	mustGit(t, dir, "add", "next.txt")
+	mustGit(t, dir, "commit", "-qm", "next")
+	newHead := mustGit(t, dir, "rev-parse", "HEAD")
+
+	if err := pauseAuto(pauseNow); err != nil {
+		t.Fatalf("second pauseAuto: %v", err)
+	}
+	got := mustRead(t, handoff)
+	if !strings.Contains(got, "- head: "+newHead+"\n") {
+		t.Errorf("re-pause should record the new HEAD %s:\n%s", newHead, got)
+	}
+	if strings.Contains(got, oldHead) {
+		t.Errorf("re-pause left the old HEAD %s behind:\n%s", oldHead, got)
+	}
+	if n := strings.Count(got, "- head: "); n != 1 {
+		t.Errorf("want exactly 1 head line, got %d:\n%s", n, got)
+	}
+	if !strings.HasPrefix(got, thread) {
+		t.Errorf("bytes before the auto-snapshot changed:\n%s", got)
+	}
+	if !strings.HasSuffix(got, loops) {
+		t.Errorf("bytes after the auto-snapshot changed:\n%s", got)
+	}
 }
 
 // TestPauseAutoRendersPhaseStatus covers the phase line's two nested guards.

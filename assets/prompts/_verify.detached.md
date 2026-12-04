@@ -8,13 +8,25 @@ dross verify <phase> --detach --at 02:00 # same, but the host starts it off-hour
 ```
 
 The run is owned by the host from that moment: the link can drop, the laptop can
-close, the session can be `/clear`ed. Collect it later — in this session or a
+close, the session can be `/clear`ed. It is collected in this session or a
 completely new one:
 
 ```
 dross verify status                       # what is in flight, and where
 dross verify results <phase>              # collect it; writes tests.json + verify.toml
 ```
+
+**Arm a watcher in the same turn as the dispatch — never hand back "collect it
+later".** The user juggles other work and will not remember to come back. Start a
+background watcher (in Claude Code, the Monitor tool) whose script polls
+`dross verify status` every ~2 minutes, prints a line **only when the run's
+`state` changes**, and exits once it is neither `scheduled` nor `running`. A
+state it cannot parse prints too, so a crash is never silence. A watcher the tool
+times out is re-armed on each expiry until the run reaches a final state; a quiet
+expiry means the state did not change, not that the run failed. A plain
+background shell loop is the wrong vehicle for a multi-hour leg — the harness
+may reap it before the run ends. When the watcher reports a final state, collect
+with `dross verify results <phase>` and carry on with the criterion mapping.
 
 `verify results` writes the same two artefacts an attached run does, through the
 same pipeline, so everything below — the criterion mapping, the survivor
@@ -27,6 +39,15 @@ host was unreachable, `14` the run is gone. Only `12`, `13` and `14` need action
 and none of them is a red suite — a run that **did not report** says nothing
 about the tests. On `10` or `11` the run is alive and fine: wait and collect
 again. Never fill in verify.toml from a run you did not collect.
+
+**Judge a running run by `dross verify status`, not by the clock.** It prints
+`elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`: compare elapsed against
+the ETA stated at dispatch to decide whether to wait now or come back later —
+never re-estimate from a past duration. Elapsed counts from when the host started
+the run, so a wait on the host lock is not in it. `past ETA` means the run is
+taking longer than its basis predicted, not that it failed: it is still running,
+so keep waiting and collect it. A figure labelled `since dispatch` includes any
+lock wait and is never judged late; `no ETA` means there was no basis to plan on.
 
 **A `scheduled` run naming a holder is waiting its turn, not stalled.** Every
 remote mutation leg takes the host lock (`/tmp/dross-host.lock`) before it runs,

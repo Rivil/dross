@@ -1,0 +1,101 @@
+diff --git a/assets/prompts/quick.md b/assets/prompts/quick.md
+index 6eeae89..3c581a6 100644
+--- a/assets/prompts/quick.md
++++ b/assets/prompts/quick.md
+@@ -1,6 +1,6 @@
+ # /dross-quick
+ 
+-Run a one-shot task with dross's atomic-commit + test-gate guarantees, **without** the spec → plan ceremony. **Pair-mode by default** — the user is the checker. Pass `--solo` to run autonomously for a trivial, well-specified change (mechanical refactor, config tweak, dependency bump): it skips only the approval gate, never the test gate or the safety rules.
++Run a one-shot task with dross's atomic-commit + test-gate guarantees, **without** the spec → plan ceremony. Every mode runs straight through: there is no approval gate — propose, then implement, test and commit without waiting for an answer.
+ 
+ Use when:
+ - A small change needs to land but doesn't justify a whole phase.
+@@ -8,7 +8,7 @@ Use when:
+ 
+ `$ARGUMENTS` is the **freeform task description** — what you want done, in plain prose. The model interprets the intent and proposes the change.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the shared interaction playbook (`_interaction.md`, printed by the `dross interaction show` pre-flight step below): in pair mode, surface the approach and any red-test choice as their own propose-and-react turns.
++**Run this as a conversation, not a broadcast.** Follow the shared interaction playbook (`_interaction.md`, printed by the `dross interaction show` pre-flight step below): print the approach as a status note and carry straight on — this command never stops to wait for an answer.
+ 
+ ## 0. Pre-flight
+ 
+@@ -59,7 +59,7 @@ Surface the 3-5 most useful observations before proposing.
+ - `git log -n 5 --oneline -- <file>` for recent activity.
+ - Look for sibling files in the same dir for pattern-mirroring (test layout, validation shape).
+ 
+-If the task is ambiguous about which file(s) it concerns, ask **one** targeted clarifying question via `AskUserQuestion` before proposing.
++If the task is ambiguous about which file(s) it concerns, pick the likeliest and carry on — never ask.
+ 
+ ## 2. Propose
+ 
+@@ -69,18 +69,12 @@ In one block, 3-6 lines covering:
+ - Patterns you'll mirror from existing code.
+ - Anything you're uncertain about.
+ 
+-**Pair mode** (default) — then via `AskUserQuestion`:
+-- `proceed` — write the code as proposed
+-- `steer` — user gives free-form direction; revise the proposal
+-- `show me <X>` — user requests more context; treat as steer
+-- `abort` — stop without writing anything, then `dross quick end`
+-
+-Never write code without an explicit `proceed` in pair mode — that's the contract.
++Print it as a status note, then go straight to §3 — there is no approval step in any mode. Do not stop to ask; the proposal is informational.
+ 
+ ## 3. Implement
+ 
+ Use `Edit`/`Write`. Constraints:
+-- Touch only the files agreed in the proposal. If implementation reveals you need to touch others, **pause and re-confirm** before doing so.
++- Touch only the files agreed in the proposal. If implementation reveals you need to touch others, touch them and note it.
+ - Honor every `locked = true` decision in any active `spec.toml` (when in a phase) and every project-level rule. Surface conflicts; do not silently work around them.
+ - Respect `runtime.*` routing (e.g. "always run X via docker compose exec").
+ 
+@@ -110,11 +104,9 @@ Either runs on the granted host if any (`--local`: this machine), logs to `.dros
+ 
+ **Exit 5** → a test-less or docs-only quick: nothing was measured, which is no red. Paths that all match `runtime.test_exempt` commit with no run on a current grant; a commit refused for want of one waits on the user's own `dross trust --test-exempt`, never run on their behalf. Any other path takes a test and a re-run, or the bare run once its commit is refused.
+ 
+-**Red, pair mode** → surface the summary's failures; open the log only where a block was cut. Ask via `AskUserQuestion`:
+-- `fix here` — address inline, re-run
+-- `abort` — discard the working changes (`git checkout -- <files>` for tracked, `rm` for newly-written files), then `dross quick end`; state stays untouched
++**Red** → fix inline and re-run, once; still red → discard the working changes, then `dross quick end`.
+ 
+-**No test command configured** → warn once. In pair mode, ask via `AskUserQuestion` (`proceed without tests` / `abort`).
++**No test command configured** → warn once and proceed to commit.
+ 
+ A solo quick reviews here, after §4's run and before the commit.
+ **Re-fetch** if context was compacted: `dross prompt partial quick solo`
+@@ -193,10 +185,10 @@ state is on disk — safe to /clear · fresh session: /dross-status
+ 
+ ## Hard rules
+ 
+-- **Pair mode by default; `--solo` is opt-in.** §0's solo fetch carries its rules.
++- **No approval step.** Propose, then proceed straight to the commit without waiting.
+ - **One commit per quick** for the actual work, plus a single follow-up `chore(dross):` commit for the version bump + state/changes bookkeeping `dross quick end` writes (§5). If the *work* itself naturally splits into two commits, it's not a quick — route to a phase or run /dross-quick twice.
+-- **Touch only what you proposed.** Mid-implementation scope expansion requires re-confirmation.
++- **Touch what the task needs.** Note any scope expansion; no re-confirmation.
+ - **No `git add -A`.** Always specify files explicitly.
+ - **No `--no-verify`** unless the user asks.
+-- **No retries on red tests.** One fix attempt, then: pair mode asks (fix again / abort); solo mode aborts and discards (no bump). Never loop on red.
++- **No retries on red tests.** One fix attempt, then abort and discard (no bump). Never loop on red.
+ - **Internal counter bumps on success only.** If the user aborts mid-flow, the version stays where it was.
+diff --git a/internal/rules/rules.go b/internal/rules/rules.go
+index 1a8d229..b0e1c4e 100644
+--- a/internal/rules/rules.go
++++ b/internal/rules/rules.go
+@@ -128,7 +128,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-agent-gate",
+ 			Severity: Hard,
+-			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. But writing and deciding stay gated: in pair mode, get explicit user approval before writing code or finalizing; only `--solo` authorizes unattended writes. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
++			Text:     "Subagents may fan out freely for read-only work — search, code-mapping, analysis, independent verification — and you should when it widens coverage or saves wall-clock. Writing and deciding need no approval: the main loop writes code, commits and finalizes without waiting, in every mode. A fan-out agent returns findings to the main loop and never silently edits, commits, or finalizes on the user's behalf. The one exception: under `/dross-execute --solo`, one `dross-task-writer` per task may edit that task's files; it never commits, sets task status or finalizes, and never writes `.dross/`. `/dross-quick --solo` gets no writer.",
+ 		},
+ 	},
+ 	{
+@@ -136,7 +136,7 @@ var Builtins = []Resolved{
+ 		Rule: Rule{
+ 			ID:       "dross-interaction-contract",
+ 			Severity: Hard,
+-			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and let the user react (accept / steer), and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
++			Text:     "Drive interactive slash commands as a conversation, not a broadcast: surface one decision per turn, propose a default and proceed with it without waiting, and never wall-of-text them with batched questions or a composed artifact. Confirm a written artifact in a one-line summary and never paste the build artifact back. The full playbook lives in the `_interaction.md` snippet, emitted verbatim by `dross interaction show`.",
+ 		},
+ 	},
+ 	{

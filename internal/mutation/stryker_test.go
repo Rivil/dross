@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/pathfence"
+	"github.com/Rivil/dross/internal/remote"
 )
 
 // realistic Stryker output: 1 file, 5 mutants — 3 killed, 1 survived,
@@ -421,6 +424,129 @@ func TestStrykerRunArgsPinned(t *testing.T) {
 	}
 	if spec := args[yes+1]; !strykerPinPattern.MatchString(spec) {
 		t.Errorf("package spec %q is not an exact pin (argv: %q)", spec, args)
+	}
+}
+
+// TestStrykerRunArgsAllowEmpty: without --allowEmpty a dry run that collects no
+// test aborts, and a .svelte no test imports, alone in its leg, fails the leg
+// even when its only hunk is style.
+func TestStrykerRunArgsAllowEmpty(t *testing.T) {
+	s := &Stryker{ProjectRoot: t.TempDir()}
+	args, _, err := s.runArgs([]string{"src/Lone.svelte"}, map[string][]Range{"src/Lone.svelte": {{Start: 10, End: 10}}})
+	if err != nil {
+		t.Fatalf("runArgs: %v", err)
+	}
+	if !slices.Contains(args, "--allowEmpty") {
+		t.Errorf("no --allowEmpty in argv: %q", args)
+	}
+}
+
+// emptyRunStryker is noisyStryker for a run that writes no report, with the
+// construct resolver faked too: `node -` answers constructs, and any other
+// spawn prints out and exits code.
+func emptyRunStryker(t *testing.T, s *Stryker, out string, code int, constructs []Construct) func() {
+	t.Helper()
+	orig := strykerBuildCmd
+	resp, err := json.Marshal(astResponse{Constructs: constructs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	strykerBuildCmd = func(_ *Stryker, args []string) *exec.Cmd {
+		if len(args) > 0 && args[0] == "node" {
+			return exec.Command("sh", "-c", fmt.Sprintf("cat <<'DROSSEOF'\n%s\nDROSSEOF", resp))
+		}
+		if err := os.MkdirAll(filepath.Dir(s.reportPath()), 0o755); err != nil {
+			t.Fatalf("prepare fake report dir: %v", err)
+		}
+		return exec.Command("sh", "-c", fmt.Sprintf("cat <<'DROSSEOF'\n%s\nDROSSEOF\nexit %d", out, code))
+	}
+	return func() { strykerBuildCmd = orig }
+}
+
+// TestStrykerEmptyDryRunIsZeroOnlyWhenProved: under --allowEmpty a dry run
+// that collected no test exits 0 with no report. That is zero mutants only when
+// every file is a ranged .svelte whose ranges touch none of its constructs;
+// anything else held mutants no test reached and stays the reportless refusal.
+//
+// Stryker's line is a HARDCODED literal, as in the truncation tests: a
+// reworded strykerNoTestsText stops matching the real tool and goes red here.
+func TestStrykerEmptyDryRunIsZeroOnlyWhenProved(t *testing.T) {
+	const noTests = "INFO DryRunExecutor No tests were found"
+	// A script function on lines 3-5; line 10 is style.
+	fn := []Construct{{Start: 3, End: 5, Kind: "FunctionDeclaration", Name: "bump"}}
+	lone := "src/Lone.svelte"
+	other := "src/Other.svelte"
+	cases := []struct {
+		name    string
+		workdir string
+		out     string
+		code    int
+		files   []string
+		ranges  map[string][]Range
+		zero    bool
+	}{
+		{name: "a style-only range is zero", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 10, End: 10}}}, zero: true},
+		{name: "a range ending the line before a construct is zero", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 1, End: 2}}}, zero: true},
+		{name: "a range starting the line after a construct is zero", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 6, End: 6}}}, zero: true},
+		{name: "two clear .svelte files are zero", out: noTests, files: []string{lone, other},
+			ranges: map[string][]Range{lone: {{Start: 10, End: 10}}, other: {{Start: 1, End: 1}}}, zero: true},
+		{name: "a workdir path is resolved repo-relative", workdir: "web", out: noTests, files: []string{"web/" + lone},
+			ranges: map[string][]Range{"web/" + lone: {{Start: 10, End: 10}}}, zero: true},
+		{name: "a range ending on a construct's first line refuses", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 1, End: 3}}}},
+		{name: "a range starting on a construct's last line refuses", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 5, End: 8}}}},
+		{name: "one file touching a construct refuses the pair", out: noTests, files: []string{lone, other},
+			ranges: map[string][]Range{lone: {{Start: 10, End: 10}}, other: {{Start: 4, End: 4}}}},
+		{name: "a .svelte measured whole refuses", out: noTests, files: []string{lone}},
+		{name: "a malformed range refuses", out: noTests, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 0, End: 10}}}},
+		{name: "a ranged .ts refuses", out: noTests, files: []string{"src/a.ts"},
+			ranges: map[string][]Range{"src/a.ts": {{Start: 10, End: 10}}}},
+		{name: "a file the resolver cannot read refuses", out: noTests, files: []string{"src/Missing.svelte"},
+			ranges: map[string][]Range{"src/Missing.svelte": {{Start: 10, End: 10}}}},
+		{name: "a non-zero exit refuses", out: noTests, code: 1, files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 10, End: 10}}}},
+		{name: "a run that found tests refuses", out: "INFO Stryker Done", files: []string{lone},
+			ranges: map[string][]Range{lone: {{Start: 10, End: 10}}}},
+		{name: "a drop warning refuses", out: noTests + "\nWARN ProjectReader Glob pattern \"src/Lone.svelte\" " + strykerDropWarningText + ".",
+			files: []string{lone}, ranges: map[string][]Range{lone: {{Start: 10, End: 10}}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, f := range []string{lone, other} {
+				path := filepath.Join(root, tc.workdir, filepath.FromSlash(f))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("<p>x</p>\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s := &Stryker{ProjectRoot: root, Workdir: tc.workdir}
+			defer emptyRunStryker(t, s, tc.out, tc.code, fn)()
+
+			_, rep, err := captureStderr(t, func() (*Report, error) { return s.RunRanges(tc.files, tc.ranges) })
+			if !tc.zero {
+				if err == nil || !strings.Contains(err.Error(), "did not write a report") {
+					t.Errorf("err = %v, want the reportless refusal", err)
+				}
+				if rep != nil {
+					t.Errorf("a refusal still produced a Report: %+v", rep)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("a proved-empty leg failed: %v", err)
+			}
+			if rep == nil || rep.Tool != "stryker" || rep.Killed+rep.Survived+rep.Timeout+rep.Errors != 0 || len(rep.Files) != 0 {
+				t.Errorf("report = %+v, want an empty stryker report", rep)
+			}
+		})
 	}
 }
 
@@ -1148,5 +1274,195 @@ func TestInapplicableCeilingReadIsContained(t *testing.T) {
 	c := &constLineCache{root: root}
 	if c.isConstLine("../outside.go", 3) {
 		t.Error("the cache read a file outside the repo root")
+	}
+}
+
+// --- leg wall time (c-11) ---------------------------------------------------
+
+// legRunner is the surface both Stryker adapters share for leg timing.
+type legRunner interface {
+	LegTimer
+	Run(files []string) (*Report, error)
+}
+
+// legRig adapts one Stryker adapter to the leg-timing table, so every case
+// runs over both and neither can drift from the other.
+type legRig struct {
+	name string
+	// make builds the adapter at root; tgt nil is a local run.
+	make func(root string, tgt *remote.Target) legRunner
+	// local swaps the adapter's local process seam for one that "runs" for
+	// took on clk and, when report is set, leaves a report behind.
+	local func(t *testing.T, clk *fakeClock, took time.Duration, report bool)
+	// fetched is where a fake fetch to dest materialises the report.
+	fetched func(dest string) string
+	// isTool tells the tool's own remote command from the restore.
+	isTool func(script string) bool
+	// reuse switches the adapter to reading the report already on disk, or
+	// is nil where the adapter has no such knob.
+	reuse func(legRunner)
+	files []string
+}
+
+var legRigs = []legRig{
+	{
+		name: "stryker",
+		make: func(root string, tgt *remote.Target) legRunner {
+			return &Stryker{ProjectRoot: root, PackageManager: "pnpm", Remote: tgt}
+		},
+		local: func(t *testing.T, clk *fakeClock, took time.Duration, report bool) {
+			orig := strykerBuildCmd
+			strykerBuildCmd = func(s *Stryker, _ []string) *exec.Cmd {
+				clk.advance(took)
+				if report {
+					writeLegReport(t, s.reportPath())
+				}
+				return exec.Command("true")
+			}
+			t.Cleanup(func() { strykerBuildCmd = orig })
+		},
+		fetched: func(dest string) string { return dest },
+		isTool:  func(script string) bool { return strings.Contains(script, strykerPin) },
+		reuse:   func(r legRunner) { r.(*Stryker).ReuseReport = true },
+		files:   []string{"src/a.ts"},
+	},
+	{
+		name: "stryker-net",
+		make: func(root string, tgt *remote.Target) legRunner {
+			return &StrykerNet{ProjectRoot: root, Remote: tgt}
+		},
+		local: func(t *testing.T, clk *fakeClock, took time.Duration, report bool) {
+			orig := strykerNetBuildCmd
+			strykerNetBuildCmd = func(s *StrykerNet, _ []string) *exec.Cmd {
+				clk.advance(took)
+				if report {
+					writeLegReport(t, filepath.Join(s.outputDir(), "reports", "mutation-report.json"))
+				}
+				return exec.Command("true")
+			}
+			t.Cleanup(func() { strykerNetBuildCmd = orig })
+		},
+		// The fetch lands in the output dir's PARENT and rsync recreates the
+		// tree by name under it — see StrykerNet.Run.
+		fetched: func(dest string) string {
+			return filepath.Join(dest, "StrykerOutput", "reports", "mutation-report.json")
+		},
+		isTool: func(script string) bool { return strings.Contains(script, "'stryker'") },
+		files:  []string{"src/A.cs"},
+	},
+}
+
+// writeLegReport drops strykerPayload at path, creating its directory.
+func writeLegReport(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strykerPayload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// remoteLeg fakes a remote run of rig: the hold blocks for wait, the tool's
+// own command runs for took, and the fetch brings a report back.
+func remoteLeg(t *testing.T, rig legRig, clk *fakeClock, wait, took time.Duration) {
+	t.Helper()
+	failLocalSpawns(t)
+	blockingHold(t, clk, wait)
+	recordRemote(t, func(argv []string) {
+		switch {
+		case isFetch(argv):
+			writeLegReport(t, rig.fetched(argv[3]))
+		case argv[0] == "ssh" && rig.isTool(remoteScript(argv)):
+			clk.advance(took)
+		}
+	})
+}
+
+// legWall runs files through r and returns its LegWall, failing on a Run
+// error unless wantErr.
+func legWall(t *testing.T, r legRunner, files []string, wantErr bool) (time.Duration, bool) {
+	t.Helper()
+	_, err := r.Run(files)
+	if (err != nil) != wantErr {
+		t.Fatalf("Run error = %v, want error %v", err, wantErr)
+	}
+	return r.LegWall()
+}
+
+// TestStrykerLegWallExcludesLockWait is c-11's measurement, over both
+// Stryker adapters: a leg's wall time is how long it WORKED — return minus
+// the later of its start and its hold grant — and it is reported only for a
+// run that launched the tool and returned cleanly.
+func TestStrykerLegWallExcludesLockWait(t *testing.T) {
+	const took = 120 * time.Second
+	cases := []struct {
+		name string
+		run  func(t *testing.T, rig legRig, clk *fakeClock)
+	}{
+		{"before any Run", func(t *testing.T, rig legRig, _ *fakeClock) {
+			if d, ok := rig.make(t.TempDir(), nil).LegWall(); ok {
+				t.Errorf("LegWall before any Run = %v, true; want ok=false", d)
+			}
+		}},
+		{"local run is the tool time", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			d, ok := legWall(t, rig.make(t.TempDir(), nil), rig.files, false)
+			if !ok || d != took {
+				t.Errorf("LegWall = %v, %v; want %v, true", d, ok, took)
+			}
+		}},
+		{"remote run excludes an hour's lock wait", func(t *testing.T, rig legRig, clk *fakeClock) {
+			remoteLeg(t, rig, clk, 3600*time.Second, took)
+			d, ok := legWall(t, rig.make(t.TempDir(), helicon("/srv/dross")), rig.files, false)
+			if !ok || d != took {
+				t.Errorf("LegWall = %v, %v; want %v, true (not %v — the wait is not the leg)",
+					d, ok, took, 3600*time.Second+took)
+			}
+		}},
+		{"an error return clears a good leg", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			// The next run writes no report, so Run errors after the tool ran.
+			rig.local(t, clk, took, false)
+			if d, ok := legWall(t, r, rig.files, true); ok {
+				t.Errorf("LegWall after a Run error = %v, true; want ok=false", d)
+			}
+		}},
+		{"an empty file list launches nothing", func(t *testing.T, rig legRig, clk *fakeClock) {
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			if d, ok := legWall(t, r, nil, false); ok {
+				t.Errorf("LegWall after an empty Run = %v, true; want ok=false", d)
+			}
+		}},
+		{"ReuseReport launches nothing", func(t *testing.T, rig legRig, clk *fakeClock) {
+			if rig.reuse == nil {
+				t.Skipf("%s has no ReuseReport knob", rig.name)
+			}
+			rig.local(t, clk, took, true)
+			r := rig.make(t.TempDir(), nil)
+			if _, ok := legWall(t, r, rig.files, false); !ok {
+				t.Fatal("the good run reported no leg")
+			}
+			// The good run left its report on disk; reuse it.
+			rig.reuse(r)
+			if d, ok := legWall(t, r, rig.files, false); ok {
+				t.Errorf("LegWall after ReuseReport = %v, true; want ok=false", d)
+			}
+		}},
+	}
+	for _, rig := range legRigs {
+		for _, c := range cases {
+			t.Run(rig.name+"/"+c.name, func(t *testing.T) {
+				c.run(t, rig, installClock(t))
+			})
+		}
 	}
 }

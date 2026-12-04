@@ -21,6 +21,11 @@ Decide whether a phase delivered what its `spec.toml` promised — not by counti
 
 ## 1. Mechanical pass — `dross verify`
 
+A repo with a vouching lane (`dross test lane list` prints `vouch: true`) commits on scoped greens, so `dross verify` refuses a HEAD tree with no full green. There only, with the work committed, run the whole suite first; on anything but exit **0**, stop:
+```
+dross test
+```
+
 ```
 dross verify <phase> [--skip-mutation]
 ```
@@ -32,7 +37,9 @@ It runs the mutation tools (other languages skip with a reason) and writes:
 
 Don't hold the session through a long mutation leg — dispatch it detached.
 
-**When** `leg=detached` — the mutation leg is long (estimate it from the mutant-site count, never a past duration), or a detached run is in flight to collect: `dross prompt partial verify detached`
+**When** `leg=detached` — the leg runs on a granted remote host (`dross verify <phase> --detach` prints its ETA block before it dispatches), or a detached run is in flight to collect: `dross prompt partial verify detached`
+
+Never read an ETA off `--skip-mutation`: it runs the whole suite and rewrites `tests.json` and `verify.toml`, a pending detached run's skeleton included.
 
 **Read the score with its denominator, over this phase's changed files only.** `dross verify` prints `score: 0.90 over 191 in-scope mutant(s)` (`[summary].mutants_in_scope`) and a line naming how many are uncoverable by construction, with the efficacy over the rest. Carry both into the report: 0.90 over 10 and over 400 are not the same evidence, and a survivor the tooling cannot reach is not one the tests missed. Reports are filtered to the phase's change set, so a survivor in an untouched sibling is real but not this phase's.
 
@@ -96,6 +103,8 @@ criteria_uncovered = <count where status=uncovered or weak>
 ```
 
 Leave `[verify].measured_commit` and `[verify].measured_tree` exactly as `dross verify` wrote them — `dross ship` refuses a pass whose tree has moved since; without them that refusal degrades to a warning. Leave every `[[summary.leg]]` as written too, and **never** recompute `mutation_score` from them (averaging legs gives a small leg a large one's vote). A leg carrying an `error` measured nothing.
+
+Leave every `[[survivor]]` record exactly as written: `dross milestone complete` re-checks them against the accept/route stores, so a later accept or route clears one — never delete it by hand.
 
 Compute `[verify].verdict`. **Read `mutation_status` first** — when it is not `measured`, the score is a 0/0 artifact and the mutation leg has nothing to say. **The mutation leg gates on a count, not a ratio:** `[summary].unclassified_in_scope` (survivors in this phase's diff with no disposition) must be zero. `mutation_score` is reported as evidence, never a verdict lever — a cutoff lets killed mutants bury a live one.
 

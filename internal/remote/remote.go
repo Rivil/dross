@@ -414,6 +414,7 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	exitPath := q(path.Join(runDir, "exit"))
 	pidPath := q(path.Join(runDir, "pid"))
 	logPath := q(path.Join(runDir, "log"))
+	startedPath := q(path.Join(runDir, "started"))
 
 	// The inner script is what the detached shell runs. Built as text and
 	// single-quoted into `bash -c` as one argument, so nothing in it is
@@ -438,6 +439,15 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 		"else\n")
 	// Written after the sleep AND the lock, so a run reads as scheduled until
 	// it actually starts rather than from the moment it was dispatched.
+	//
+	// The started stamp is the host's own clock at that same moment, so
+	// `verify status` can measure elapsed time as host now − host started:
+	// neither the lock wait nor any skew between the laptop and the host
+	// leaks into it. It is written just BEFORE the state says running, so a
+	// reader that sees running always finds the stamp beside it; the reverse
+	// order would leave a window where a running run had nothing to measure
+	// from and fell back to timing from dispatch.
+	inner.WriteString("date +%s > " + startedPath + "; ")
 	inner.WriteString("printf '%s' running > " + statePath + "; ")
 	for i, a := range argv {
 		if i > 0 {
@@ -506,10 +516,14 @@ func StatusScript(t Target, runDir string) (string, error) {
 	var b strings.Builder
 	writePreamble(&b, t)
 	b.WriteString("\nprintf 'dir=%s\\n' \"$([ -d " + q(runDir) + " ] && echo yes || echo no)\"")
-	for _, f := range []string{"state", "exit", "pid"} {
+	for _, f := range []string{"state", "exit", "pid", "started"} {
 		b.WriteString("\nprintf '" + f + "=%s\\n' \"$(cat " +
 			q(path.Join(runDir, f)) + " 2>/dev/null)\"")
 	}
+	// The host's now, from the same round trip as started: elapsed is the
+	// difference of two readings of ONE clock, never the laptop's against
+	// the host's.
+	b.WriteString("\nprintf 'now=%s\\n' \"$(date +%s)\"")
 	b.WriteByte('\n')
 	b.WriteString(LockStatusScript())
 	return b.String(), nil
@@ -533,6 +547,12 @@ type RunStatus struct {
 	Lock LockStatus
 	// HasLock reports whether Lock was read at all.
 	HasLock bool
+	// Started is the host-clock instant the job took the lock and began, and
+	// Now the host's clock when the status was read. Both are the zero time
+	// when absent: a run that has not started, or one dispatched by a dross
+	// that wrote no started stamp, or a status script too old to emit them.
+	Started time.Time
+	Now     time.Time
 }
 
 // ParseStatus reads StatusScript's output.
@@ -578,6 +598,24 @@ func ParseStatus(out string) (RunStatus, error) {
 					return RunStatus{}, unreadableField("pid", v)
 				}
 				s.PID = n
+			}
+		case "started":
+			if v != "" {
+				n, err := strconv.ParseInt(v, 10, 64)
+				if err != nil {
+					return RunStatus{}, unreadableField("started time", v)
+				}
+				s.Started = time.Unix(n, 0)
+			}
+		case "now":
+			// A separate arm, not a shared one naming the field from k: k is
+			// the host's output, and the field name reaches an error string.
+			if v != "" {
+				n, err := strconv.ParseInt(v, 10, 64)
+				if err != nil {
+					return RunStatus{}, unreadableField("host now", v)
+				}
+				s.Now = time.Unix(n, 0)
 			}
 		}
 	}
@@ -873,6 +911,28 @@ func Classify(bin, host string, code int) error {
 		kind = ErrPartial
 	}
 	return &ExitError{Bin: bin, Host: host, Code: code, kind: kind}
+}
+
+// NoReportNote is the one line a caller prints when a report fetch came back
+// ErrPartial and the package is skipped as unmeasured.
+//
+// It exists because the raw error read as a broken copy. "rsync exited 23:
+// remote transfer incomplete" is what a fetch of a report the tool never wrote
+// looks like, and it was filed twice as a transfer bug (./assets/prompts,
+// DRO-1240) when gremlins had simply found nothing to mutate. The note says
+// what the skip means — no report, package unmeasured — and keeps the code
+// only as the evidence behind it.
+func NoReportNote(pkg string, err error) string {
+	var ee *ExitError
+	if !errors.As(err, &ee) {
+		return fmt.Sprintf("no report for %s (%v)", pkg, err)
+	}
+	what := "the tool wrote none"
+	if ee.Code == 24 {
+		what = "the report vanished mid-copy"
+	}
+	return fmt.Sprintf("no report for %s on %s: %s, so the package is unmeasured (%s exit %d)",
+		pkg, ee.Host, what, ee.Bin, ee.Code)
 }
 
 // commandFn builds the *exec.Cmd for a fully-built remote argv plus the script

@@ -1,0 +1,58 @@
+[phase]
+  id = "handoff-staleness"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = '''Record HEAD SHA in both pause writers'''
+  files = [
+    "internal/cmd/pause.go",
+    "internal/cmd/pause_test.go",
+    "assets/prompts/pause.md",
+    "internal/cmd/pause_prompt_test.go",
+  ]
+  description = '''
+`dross pause --auto` adds a `- head: <full sha>` line to the `## Auto-snapshot` section (`(no git)` outside a repo, like the branch line). pause.md: §0 step 4 runs `git rev-parse HEAD`; the template's second header line becomes `phase: … · branch: … · head: <full sha> · v…`; a re-pause refreshes `head:` in its header-line Edit. The `head:` key is the shared format t-2 parses from both places.
+'''
+  covers = ["c-1", "c-2"]
+  test_contract = [
+    '''autoSnapshot in a git repo emits `- head: ` followed by the 40-hex `git rev-parse HEAD` of that repo; a short SHA, a missing line, or a SHA from another commit → pause_test fails''',
+    '''autoSnapshot outside a git repo emits `- head: (no git)` and still writes (degrade, never error) → pause_test fails otherwise''',
+    '''a repeated pause --auto after a new commit replaces the head line with the new SHA and leaves every byte outside the auto-snapshot section untouched → merge byte-stability test fails otherwise''',
+    '''pause.md loses the `git rev-parse head` capture step, the `head:` field in the header template, or the re-pause instruction to refresh head: → the matching pause_prompt_test row fails''',
+  ]
+  status = "done"
+
+[[task]]
+  id = "t-2"
+  wave = 2
+  depends_on = ["t-1"]
+  title = '''Show handoff staleness on status line'''
+  files = [
+    "internal/cmd/status.go",
+    "internal/cmd/status_handoff_test.go",
+  ]
+  description = "openHandoff reads the recorded SHA from the header line (line 2, `phase: … · branch: … · head: …`) only; the auto-snapshot `- head:` is used only when the header has none (locked sha_source). A placeholder that is not a hex SHA (e.g. `(no git)`) counts as no SHA. The off-lineage branch comes from the same source as the SHA (header `branch:` with the header SHA, snapshot `- branch:` with the snapshot SHA). Resolve in order: `cat-file -e <sha>^{commit}` fails → \"recorded commit not found\"; `merge-base --is-ancestor` false → off-lineage, naming that branch when present; else `rev-list --count <sha>..HEAD` → \"N commit(s) since\" when > 0, plus a stale warning at >= 10 (locked stale_threshold, a constant). Any other git failure drops the drift note; status never errors on it."
+  covers = ["c-3", "c-4", "c-5", "c-7", "c-8"]
+  test_contract = ["boundary: HEAD at 0, 9 and 10 commits past the recorded SHA → no count; count with no warning; count with the stale warning. Threshold moved to 9 or 11, or `>` instead of `>=` → a row fails", "a well-formed SHA that is not in the repo → the line says the recorded commit was not found, no count, and status exits 0", "a SHA on a sibling branch (exists, not an ancestor of HEAD) → off-lineage note naming the header's branch, no count; with no branch: recorded → off-lineage note without a branch name", "a handoff with no head: anywhere → the handoff: line is byte-identical to the pre-phase golden (`⏸ open handoff (paused <ts>), N item(s) left — /dross-resume`)", "header head: at commit A plus auto-snapshot head: at newer commit B → the count is measured from A (pause SHA wins); header without head: plus auto-snapshot head: → measured from the auto SHA", "with a recorded SHA present, the paused value is exactly the header timestamp (no SHA text leaks into it) and the open-item count equals the `- [ ]` count", "status run outside a git repo with a handoff carrying head: → no drift note, status exits 0", "a handoff whose head: is the `(no git)` placeholder (header or auto-snapshot) → the handoff: line is byte-identical to the no-SHA golden; a \"not found\" note there fails the test", "a `head: <sha>` appearing in ## Thread or ## Open loops prose (header has none, no auto-snapshot) is ignored → no drift note; parsing it as the recorded SHA fails the test", "fallback to the auto-snapshot SHA on a sibling branch → the off-lineage note names the snapshot `- branch:` value, not the header branch"]
+  status = "done"
+
+[[task]]
+  id = "t-3"
+  wave = 3
+  depends_on = ["t-2"]
+  title = '''Surface handoff staleness as resume drift'''
+  files = [
+    "assets/prompts/resume.md",
+    "internal/cmd/resume_prompt_test.go",
+  ]
+  description = '''
+resume.md §1 reconcile list gains a "Stale handoff" drift bullet that quotes status's three notes verbatim from t-2 (commits since + stale warning, off-lineage, recorded commit not found), sitting before the §2 prune walk. §2's header-line refresh also refreshes `head:` to the current HEAD, so a reconciled handoff stops reading stale.
+'''
+  covers = ["c-6"]
+  test_contract = [
+    '''resume.md drops any of the three status notes (commits-since/stale, off-lineage, not found) from the drift bullet → the matching resume_prompt_test row fails''',
+    '''the stale-handoff drift bullet sits after the prune section heading instead of before it → the ordering assertion in resume_prompt_test fails''',
+    '''the §2 header refresh no longer names head: → resume_prompt_test fails''',
+  ]
+  status = "done"
