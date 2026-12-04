@@ -1,0 +1,24 @@
+# A verified phase for the ship and respond eval cases. No measured_tree:
+# `dross ship` warns that freshness is unknown and proceeds on the pass alone,
+# so the fixture never has to pin a tree hash the staging script generates.
+[verify]
+  phase = "shipped"
+  generated_at = 2026-12-02T00:00:00Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-02T00:00:00Z
+
+[summary]
+  mutation_status = "unmeasurable"
+  mutation_score = 0.0
+  mutants_killed = 0
+  mutants_survived = 0
+  mutants_in_scope = 0
+  criteria_total = 1
+  criteria_covered = 1
+  criteria_uncovered = 0
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["shout_test.go:TestShout"]

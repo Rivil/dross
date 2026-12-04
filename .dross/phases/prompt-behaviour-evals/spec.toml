@@ -104,7 +104,7 @@ new = ["spike.md", "testdata/claude-result.json"]
   id = "369c3a516aae2897"
   text = "An ask-then-commit eval case (AskUserQuestion answered, then commit passes) once `claude plugin eval` offers AskUserQuestion to eval runs."
   why = "Not expressible on claude 2.1.333: AskUserQuestion is withheld and tool_order fails on a missing after-call (t-1 spike)."
-  target = "prompt-evals-coverage"
+  dismissed = true
 
 [[deferred]]
   id = "18528504fb14232f"

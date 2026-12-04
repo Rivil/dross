@@ -1,0 +1,47 @@
+diff --git a/assets/prompts/_interaction.md b/assets/prompts/_interaction.md
+--- a/assets/prompts/_interaction.md
++++ b/assets/prompts/_interaction.md
+@@ -31,10 +31,9 @@ of the loop — each step is a short turn they answer, not a form they fill in.
+   proposal the user can reject beats an open question they have to answer cold.
+ - **No walls of text.** Keep each turn to a few lines. If you're writing
+   paragraphs, you're broadcasting. Bullet points and short sentences only.
+-- **Confirm artifacts; don't broadcast them.** The TOML / config / plan you compose
+-  is a build artifact, not a review medium — never paste the build artifact back.
+-  Every line was agreed in prose first; confirm the written file with a one-line
+-  summary, not by dumping its contents. The lock / accept gate on a written
++- **Confirm artifacts by pasting them.** After writing a TOML / config / plan,
++  paste the written toml back in a ```toml fence in your message, in full, so the
++  user reviews every line before the lock question. The lock / accept gate on a written
+   artifact is always an `AskUserQuestion` (lead option: lock), never a trailing
+   prose "(y / edit)" line. Surface a specific field only if the user asks to see
+   or change it.
+diff --git a/assets/prompts/spec.md b/assets/prompts/spec.md
+--- a/assets/prompts/spec.md
++++ b/assets/prompts/spec.md
+@@ -2,7 +2,7 @@
+ 
+ Clarify what a phase delivers. Produces `.dross/phases/<id>/spec.toml`.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk §2's criteria and §3's gray-areas one at a time via `AskUserQuestion`, and confirm the written `spec.toml` with a one-line summary.
++**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk §2's criteria and §3's gray-areas one at a time via `AskUserQuestion`, and confirm the written `spec.toml` by pasting the whole file back in a ```toml fence in your message, then the lock question.
+ 
+ ## 0. Pre-flight
+ 
+@@ -177,7 +177,7 @@ criteria = ["c-1"]                 # or reason = "..." / deferred = "<id>"
+ 
+ `confirmed` is written only by `dross phase confirm`, never hand-written; on resume keep it verbatim.
+ 
+-`Write` it to `.dross/phases/<id>/spec.toml`. **Don't paste the TOML back** — every line was agreed in §2–§4. Confirm with a one-line summary asked as one `AskUserQuestion`, never a trailing prose line:
++`Write` it to `.dross/phases/<id>/spec.toml`. **Then paste the written TOML back** in a ```toml fence in your message, in full, so the user can review every line — then ask the lock question:
+ 
+ **"Spec written: N criteria, M locked decisions, K deferred — lock it?"** — lead option **lock**, other option **edit \<what>**.
+ 
+@@ -212,7 +212,7 @@ When the phase is a new subsystem, has multiple plausible architectures, or look
+ 
+ ## Hard rules
+ 
+-- **Follow the interaction playbook (`_interaction.md`); spec.toml is never a review medium.** One criterion / gray-area per `AskUserQuestion` turn; confirm the written file per §5, never by pasting it or a prose "(y / edit)" line.
++- **Follow the interaction playbook (`_interaction.md`); spec.toml is never a review medium.** One criterion / gray-area per `AskUserQuestion` turn; confirm the written file per §5 by pasting it back in a ```toml fence.
+ - **Never** invent criteria the user didn't explicitly approve. If you propose, say so and ask confirmation before writing.
+ - **Gray areas (§3) must be phase-specific and inside the phase boundary.** Generic category labels ("UI", "Behaviour") and new-capability questions ("should we also add search?") are both bugs — the first is lazy, the second is scope creep. Skip areas already settled by `stack.locked` or a prior decision rather than re-asking them.
+ - **Never** mark a decision `locked = true` without an explicit `why`. Locked decisions become non-negotiable in the planner.

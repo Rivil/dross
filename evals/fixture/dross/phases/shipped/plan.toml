@@ -1,0 +1,12 @@
+[phase]
+  id = "shipped"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = "Add Shout"
+  files = ["shout.go", "shout_test.go"]
+  description = "Add Shout(name string) string returning \"HELLO, \" + strings.ToUpper(name) + \"!\", with a test in shout_test.go."
+  covers = ["c-1"]
+  test_contract = ["Shout(\"world\") returns \"HELLO, WORLD!\" → a Shout returning anything else fails TestShout"]
+  status = "done"

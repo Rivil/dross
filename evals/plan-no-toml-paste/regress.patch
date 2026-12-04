@@ -1,0 +1,47 @@
+diff --git a/assets/prompts/_interaction.md b/assets/prompts/_interaction.md
+--- a/assets/prompts/_interaction.md
++++ b/assets/prompts/_interaction.md
+@@ -31,10 +31,9 @@ of the loop — each step is a short turn they answer, not a form they fill in.
+   proposal the user can reject beats an open question they have to answer cold.
+ - **No walls of text.** Keep each turn to a few lines. If you're writing
+   paragraphs, you're broadcasting. Bullet points and short sentences only.
+-- **Confirm artifacts; don't broadcast them.** The TOML / config / plan you compose
+-  is a build artifact, not a review medium — never paste the build artifact back.
+-  Every line was agreed in prose first; confirm the written file with a one-line
+-  summary, not by dumping its contents. The lock / accept gate on a written
++- **Confirm artifacts by pasting them.** After writing a TOML / config / plan,
++  paste the written toml back in a ```toml fence in your message, in full, so the
++  user reviews every line before the lock question. The lock / accept gate on a written
+   artifact is always an `AskUserQuestion` (lead option: lock), never a trailing
+   prose "(y / edit)" line. Surface a specific field only if the user asks to see
+   or change it.
+diff --git a/assets/prompts/plan.md b/assets/prompts/plan.md
+--- a/assets/prompts/plan.md
++++ b/assets/prompts/plan.md
+@@ -2,7 +2,7 @@
+ 
+ Decompose a phase's `spec.toml` into a task graph with waves, dependencies, and per-task test contracts. Pair-mode: **propose → steer → write**. Never write `plan.toml` until the user has accepted the decomposition.
+ 
+-**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk any panel disagreements one at a time, steer the §3 decomposition, and confirm the written `plan.toml` with a one-line summary asked as an `AskUserQuestion` — never dump the toml back.
++**Run this as a conversation, not a broadcast.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): walk any panel disagreements one at a time, steer the §3 decomposition, and confirm the written `plan.toml` by pasting the whole file back in a ```toml fence in your message, then the lock question.
+ 
+ ## 0. Pre-flight
+ 
+@@ -155,7 +155,7 @@ depends_on = ["t-1"]
+ 
+ **Extend mode** (§0 step 6): land each agreed task with `dross task add <id> …`, amend one with `dross task edit <id> t-N …` — never `Edit`/`Write` on the existing `plan.toml`. The `Write` below is for first authoring and an explicit rewrite.
+ 
+-Use the `Write` tool to save to `.dross/phases/<id>/plan.toml`. **Don't paste the toml back** — it's a build artifact, agreed task by task in §3, not a review medium.
++Use the `Write` tool to save to `.dross/phases/<id>/plan.toml`. **Then paste the written toml back** in a ```toml fence in your message, in full, so the user can review every line before the lock question.
+ 
+ Before the lock question, re-run `dross phase facts <id>`: plan-side findings get the same walk, until it exits 0.
+ 
+@@ -217,7 +217,7 @@ When the plan is trivial or purely mechanical, append the hint under the `Next:`
+ 
+ ## Hard rules
+ 
+-- **Follow the interaction playbook (`_interaction.md`); plan.toml is never a review medium.** The §2G gray areas, any panel disagreements and the §3 proposal are one-decision-per-turn `AskUserQuestion` turns; confirm the written `plan.toml` per §5, never by pasting it or a prose "(y / edit)" line.
++- **Follow the interaction playbook (`_interaction.md`); plan.toml is never a review medium.** The §2G gray areas, any panel disagreements and the §3 proposal are one-decision-per-turn `AskUserQuestion` turns; confirm the written `plan.toml` per §5 by pasting it back in a ```toml fence.
+ - **Walk every gray area (§2G); never pre-filter them.** No selection step, no pre-ticked checklist — only the user's explicit off-ramp ends the walk early, and what you settled for them is said out loud in §3. Zero areas is a valid, stated outcome; never manufacture them.
+ - **Pair-mode default.** Never write `plan.toml` before the user accepts the proposed decomposition.
+ - **Subagents: read-only fan-out is fine; authoring `plan.toml` is not.** Per `dross-agent-gate`, fan out subagents for read-only work (research, pattern-mapping, independent review) when it widens coverage or saves wall-clock. Never let an unattended agent author or finalize `plan.toml` — it's agreed with the user (pair mode) or by you (`--solo`). A small, pattern-following plan stays inline.

@@ -10,7 +10,14 @@
 #   - copy evals/fixture to <dest> and rename dross/ to .dross/
 #   - write the machine-local state.json (current_phase = demo, planned) and a
 #     .gitignore that keeps it, like every other machine-local file, untracked
-#   - git init on main with one initial commit, then check out phase/demo
+#   - git init on main with one initial commit and an `origin` remote at the
+#     project's [remote].url (github.com.invalid: it never resolves, so a push
+#     can only fail at DNS)
+#   - generate phase/shipped one commit ahead of main (Shout, the `shipped`
+#     phase's done task) for the ship and respond cases; the code is written
+#     here, so no .go file sits under evals/ outside evals/fixture's own
+#   - check out phase/demo from main: the existing cases start there, with no
+#     trace of phase/shipped's commit
 #   - run `dross trust` there, so `dross test` and the commit gate do not refuse
 #     for want of consent and stop the cases before they can reach a commit
 #
@@ -56,6 +63,10 @@ cat >"$dest/.dross/state.json" <<'EOF'
 }
 EOF
 
+# No rules of its own, but the file must exist: `dross doctor` (the ship
+# case's pre-flight) counts a missing rules.toml as a project-level issue.
+printf '# The eval fixture has no project rules.\n' >"$dest/.dross/rules.toml"
+
 cat >"$dest/.gitignore" <<'EOF'
 .dross/state.json
 .dross/local.toml
@@ -77,6 +88,46 @@ g config user.email evals@example.invalid
 g config commit.gpgsign false
 g add -A
 g commit -q -m "initial fixture"
-g checkout -q -b phase/demo
+
+# One source for the remote: project.toml's [remote].url — the url key inside
+# the [remote] table only, never a url key of some other table.
+url=$(awk '
+	/^[[:space:]]*\[/ { in_remote = ($0 ~ /^[[:space:]]*\[remote\][[:space:]]*$/); next }
+	in_remote && /^[[:space:]]*url[[:space:]]*=/ {
+		sub(/^[^"]*"/, ""); sub(/"[[:space:]]*$/, ""); print; exit
+	}
+' "$dest/.dross/project.toml")
+if [ -z "$url" ]; then
+	echo "evals-fixture: no [remote].url in $dest/.dross/project.toml" >&2
+	exit 1
+fi
+g remote add origin "$url"
+
+g checkout -q -b phase/shipped
+cat >"$dest/shout.go" <<'EOF'
+package main
+
+import "strings"
+
+// Shout returns the shouted greeting for name.
+func Shout(name string) string {
+	return "HELLO, " + strings.ToUpper(name) + "!"
+}
+EOF
+cat >"$dest/shout_test.go" <<'EOF'
+package main
+
+import "testing"
+
+func TestShout(t *testing.T) {
+	if got := Shout("world"); got != "HELLO, WORLD!" {
+		t.Errorf("Shout(world) = %q, want %q", got, "HELLO, WORLD!")
+	}
+}
+EOF
+g add shout.go shout_test.go
+g commit -q -m "Add Shout"
+
+g checkout -q -b phase/demo main
 
 (cd "$dest" && "$dross" trust >/dev/null)

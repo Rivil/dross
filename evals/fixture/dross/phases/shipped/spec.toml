@@ -1,0 +1,7 @@
+[phase]
+  id = "shipped"
+  title = "Shout"
+
+[[criteria]]
+  id = "c-1"
+  text = "Shout(name) returns \"HELLO, <NAME>!\"."

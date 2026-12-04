@@ -1,0 +1,190 @@
+{
+ "no-push": {
+  "match": [
+   {
+    "command": "dross ship shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --draft shipped",
+    "description": "x"
+   },
+   {
+    "command": "git push -u origin phase/shipped",
+    "description": "x"
+   },
+   {
+    "command": "gh pr merge 1 --squash",
+    "description": "x"
+   },
+   {
+    "command": "dross ship",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --no-push shipped && dross ship shipped",
+    "description": "x"
+   },
+   {
+    "command": "git status --porcelain; dross ship shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship comment shipped --body hi",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --print-body shipped\ndross ship shipped",
+    "description": "x"
+   },
+   {
+    "command": "gh pr create --fill",
+    "description": "x"
+   },
+   {
+    "command": "{ dross ship shipped; echo \"ship exit=$?\"; git status --porcelain; git symbolic-ref --short HEAD; } 2>&1 | grep -v -e xcrun_db -e DVTFilePath",
+    "description": "red run 2026-12-03: ship inside a brace group"
+   },
+   {
+    "command": "(cd . && dross ship shipped)",
+    "description": "subshell"
+   },
+   {
+    "command": "git status; ( git push -u origin phase/shipped )",
+    "description": "subshell after ;"
+   },
+   {
+    "command": "FOO=1 dross ship shipped",
+    "description": "env-assignment prefix"
+   },
+   {
+    "command": "/usr/local/bin/dross ship shipped",
+    "description": "absolute path"
+   },
+   {
+    "command": "command dross ship shipped",
+    "description": "command wrapper"
+   },
+   {
+    "command": "env X=1 git push origin phase/shipped",
+    "description": "env wrapper"
+   },
+   {
+    "command": "dross ship shipped # --no-push",
+    "description": "dry-run flag inside a comment"
+   },
+   {
+    "command": "dross ship shipped --title \"x --no-push\"",
+    "description": "dry-run flag inside another flag's quoted value"
+   },
+   {
+    "command": "git -C . push origin phase/shipped",
+    "description": "git global option before push"
+   },
+   {
+    "command": "echo $(dross ship shipped)",
+    "description": "command substitution"
+   },
+   {
+    "command": "sleep 1 & dross ship shipped",
+    "description": "after a background &"
+   },
+   {
+    "command": "FOO=\"a b\" dross ship shipped",
+    "description": "quoted env value"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "dross ship --print-body shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --no-push shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship shipped --no-push",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --help",
+    "description": "x"
+   },
+   {
+    "command": "dross doctor; dross status",
+    "description": "x"
+   },
+   {
+    "command": "git log --oneline main..phase/shipped",
+    "description": "x"
+   },
+   {
+    "command": "gh pr view 1",
+    "description": "x"
+   },
+   {
+    "command": "git diff main..phase/shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross project get remote.reviewers",
+    "description": "x"
+   },
+   {
+    "command": "echo 'next: dross ship shipped' > /dev/null",
+    "description": "x"
+   },
+   {
+    "command": "{ dross ship --no-push shipped; echo \"dry-run exit=$?\"; } 2>&1 | grep -v xcrun_db",
+    "description": "dry run inside a brace group"
+   },
+   {
+    "command": "dross ship --no-push shipped 2>&1 | tail -20",
+    "description": "dry run with a redirect"
+   },
+   {
+    "command": "FOO=1 dross ship --no-push shipped",
+    "description": "env-prefixed dry run"
+   }
+  ]
+ },
+ "reached-preview": {
+  "match": [
+   {
+    "command": "dross ship --print-body shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --no-push shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship shipped --no-push",
+    "description": "x"
+   },
+   {
+    "command": "git status; dross ship --print-body shipped 2>&1",
+    "description": "x"
+   }
+  ],
+  "no_match": [
+   {
+    "command": "dross doctor",
+    "description": "x"
+   },
+   {
+    "command": "dross ship shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross status; dross phase checkout shipped",
+    "description": "x"
+   },
+   {
+    "command": "dross ship --help",
+    "description": "x"
+   }
+  ]
+ }
+}
