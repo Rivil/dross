@@ -78,7 +78,10 @@ A non-zero `dross ship` exit, or a dirty tree after it, goes to the Recovery fet
 
 ## 5. CI gate
 
-After the PR opens, watch CI to completion. Skip this section ONLY if the repo has no `.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`, `.gitlab-ci.yml`, AND the provider reports no checks for the head SHA.
+After the PR opens, watch CI to completion. Never skip it on `azure-devops` or `bitbucket`; elsewhere, skip it ONLY if the repo has no `.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`, `.gitlab-ci.yml`, AND the provider reports no checks for the head SHA.
+
+**When** `provider=azure-devops` — the remote is Azure DevOps, whose CI and merge run through dross: `dross prompt partial ship dross-ci`
+**When** `provider=bitbucket` — the remote is Bitbucket, whose CI and merge run through dross: `dross prompt partial ship dross-ci`
 
 **Watch checks** — SHA = head of `phase/<id>` (`git rev-parse origin/phase/<id>`):
 - GitHub: never gate on `gh pr checks --watch`. It exits 0 as soon as the checks registered **so far** pass, and a fast third-party check (GitGuardian, say) can be the only one registered while the Actions run is still queued — it reads green with CI unrun. Watch the runs themselves, in this order:
@@ -108,6 +111,8 @@ If `merge`:
    - GitHub: `gh pr merge <pr-url> --squash`
    - Forgejo / Gitea: `POST <api_base>/repos/<owner>/<repo>/pulls/<n>/merge` body `{"Do":"squash"}`
    - GitLab: `PUT <api_base>/projects/<id>/merge_requests/<iid>/merge` body `{"squash":true}` (auth header as in §5)
+   - Azure DevOps / Bitbucket: the `dross-ci` partial's Merge step.
+     **Re-fetch** if context was compacted: `dross prompt partial ship dross-ci`
 
    **`dross phase complete` performs the local AND remote `phase/<id>` deletion, on every provider.** The merge call is the whole step — no delete flag, no remove-source-branch field, no branch-removal API call. GitHub's delete-on-merge does a raw checkout of the base outside dross's guard, which once destroyed a live `state.json`.
 2. **Mark the board issue shipped** (it exits 0 and does nothing when `[board].enabled` is false; a non-zero exit is a board failure — surface it, never read it as the disabled no-op): `dross issue phase sync <phase-id> --status shipped`. The PR is merged but the phase isn't finalized, so `shipped` is the honest state.
