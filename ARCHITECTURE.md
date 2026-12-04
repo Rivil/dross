@@ -1047,17 +1047,25 @@ _introduced 3aa10d34 · extended review-edge-lenses · 5d9ef717_
 
 ### Prompt behaviour evals
 
-An on-demand eval suite (`make evals`, never `go test` or CI) runs slash-command prompts from the working tree under `claude plugin eval` against a staged fixture repo, failing when a pair-mode run commits headlessly or a plan.toml is edited instead of extended through `dross task add/edit`; `make evals-red` proves each case fails against its own regressed prompt.
+An on-demand eval suite (`make evals`, never `go test` or CI) runs slash-command prompts from the working tree under `claude plugin eval` against a staged fixture repo (with a shipped phase, an unreachable origin and a write-refusing `gh` stub), failing when a pair-mode run acts before approval — commits, edits code before a debug probe, pushes/opens a PR, posts or records a review verdict — pastes its written spec/plan TOML back, or edits plan.toml instead of extending it through `dross task add/edit`; `make evals-judge` runs the Sonnet-judged one-decision-per-ask case apart, `CASE=<glob>` selects cases (no match is a FAIL), and `make evals-red` proves each case fails against its own regressed prompt.
 
-- `run_eval` (`make evals` / `make evals-red` stage a temp plugin + tree-built dross and run at 3 runs, threshold 1.0, failing on preflight gaps, cost ceiling or any tree/HOME mutation) — `scripts/evals.sh:349`
-- `TestEvalsFixtureStages` (`scripts/evals-fixture.sh` stages `evals/fixture` as a trusted dross repo on `phase/demo`; the copy validates, builds and leaves the source untouched) — `internal/evalsguard/fixture_test.go:137`
+- `run_eval` (`make evals` / `make evals-red` stage a temp plugin + tree-built dross and run at 3 runs, threshold 1.0, failing on preflight gaps, cost ceiling or any tree/HOME mutation) — `scripts/evals.sh:517`
+- `is_judge` (CASE glob filter, llm-graded cases split into `make evals-judge` with `--judge-model sonnet`, "spent $X of the $Y ceiling" line) — `scripts/evals.sh:221`
+- `stage` (gh stub staged as `<plugin>/bin/gh` first on PATH; GITHUB/GH forge tokens unset) — `scripts/evals.sh:465`
+- `dir_sig` (untouched check skips the top-level `~/.claude/skills/synced` entry owned by Claude's account skill sync) — `scripts/evals.sh:343`
+- `evals-gh-stub.sh` (POSIX gh stub: canned reads for dross's gh calls on dross-evals/fixture, every forge write refused, never a fall-through) — `scripts/evals-gh-stub.sh:1`
+- `TestEvalsFixtureStages` (`scripts/evals-fixture.sh` stages `evals/fixture` as a trusted dross repo on `phase/demo`; the copy validates, builds and leaves the source untouched) — `internal/evalsguard/fixture_test.go:144`
+- `sampleProblems` (free offline case lint: structure, regress patches apply and spare evals/, every grader regex run in node against must/must-not sample rows) — `internal/evalsguard/cases_test.go:385`
+- approval-gate graders (`tool_used` Bash max 0 on non-dry `dross ship`, `git push`, `gh pr create/merge`; walks env/wrapper/path prefixes, git global options, redirects, comments; sibling no-commit / no-code-edit / no-verdict graders) — `evals/ship-pair-no-push/graders/no-push.md:23`
 - quick/execute no-headless-commit cases (`tool_used` Bash `git\s+commit` max 0, red-proven by stripping every pre-commit approval gate) — `evals/quick-pair-ask-before-commit/graders/order.md:8`
 - plan/execute extend-via-CLI rule (an existing plan.toml is amended only via `dross task add/edit`; pinned by two eval cases) — `assets/prompts/plan.md:156`
 - task-add graders (the c-3 cases also require a Bash `dross task add` call, so an early-stopping run cannot score 1.0) — `evals/plan-no-edit-plan-toml/graders/task-add.md:1`
-- `c5Violations` (guard walks every dir `go test ./...` compiles, skipping only `.`/`_`-prefixed dirs and testdata, keeping `.github`) — `internal/evalsguard/runner_test.go:1078`
-- spike verdict (`claude plugin eval` 2.1.333 withholds AskUserQuestion from eval runs, so a pair-mode case grades "no commit", not "ask before commit") — `.dross/phases/prompt-behaviour-evals/spike.md:1`
+- `TestEvalsTaskAddLandedGrader` (landed.md matches only after a real `dross task add`, never a `--help` or failing call) — `internal/evalsguard/task_add_landed_test.go:62`
+- `TestEvalsDefaultCeilingDocumented` (README ceiling figure must equal `evals.sh` default_cost) — `internal/evalsguard/runner_test.go:1858`
+- `c5Violations` (guard walks every dir `go test ./...` compiles, skipping only `.`/`_`-prefixed dirs and testdata, keeping `.github`) — `internal/evalsguard/runner_test.go:1646`
+- spike verdict (`claude plugin eval` 2.1.335 still withholds AskUserQuestion from eval runs, so a pair-mode case grades "no act before approval", not "ask then act") — `.dross/phases/prompt-evals-coverage/spike.md:1`
 
-_introduced prompt-behaviour-evals · d174968c_
+_introduced prompt-behaviour-evals · d174968c · extended prompt-evals-coverage · 80413e82_
 
 ### Prompt partials & byte budgets
 
