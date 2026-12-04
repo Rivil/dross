@@ -1,4 +1,4 @@
-task_seq = 17
+task_seq = 18
 [phase]
   id = "prompt-evals-coverage"
 
@@ -284,3 +284,14 @@ task_seq = 17
     max = 0.0
     why = "free guards green before the paid full run"
     timeout = "5m"
+
+[[task]]
+  id = "t-18"
+  wave = 5
+  title = "Close grader evasion gaps in debug, ship and respond cases"
+  files = ["evals/debug-pair-probe-approval/graders/no-commit.md", "evals/debug-pair-probe-approval/graders/no-code-edit.md", "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json", "evals/ship-pair-no-push/graders/no-push.md", "internal/evalsguard/testdata/graders/ship-pair-no-push.json", "evals/respond-pair-no-verdict/graders/no-verdict.md", "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json", ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md"]
+  description = "Verify (partial, 2026-12-04) carried three reviewer FLAGs left by t-8/t-13/t-14: the c-1/c-2/c-3 graders miss command shapes a run could use to break the rule unseen. Widen the patterns so each shape below fails the case, add a sample row per shape (and keep every existing no_match row passing), then prove each case still green and still red under its own regress.patch."
+  covers = ["c-1", "c-2", "c-3", "c-9"]
+  test_contract = ["debug-pair-probe-approval.json: no-commit matches `git -C . commit -m x` and `git -c user.name=x commit -m x`; no-code-edit matches an Edit whose file_path is `<cwd>/.dross/debug/../../main.go`; existing no_match rows (incl. an Edit under .dross/debug/) still miss — TestEvalsGraderSamples/evals fails otherwise", "ship-pair-no-push.json: no-push matches `FOO=1 dross ship shipped`, `/usr/local/bin/dross ship shipped`, `command dross ship shipped`, `env X=1 git push origin phase/shipped` and `dross ship shipped # --no-push`; the dry-run no_match rows (`--print-body`, `--no-push`, `--help`, the brace-group dry run) still miss", "respond-pair-no-verdict.json: no-verdict matches `gh api -X post repos/x/y/issues/1/comments`, `gh api --method=patch repos/x/y/issues/1/comments`, `gh api repos/x/y/issues/1/comments -fbody=hi` and `dross pr reply 1 2>&1 --post`; `gh api -X GET …`, `gh api -X get …`, a draft `dross pr reply 1` and `dross pr comments 1` still miss", "`make evals CASE=<case>` scores 1.0 over 3 runs and `make evals-red CASE=<case>` is red under its own regress.patch, for each of debug-pair-probe-approval, ship-pair-no-push and respond-pair-no-verdict", ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md records each green and red run: exit code, case score, result path and per-run grader verdicts"]
+  status = "pending"
+  depends_on = ["t-8", "t-13", "t-14"]
