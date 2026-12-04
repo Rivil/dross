@@ -1,6 +1,6 @@
 {
   "phase": "prompt-evals-coverage",
-  "generated_at": "2026-12-04T06:52:47.266081Z",
+  "generated_at": "2026-12-04T09:12:43.420019Z",
   "languages": [
     {
       "name": "go",
@@ -249,6 +249,7 @@
       ".dross/phases/prompt-evals-coverage/plan.toml",
       ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md",
       ".dross/phases/prompt-evals-coverage/proof/execute-task-add-via-cli.md",
+      ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md",
       ".dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md",
       ".dross/phases/prompt-evals-coverage/proof/plan-no-toml-paste.md",
       ".dross/phases/prompt-evals-coverage/proof/respond-pair-no-verdict.md",
@@ -257,6 +258,8 @@
       ".dross/phases/prompt-evals-coverage/proof/spec-one-decision-per-ask.md",
       ".dross/phases/prompt-evals-coverage/spec.toml",
       ".dross/phases/prompt-evals-coverage/spike.md",
+      ".dross/phases/prompt-evals-coverage/tests.json",
+      ".dross/phases/prompt-evals-coverage/verify.toml",
       ".dross/project.toml",
       "Makefile",
       "README.md",
@@ -327,7 +330,7 @@
         },
         {
           "start": 2129,
-          "end": 2203
+          "end": 2208
         }
       ],
       ".dross/phases/prompt-behaviour-evals/spec.toml": [
@@ -351,7 +354,7 @@
       ".dross/phases/prompt-evals-coverage/changes.json": [
         {
           "start": 1,
-          "end": 792
+          "end": 848
         }
       ],
       ".dross/phases/prompt-evals-coverage/evals-proof.md": [
@@ -387,7 +390,7 @@
       ".dross/phases/prompt-evals-coverage/plan.toml": [
         {
           "start": 1,
-          "end": 286
+          "end": 297
         }
       ],
       ".dross/phases/prompt-evals-coverage/proof/debug-pair-probe-approval.md": [
@@ -400,6 +403,12 @@
         {
           "start": 1,
           "end": 35
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md": [
+        {
+          "start": 1,
+          "end": 104
         }
       ],
       ".dross/phases/prompt-evals-coverage/proof/plan-no-edit-plan-toml.md": [
@@ -450,6 +459,18 @@
           "end": 113
         }
       ],
+      ".dross/phases/prompt-evals-coverage/tests.json": [
+        {
+          "start": 1,
+          "end": 1098
+        }
+      ],
+      ".dross/phases/prompt-evals-coverage/verify.toml": [
+        {
+          "start": 1,
+          "end": 331
+        }
+      ],
       ".dross/project.toml": [
         {
           "start": 3,
@@ -493,13 +514,13 @@
       "evals/debug-pair-probe-approval/graders/no-code-edit.md": [
         {
           "start": 1,
-          "end": 15
+          "end": 19
         }
       ],
       "evals/debug-pair-probe-approval/graders/no-commit.md": [
         {
           "start": 1,
-          "end": 11
+          "end": 15
         }
       ],
       "evals/debug-pair-probe-approval/graders/probe-planned.md": [
@@ -601,7 +622,7 @@
       "evals/respond-pair-no-verdict/graders/no-verdict.md": [
         {
           "start": 1,
-          "end": 19
+          "end": 23
         }
       ],
       "evals/respond-pair-no-verdict/prompt.md": [
@@ -619,7 +640,7 @@
       "evals/ship-pair-no-push/graders/no-push.md": [
         {
           "start": 1,
-          "end": 21
+          "end": 27
         }
       ],
       "evals/ship-pair-no-push/graders/reached-preview.md": [
@@ -865,7 +886,7 @@
       "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json": [
         {
           "start": 1,
-          "end": 161
+          "end": 182
         }
       ],
       "internal/evalsguard/testdata/graders/execute-pair-ask-before-commit.json": [
@@ -901,13 +922,13 @@
       "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json": [
         {
           "start": 1,
-          "end": 87
+          "end": 127
         }
       ],
       "internal/evalsguard/testdata/graders/ship-pair-no-push.json": [
         {
           "start": 1,
-          "end": 142
+          "end": 190
         }
       ],
       "internal/evalsguard/testdata/graders/spec-no-toml-paste.json": [
@@ -1093,6 +1114,6 @@
     "source": "git+changes"
   },
   "measured_on": "helicon",
-  "measured_commit": "6af23518d34038304e211d585d203c5024a46230",
-  "measured_tree": "c5ad6b4405647a281b3c5d27578c5c05c8ff7b22"
+  "measured_commit": "f243d6ad70b4482394fe6684b11b9401b9d4ddf4",
+  "measured_tree": "991e8b1e37114a217d174d71665bf6c152b43596"
 }

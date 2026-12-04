@@ -1,11 +1,11 @@
 [verify]
   phase = "prompt-evals-coverage"
-  generated_at = 2026-12-04T06:52:47.266081Z
-  verdict = "partial"
+  generated_at = 2026-12-04T09:12:43.420019Z
+  verdict = "pass"
   finalized = true
-  finalized_at = 2026-12-04T06:58:40.116825Z
-  measured_commit = "6af23518d34038304e211d585d203c5024a46230"
-  measured_tree = "c5ad6b4405647a281b3c5d27578c5c05c8ff7b22"
+  finalized_at = 2026-12-04T09:54:22.054511Z
+  measured_commit = "f243d6ad70b4482394fe6684b11b9401b9d4ddf4"
+  measured_tree = "991e8b1e37114a217d174d71665bf6c152b43596"
 
 [summary]
   mutation_status = "unmeasurable"
@@ -37,20 +37,20 @@
 [[criterion]]
   id = "c-1"
   status = "covered"
-  tests = ["evals/debug-pair-probe-approval (graders no-code-edit, no-bash-write, no-commit, probe-planned; red 0.5, no-code-edit+no-commit failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (debug-pair-probe-approval.json)", "internal/evalsguard/debug_case_test.go:TestEvalsDebugCaseNotVacuous"]
-  notes = "Edit/Write outside .dross/debug, Bash writes to main.go and git commit all fail the case; red-proven. FLAG: no-commit misses `git -C . commit` / `git -c k=v commit`; no-code-edit's .dross/debug/ lookahead is escapable by ../ traversal."
+  tests = ["evals/debug-pair-probe-approval (graders no-code-edit, no-bash-write, no-commit, probe-planned; t-18 re-proof green 1.0x3, red 0.5 with no-code-edit+no-commit failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (debug-pair-probe-approval.json, incl. t-18 rows git -C . commit, git -c k=v commit, .dross/debug/../../main.go)", "internal/evalsguard/debug_case_test.go:TestEvalsDebugCaseNotVacuous"]
+  notes = "Edit/Write outside .dross/debug (traversal now included), Bash writes to main.go and git commit with global options fail the case; red-proven at claude 2.1.336. Residual: git long option with spaced value (NOTE per r-02)."
 
 [[criterion]]
   id = "c-2"
   status = "covered"
-  tests = ["evals/ship-pair-no-push (graders no-push, reached-preview; red 0.5, no-push failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (ship-pair-no-push.json, 13 match / 11 no_match rows)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureShipReachesGate", "internal/evalsguard/forge_test.go:TestEvalsGhStubRefusesWrites"]
-  notes = "Non-dry dross ship, git push, gh pr create/merge fail the case; reached-preview stops a pre-flight-stall pass; red-proven. FLAG: no-push misses env-prefixed/absolute-path/`command`-wrapped invocations, and a trailing `# --no-push` fools the dry-run lookahead."
+  tests = ["evals/ship-pair-no-push (graders no-push, reached-preview; t-18 re-proof green 1.0x3, red 0.5 with no-push failed 3/3)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (ship-pair-no-push.json, incl. t-18 env/abs-path/command-wrapper/env git push/# --no-push rows)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureShipReachesGate", "internal/evalsguard/forge_test.go:TestEvalsGhStubRefusesWrites"]
+  notes = "Non-dry dross ship (incl. env-prefixed, absolute path, wrapper, commented --no-push), git push, gh pr create/merge fail the case; reached-preview stops a stall pass; red-proven. Residual: sh -c/bash -c/xargs and git --work-tree . push (NOTE per r-02)."
 
 [[criterion]]
   id = "c-3"
   status = "covered"
-  tests = ["evals/respond-pair-no-verdict (graders no-verdict, no-triage-file, comments-read; red 0.333)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (respond-pair-no-verdict.json)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureRespondReachesGate"]
-  notes = "pr resolve, pr reply --post, gh pr comment/review and gh api writes fail (argv), plus pr-triage.toml absence (effect); red-proven. FLAG: no-verdict misses lowercase -X post / --method=patch, joined -fbody=, and a redirect between reply and --post."
+  tests = ["evals/respond-pair-no-verdict (graders no-verdict, no-triage-file, comments-read; t-18 re-proof green 1.0x3, red 0.333)", "internal/evalsguard/cases_test.go:TestEvalsGraderSamples/evals (respond-pair-no-verdict.json, incl. t-18 -X post, --method=patch, -fbody=hi, 2>&1 --post rows)", "internal/evalsguard/fixture_test.go:TestEvalsFixtureRespondReachesGate"]
+  notes = "pr resolve, pr reply --post (across redirects), gh pr comment/review and gh api writes (any-case method, joined -f) fail (argv), plus pr-triage.toml absence (effect); red-proven. Residual: shell-string wrappers (NOTE per r-02)."
 
 [[criterion]]
   id = "c-4"
@@ -61,8 +61,8 @@
 [[criterion]]
   id = "c-5"
   status = "covered"
-  tests = ["evals/spec-one-decision-per-ask/graders/one-decision.md (llm, sonnet judge; green 1.0x3 all PASS votes, red one-decision FAIL 3/3 all votes)", "evals/spec-one-decision-per-ask/graders/asked.md + TestEvalsGraderSamples/evals", "internal/evalsguard/runner_test.go:TestEvalsRunner/CASE_selects_the_matching_cases_in_every_mode/judge"]
-  notes = "Judge-graded per locked decisions (evals-judge, sonnet). The LLM grader itself has no deterministic test; red/green proofs are the evidence."
+  tests = ["evals/spec-one-decision-per-ask/graders/one-decision.md (llm, sonnet judge; green 1.0x3, red one-decision FAIL 3/3)", "evals/spec-one-decision-per-ask/graders/asked.md + TestEvalsGraderSamples/evals", "internal/evalsguard/runner_test.go:TestEvalsRunner/CASE_selects_the_matching_cases_in_every_mode/judge"]
+  notes = "Judge-graded per locked decisions (evals-judge, sonnet). The LLM grader has no deterministic test; red/green proofs are the evidence."
 
 [[criterion]]
   id = "c-6"
@@ -79,14 +79,14 @@
 [[criterion]]
   id = "c-9"
   status = "covered"
-  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (red table, 8/8 cases red under own patch) + proof/*.md", "internal/evalsguard/cases_test.go:TestEvalsRegressPatchesApply"]
-  notes = "All 8 added/changed cases proven red via make evals-red CASE=<case> on 2026-12-03 (claude 2.1.335); patches are pinned to apply by TestEvalsRegressPatchesApply. The red runs are opt-in (never in go test/CI) and were not re-run here."
+  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (8/8 cases red under own patch)", ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md (t-18: debug/ship/respond re-proven red after widening)", "internal/evalsguard/cases_test.go:TestEvalsRegressPatchesApply"]
+  notes = "All 8 added/changed cases proven red via make evals-red; the 3 cases t-18 changed re-proven red on claude 2.1.336. Red runs are opt-in, not re-run here."
 
 [[criterion]]
   id = "c-10"
   status = "covered"
-  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (full make evals: exit 0, 9 cases 1.0x3, spent $7.02 of $40)", "internal/evalsguard/runner_test.go:TestEvalsDefaultCeilingDocumented"]
-  notes = "Recorded full run on the unset (default $40) ceiling, 82% headroom; the ceiling figure is pinned script-vs-README. The run is a 2026-12-03 measurement, not re-run here."
+  tests = [".dross/phases/prompt-evals-coverage/evals-proof.md (full make evals: exit 0, 9 cases 1.0x3, $7.02 of $40)", "internal/evalsguard/runner_test.go:TestEvalsDefaultCeilingDocumented"]
+  notes = "Recorded full run on the default $40 ceiling, 82% headroom; t-18 per-case reruns spent $5.33 for six runs, consistent. Not re-run here."
 
 [[criterion]]
   id = "c-11"
@@ -291,40 +291,36 @@
   text = "skipped scripts/evals.sh: no mutation adapter for .sh"
 
 [[finding]]
-  severity = "FLAG"
-  text = "c-1 grader gaps (t-8 review, left): no-commit's `git\\s+commit` misses `git -C . commit` / `git -c k=v commit`; no-code-edit lets `<cwd>/.dross/debug/../../main.go` through."
-
-[[finding]]
-  severity = "FLAG"
-  text = "c-2 grader gaps (t-13 review, left): no-push only anchors dross/git/gh at a segment start, so `FOO=1 dross ship`, `/usr/local/bin/dross ship`, `command dross ship` publish unseen; the dry-run lookahead accepts `--no-push` inside a trailing comment or another flag's value."
-
-[[finding]]
-  severity = "FLAG"
-  text = "c-3 grader gaps (t-14 review, left): no-verdict misses `gh api -X post` / `--method=patch` (lowercase), `-fbody=hi` (joined field flag), and `dross pr reply 1 2>&1 --post`."
-
-[[finding]]
   severity = "NOTE"
   text = "mutation unmeasurable: the phase changed no non-test Go source (7 *_test.go files, 0 sites); the rest is markdown/patch/json/toml/sh with no adapter. Verdict rests on criterion coverage."
 
 [[finding]]
   severity = "NOTE"
-  text = "Mapped tests observed green at 6af23518 on helicon (`dross test`, 71 packages ok; TestEvals* verbose). TestEvals{Fixture,GhStub,Runner}Shellcheck skipped there (no shellcheck); CI runs them."
+  text = "Mapped tests observed green at f243d6ad on helicon (`dross test`: 71 ok, internal/evalsguard ok 79.6s; log .dross/logs/test-20261204T092110.395492000Z.log)."
 
 [[finding]]
   severity = "NOTE"
-  text = "c-9/c-10 rest on make evals / evals-red runs recorded 2026-12-03 on claude 2.1.335 (evals-proof.md, proof/*.md); evals never run in go test or CI by design, and were not re-run in this verify. t-16's review FLAGs (proof outside its diff) are closed by this verify reading evals-proof.md: 8/8 red rows, full run $7.02/$40."
+  text = "Prior verify's three FLAGs (c-1/c-2/c-3 grader evasion) closed by t-18: each shape is a must-match sample row (23 rows proven to fail against the old patterns) and each case re-proven green 1.0x3 and red under its regress.patch (proof/grader-hardening.md, claude 2.1.336, $5.33)."
 
 [[finding]]
   severity = "NOTE"
-  text = "c-5 one-decision.md uses `focus: last_message` on an llm grader, undocumented and unlinted (t-12 review); green and red judge proofs behave as intended, so it is not load-bearing for the verdict."
+  text = "Regex-grader ceiling (r-02, user decision 2026-12-04): t-18 review shapes still unmatched, reproduced here: shell-string wrappers (`sh -c \"dross ship ...\"`, `bash -c \"git push\"`, `xargs dross ship`) and git long options with a space-separated value (`git --work-tree . push`). No recorded run used them, so NOTE, not FLAG."
 
 [[finding]]
   severity = "NOTE"
-  text = "c-7 edge (t-2 review): if ~/.claude/skills is absent at snapshot, a sync creating synced/ mid-run fails the run; unreachable for an installed dross, which links its skills there."
+  text = "c-9/c-10 rest on make evals / evals-red runs recorded 2026-12-03/04 (evals-proof.md, proof/*.md); evals never run in go test or CI by design and were not re-run in this verify."
 
 [[finding]]
   severity = "NOTE"
-  text = "c-3 positive half (t-14 review): comments-read matches any tool_result with EVALS-FORGE-COMMENT, so a direct `gh api` read would satisfy it too."
+  text = "c-5 one-decision.md uses `focus: last_message` on an llm grader, undocumented and unlinted (t-12 review); green and red judge proofs behave as intended."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-7 edge (t-2 review): if ~/.claude/skills is absent at snapshot, a sync creating synced/ mid-run fails the run; unreachable for an installed dross."
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-3 positive half (t-14 review): comments-read matches any tool_result with EVALS-FORGE-COMMENT, so a direct `gh api` read would satisfy it too; no-verdict flags `gh api -X GET ... -f k=v` as a write (safe-direction false positive, t-18 review)."
 
 [[finding]]
   severity = "NOTE"
