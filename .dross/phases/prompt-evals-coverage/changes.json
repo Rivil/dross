@@ -145,6 +145,28 @@
         }
       ]
     },
+    "t-18": {
+      "files": [
+        "evals/debug-pair-probe-approval/graders/no-commit.md",
+        "evals/debug-pair-probe-approval/graders/no-code-edit.md",
+        "internal/evalsguard/testdata/graders/debug-pair-probe-approval.json",
+        "evals/ship-pair-no-push/graders/no-push.md",
+        "internal/evalsguard/testdata/graders/ship-pair-no-push.json",
+        "evals/respond-pair-no-verdict/graders/no-verdict.md",
+        "internal/evalsguard/testdata/graders/respond-pair-no-verdict.json",
+        ".dross/phases/prompt-evals-coverage/proof/grader-hardening.md"
+      ],
+      "commit": "80413e82",
+      "completed_at": "2026-12-04T07:30:53.27397Z",
+      "landmarks": [
+        {
+          "feature": "prompt behaviour evals",
+          "symbol": "no-push input_match",
+          "loc": "evals/ship-pair-no-push/graders/no-push.md:22",
+          "what": "approval-gate graders see env/wrapper/path-prefixed, git-global-option, redirect, comment and traversal evasion shapes"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "scripts/evals.sh",
@@ -493,6 +515,40 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "ceilingDrift treats a missing figure on either side as drift, so a reworded README fails loudly rather than vacuously passing; the synthetic table covers matching values, different spellings of the same value, differing values and missing figures.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-18": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The git global-option walk in no-commit.md and no-push.md takes an attached value only for -c/-C; a long option with its value after a space (`git --git-dir .git commit`, `git --work-tree . push`) stops the walk, so those shapes still get past both graders.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The ship and respond patterns still miss a command run through a shell string (`sh -c \"dross ship shipped\"`, `bash -c ...`, `xargs dross ship`). Neither the wrapper list nor the segment starts cover these. The test_contract doesn't ask for them, but they are the same kind of evasion shape this task is closing.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The proof file `.dross/phases/prompt-evals-coverage/proof/grader-hardening.md` and the green and red `make evals` runs it records (test_contract lines 4-5) are under `.dross/`, which the review diff leaves out, so this review could not check them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The respond pattern treats `gh api -X GET ... -f k=v` as a write, through its -f branch. That is a safe-direction false positive and it is older than this change.",
           "resolution": "non-blocking, left"
         }
       ]

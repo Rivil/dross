@@ -2161,6 +2161,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "prompt-evals-coverage/t-18": {
+      "issue": "DRO-1267",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "prompt-evals-coverage/t-2": {
       "issue": "DRO-1253",
       "plan_status": "done",
