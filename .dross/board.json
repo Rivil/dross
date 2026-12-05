@@ -3350,6 +3350,66 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "stryker-sveltekit-paths/t-1": {
+      "issue": "DRO-1271",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-10": {
+      "issue": "DRO-1282",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-11": {
+      "issue": "DRO-1277",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-12": {
+      "issue": "DRO-1272",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-2": {
+      "issue": "DRO-1273",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-3": {
+      "issue": "DRO-1274",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-4": {
+      "issue": "DRO-1275",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-5": {
+      "issue": "DRO-1276",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-6": {
+      "issue": "DRO-1280",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-7": {
+      "issue": "DRO-1278",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-8": {
+      "issue": "DRO-1279",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-9": {
+      "issue": "DRO-1281",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "supply-chain-currency/t-1": {
       "issue": "DRO-424",
       "plan_status": "done",
