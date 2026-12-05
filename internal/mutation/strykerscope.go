@@ -86,6 +86,7 @@ func parseStrykerScope(stdout []byte, files []string) (kept []string, excluded [
 	scope := answer.Scope
 
 	if scope.Error != nil {
+		//dross:taint-cleared the helper's error code only selects one of dross's fixed, dross-authored causes in strykerScopeErrorCauses; the code itself is never kept, and an unknown one falls to fixed prose below
 		if cause, ok := strykerScopeErrorCauses[*scope.Error]; ok {
 			return nil, nil, strykerScopeError(cause)
 		}
@@ -111,6 +112,7 @@ func parseStrykerScope(stdout []byte, files []string) (kept []string, excluded [
 	}
 
 	for i, f := range files {
+		//dross:taint-cleared the helper's verdict only selects one of dross's fixed, dross-authored entries in strykerScopeVerdicts (keep, or a fixed ExclusionReason label); the verdict text itself is never kept
 		v, ok := strykerScopeVerdicts[verdicts[i]]
 		switch {
 		case !ok:

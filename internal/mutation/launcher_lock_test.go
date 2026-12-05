@@ -23,10 +23,40 @@ import (
 // Acquire against helicon — and on the remote gate, where the suite itself
 // runs under the production lock, that is a deadlock rather than a slow test.
 // Tests about the lock install their own recording fake over this one.
+//
+// The Stryker scope seam is parked the same way, on keep-everything: the real
+// one runs `node -` through the very build seam the adapter tests fake to
+// stand in for stryker, and every one of those fakes would have to learn to
+// answer the helper too. Tests of the scope opt back in with useRealScope.
+// The production values are saved first, so a test can prove what the swap
+// replaced.
 func TestMain(m *testing.M) {
+	prodStrykerScope = strykerScope
+	prodStrykerScopeTimeout = strykerScopeTimeout
 	launcherHold = func(remote.Target, remote.HoldEvents) (hostHold, error) { return &fakeHold{}, nil }
 	launcherLog = io.Discard
+	strykerScope = keepEveryScope
 	os.Exit(m.Run())
+}
+
+// prodStrykerScope and prodStrykerScopeTimeout are the production values of
+// the scope seam and its bound, as they stood before TestMain touched them.
+var (
+	prodStrykerScope        func(*Stryker, *Launcher, []string) ([]string, []Exclusion, error)
+	prodStrykerScopeTimeout time.Duration
+)
+
+// keepEveryScope is the parked scope: every file is kept, nothing spawns.
+func keepEveryScope(_ *Stryker, _ *Launcher, files []string) ([]string, []Exclusion, error) {
+	return append([]string(nil), files...), nil, nil
+}
+
+// useRealScope puts the production scope seam back for one test.
+func useRealScope(t *testing.T) {
+	t.Helper()
+	orig := strykerScope
+	strykerScope = prodStrykerScope
+	t.Cleanup(func() { strykerScope = orig })
 }
 
 // fakeHold is a hold whose fate the test controls.
