@@ -1,3 +1,5 @@
+new = [".stryker.conf.js", "Foo.Tests.cs", "Foo.test.cs", "Other.svelte", "a.Spec.mjs", "a.Test.tsx", "a.spec-helper.ts", "a.spec.js", "a.test.ts", "a.ts", "aXb/tally.ts", "b.ts", "contest.ts", "foo_test.go", "gen.ts", "keep.ts", "latest.svelte", "lib/x.mjs", "scripts/b.ts", "scripts/x.ts", "spec.ts", "spec/helper.ts", "src/.hidden/x.ts", "src/W.svelte.test.ts", "src/__tests__/h.ts", "src/__tests__/helper.ts", "src/__tests__x/a.ts", "src/a.test.ts", "src/a.ts", "src/b.spec.js", "src/c.ts", "src/gen/x.ts", "src/lib/generated/schema.ts", "src/lib/generated/x.ts", "src/lib/util.ts:3", "src/tests/x.ts", "src/x.ts", "stryker.conf.cjs", "stryker.config.mjs", "strykerscope.go", "test.ts", "testing.ts", "x.test.cjs", "x.test.svelte.ts", "x_test.go"]
+
 [phase]
   id = "stryker-sveltekit-paths"
   title = "stryker-sveltekit-paths"
@@ -29,8 +31,8 @@
 
 [[decisions]]
   key = "glob_source"
-  choice = "A node helper in the leg's workdir loads the Stryker config via Stryker's own config reader and matches changed files with picomatch; it runs wherever stryker runs (local, docker or remote)."
-  why = "Same semantics as Stryker and every config format (.json/.js/.mjs/.cjs/.ts) works; a Go-side parser would miss computed JS configs and diverge from picomatch."
+  choice = "A node helper in the leg's workdir loads the Stryker config via Stryker's own config reader and matches changed files with Stryker's own FileMatcher (minimatch); it runs wherever stryker runs (local, docker or remote)."
+  why = "Same semantics as Stryker by construction: Stryker matches mutate globs with minimatch via FileMatcher (core/dist/src/config/file-matcher.js), and minimatch ships with Stryker, so every project that can run the leg can run the helper. Amended at plan time 2026-12-04: the original picomatch choice was not Stryker's matcher and is absent in non-vite projects. Every config format Stryker discovers works; a Go-side parser would miss computed JS configs and diverge from minimatch."
   locked = true
   reversibility = "reversible"
 
@@ -43,15 +45,15 @@
 
 [[decisions]]
   key = "exclusion_reporting"
-  choice = "Excluded files are recorded in tests.json's existing `skipped` list with a reason (test file / excluded by stryker config / outside stryker default globs)."
-  why = "The SkippedFile {file, reason} shape already exists for files no adapter ran on; no schema change."
+  choice = "Excluded files are recorded in tests.json's existing `skipped` list with a reason (test file / excluded by stryker config / outside stryker default globs / path contains a comma (stryker --mutate cannot express it))."
+  why = "The SkippedFile {file, reason} shape already exists for files no adapter ran on; no schema change. Comma reason added at plan time 2026-12-04: Stryker splits --mutate on ',' before glob matching, so no escape can express such a path, and skipping one file beats failing the whole leg."
   locked = true
   reversibility = "reversible"
 
 [[decisions]]
   key = "test_file_patterns"
-  choice = "The built-in test-file pattern mirrors Stryker's default negations (*.spec.*, *.test.*, which covers *.svelte.test.ts)."
-  why = "Keeps c-2's no-config behaviour aligned with what Stryker itself treats as test code."
+  choice = "The built-in test-file pattern is the union of *.spec.* / *.test.* (with Stryker's s|S / t|T casing; covers *.svelte.test.ts and *.test.svelte.ts) and Stryker's default `__tests__/` directory negation."
+  why = "Keeps c-2's no-config behaviour a superset of what Stryker itself treats as test code, so a test file is never mutated however it is named. Amended at plan time 2026-12-04: Stryker's default negations alone miss *.test.svelte.ts and the listed patterns alone miss __tests__/, so neither half could be honoured literally."
   locked = true
   reversibility = "reversible"
 
