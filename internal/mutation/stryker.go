@@ -562,12 +562,22 @@ func (s *Stryker) runArgs(files []string, ranges map[string][]Range) (argv []str
 	if _, err := argfence.Fence("npx", "mutate path", requested...); err != nil {
 		return nil, nil, err
 	}
+	// A comma is the one character no escape can carry: Stryker's CLI splits
+	// --mutate on "," before it globs anything, so "src/a,b.ts" would become
+	// the two globs "src/a" and "b.ts" — the file dropped, a stranger maybe
+	// mutated. The leg's static exclusion normally removes such a path before
+	// it gets here; this is the backstop, and it refuses rather than guesses.
+	for _, f := range requested {
+		if strings.Contains(f, ",") {
+			return nil, nil, fmt.Errorf("stryker: cannot pass %q to --mutate: the path contains a comma, and stryker splits --mutate on ',' before matching, so it would become two globs", f)
+		}
+	}
 	mutate := make([]string, 0, len(requested))
 	for _, f := range requested {
 		// ORDER, again. The escape runs on the PATH, and the range is appended
 		// to the escaped result — never the other way round. escapeGlobMeta
-		// rewrites "[" and "]" into bracket expressions, and a ":10-12" already
-		// glued on would be inside the string it inspects. Stryker's own
+		// wraps the final segment in "@(...)", and a ":10-12" already glued on
+		// would end up inside the wrapper, part of the filename. Stryker's own
 		// spec is "<glob>:<start>-<end>", so the range is the suffix by
 		// definition.
 		escaped := escapeGlobMeta(f)
@@ -760,12 +770,31 @@ func (s *Stryker) parseRanged(data []byte, requested []string, ranges map[string
 // remained, which looks exactly like a healthy run. Six real SvelteKit route
 // files vanished that way on 2026-08-26.
 //
-// The bracket-EXPRESSION form is the fix: "[[]" is a class containing only "[",
-// "[]]" one containing only "]". Backslash escaping is the obvious alternative
-// and it is WRONG — Stryker builds its FileMatcher with
-// normalizeFileName(path.resolve(pattern)) and normalizeFileName is
-// replace(/\\/g, "/"), so every backslash becomes a forward slash before
-// minimatch sees the pattern and "\\[id\\]" matches nothing either, silently.
+// "[" is not the only character minimatch reads. "*" and "?" are wildcards, so
+// star*.ts also matches starX.ts — the opposite failure, a file that is NOT in
+// the diff mutated beside the one that is. "{" and "}" open a brace expansion
+// ({1..3} is three globs). An extglob introducer — @ ! + ? * — directly before
+// "(" makes a pattern list, so +page@(group).svelte is read as +pagegroup.svelte
+// and the real file is dropped. A leading "!" is Stryker's own negation marker,
+// checked on the raw pattern before any glob library sees it.
+//
+// The bracket-EXPRESSION form is the fix for every one of them: "[[]" is a class
+// containing only "[", "[*]" one containing only "*", and so on. Backslash
+// escaping is the obvious alternative and it is WRONG — Stryker builds its
+// FileMatcher with normalizeFileName(path.resolve(pattern)) and
+// normalizeFileName is replace(/\\/g, "/"), so every backslash becomes a forward
+// slash before minimatch sees the pattern and "\\[id\\]" matches nothing either,
+// silently. A leading "!" cannot be bracketed (Stryker tests the first byte, not
+// a glob), so it gets a "./" prefix instead: the pattern no longer starts with
+// "!", and path.resolve discards the "./" before matching.
+//
+// Parentheses are rewritten only where minimatch would read them: after an
+// introducer, or inside the final-segment wrapper below, where they would close
+// it early. A SvelteKit group like (app) is literal to minimatch everywhere
+// else and stays byte-identical, so the commonest route shape is not churned.
+// "|" is literal outside an extglob and an alternation inside one, so it too is
+// bracketed only inside the wrapper. Spaces and a bare "@" mean nothing to
+// either layer and are left alone.
 //
 // LAYER 2 — npm, before Stryker is even spawned. dross invokes stryker through
 // `npx`, and npm runs the command via `sh -c` after escaping each argument with
@@ -773,48 +802,101 @@ func (s *Stryker) parseRanged(data []byte, requested []string, ranges map[string
 //
 //	/[\t\n\r "#$&'()*;<>?\\`|~]/
 //
-// "[" and "]" are absent from that set. So a bracket-only path is handed to the
-// shell UNQUOTED, the shell glob-expands "[[]id[]]" back to the real on-disk
-// name "[id]", and Stryker receives exactly the raw form layer 1 was escaping
-// away. The cruelty is the condition: the shell only expands a glob that
-// MATCHES, so the escape is undone precisely when the file exists — the one
-// case that matters. (npm 11.14.1; "*" and "?" ARE in the set and pass through
-// untouched, which is why this shows up as a brackets-only defect.)
+// "[", "]", "{" and "}" are absent from that set. So a bracket-only path is
+// handed to the shell UNQUOTED, the shell glob-expands "[[]id[]]" back to the
+// real on-disk name "[id]" (and a bash-backed sh brace-expands "{1..3}"), and
+// Stryker receives exactly the raw form layer 1 was escaping away. The cruelty
+// is the condition: the shell only expands a glob that MATCHES, so the escape is
+// undone precisely when the file exists — the one case that matters.
+// (npm 11.14.1.)
 //
-// So the last path segment is wrapped in an extglob, "@(name)". To minimatch
-// that is a no-op — "@(x)" matches exactly x — while the parentheses put the
-// argument inside npm's quoting set, so the shell never sees a glob at all.
-// Measured: the wrapped form reaches Stryker byte-identical, and matches the
-// target file while not matching an unrelated one.
+// So whenever the path was rewritten at all, the last path segment is wrapped
+// in an extglob, "@(name)". To minimatch that is a no-op — "@(x)" matches
+// exactly x — while the parentheses put the argument inside npm's quoting set,
+// so the shell never sees a glob at all. Measured: the wrapped form reaches
+// Stryker byte-identical, and matches the target file while not matching an
+// unrelated one. An extglob is matched within one path segment, so a wrapper
+// spanning "/" would stop matching: the FINAL segment only.
 //
-// SINGLE PASS, deliberately. Two sequential ReplaceAll calls corrupt nested
-// brackets — the second pass rewrites the "]" the first pass just emitted, so
-// "[[opt]]" comes out mangled instead of "[[][[]opt[]][]]".
+// A comma cannot be expressed at all — Stryker splits --mutate on "," before it
+// globs anything — so runArgs refuses such a path; it never reaches here.
 //
-// A bracket-free path is returned byte-identical: neither layer misbehaves on
-// it, and rewriting it would change every existing measurement.
+// SINGLE PASS, deliberately. Sequential ReplaceAll calls corrupt nested
+// brackets — a "]" pass rewrites the "]" a "[" pass just emitted, so "[[opt]]"
+// comes out mangled instead of "[[][[]opt[]][]]".
+//
+// A path neither layer misbehaves on is returned byte-identical: rewriting it
+// would change every existing measurement.
 func escapeGlobMeta(path string) string {
-	if !strings.ContainsAny(path, "[]") {
+	if !needsGlobEscape(path) {
 		return path
 	}
+	final := strings.LastIndex(path, "/") + 1 // byte offset of the final segment
+
 	var b strings.Builder
-	b.Grow(len(path) + 8)
-	for _, r := range path {
-		switch r {
-		case '[':
-			b.WriteString("[[]")
-		case ']':
-			b.WriteString("[]]")
+	b.Grow(len(path) + 16)
+	if strings.HasPrefix(path, "!") {
+		b.WriteString("./")
+	}
+	var prev rune
+	// inGroup: this directory segment has had an introducer-paren bracketed,
+	// so every later paren in it is bracketed too — the pair stays a pair.
+	inGroup := false
+	for i, r := range path {
+		inFinal := i >= final
+		switch {
+		case r == '/':
+			inGroup = false
+			b.WriteRune(r)
+		case strings.ContainsRune("[]*?{}", r),
+			inFinal && strings.ContainsRune("()|", r):
+			bracketRune(&b, r)
+		case r == '(' && isExtglobIntroducer(prev):
+			inGroup = true
+			bracketRune(&b, r)
+		case inGroup && (r == '(' || r == ')'):
+			bracketRune(&b, r)
 		default:
 			b.WriteRune(r)
 		}
+		prev = r
 	}
 	escaped := b.String()
 
-	// Wrap the FINAL segment only. An extglob is matched within one path
-	// segment, so a wrapper spanning "/" would stop matching.
 	cut := strings.LastIndex(escaped, "/")
 	return escaped[:cut+1] + "@(" + escaped[cut+1:] + ")"
+}
+
+// needsGlobEscape reports whether minimatch or Stryker would read anything in
+// path as more than a literal: a glob metacharacter, a leading negation, or a
+// "(" an introducer turns into an extglob. "|" and other parentheses only
+// matter inside an extglob, which a path that needs none of the above never
+// gets.
+func needsGlobEscape(path string) bool {
+	if strings.ContainsAny(path, "[]*?{}") || strings.HasPrefix(path, "!") {
+		return true
+	}
+	var prev rune
+	for _, r := range path {
+		if r == '(' && isExtglobIntroducer(prev) {
+			return true
+		}
+		prev = r
+	}
+	return false
+}
+
+// isExtglobIntroducer reports whether r, directly before "(", makes minimatch
+// read the parenthesised run as an extglob pattern list.
+func isExtglobIntroducer(r rune) bool {
+	return strings.ContainsRune("@!+?*", r)
+}
+
+// bracketRune writes r as a one-character class: "[" + r + "]".
+func bracketRune(b *strings.Builder, r rune) {
+	b.WriteByte('[')
+	b.WriteRune(r)
+	b.WriteByte(']')
 }
 
 // strykerBuildCmd is the process-construction seam — see gremlinsBuildCmd.
