@@ -1826,10 +1826,36 @@ func printVerifySummary(t *verify.Tests, v *verify.Verify) {
 			"(likely the project's mutation scope excludes every touched file). " +
 			"Score is 0/0 — /dross-verify will base the verdict on criterion coverage alone.")
 	case verify.MutationSkipped:
+		if everyFileExcluded(t) {
+			// An adapter WAS there for these files; it was told to leave every
+			// one alone. "No adapter ran" would send the reader looking for a
+			// missing tool, so the skipped lines above say why, file by file.
+			Print("  mutation status: skipped — nothing measured: every changed file was skipped " +
+				"(each is named above with its reason). " +
+				"Score is 0/0 — /dross-verify will base the verdict on criterion coverage alone.")
+			break
+		}
 		Print("  mutation status: skipped — no adapter ran. " +
 			"Score is 0/0 — /dross-verify will base the verdict on criterion coverage alone.")
 	}
 	Printf("\nWrote tests.json + verify.toml (verdict=%s — /dross-verify will fill criterion mappings).\n", v.Verify.Verdict)
+}
+
+// everyFileExcluded reports whether the run recorded no leg and at least one
+// skipped file carries a leg's exclusion label (mutation.ExclusionReason) —
+// files an adapter supported and deliberately left unmutated. A run whose
+// skipped files only ever lacked an adapter (docs-only, --skip-mutation) is
+// not this: there, no adapter ran is the truth.
+func everyFileExcluded(t *verify.Tests) bool {
+	if len(t.Languages) > 0 {
+		return false
+	}
+	for _, s := range t.Skipped {
+		if mutation.ExclusionReason(s.Reason).Valid() {
+			return true
+		}
+	}
+	return false
 }
 
 // printOverallScore states the number the phase is judged on, with what it was

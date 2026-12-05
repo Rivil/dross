@@ -281,3 +281,31 @@ func TestStrykerETAPrintedBeforeLegRunAndRecordedAfter(t *testing.T) {
 		t.Errorf("newest sample = %+v, want the run's 2700 s", last)
 	}
 }
+
+// TestStrykerETASkipsAllTestLeg: a change set the Stryker leg excludes from
+// its path alone — test files, a comma path — launches no leg, so it announces
+// no ETA. One ordinary source file beside them brings the leg (and its line)
+// back.
+func TestStrykerETASkipsAllTestLeg(t *testing.T) {
+	adapters := []mutation.Adapter{&mutation.Stryker{}}
+	excluded := []string{
+		"src/a.test.ts",
+		"src/b.spec.js",
+		"src/routes/+page.svelte.test.ts",
+		"src/__tests__/helper.ts",
+		"src/routes/a,b/+page.ts",
+	}
+	if legs := strykerLegs(excluded, adapters); len(legs) != 0 {
+		t.Errorf("strykerLegs over an all-excluded change set = %v, want no leg", legs)
+	}
+	out := captureStdout(t, func() { announceStrykerETAs(t.TempDir(), excluded, adapters, false) })
+	if out != "" {
+		t.Errorf("an all-excluded change set announced %q, want nothing", out)
+	}
+
+	withSource := append(append([]string{}, excluded...), "src/routes/[slug]/+page.ts")
+	legs := strykerLegs(withSource, adapters)
+	if len(legs) != 1 || legs[0].Name() != "stryker" {
+		t.Errorf("strykerLegs with one source file = %v, want the stryker leg", legs)
+	}
+}
