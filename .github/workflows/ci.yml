@@ -231,16 +231,21 @@ jobs:
           done
           exit "$blocking"
 
-      # Both node-gated legs: the adapter's whole-file run, and the
-      # construct-range proof (three Stryker runs against the real
-      # @babel/parser in the fixture tree — the ±25 window vs the enclosing
-      # construct). Selected by name because the rest of the package runs in
-      # the `test` job; DROSS_REQUIRE_E2E above turns a skip here into a
-      # failure, which only means something for tests this selector reaches.
+      # Every node-gated leg: the adapter's whole-file run, the construct-range
+      # proof (three Stryker runs against the real @babel/parser in the fixture
+      # tree — the ±25 window vs the enclosing construct), the bracket-path
+      # run, the escape oracle under Stryker's own minimatch, the scope helper
+      # against the installed Stryker, the test-file superset check, and the
+      # SvelteKit route-shape and verify-leg runs (internal/verify). Selected by
+      # name because the rest of both packages runs in the `test` job;
+      # DROSS_REQUIRE_E2E above turns a skip here into a failure, which only
+      # means something for tests this selector reaches
+      # (TestCIMutationTSSelectsTheNewE2E). -p 1: both packages run Stryker in
+      # the one shared fixture node_modules, so they must not run at once.
       # Piped through cmd/testsummary like the test job's run.
       - name: stryker end-to-end mutation run
         shell: bash
-        run: set -o pipefail; go test -count=1 -json -run 'TestStrykerRunsEndToEnd|TestConstructRangeRecoversTheDeepMutant|TestBabelParsesGenericsAndJSX|TestRealParserSpansMatchTheExpansion|TestUnresolvableParserIsUnavailable' ./internal/mutation/ | go run ./cmd/testsummary
+        run: set -o pipefail; go test -p 1 -count=1 -json -run 'TestStrykerRunsEndToEnd|TestConstructRangeRecoversTheDeepMutant|TestBabelParsesGenericsAndJSX|TestRealParserSpansMatchTheExpansion|TestUnresolvableParserIsUnavailable|TestStrykerInstrumentsBracketPaths|TestStrykerEscapedGlobsMatch|TestStrykerScopeHelper|TestStrykerTestFilesCoverStryker|TestSvelteKitPaths' ./internal/mutation/ ./internal/verify/ | go run ./cmd/testsummary
 
   # The release's goreleaser, validated before main. The version lives in
   # .github/actions/goreleaser at an exact pin; every PR — the weekly

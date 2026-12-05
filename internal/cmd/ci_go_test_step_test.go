@@ -414,6 +414,7 @@ func TestGoTestStepProblems(t *testing.T) {
 		{"pipefail alone is enough", step("test", "", good), nil},
 		{"shell: bash alone is enough", step("test", "bash", "go test -race -count=1 -json ./... | go run ./cmd/testsummary"), nil},
 		{"a narrowed run outside the test job", step("mutation-ts", "", "set -o pipefail; go test -count=1 -json -run 'TestX|TestY' ./internal/mutation/ | go run ./cmd/testsummary"), nil},
+		{"-p 1 over two packages outside the test job", step("mutation-ts", "", "set -o pipefail; go test -p 1 -count=1 -json -run 'TestX' ./internal/mutation/ ./internal/verify/ | go run ./cmd/testsummary"), nil},
 		{"no pipefail", step("test", "", "go test -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{pipefail}},
 		{"no -json", step("test", "bash", "set -o pipefail; go test -race -count=1 ./... | go run ./cmd/testsummary"), []string{noJSON}},
 		{"not piped", step("test", "bash", "go test -race -count=1 -json ./..."), []string{noPipe}},
@@ -441,5 +442,122 @@ func TestGoTestStepProblems(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// testFuncDecl finds top-level Test functions in a Go test source.
+var testFuncDecl = regexp.MustCompile(`(?m)^func (Test[A-Za-z0-9_]*)\(\w+ \*testing\.T\)`)
+
+// e2eTestFuncs lists every Test func declared in the _test.go files of the two
+// packages the mutation-ts job runs.
+func e2eTestFuncs(t *testing.T, root string) []string {
+	t.Helper()
+	var names []string
+	for _, pkg := range []string{"internal/mutation", "internal/verify"} {
+		srcs, err := filepath.Glob(filepath.Join(root, pkg, "*_test.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, src := range srcs {
+			rel, err := filepath.Rel(root, src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range testFuncDecl.FindAllStringSubmatch(readRepoFile(t, rel), -1) {
+				names = append(names, m[1])
+			}
+		}
+	}
+	if len(names) == 0 {
+		t.Fatal("found no Test funcs in internal/mutation or internal/verify — the selector check would be vacuous")
+	}
+	return names
+}
+
+// TestCIMutationTSSelectsTheNewE2E: the mutation-ts job is the only place
+// DROSS_REQUIRE_E2E turns a node-gated skip into a failure, so a node-gated
+// proof its -run selector misses is a proof CI never runs. The selector must
+// reach every e2e this phase added (and the bracket-path run that predates
+// it), run both packages, sequentially — and every alternative must name a
+// real test, so a typo or a rename fails here instead of selecting nothing.
+func TestCIMutationTSSelectsTheNewE2E(t *testing.T) {
+	root := repoRootFromTest(t)
+	var inv *goTestInvocation
+	for _, i := range goTestSteps(readRepoFile(t, ".github/workflows/ci.yml")) {
+		if i.job == "mutation-ts" {
+			inv = &i
+		}
+	}
+	if inv == nil {
+		t.Fatal("ci.yml has no go test in the mutation-ts job")
+	}
+	args, _ := goTestArgs(inv.cmd)
+
+	sequential, verifyPkg, selector := false, false, ""
+	for i, a := range args {
+		switch {
+		case a == "-p" && i+1 < len(args) && args[i+1] == "1", a == "-p=1":
+			sequential = true
+		case a == "./internal/verify/":
+			verifyPkg = true
+		case a == "-run" && i+1 < len(args):
+			selector = strings.Trim(args[i+1], `'"`)
+		}
+	}
+	if !sequential {
+		t.Error("mutation-ts go test lacks -p 1 — both packages run Stryker in the one fixture node_modules")
+	}
+	if !verifyPkg {
+		t.Error("mutation-ts go test does not run ./internal/verify/ — the SvelteKit verify leg never runs in CI")
+	}
+	if selector == "" {
+		t.Fatal("mutation-ts go test has no -run selector")
+	}
+	re, err := regexp.Compile(selector)
+	if err != nil {
+		t.Fatalf("the -run selector %q does not compile: %v", selector, err)
+	}
+
+	funcs := e2eTestFuncs(t, root)
+	want := []string{
+		"TestSvelteKitPathsVerifyLegEndToEnd",
+		"TestSvelteKitPathsVerifyLegAllExcluded",
+		"TestSvelteKitPathsEveryShapeIsMutated",
+		"TestStrykerEscapedGlobsMatchUnderStrykersMinimatch",
+		"TestStrykerInstrumentsBracketPaths",
+		"TestStrykerTestFilesCoverStrykerDefaultNegations",
+	}
+	helpers := 0
+	for _, f := range funcs {
+		if strings.HasPrefix(f, "TestStrykerScopeHelper") {
+			want = append(want, f)
+			helpers++
+		}
+	}
+	if helpers == 0 {
+		t.Error("found no TestStrykerScopeHelper* funcs — the helper e2e is gone or renamed")
+	}
+	for _, name := range want {
+		if !containsString(funcs, name) {
+			t.Errorf("%s is not a Test func in internal/mutation or internal/verify — renamed?", name)
+		}
+		if !re.MatchString(name) {
+			t.Errorf("the mutation-ts selector does not reach %s — CI never runs it under DROSS_REQUIRE_E2E", name)
+		}
+	}
+
+	// Every alternative must select something: go test -run matches
+	// unanchored, so an alternative names a real test when one contains it.
+	for _, alt := range strings.Split(selector, "|") {
+		found := false
+		for _, f := range funcs {
+			if strings.Contains(f, alt) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("selector alternative %q names no Test func in internal/mutation or internal/verify", alt)
+		}
 	}
 }
