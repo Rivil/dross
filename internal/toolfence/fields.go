@@ -217,11 +217,17 @@ var fields = []Field{
 	{
 		Struct: "verify.SkippedFile", Field: "Reason", Tag: "reason", Artifact: "tests.json",
 		NotToolStream: &NotToolStream{
-			Why: "dross's own reason no adapter ran on a file — a missing extension mapping, or " +
-				"a path that no longer exists in the working tree. No tool is invoked on a " +
-				"skipped file, so there is no stream to leak.",
+			Why: "dross's own reason no adapter mutated a file — a missing extension mapping, " +
+				"a path that no longer exists in the working tree, or one of the four fixed " +
+				"mutation.ExclusionReason labels a leg excluded it with (test file, excluded by " +
+				"stryker config, outside stryker default globs, comma path). Those labels are " +
+				"dross constants: the Stryker scope helper's verdict only SELECTS one " +
+				"(parseStrykerScope), and nothing the helper or the tool printed is ever copied " +
+				"in, so there is no stream to leak.",
 			Writers: []string{
 				"internal/verify/verify.go (no mutation adapter for <ext>)",
+				"internal/verify/verify.go (applyStaticExclusions: a StaticExcluder's label, before planning)",
+				"internal/verify/verify.go (moveReportedExclusions: a leg's Report.Excluded label, after the run)",
 				"internal/cmd/verify.go (file no longer exists in the working tree)",
 			},
 		},

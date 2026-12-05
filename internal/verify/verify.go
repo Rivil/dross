@@ -37,12 +37,16 @@ const (
 	// MutationMeasured — adapter ran and instrumented at least one mutant.
 	// Score is meaningful, apply thresholds.
 	MutationMeasured = "measured"
-	// MutationUnmeasurable — adapter ran but instrumented zero mutants
-	// (e.g. project Stryker scope excludes all touched files, or the
-	// changes are purely non-code). Score is 0/0; don't apply thresholds.
+	// MutationUnmeasurable — adapter ran over files it kept and instrumented
+	// zero mutants in them (e.g. the changes are purely non-code). Score is
+	// 0/0; don't apply thresholds.
 	MutationUnmeasurable = "unmeasurable"
-	// MutationSkipped — no adapter ran. Either `--skip-mutation` was
-	// passed, or none of the touched files matched any configured adapter.
+	// MutationSkipped — no leg was recorded. Either `--skip-mutation` was
+	// passed, none of the touched files matched any configured adapter, or
+	// every file each leg was handed was excluded (test files, the tool's
+	// own config or default globs) — such a leg is not recorded at all, so
+	// a leg that mutated nothing can never read as a clean score. The
+	// excluded files are in Tests.Skipped, each with its fixed reason.
 	MutationSkipped = "skipped"
 	// MutationOutOfScope — adapters ran and found mutants, but every one of
 	// them landed in a file this phase never touched. Distinct from
@@ -254,8 +258,11 @@ type LanguageRun struct {
 }
 
 type SkippedFile struct {
-	File   string `json:"file"`
-	Reason string `json:"reason"` // why no adapter ran on it
+	File string `json:"file"`
+	// Reason is why no adapter mutated the file: no adapter for its
+	// extension, or a mutation.ExclusionReason label from the leg it was
+	// dispatched to. Always dross's own text, never a tool's.
+	Reason string `json:"reason"`
 }
 
 // OutOfScopeMutant is a survivor the tool found in a file this phase never
@@ -694,6 +701,81 @@ func appendDegraded(scope *Scope, lines []string) {
 	}
 }
 
+// applyStaticExclusions removes from one leg's files every file its adapter
+// says, from the path alone, it must never mutate, and records each in
+// t.Skipped with the adapter's fixed label. It runs BEFORE resolveConstructs
+// and PlanRanges, so an excluded file is never parsed, never planned and
+// never dispatched.
+//
+// An adapter that is not a StaticExcluder gets its files back untouched —
+// the same slice — so gremlins and Stryker.NET legs see exactly the
+// candidate list they always did, test-named files included.
+func applyStaticExclusions(t *Tests, a mutation.Adapter, files []string) []string {
+	se, ok := a.(mutation.StaticExcluder)
+	if !ok {
+		return files
+	}
+	kept := make([]string, 0, len(files))
+	for _, f := range files {
+		if reason, excluded := se.StaticExclusion(f); excluded {
+			t.Skipped = append(t.Skipped, SkippedFile{File: f, Reason: string(reason)})
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept
+}
+
+// moveReportedExclusions moves the files a finished leg says it was handed
+// and did not mutate (Report.Excluded) into t.Skipped, and prunes them from
+// the leg's files and from the plan's recorded Ranges and WholeFile. It
+// returns the files the leg actually kept.
+//
+// Only a file this leg was dispatched is moved. An entry naming anything else
+// — a file another leg owns, or one no leg was given — is ignored: a leg
+// cannot speak for files it never saw, and honouring it would let one leg
+// silently empty another's record. A file named twice is moved once.
+//
+// The reason recorded is the ExclusionReason label itself, a dross constant;
+// whatever the tool or its helper printed never reaches it.
+func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, plan *RangePlan) []string {
+	if report == nil || len(report.Excluded) == 0 {
+		return files
+	}
+	dispatched := make(map[string]bool, len(files))
+	for _, f := range files {
+		dispatched[f] = true
+	}
+	moved := map[string]bool{}
+	for _, e := range report.Excluded {
+		if !dispatched[e.File] || moved[e.File] {
+			continue
+		}
+		moved[e.File] = true
+		t.Skipped = append(t.Skipped, SkippedFile{File: e.File, Reason: string(e.Reason)})
+		delete(plan.Ranges, e.File)
+		delete(plan.WholeFile, e.File)
+	}
+	if len(moved) == 0 {
+		return files
+	}
+	// Absent rather than empty, for the same round-trip reason RunScoped
+	// nils an empty WholeFile: omitempty drops an empty map on the way out.
+	if len(plan.Ranges) == 0 {
+		plan.Ranges = nil
+	}
+	if len(plan.WholeFile) == 0 {
+		plan.WholeFile = nil
+	}
+	kept := make([]string, 0, len(files)-len(moved))
+	for _, f := range files {
+		if !moved[f] {
+			kept = append(kept, f)
+		}
+	}
+	return kept
+}
+
 // RunScoped is Run with diff scoping applied to each leg's report. A nil scope
 // is the unscoped behaviour, which is what Run passes.
 //
@@ -701,6 +783,11 @@ func appendDegraded(scope *Scope, lines []string) {
 // DISPATCHED to mutate is narrowed too, when the adapter can range and the
 // scope knows its hunks (PlanRanges) — and that decision is recorded on the
 // leg before the tool runs, so a failed leg still says what it was told.
+//
+// Files a leg excludes — statically before planning, or through its report
+// after the run — are recorded in Skipped and leave the leg. A leg left with
+// no files is not recorded at all: it measured nothing, and a recorded leg
+// with zero mutants would promote the run off `skipped` as if it had.
 func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scope *Scope) (*Tests, error) {
 	t := &Tests{
 		Phase:       phaseID,
@@ -733,11 +820,17 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 
 	for _, name := range names {
 		a := adapterByName[name]
+		// Static exclusions first, so a test file is never resolved, planned
+		// or dispatched. A leg they empty is never launched.
+		legFiles := applyStaticExclusions(t, a, byAdapter[name])
+		if len(legFiles) == 0 {
+			continue
+		}
 		// Resolved, then planned once, recorded on whichever leg results,
 		// and executed from the same value: provenance is known before the
 		// tool runs, and the resolver is asked before anything is dispatched.
-		asts := resolveConstructs(a, byAdapter[name], scope)
-		plan := PlanRanges(a, byAdapter[name], scope, asts)
+		asts := resolveConstructs(a, legFiles, scope)
+		plan := PlanRanges(a, legFiles, scope, asts)
 		appendDegraded(scope, plan.Degraded)
 		// Recorded as ABSENT when empty, never as an empty object: omitempty
 		// drops it on the way out, so the loaded record would otherwise
@@ -745,7 +838,7 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 		if len(plan.WholeFile) == 0 {
 			plan.WholeFile = nil
 		}
-		report, err := runPlanned(a, byAdapter[name], plan)
+		report, err := runPlanned(a, legFiles, plan)
 		if err != nil {
 			if errors.Is(err, remote.ErrHostBusy) {
 				// Not a leg result: the host is held and this run was told
@@ -766,7 +859,7 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 				// on" is the first question a transport error raises, and a
 				// leg with no provenance sends the reader to the wrong box.
 				MeasuredOn: MeasuredOnHost(AdapterHost(a)),
-				Files:      byAdapter[name],
+				Files:      legFiles,
 				// Through the carrier, never err.Error() directly. The named
 				// type is what the toolfence walker keys on: a Recorded field
 				// accepts an assignment only when the recorder produced the
@@ -786,9 +879,19 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 			})
 			continue
 		}
+		legFiles = moveReportedExclusions(t, report, legFiles, &plan)
 		language := adapterLanguage(name)
 		kept, dropped := FilterReport(report, scope, language)
+		// Kept even when the leg is not recorded below: a survivor the tool
+		// reported in an untouched file is a fact about the repo, and
+		// dropping it with the leg would hide it rather than disown it.
 		t.OutOfScope = append(t.OutOfScope, dropped...)
+		if len(legFiles) == 0 {
+			// The tool excluded every file it was handed. Recording the leg
+			// would put a zero-mutant run on the record and lift the run off
+			// `skipped`; the files are already in Skipped with their reasons.
+			continue
+		}
 		t.Languages = append(t.Languages, LanguageRun{
 			Name: language,
 			Tool: name,
@@ -796,7 +899,7 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 			// string: with legs able to land on different candidates, the
 			// run-level answer is a summary of these, not a source for them.
 			MeasuredOn: MeasuredOnHost(AdapterHost(a)),
-			Files:      byAdapter[name],
+			Files:      legFiles,
 			Mutation:   kept,
 			Ranges:     plan.Ranges,
 			WholeFile:  plan.WholeFile,
