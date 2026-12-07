@@ -1,0 +1,177 @@
+[verify]
+  phase = "stryker-sveltekit-paths"
+  generated_at = 2026-12-06T12:40:23.990442Z
+  verdict = "fail"
+  finalized = true
+  finalized_at = 2026-12-07T07:36:55.769292Z
+  measured_commit = "24c6d01464fc967764990a3d80bf708c5046b500"
+  measured_tree = "4f002c8d7d16ac8738fd3138e203a696f0ba371a"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9040697674418605
+  mutants_killed = 622
+  mutants_survived = 66
+  mutants_not_covered = 66
+  mutants_no_block = 61
+  mutants_test_gap = 5
+  mutants_in_scope = 688
+  unclassified_in_scope = 15
+  criteria_total = 6
+  criteria_covered = 6
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 622
+    survived = 66
+    timeout = 0
+    in_scope = 688
+    score = 0.9040697674418605
+    file_count = 26
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/ci_go_test_step_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_eta.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_stryker_test.go — adapter-lacks-range-runner", "internal/cmd/verify_summary_test.go — adapter-lacks-range-runner", "internal/mutation/adapter.go — adapter-lacks-range-runner", "internal/mutation/escape_oracle_e2e_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/launcher_lock_test.go — adapter-lacks-range-runner", "internal/mutation/launcher_test.go — adapter-lacks-range-runner", "internal/mutation/stryker.go — adapter-lacks-range-runner", "internal/mutation/stryker_partition_test.go — adapter-lacks-range-runner", "internal/mutation/stryker_shapes_e2e_test.go — adapter-lacks-range-runner", "internal/mutation/stryker_test.go — adapter-lacks-range-runner", "internal/mutation/stryker_testfiles.go — adapter-lacks-range-runner", "internal/mutation/stryker_testfiles_test.go — adapter-lacks-range-runner", "internal/mutation/strykerscope.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_js_e2e_test.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_script.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_test.go — adapter-lacks-range-runner", "internal/mutation/sveltekit_fixture_test.go — adapter-lacks-range-runner", "internal/mutation/testdata_paths_test.go — adapter-lacks-range-runner", "internal/toolfence/fields.go — adapter-lacks-range-runner", "internal/verify/exclusion_test.go — adapter-lacks-range-runner", "internal/verify/sveltekit_e2e_test.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/mutation/stryker_shapes_e2e_test.go:TestSvelteKitPathsEveryShapeIsMutated", "internal/mutation/escape_oracle_e2e_test.go:TestStrykerEscapedGlobsMatchUnderStrykersMinimatch", "internal/mutation/stryker_test.go:TestStrykerEscapeEveryRouteShape"]
+  notes = "real Stryker run over every routeShapes row (25 shapes incl. [param], [[opt]], [...rest], (group), +page/+layout/+server, {}, *, ?, !, @, |, spaces) asserts >=1 mutant per row and none on an over-match decoy; green locally under DROSS_REQUIRE_E2E 2026-12-06, CI selector wired, not yet run in CI (branch unpushed)"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/mutation/stryker_partition_test.go:TestStrykerNeverPassesTestFilesToMutate", "internal/mutation/stryker_partition_test.go:TestDirectRunNeverMutatesTests", "internal/mutation/stryker_testfiles_test.go:TestStrykerTestFilePredicate", "internal/mutation/stryker_testfiles_test.go:TestStrykerTestFilesCoverStrykerDefaultNegations", "internal/verify/exclusion_test.go:TestRunScopedNeverPlansTestFiles"]
+  notes = "no-config temp dir: *.test.ts, *.svelte.test.ts, *.spec.js, __tests__/ never reach --mutate or the scope and land in Excluded as 'test file'; the e2e superset check proves Stryker's own default negations are covered"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/mutation/strykerscope_js_e2e_test.go:TestStrykerScopeHelperHonoursConfigNegations", "internal/mutation/strykerscope_js_e2e_test.go:TestStrykerScopeHelperAppliesPatternsInOrder", "internal/mutation/stryker_partition_test.go:TestStrykerConfigExclusionNeverReachesMutate", "internal/verify/exclusion_test.go:TestRunScopedMovesExclusionsIntoSkipped"]
+  notes = "real helper under Stryker's minimatch: '!' negation and non-matching file both verdict 'config'; adapter keeps them out of --mutate under the 'excluded by stryker config' label; verify moves them into Skipped. scope() error arms at stryker.go:526/528 untested (see findings) — robustness, not the glob-honouring claim"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/verify/sveltekit_e2e_test.go:TestSvelteKitPathsVerifyLegEndToEnd", "internal/cmd/ci_go_test_step_test.go:TestCIMutationTSSelectsTheNewE2E"]
+  notes = "verify's RunScoped drives real Stryker over the SvelteKit fixture: every route source has mutants, no *.test.ts on the leg or in the report, generated/** skipped as config-excluded; CI mutation-ts selector reaches it under DROSS_REQUIRE_E2E (pinned by the CI test). Green locally; CI run pending push"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/mutation/stryker_partition_test.go:TestStrykerAllExcludedLaunchesNothing", "internal/verify/exclusion_test.go:TestRunScopedRecordsNoLegWhenEverythingExcluded", "internal/verify/sveltekit_e2e_test.go:TestSvelteKitPathsVerifyLegAllExcluded", "internal/cmd/verify_summary_test.go:TestVerifySummaryAllExcludedSaysNothingMeasured"]
+  notes = "all-excluded change set: no spawn/hold, no leg recorded, status skipped, score 0, every file named with its reason, summary says 'nothing measured' and never 1.00"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/mutation/stryker_partition_test.go:TestStrykerOrdinaryPathArgvUnchangedThroughScope", "internal/mutation/stryker_test.go:TestStrykerPlainPathsAreUnchanged", "internal/verify/exclusion_test.go:TestOtherAdaptersCandidateListsUnchanged"]
+  notes = "exact argv pinned for whole and ranged (:3-9) ordinary paths through the scope; gremlins and stryker-net still receive their test-named files exactly as before"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:366 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:524 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:524 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:526 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:528 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:1111 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:1117 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:1120 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/mutation/stryker.go:1120 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:225 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:224 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:223 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:222 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:221 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolfence/fields.go:220 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "unclassified out-of-scope survivor: internal/cmd/doctor_board_ado.go:136 (CONDITIONALS_NEGATION) — accept it with `dross survivor accept` or route it with `dross survivor route --target`"
+
+[[finding]]
+  severity = "NOTE"
+  text = "filtered 1 out-of-scope survivor(s) in files this phase did not touch — listed under `out_of_scope` in tests.json, not counted in the score"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "stale acceptance: internal/toolfence/fields.go (62ef2ef2e9e5e470) — mutant no longer produced — it suppresses nothing and no run can revive it; retire it: dross survivor retire 62ef2ef2e9e5e470"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "stale acceptance: internal/toolfence/fields.go (e28a9845768eab33) — mutant no longer produced — it suppresses nothing and no run can revive it; retire it: dross survivor retire e28a9845768eab33"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "internal/mutation/stryker.go:526 and :528 (scope() 'err != nil' with exit 0, and 'exit != 0' after a valid answer): real test gap — the arm bodies run 0 times in a local go-cover profile. Routed into this phase as t-13; re-verify after it lands."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Post-run drain (2026-12-07): 13 of the 15 in-hunk survivor rows (11 keys) accepted as ceiling, each line checked against a local go-cover profile — stryker.go:366 + toolfence/fields.go:220-225 have no block (package-var initializer, const-initializer-arithmetic); stryker.go:524/1111/1117/1120 are switch-case conditions whose arm bodies run (gremlins-attribution-ceiling). unclassified_in_scope above is the run's count (15) before the drain; 2 remain."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Out-of-diff unclassified internal/cmd/doctor_board_ado.go:136 accepted as gremlins-attribution-ceiling: switch-case condition whose err arm TestDoctorADOFlagsMissingPath ('cannot say' subtests) asserts."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Score 0.90 over 688 in-scope mutants (killed 622, survived 66); 61 have no go-cover block, so efficacy over the 627 reachable is 0.99. All 26 Go files ran whole-file (gremlins has no range runner)."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Node-gated e2e (c-1, c-4, c-5 legs) proven green locally only — helicon has no node and the branch is unpushed, so the CI mutation-ts job has not yet run the new selector."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Solo review: 12/12 tasks passed; 3 BLOCKINGs fixed in fix rounds (t-6 x2, t-10); 9 FLAGs left non-blocking — none bears on a criterion (t-9's two selector/gate FLAGs were resolved by t-10 and requireSvelte)."
+
+[[survivor]]
+  key = "12c02272014fc238"
+  file = "internal/cmd/doctor_board_ado.go"
+  line = 136
+  op = "CONDITIONALS_NEGATION"

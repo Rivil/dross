@@ -1,4 +1,4 @@
-task_seq = 12
+task_seq = 13
 [phase]
   id = "stryker-sveltekit-paths"
 
@@ -231,3 +231,13 @@ Materialise a t.TempDir() project: copies of ts-project's package.json and vites
 
   [[task.preconditions]]
     run = '''cd internal/mutation/testdata/ts-project && node -e "process.exit(require('./node_modules/@stryker-mutator/core/package.json').version==='9.6.1'?0:1)"'''
+
+[[task]]
+  id = "t-13"
+  wave = 1
+  title = "Pin the scope helper's two untested answer arms"
+  files = ["internal/mutation/stryker_partition_test.go"]
+  description = "Verify found two in-hunk survivors whose case arms in (*Stryker).scope (internal/mutation/stryker.go) no test runs: line 526 'case err != nil' (exit 0, stdout present but parseStrykerScope fails) and line 528 'case exit != 0' (a well-framed answer, then a non-zero exit). TestStrykerScopeFailureIsALegError's 'local non-zero exit' case only reaches the err&&exit arm at 524. Add two subtests beside it, using useRealScope + localNode with a fake node that prints (a) a malformed framed line and exits 0, (b) a valid framed answer and exits 3. Each must return an ErrStrykerScope error, never a report, and never spawn the tool. Test-only: no production change."
+  test_contract = ["if the exit-0 parse-failure arm of scope() stops returning its error, a subtest of TestStrykerScopeFailureIsALegError (malformed answer, exit 0) fails", "if scope() accepts a well-framed answer from a helper that exited non-zero, a subtest of TestStrykerScopeFailureIsALegError (valid answer, non-zero exit) fails"]
+  status = "pending"
+  covers = ["c-3"]
