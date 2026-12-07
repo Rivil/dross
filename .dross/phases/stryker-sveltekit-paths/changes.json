@@ -68,6 +68,21 @@
         }
       ]
     },
+    "t-13": {
+      "files": [
+        "internal/mutation/stryker_partition_test.go"
+      ],
+      "commit": "679db576",
+      "completed_at": "2026-12-07T07:45:26.655666Z",
+      "landmarks": [
+        {
+          "feature": "stryker leg scope",
+          "symbol": "TestStrykerScopeFailureIsALegError",
+          "loc": "internal/mutation/stryker_partition_test.go:497",
+          "what": "pins scope()'s exit-0 parse-failure and answered-then-nonzero-exit arms as leg errors"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/mutation/adapter.go",

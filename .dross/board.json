@@ -3370,6 +3370,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "stryker-sveltekit-paths/t-13": {
+      "issue": "DRO-1283",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "stryker-sveltekit-paths/t-2": {
       "issue": "DRO-1273",
       "plan_status": "done",
