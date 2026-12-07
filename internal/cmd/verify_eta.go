@@ -248,12 +248,23 @@ func reusesReport(a mutation.Adapter) bool {
 // strykerLegs is every Stryker-family leg the run dispatches files to, picked
 // out with mutation.Dispatch as RunScoped does, in the sorted-name order it
 // runs them.
+//
+// A file the leg's adapter excludes from its path alone (a StaticExcluder:
+// test files, comma paths) is dropped first, as RunScoped drops it before
+// dispatch. A leg left with nothing is never launched, so it announces no ETA.
 func strykerLegs(files []string, adapters []mutation.Adapter) []mutation.Adapter {
 	byName := map[string]mutation.Adapter{}
 	for _, f := range files {
-		if a := mutation.Dispatch(f, adapters); a != nil && strykerTools[a.Name()] {
-			byName[a.Name()] = a
+		a := mutation.Dispatch(f, adapters)
+		if a == nil || !strykerTools[a.Name()] {
+			continue
 		}
+		if se, ok := a.(mutation.StaticExcluder); ok {
+			if _, excluded := se.StaticExclusion(f); excluded {
+				continue
+			}
+		}
+		byName[a.Name()] = a
 	}
 	names := make([]string, 0, len(byName))
 	for n := range byName {

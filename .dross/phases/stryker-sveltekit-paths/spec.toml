@@ -1,0 +1,73 @@
+new = [".stryker.conf.js", "Foo.Tests.cs", "Foo.test.cs", "Other.svelte", "a.Spec.mjs", "a.Test.tsx", "a.spec-helper.ts", "a.spec.js", "a.test.ts", "a.ts", "aXb/tally.ts", "b.ts", "contest.ts", "foo_test.go", "gen.ts", "keep.ts", "latest.svelte", "lib/x.mjs", "scripts/b.ts", "scripts/x.ts", "spec.ts", "spec/helper.ts", "src/.hidden/x.ts", "src/W.svelte.test.ts", "src/__tests__/h.ts", "src/__tests__/helper.ts", "src/__tests__x/a.ts", "src/a.test.ts", "src/a.ts", "src/b.spec.js", "src/c.ts", "src/gen/x.ts", "src/lib/generated/schema.ts", "src/lib/generated/x.ts", "src/lib/util.ts:3", "src/tests/x.ts", "src/x.ts", "stryker.conf.cjs", "stryker.config.mjs", "strykerscope.go", "test.ts", "testing.ts", "x.test.cjs", "x.test.svelte.ts", "x_test.go"]
+
+[phase]
+  id = "stryker-sveltekit-paths"
+  title = "stryker-sveltekit-paths"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "Changed route files whose paths contain [param], [[optional]], [...rest], (group), +page/+layout/+server, or other glob metacharacters ({ } * ? ! @, spaces) are mutated by the Stryker leg, with at least one mutant reported against each; a fixture proves each path shape."
+
+[[criteria]]
+  id = "c-2"
+  text = "Changed test files (*.test.*, *.spec.*, *.svelte.test.ts) are never passed to Stryker's --mutate and are reported as skipped with a reason, never as survivors; this holds with no Stryker config present."
+
+[[criteria]]
+  id = "c-3"
+  text = "The repo's Stryker config `mutate` globs, including `!` negations, are honoured: a changed file no positive glob matches, or a negation excludes, is not mutated, and verify names it as excluded by the config."
+
+[[criteria]]
+  id = "c-4"
+  text = "A SvelteKit fixture repo ([param], (group) and +page routes, colocated *.svelte.test.ts files, a Stryker config with negations) completes a real Stryker verify leg end-to-end in CI: every route source has mutants reported, no test file does, and the config exclusions hold."
+
+[[criteria]]
+  id = "c-5"
+  text = "When every changed file is excluded (tests or config), the Stryker leg is not launched and verify reports it as nothing measured, naming the excluded files; it never reports a 1.0 score."
+
+[[criteria]]
+  id = "c-6"
+  text = "An ordinary path (no glob metacharacters, not a test, inside the config's globs) produces the same --mutate argument and the same ranged mutants as before, and the gremlins and Stryker.NET candidate lists are unchanged."
+
+[[decisions]]
+  key = "glob_source"
+  choice = "A node helper in the leg's workdir loads the Stryker config via Stryker's own config reader and matches changed files with Stryker's own FileMatcher (minimatch); it runs wherever stryker runs (local, docker or remote)."
+  why = "Same semantics as Stryker by construction: Stryker matches mutate globs with minimatch via FileMatcher (core/dist/src/config/file-matcher.js), and minimatch ships with Stryker, so every project that can run the leg can run the helper. Amended at plan time 2026-12-04: the original picomatch choice was not Stryker's matcher and is absent in non-vite projects. Every config format Stryker discovers works; a Go-side parser would miss computed JS configs and diverge from minimatch."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "no_mutate_default"
+  choice = "With no `mutate` key or no config, match against Stryker's built-in default mutate globs, read from Stryker itself; changed files outside them are skipped with a reason."
+  why = "dross mutates exactly what a plain `stryker run` would, so the leg never disagrees with the tool."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "exclusion_reporting"
+  choice = "Excluded files are recorded in tests.json's existing `skipped` list with a reason (test file / excluded by stryker config / outside stryker default globs / path contains a comma (stryker --mutate cannot express it))."
+  why = "The SkippedFile {file, reason} shape already exists for files no adapter ran on; no schema change. Comma reason added at plan time 2026-12-04: Stryker splits --mutate on ',' before glob matching, so no escape can express such a path, and skipping one file beats failing the whole leg."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "test_file_patterns"
+  choice = "The built-in test-file pattern is the union of *.spec.* / *.test.* (with Stryker's s|S / t|T casing; covers *.svelte.test.ts and *.test.svelte.ts) and Stryker's default `__tests__/` directory negation."
+  why = "Keeps c-2's no-config behaviour a superset of what Stryker itself treats as test code, so a test file is never mutated however it is named. Amended at plan time 2026-12-04: Stryker's default negations alone miss *.test.svelte.ts and the listed patterns alone miss __tests__/, so neither half could be honoured literally."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-5"]
+
+[[edges]]
+  class = "encoding"
+  outcome = "covered"
+  criteria = ["c-1"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-6"]

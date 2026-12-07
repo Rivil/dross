@@ -50,6 +50,83 @@ type Report struct {
 	// Not persisted: tests.json carries the filtered aggregates and the
 	// out-of-scope survivor list, not the raw per-file table.
 	Files map[string]FileStat `json:"-"`
+
+	// Excluded names the files the leg was handed but deliberately did not
+	// mutate, each with the fixed reason why: a test file, a path the
+	// tool's own config or defaults leave out, a path the tool's argv
+	// cannot express. Verify moves these into tests.json's skipped list, so
+	// an excluded file is reported as skipped rather than silently absent —
+	// or, worse, as a file whose zero mutants read as a clean score.
+	//
+	// Not persisted here: the skipped list is the record.
+	Excluded []Exclusion `json:"-"`
+}
+
+// ExclusionReason is why a leg left a file it was handed unmutated. It is a
+// closed set of dross-authored labels, never text a tool or helper produced:
+// the label lands in tests.json, and a free-text reason there would be a
+// sink for whatever the tool printed.
+type ExclusionReason string
+
+// The four reasons a Stryker leg excludes a file. The strings are what
+// tests.json's skipped list carries; TestExclusionReasonLabelsAreFixed pins
+// them, so changing one is a deliberate edit of that test too.
+const (
+	// ExcludedTestFile: the file is test code. Mutating a test measures
+	// nothing about the code under test, and its survivors would gate a
+	// phase on assertions about assertions.
+	ExcludedTestFile ExclusionReason = "test file"
+	// ExcludedByStrykerConfig: the repo's Stryker config `mutate` globs do
+	// not select the file, or a `!` negation removes it.
+	ExcludedByStrykerConfig ExclusionReason = "excluded by stryker config"
+	// ExcludedOutsideStrykerDefaults: there is no config `mutate`, and
+	// Stryker's own default globs do not select the file.
+	ExcludedOutsideStrykerDefaults ExclusionReason = "outside stryker default globs"
+	// ExcludedCommaPath: Stryker splits --mutate on ',' before any glob
+	// matching, so no escape can carry a path that contains one. Skipping
+	// that one file beats failing the whole leg.
+	ExcludedCommaPath ExclusionReason = "path contains a comma (stryker --mutate cannot express it)"
+)
+
+// ExclusionReasons lists every ExclusionReason, in declaration order.
+func ExclusionReasons() []ExclusionReason {
+	return []ExclusionReason{
+		ExcludedTestFile,
+		ExcludedByStrykerConfig,
+		ExcludedOutsideStrykerDefaults,
+		ExcludedCommaPath,
+	}
+}
+
+// Valid reports whether r is one of the fixed labels.
+func (r ExclusionReason) Valid() bool {
+	for _, known := range ExclusionReasons() {
+		if r == known {
+			return true
+		}
+	}
+	return false
+}
+
+// Exclusion is one file a leg was handed and deliberately did not mutate.
+type Exclusion struct {
+	File   string
+	Reason ExclusionReason
+}
+
+// StaticExcluder is the OPTIONAL half of Adapter: an adapter that can tell,
+// from a path alone, that a file it Supports must still never be mutated.
+//
+// It is a pure predicate — no process, no file read — so verify can apply it
+// before planning ranges and a leg can apply it before launching anything.
+// Exclusions that need the tool's own config (Stryker's `mutate` globs) are
+// not static and are reported through Report.Excluded instead.
+//
+// Supports stays the dispatch question, unchanged: a test file still belongs
+// to its adapter's language, so it is attributed to the right leg and
+// reported as excluded there rather than as "no adapter".
+type StaticExcluder interface {
+	StaticExclusion(file string) (ExclusionReason, bool)
 }
 
 // FileStat is one file's slice of a Report — the same per-status counters,

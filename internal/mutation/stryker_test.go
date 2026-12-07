@@ -815,11 +815,11 @@ func TestStrykerEscapeRunsAfterTheFence(t *testing.T) {
 //
 // dross invokes stryker through npx, and npm runs the command via `sh -c`
 // after escaping each argument with @npmcli/promise-spawn's sh(), which quotes
-// only an argument matching /[\t\n\r "#$&'()*;<>?\\`|~]/. Brackets are absent
-// from that set, so a bracket-only path reaches the shell UNQUOTED and the
-// shell glob-expands it straight back to the real on-disk filename — undoing
-// the minimatch escape exactly when the file exists, which is the only case
-// that matters. Measured against npm 11.14.1 on 2026-08-26.
+// only an argument matching /[\t\n\r "#$&'()*;<>?\\`|~]/. Brackets and braces
+// are absent from that set, so a path that is only those reaches the shell
+// UNQUOTED and the shell glob-expands it straight back to the real on-disk
+// filename — undoing the minimatch escape exactly when the file exists, which
+// is the only case that matters. Measured against npm 11.14.1 on 2026-08-26.
 //
 // The extglob wrapper is what defeats that: its parentheses ARE in npm's
 // quoting set. Assert the property (a character npm quotes on) rather than the
@@ -839,11 +839,160 @@ func TestStrykerEscapeSurvivesNpmArgQuoting(t *testing.T) {
 		}
 	}
 
+	// Every route shape, both ways round. A rewritten row must carry a quote
+	// trigger, or the shell sees it bare; an unrewritten row reaches the shell
+	// as the raw path, so it must hold nothing a shell would glob or
+	// brace-expand — if it did, it needed rewriting and did not get it.
+	for _, rs := range routeShapes {
+		got := escapeGlobMeta(rs.path)
+		if got != rs.path {
+			if !strings.ContainsAny(got, npmQuoteTriggers) {
+				t.Errorf("row %s: escapeGlobMeta(%q) = %q — rewritten but nothing npm quotes on, so `sh -c` can re-glob it", rs.name, rs.path, got)
+			}
+			continue
+		}
+		if strings.ContainsAny(got, "[]{}*?") {
+			t.Errorf("row %s: %q reaches `sh -c` unrewritten with a glob or brace metacharacter in it", rs.name, got)
+		}
+	}
+
 	// And the guard on the other side: a bracket-free path must NOT acquire a
 	// wrapper just to satisfy the rule above. It needs no protection because
 	// neither layer misbehaves on it.
 	if got := escapeGlobMeta("src/lib/utils/format.ts"); got != "src/lib/utils/format.ts" {
 		t.Errorf("a bracket-free path was rewritten: %q", got)
+	}
+}
+
+// routeShape is one path shape a SvelteKit (or any) repo can hand the Stryker
+// leg, with the --mutate glob it must become.
+type routeShape struct {
+	name    string // the row's label in every failure message
+	path    string // the literal, workdir-relative path on disk
+	escaped string // the exact --mutate glob escapeGlobMeta must emit
+	// decoy is a sibling path the glob must NOT match: what the raw path
+	// would select if a metacharacter in it were read rather than escaped.
+	// Empty when no misreading selects a different file.
+	decoy string
+}
+
+// routeShapes is the table every escape proof iterates: the unit pins below,
+// the npm-quoting property above, the minimatch oracle in
+// escape_oracle_e2e_test.go, and the end-to-end shape run. A shape cannot be
+// added to one without being held to all of them.
+var routeShapes = []routeShape{
+	{"[slug]", "src/routes/blog/[slug]/+page.ts", "src/routes/blog/[[]slug[]]/@(+page.ts)", "src/routes/blog/s/+page.ts"},
+	{"[[lang]]", "src/routes/[[lang]]/about/+page.ts", "src/routes/[[][[]lang[]][]]/about/@(+page.ts)", "src/routes/l]/about/+page.ts"},
+	{"[...rest]", "src/routes/docs/[...rest]/+page.ts", "src/routes/docs/[[]...rest[]]/@(+page.ts)", "src/routes/docs/r/+page.ts"},
+	// Unrewritten: a plain group is literal to minimatch (D-3).
+	{"(group)/+layout.ts", "src/routes/(group)/+layout.ts", "src/routes/(group)/+layout.ts", "src/routes/group/+layout.ts"},
+	{"+page.server.ts", "src/routes/account/+page.server.ts", "src/routes/account/+page.server.ts", ""},
+	{"+server.ts", "src/routes/api/items/+server.ts", "src/routes/api/items/+server.ts", ""},
+	// "@(" is an extglob: raw, this is +pagegroup.svelte.
+	{"+page@(group).svelte", "src/routes/(group)/nested/+page@(group).svelte", "src/routes/(group)/nested/@(+page@[(]group[)].svelte)", "src/routes/(group)/nested/+pagegroup.svelte"},
+	{"{curly}", "src/routes/{curly}/+page.ts", "src/routes/[{]curly[}]/@(+page.ts)", "src/routes/curly/+page.ts"},
+	{"{1..3}", "src/routes/{1..3}/+page.ts", "src/routes/[{]1..3[}]/@(+page.ts)", "src/routes/1/+page.ts"},
+	{"star*", "src/routes/star*.ts", "src/routes/@(star[*].ts)", "src/routes/starX.ts"},
+	{"a*b dir", "src/routes/a*b/tally.ts", "src/routes/a[*]b/@(tally.ts)", "src/routes/aXb/tally.ts"},
+	{"q?", "src/routes/q?.ts", "src/routes/@(q[?].ts)", "src/routes/qX.ts"},
+	// Inside the wrapper "|" would be an alternation: @(a|b.ts) matches "a".
+	{"a|b", "src/routes/[id]/a|b.ts", "src/routes/[[]id[]]/@(a[|]b.ts)", "src/routes/[id]/a"},
+	// Outside any extglob it is literal, so a path with only a "|" is untouched.
+	{"a|b dir", "src/routes/a|b/+page.ts", "src/routes/a|b/+page.ts", "src/routes/a/+page.ts"},
+	// "+(" in a directory is an extglob too: raw, it matches x, xx, ...
+	{"+(x) dir", "src/routes/+(x)/+page.ts", "src/routes/+[(]x[)]/@(+page.ts)", "src/routes/xx/+page.ts"},
+	// "!(" in the filename: raw, anything-but-x.ts.
+	{"!(x) file", "src/routes/!(x).ts", "src/routes/@(![(]x[)].ts)", "src/routes/y.ts"},
+	{"bang!", "src/routes/bang!/+page.ts", "src/routes/bang!/+page.ts", ""},
+	// Stryker treats a leading "!" as a negation of the whole pattern.
+	{"leading-!", "!x.ts", "./@(!x.ts)", ""},
+	{"at@", "src/routes/at@.ts", "src/routes/at@.ts", ""},
+	{"with space", "src/routes/with space/+page.ts", "src/routes/with space/+page.ts", ""},
+}
+
+// TestStrykerEscapeEveryRouteShape pins the exact glob for every shape. The
+// oracle test proves each form matches under Stryker's own minimatch; this one
+// is what fails, with the row's name, when a refactor changes a form at all.
+func TestStrykerEscapeEveryRouteShape(t *testing.T) {
+	seen := map[string]bool{}
+	for _, rs := range routeShapes {
+		if seen[rs.name] {
+			t.Errorf("routeShapes has two rows named %q — a failure would not say which", rs.name)
+		}
+		seen[rs.name] = true
+		if got := escapeGlobMeta(rs.path); got != rs.escaped {
+			t.Errorf("row %s: escapeGlobMeta(%q) = %q, want %q", rs.name, rs.path, got, rs.escaped)
+		}
+	}
+}
+
+// TestStrykerEscapeNeutralisesLeadingBang: Stryker reads a --mutate entry that
+// starts with "!" as "exclude this", so a file named !x.ts would be removed
+// from the run it was the only member of. The first byte is checked before
+// any glob library is involved, so no bracket form helps — only a prefix does.
+func TestStrykerEscapeNeutralisesLeadingBang(t *testing.T) {
+	cases := []struct {
+		name   string
+		s      *Stryker
+		file   string
+		ranges map[string][]Range
+	}{
+		{"root", &Stryker{}, "!x.ts", nil},
+		// The "!" is only leading AFTER the workdir trim: the check has to
+		// see the trimmed form, which is the one that lands in the argv.
+		{"workdir", &Stryker{Workdir: "web"}, "web/!x.ts", nil},
+		{"ranged", &Stryker{}, "!x.ts", map[string][]Range{"!x.ts": {{Start: 1, End: 2}}}},
+	}
+	for _, tc := range cases {
+		args, _, err := tc.s.runArgs([]string{tc.file}, tc.ranges)
+		if err != nil {
+			t.Fatalf("%s: runArgs: %v", tc.name, err)
+		}
+		for _, entry := range strings.Split(mutateArg(t, args), ",") {
+			if strings.HasPrefix(entry, "!") {
+				t.Errorf("%s: --mutate entry %q starts with \"!\" — stryker reads it as a negation and drops the file", tc.name, entry)
+			}
+		}
+	}
+}
+
+// TestStrykerRangeSuffixFollowsEscape: the range goes on AFTER the escape.
+// Appended first, ":3-4" would sit inside the "@(...)" wrapper and become part
+// of the filename the glob demands — matching nothing, dropping the file.
+func TestStrykerRangeSuffixFollowsEscape(t *testing.T) {
+	s := &Stryker{}
+	args, _, err := s.runArgs(
+		[]string{"{x}/a.ts"},
+		map[string][]Range{"{x}/a.ts": {{Start: 3, End: 4}}},
+	)
+	if err != nil {
+		t.Fatalf("runArgs: %v", err)
+	}
+	if got, want := mutateArg(t, args), "[{]x[}]/@(a.ts):3-4"; got != want {
+		t.Errorf("--mutate = %q, want %q (escape, then range)", got, want)
+	}
+}
+
+// TestStrykerRunArgsRefusesCommaPath: Stryker splits --mutate on "," before it
+// globs, so no escape can carry a comma. Emitting the path anyway would turn
+// one file into two unrelated globs; the backstop refuses, by name.
+func TestStrykerRunArgsRefusesCommaPath(t *testing.T) {
+	s := &Stryker{}
+	args, _, err := s.runArgs([]string{"src/a,b.ts"}, nil)
+	if err == nil {
+		t.Fatalf("a comma path was accepted: %v", args)
+	}
+	if args != nil {
+		t.Errorf("a refused path still built an argv: %v", args)
+	}
+	for _, want := range []string{"src/a,b.ts", "comma"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal %q does not name %q", err, want)
+		}
+	}
+	// And only the comma is refused: the same list without it goes through.
+	if _, _, err := s.runArgs([]string{"src/ab.ts"}, nil); err != nil {
+		t.Errorf("a comma-free path was refused: %v", err)
 	}
 }
 

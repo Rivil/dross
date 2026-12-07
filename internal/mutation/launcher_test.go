@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -609,5 +610,237 @@ func TestRemoteReportDirIsCreatedInTheSameCommandAsTheRm(t *testing.T) {
 	}
 	if strings.Index(script, "'rm'") > strings.Index(script, "'mkdir'") {
 		t.Errorf("the mkdir precedes the rm, so the rm deletes what it just made: %q", script)
+	}
+}
+
+// --- c-3: node helper scripts carried on stdin ---
+
+// stdinPayload stands in for a helper script. `touch $MARKER` comes FIRST so
+// that if bash ever reads the payload as shell, the marker is created before
+// any later line can stop it with a syntax error.
+const stdinPayload = "touch $MARKER\n" +
+	"const __dross = {\"files\":[\"src/routes/[slug]/+page.ts\"]};\n" +
+	"process.stdout.write('it\\'s `not` $(shell)')\n"
+
+// helperArgv is the only shape a helper call takes: node's argfence rule
+// allows the literal `-` as its sole positional, and nothing else.
+var helperArgv = []string{"node", "-"}
+
+// noLocalBuild fails the test if a remote call reaches the adapter's builder.
+func noLocalBuild(t *testing.T) func([]string) *exec.Cmd {
+	return func(a []string) *exec.Cmd {
+		t.Fatalf("a remote call reached the LOCAL builder: %v", a)
+		return nil
+	}
+}
+
+func readStdin(t *testing.T, cmd *exec.Cmd) string {
+	t.Helper()
+	if cmd.Stdin == nil {
+		t.Fatal("the command carries no stdin — the helper would read nothing")
+	}
+	b, err := io.ReadAll(cmd.Stdin)
+	if err != nil {
+		t.Fatalf("read stdin: %v", err)
+	}
+	return string(b)
+}
+
+// helperRemoteStdin builds a remote helper call on a fresh launcher and returns
+// the stdin recorded for it.
+func helperRemoteStdin(t *testing.T, workdir string) string {
+	t.Helper()
+	rec := recordRemote(t, nil)
+	l, err := newLauncher("stryker", "", helicon(workdir), t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.PackageManager = "pnpm"
+	if _, err := l.toolCmdStdin(helperArgv, stdinPayload, noLocalBuild(t)); err != nil {
+		t.Fatalf("toolCmdStdin: %v", err)
+	}
+	last := (*rec)[len(*rec)-1]
+	if !reflect.DeepEqual(last[:len(last)-1], []string{"ssh", "helicon", "bash", "-s"}) {
+		t.Fatalf("the helper call is not the last ssh command: %v", *rec)
+	}
+	return remoteScript(last)
+}
+
+// TestLauncherStdinPayloadLocal: a local helper call is the adapter's own
+// builder's command, untouched, with the payload as its stdin.
+func TestLauncherStdinPayloadLocal(t *testing.T) {
+	rec := recordRemote(t, nil)
+	l, err := newLauncher("stryker", "", nil, t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built *exec.Cmd
+	cmd, err := l.toolCmdStdin(helperArgv, stdinPayload, func(a []string) *exec.Cmd {
+		built = exec.Command(a[0], a[1:]...)
+		return built
+	})
+	if err != nil {
+		t.Fatalf("toolCmdStdin: %v", err)
+	}
+	if cmd != built {
+		t.Fatal("the returned command is not the one the local builder built")
+	}
+	if !reflect.DeepEqual(cmd.Args, helperArgv) {
+		t.Errorf("argv = %v, want exactly %v", cmd.Args, helperArgv)
+	}
+	if got := readStdin(t, cmd); got != stdinPayload {
+		t.Errorf("stdin = %q, want the payload byte-for-byte %q", got, stdinPayload)
+	}
+	if len(*rec) != 0 {
+		t.Errorf("a local helper call reached the remote seam: %v", *rec)
+	}
+}
+
+// TestLauncherStdinPayloadFollowsTheExecLine: on a remote the payload rides
+// ssh's stdin AFTER the line that exec's node. Before it, bash would run the
+// helper's source as shell; twice, node would run it twice.
+func TestLauncherStdinPayloadFollowsTheExecLine(t *testing.T) {
+	stdin := helperRemoteStdin(t, "/srv/dross")
+
+	if n := strings.Count(stdin, stdinPayload); n != 1 {
+		t.Fatalf("the payload appears %d times in the ssh stdin, want exactly 1:\n%s", n, stdin)
+	}
+	if !strings.HasSuffix(stdin, stdinPayload) {
+		t.Fatalf("the payload is not the tail of the ssh stdin:\n%s", stdin)
+	}
+	head := strings.TrimSuffix(stdin, stdinPayload)
+	if !strings.HasSuffix(head, "\n") {
+		t.Fatalf("the payload is glued onto a shell line rather than following it:\n%s", stdin)
+	}
+	lines := strings.Split(strings.TrimSuffix(head, "\n"), "\n")
+	execLine := lines[len(lines)-1]
+	if !strings.Contains(execLine, "exec 'node' '-'") {
+		t.Errorf("the line before the payload does not exec node: %q", execLine)
+	}
+	if !strings.HasPrefix(execLine, "cd '/srv/dross' && ") {
+		t.Errorf("the helper does not run in the tool's workdir: %q", execLine)
+	}
+	if strings.Count(stdin, "exec 'node' '-'") != 1 {
+		t.Errorf("node is exec'd more than once:\n%s", stdin)
+	}
+}
+
+// TestLauncherStdinPayloadReachesTheExecdProcess runs the generated stdin
+// through a real local `bash -s`, which is what ssh hands it to on the host.
+// The fake node cats its stdin, so its output IS what node would have read.
+func TestLauncherStdinPayloadReachesTheExecdProcess(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "node"), []byte("#!/bin/sh\nexec cat\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runBash := func(t *testing.T, stdin string) (string, error) {
+		t.Helper()
+		marker := filepath.Join(t.TempDir(), "marker")
+		sh := exec.Command("bash", "-s")
+		sh.Stdin = strings.NewReader(stdin)
+		sh.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "MARKER="+marker)
+		out, err := sh.Output()
+		if _, serr := os.Stat(marker); serr == nil {
+			t.Errorf("bash executed the payload as shell: %s exists", marker)
+		}
+		return string(out), err
+	}
+
+	t.Run("exec'd", func(t *testing.T) {
+		// "/" because the workdir must exist here and pass Target.Validate,
+		// which a t.TempDir() under macOS's underscored TMPDIR does not.
+		out, err := runBash(t, helperRemoteStdin(t, "/"))
+		if err != nil {
+			t.Fatalf("bash -s: %v", err)
+		}
+		if out != stdinPayload {
+			t.Errorf("the exec'd node read %q, want the payload %q", out, stdinPayload)
+		}
+	})
+
+	// A step before the exec failing short-circuits the `&&` chain, so the
+	// exec never replaces bash — which would then read the payload as shell
+	// unless the line stops it. /dev/null/x cannot be cd'd into anywhere.
+	t.Run("cd fails", func(t *testing.T) {
+		out, err := runBash(t, helperRemoteStdin(t, "/dev/null/x"))
+		if err == nil {
+			t.Error("a failed cd still exited 0 — the run would read as a helper that printed nothing")
+		}
+		if out != "" {
+			t.Errorf("a failed cd still produced output: %q", out)
+		}
+	})
+}
+
+// TestLauncherStdinCallSharesPushAndRestore: the helper call and the tool call
+// that follows it are one remote run — one hold, one push, one restore.
+func TestLauncherStdinCallSharesPushAndRestore(t *testing.T) {
+	rec := recordRemote(t, nil)
+	recordHold(t, rec, nil)
+	l, err := newLauncher("stryker", "", helicon("/srv/dross"), t.TempDir(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.PackageManager = "pnpm"
+	if _, err := l.toolCmdStdin(helperArgv, stdinPayload, noLocalBuild(t)); err != nil {
+		t.Fatalf("toolCmdStdin: %v", err)
+	}
+	if _, err := l.toolCmd([]string{"npx", "stryker", "run"}, noLocalBuild(t)); err != nil {
+		t.Fatalf("toolCmd: %v", err)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	var got []string
+	for _, argv := range *rec {
+		s := remoteScript(argv)
+		switch {
+		case isPush(argv):
+			got = append(got, "push")
+		case strings.Contains(s, "'pnpm' 'install'"):
+			got = append(got, "restore")
+		case strings.Contains(s, "exec 'node' '-'"):
+			got = append(got, "helper")
+		case strings.Contains(s, "exec 'npx'"):
+			got = append(got, "tool")
+		default:
+			got = append(got, kinds([][]string{argv})...)
+		}
+	}
+	want := []string{"hold", "push", "restore", "helper", "tool", "release"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
+	}
+	if strings.Contains(remoteScript((*rec)[4]), stdinPayload) {
+		t.Error("the tool call's stdin carries the helper payload")
+	}
+}
+
+// TestLauncherStdinPayloadUnderPrefix: a docker prefix wraps node, and the
+// payload still reaches it on stdin — the prefixed builder's command is the
+// one that carries it.
+func TestLauncherStdinPayloadUnderPrefix(t *testing.T) {
+	rec := recordRemote(t, nil)
+	s := &Stryker{Prefix: "docker compose exec app", ProjectRoot: t.TempDir()}
+	l, err := newLauncher(s.Name(), s.Prefix, nil, s.ProjectRoot, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := l.toolCmdStdin(helperArgv, stdinPayload, func(a []string) *exec.Cmd { return strykerBuildCmd(s, a) })
+	if err != nil {
+		t.Fatalf("toolCmdStdin: %v", err)
+	}
+	if want := []string{"docker", "compose", "exec", "app", "node", "-"}; !reflect.DeepEqual(cmd.Args, want) {
+		t.Errorf("argv = %v, want %v", cmd.Args, want)
+	}
+	if got := readStdin(t, cmd); got != stdinPayload {
+		t.Errorf("stdin = %q, want the payload byte-for-byte %q", got, stdinPayload)
+	}
+	if len(*rec) != 0 {
+		t.Errorf("a prefixed local helper call reached the remote seam: %v", *rec)
 	}
 }

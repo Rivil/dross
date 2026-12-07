@@ -461,13 +461,25 @@ Legend: ✅ working · 🚧 stub / partial · ⏳ not started
 - [x] `/dross-status` suggests memory prunes with a $/month estimate each, never deletes, and never suggests a memory that carries a guard phrase
 - [x] Time is a constraint, not a trade: no change adds agent round-trips to a command's common path, and each phase records before/after turn counts and wall-clock
 
-### Milestone v1.9 — workflow depth: scoped commit gate, plus ideas ported from superpowers, GSD and gsd-core (active)
+### Milestone v1.9 — workflow depth: scoped commit gate, plus ideas ported from superpowers, GSD and gsd-core (complete)
 
-- [ ] On barktime, a phase's task commits pass commit-green on a scoped green run covering the changed paths, with no full-suite run per commit and no manual `dross gate off commit-green`; the full suite still gates verify, ship and CI
-- [ ] Before any code is written, a phase's spec and plan have every proposed edge class resolved, every one-way decision confirmed and every cited symbol or path resolved in the tree, and a task whose machine-checkable precondition fails will not start
+- [x] On barktime, a phase's task commits pass commit-green on a scoped green run covering the changed paths, with no full-suite run per commit and no manual `dross gate off commit-green`; the full suite still gates verify, ship and CI
+- [x] Before any code is written, a phase's spec and plan have every proposed edge class resolved, every one-way decision confirmed and every cited symbol or path resolved in the tree, and a task whose machine-checkable precondition fails will not start
 - [x] `/dross-review` reports a diff that handles only some values of an enum, status or flag, and one that swallows an error; `dross milestone complete` refuses to open the integration PR until every unresolved item is resolved or acknowledged
-- [ ] Before a mutation leg dispatches, `dross verify` prints per-package mutant-site counts and an ETA with its basis stated; a package nearing its CI test-time cap draws a warning from its persisted trend; and resume/status warn when the handoff is many commits behind HEAD
-- [ ] An on-demand eval suite fails when a slash-command prompt regresses (a commit before AskUserQuestion in pair mode, an Edit on `plan.toml`)
+- [x] Before a mutation leg dispatches, `dross verify` prints per-package mutant-site counts and an ETA with its basis stated; a package nearing its CI test-time cap draws a warning from its persisted trend; and resume/status warn when the handoff is many commits behind HEAD
+- [x] An on-demand eval suite fails when a slash-command prompt regresses (a commit before AskUserQuestion in pair mode, an Edit on `plan.toml`)
+
+### Milestone v1.10 — verify & remote reliability: truthful survivors, SvelteKit unblocked, multi-host runs that survive and report, a ship→complete loop with no manual re-runs (active)
+
+- [ ] Every survivor points at the construct actually mutated — switch-case conditions, empty `case` arms and one-line closures each proven by a fixture — and a crashed mutation adapter reports its leg as failed, never as skipped
+- [ ] A SvelteKit repo with `[param]`, `(group)` and `+page` route paths and colocated `*.svelte.test.ts` files completes a Stryker verify leg end-to-end: every route source is mutated, no test file is, and the repo's Stryker config exclusions are honoured
+- [ ] A detached verify run survives other work on its host — a concurrent `dross test` or remote sync never touches its workdir — and a run whose remote process died is reported failed by `dross verify status`, never left running
+- [ ] Re-verifying costs about as much as the change: a stale pass re-measures only the mutants in changed files, and a detached run that died partway resumes from the mutants it already measured
+- [ ] With two or more granted hosts, a lane can be pinned to a host by name, one mutation leg splits across every capable host with its reports merged, `dross test lane preview` names each lane's host, and a leg whose host dies re-routes to another
+- [ ] A finished detached run, pass or fail, delivers a notification through a configured channel (desktop, push or email) without anyone polling `dross verify status`
+- [ ] A toolchain dross installs on a borrowed host lands at the version the repo pins (go.mod / .nvmrc / engines), and `dross remote clean` removes everything dross installed there
+- [ ] A phase goes from `/dross-ship` to `phase complete` with no manual re-run: chore-PR auto-merge arms on the first try, a PR that ship adopts gets its body and ready state, and the board tags minted for the phase and its tasks are collected on completion
+- [ ] `dross status` and `dross milestone show` name the real state for a verified-but-unshipped phase, a phase branch needing reconcile, a vanished milestone base and a roadmap diverged between branches, and `phase insert` refuses while a verify run is in flight
 
 ## Telemetry
 

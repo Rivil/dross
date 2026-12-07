@@ -78,6 +78,7 @@
     "solo-task-subagent": "DRO-1012",
     "spec-edge-probe": "DRO-1130",
     "spec-fact-drift": "DRO-1159",
+    "stryker-sveltekit-paths": "DRO-1270",
     "supply-chain-currency": "DRO-423",
     "survivor-drain": "DRO-12",
     "survivor-lifecycle": "DRO-10",
@@ -3348,6 +3349,71 @@
       "issue": "DRO-1170",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "stryker-sveltekit-paths/t-1": {
+      "issue": "DRO-1271",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-10": {
+      "issue": "DRO-1282",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-11": {
+      "issue": "DRO-1277",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-12": {
+      "issue": "DRO-1272",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-13": {
+      "issue": "DRO-1283",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-2": {
+      "issue": "DRO-1273",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-3": {
+      "issue": "DRO-1274",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-4": {
+      "issue": "DRO-1275",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-5": {
+      "issue": "DRO-1276",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-6": {
+      "issue": "DRO-1280",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-7": {
+      "issue": "DRO-1278",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-8": {
+      "issue": "DRO-1279",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "stryker-sveltekit-paths/t-9": {
+      "issue": "DRO-1281",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "supply-chain-currency/t-1": {
       "issue": "DRO-424",

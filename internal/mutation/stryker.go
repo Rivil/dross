@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/Rivil/dross/internal/argfence"
@@ -112,6 +114,13 @@ func (s *Stryker) Run(files []string) (*Report, error) {
 //
 // A .svelte's ranges narrow the report, not the argv: see svelteRanges.
 //
+// Not every file handed over reaches --mutate. Test files and comma paths are
+// excluded by path before anything runs (StaticExclusion), and the rest are
+// put to the installed Stryker's own config through the scope helper before
+// the tool (scopePartition). Each excluded file comes back in Report.Excluded
+// with its reason, repo-relative; a leg left with nothing to mutate launches
+// no tool and returns an empty Report that says only what it excluded.
+//
 // The leg is timed from here to the return, past the launcher's Close, so the
 // scratch wipe and the lock release count as part of it.
 func (s *Stryker) RunRanges(files []string, ranges map[string][]Range) (*Report, error) {
@@ -134,8 +143,17 @@ func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report,
 			return nil, err
 		}
 	}
+	// What a path alone excludes goes first, before any launcher exists.
+	// Verify already filters these out; this is the defence for every other
+	// caller, so a test file handed straight to Run still never reaches
+	// --mutate, and a leg left with nothing spawns nothing — locally or on a
+	// host it would otherwise have locked and pushed to.
+	files, excluded := s.staticPartition(files)
+	if len(files) == 0 {
+		return &Report{Tool: s.Name(), Excluded: excluded}, nil
+	}
 	if s.ReuseReport {
-		return s.reuseReport(files, ranges)
+		return s.reuseReport(files, ranges, excluded)
 	}
 
 	// Built before anything is spawned, and carrying Workdir: cmd.Dir on a
@@ -156,6 +174,23 @@ func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report,
 	// has been pushed is the same refusal with a wasted rsync in front of it.
 	if _, err := lr.restoreArgv(); err != nil {
 		return nil, err
+	}
+
+	// Ask the installed Stryker which of the rest it would mutate (locked
+	// glob_source). It runs on this leg's own launcher, so a remote leg's scope
+	// call shares the one hold, push and restore the tool call uses — and a
+	// failure is the leg's failure: mutating everything instead would mutate
+	// exactly what the config excludes.
+	files, scoped, err := s.scopePartition(lr, files)
+	if err != nil {
+		return nil, err
+	}
+	excluded = append(excluded, scoped...)
+	// Returned before the report is cleared and before the tool: a leg the
+	// config left nothing to mutate measured nothing, and saying so with an
+	// empty Report keeps its zero from reading as a clean score.
+	if len(files) == 0 {
+		return &Report{Tool: s.Name(), Excluded: excluded}, nil
 	}
 
 	// The trimmed, UNESCAPED request list — the form the report's file keys
@@ -231,6 +266,7 @@ func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report,
 			// (spec decision cut_point). Nothing downstream has to scrub,
 			// because the string was never built.
 			if report, ok := s.emptyDryRun(exitStatus, head, files, requested, ranges); ok {
+				report.Excluded = excluded
 				return report, nil
 			}
 			head.printHead(os.Stderr, "stryker", strykerHeadLines)
@@ -260,9 +296,18 @@ func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report,
 	if err := s.checkInstrumented(b, requested, narrowed, head); err != nil {
 		return nil, err
 	}
+	s.dropExcluded(report, requested, excluded)
 	s.rePrefixFiles(report)
+	report.Excluded = excluded
 	return report, nil
 }
+
+// strykerReuseNoConfigLine is the stderr line every reused-report leg prints:
+// the reuse arm launches nothing, so the scope helper never runs and the
+// config's exclusions cannot be applied (D-10, an accepted trade-off). A file
+// the config excludes is therefore reported as measured rather than skipped,
+// and this line is what says so.
+const strykerReuseNoConfigLine = "stryker: --reuse-report: reuse cannot apply stryker config exclusions — no helper runs without a launch, so a file the config excludes is reported as measured, not skipped\n"
 
 // reuseReport is the ReuseReport arm of RunRanges: the same request
 // computation and the same post-report checks, with the launch cut out.
@@ -272,7 +317,14 @@ func (s *Stryker) runRanges(files []string, ranges map[string][]Range) (*Report,
 // path and the file's mtime are printed at the point of use, and the head
 // buffer handed to checkInstrumented is empty — no run, so nothing could
 // have warned, and every absent file reads as "contributed no mutants".
-func (s *Stryker) reuseReport(files []string, ranges map[string][]Range) (*Report, error) {
+//
+// Only the static exclusions apply here: files arrives already filtered, and
+// excluded names what the filter took. Their rows are dropped from the reused
+// report, which may well hold them — it is whatever the earlier run measured.
+// Config exclusions need the scope helper, which is a spawn; see
+// strykerReuseNoConfigLine.
+func (s *Stryker) reuseReport(files []string, ranges map[string][]Range, excluded []Exclusion) (*Report, error) {
+	fmt.Fprint(os.Stderr, strykerReuseNoConfigLine)
 	_, requested, err := s.runArgs(files, ranges)
 	if err != nil {
 		return nil, err
@@ -300,8 +352,219 @@ func (s *Stryker) reuseReport(files []string, ranges map[string][]Range) (*Repor
 	if err := s.checkInstrumented(b, requested, narrowed, &headBuffer{limit: strykerHeadBytes}); err != nil {
 		return nil, err
 	}
+	s.dropExcluded(report, requested, excluded)
 	s.rePrefixFiles(report)
+	report.Excluded = excluded
 	return report, nil
+}
+
+// strykerScopeTimeout bounds one scope helper call. Loading a config and
+// matching a few globs takes seconds; the bound is for a node that hangs —
+// a config that waits on the network, a broken install — which would
+// otherwise hold the leg, and on a remote leg the host lock, indefinitely.
+// A variable so tests can lower it.
+var strykerScopeTimeout = 2 * time.Minute
+
+// strykerScope is the scope seam: the production default is (*Stryker).scope.
+// The package's TestMain parks it on keep-everything, as it parks the host
+// lock, so a test that fakes the tool is not also made to fake the helper;
+// tests of the scope itself opt back in.
+var strykerScope = (*Stryker).scope
+
+// staticPartition splits files into those a path alone lets through and
+// those StaticExclusion excludes, both in the order given. Excluded paths are
+// the caller's own, repo-relative.
+func (s *Stryker) staticPartition(files []string) (kept []string, excluded []Exclusion) {
+	for _, f := range files {
+		if reason, ok := s.StaticExclusion(f); ok {
+			excluded = append(excluded, Exclusion{File: f, Reason: reason})
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept, excluded
+}
+
+// inWorkdir reports whether a repo-relative file lies under the leg's Workdir
+// — every file does when there is none.
+func (s *Stryker) inWorkdir(file string) bool {
+	return s.Workdir == "" || strings.HasPrefix(file, s.Workdir+"/")
+}
+
+// trimWorkdir is runArgs' trim: a repo-relative path made relative to the
+// directory stryker runs in.
+func (s *Stryker) trimWorkdir(file string) string {
+	if s.Workdir == "" {
+		return file
+	}
+	return strings.TrimPrefix(file, s.Workdir+"/")
+}
+
+// scopePartition asks the scope helper about the files under the leg's
+// Workdir and splits files into the ones to mutate and the ones the config,
+// or Stryker's defaults, leave out — both in the order given and in the
+// caller's repo-relative form, so the kept list stays index-aligned with the
+// request runArgs derives from it.
+//
+// A file OUTSIDE the Workdir passes through unasked: the helper matches
+// relative to the directory stryker runs in, and a path it would have to
+// reach with "../" is not one its globs can speak for. Such a file goes to
+// --mutate exactly as it always did.
+func (s *Stryker) scopePartition(lr *Launcher, files []string) ([]string, []Exclusion, error) {
+	var ask []string
+	for _, f := range files {
+		if s.inWorkdir(f) {
+			ask = append(ask, s.trimWorkdir(f))
+		}
+	}
+	if len(ask) == 0 {
+		return files, nil, nil
+	}
+	_, out, err := strykerScope(s, lr, ask)
+	if err != nil {
+		return nil, nil, err
+	}
+	reasons := make(map[string]ExclusionReason, len(out))
+	for _, e := range out {
+		reasons[e.File] = e.Reason
+	}
+	var kept []string
+	var excluded []Exclusion
+	for _, f := range files {
+		if s.inWorkdir(f) {
+			if reason, ok := reasons[s.trimWorkdir(f)]; ok {
+				excluded = append(excluded, Exclusion{File: f, Reason: reason})
+				continue
+			}
+		}
+		kept = append(kept, f)
+	}
+	return kept, excluded, nil
+}
+
+// scope runs strykerScopeScript over files — workdir-relative — and returns
+// its verdicts through parseStrykerScope.
+//
+// It goes through the launcher's toolCmdStdin, the tool call's own route:
+// locally through strykerBuildCmd, so a docker Prefix is honoured and the
+// helper resolves the same node_modules stryker will; remotely as an ssh on
+// the leg's hold, after the push and the restore, in the joined workdir. The
+// script rides on stdin, never in argv.
+//
+// Every failure is ErrStrykerScope, and every one fails the leg. A helper
+// that outlives strykerScopeTimeout is killed — the local node, or the local
+// ssh carrying the remote one — so a hung config cannot keep the leg, or the
+// host lock the leg's Close releases, held.
+func (s *Stryker) scope(lr *Launcher, files []string) ([]string, []Exclusion, error) {
+	prelude, err := json.Marshal(struct {
+		Files []string `json:"files"`
+	}{files})
+	if err != nil {
+		return nil, nil, strykerScopeError("the request could not be encoded")
+	}
+	payload := "const __dross = " + string(prelude) + ";\n" + strykerScopeScript
+	cmd, err := lr.toolCmdStdin([]string{"node", "-"}, payload, func(a []string) *exec.Cmd { return strykerBuildCmd(s, a) })
+	if err != nil {
+		// The hold, the push and the restore: launcher errors whose identity
+		// (a busy host, a transport failure) verify maps, so left unwrapped.
+		return nil, nil, err
+	}
+	if !lr.remoteRun() {
+		cmd.Dir = s.workDir()
+	}
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	// Stryker's own logging and anything the config prints: the helper routes
+	// both to stderr, which is the tool stream's place.
+	var errOut io.Writer = os.Stderr
+	if s.stream != nil {
+		errOut = s.stream
+	}
+	cmd.Stderr = errOut
+	// A child node leaves behind would hold the stdout pipe open past the kill
+	// below; WaitDelay bounds how long Wait waits for it.
+	cmd.WaitDelay = time.Second
+	if err := cmd.Start(); err != nil {
+		return nil, nil, fmt.Errorf("%w: %s could not be started: %w", ErrStrykerScope, cmd.Args[0], err)
+	}
+	var timedOut atomic.Bool
+	timer := time.AfterFunc(strykerScopeTimeout, func() {
+		timedOut.Store(true)
+		// Ignored: the process may already have exited between the timer
+		// firing and the kill, and the timeout is reported through timedOut
+		// either way.
+		_ = cmd.Process.Kill()
+	})
+	waitErr := cmd.Wait()
+	timer.Stop()
+	if timedOut.Load() {
+		return nil, nil, fmt.Errorf("%w: the helper gave no answer within %s and was killed", ErrStrykerScope, strykerScopeTimeout)
+	}
+
+	exit := 0
+	if waitErr != nil {
+		var ee *exec.ExitError
+		if !errors.As(waitErr, &ee) {
+			return nil, nil, fmt.Errorf("%w: the helper did not run to completion", ErrStrykerScope)
+		}
+		exit = ee.ExitCode()
+		// ssh's own 255 and the remote shell's 126/127: nothing was asked.
+		if fatal := lr.remoteExitFatal("node", exit); fatal != nil {
+			return nil, nil, fmt.Errorf("%w: %w", ErrStrykerScope, fatal)
+		}
+	}
+	// `node -` with nothing on its stdin runs an empty program: exit 0, not a
+	// byte out. That is a prefix that did not forward stdin — `docker exec`
+	// without -i — and saying so beats "the helper gave no answer".
+	if exit == 0 && len(bytes.TrimSpace(stdout.Bytes())) == 0 {
+		return nil, nil, strykerScopeError("node ran no program and printed nothing — the helper is sent to `node -` on stdin, so the runtime prefix must forward stdin (docker exec needs -i)")
+	}
+	kept, excluded, err := parseStrykerScope(stdout.Bytes(), files)
+	switch {
+	case err != nil && exit != 0:
+		return nil, nil, fmt.Errorf("%w (the helper exited %d)", err, exit)
+	case err != nil:
+		return nil, nil, err
+	case exit != 0:
+		return nil, nil, strykerScopeError(fmt.Sprintf("the helper answered but exited %d", exit))
+	}
+	return kept, excluded, nil
+}
+
+// dropExcluded removes the rows and survivors of excluded files from a report
+// still keyed workdir-relative — before rePrefixFiles — and re-derives the
+// aggregates and the score from what is left.
+//
+// A fresh run was never asked to mutate them, so this is normally a no-op; a
+// reused report is whatever an earlier run measured, and may hold a test
+// file's survivors. Each key is attributed by requestedFor over the kept and
+// the excluded paths together, so a kept file whose path ends in an excluded
+// one keeps its rows.
+func (s *Stryker) dropExcluded(r *Report, requested []string, excluded []Exclusion) {
+	if r == nil || len(excluded) == 0 {
+		return
+	}
+	all := append([]string(nil), requested...)
+	gone := make(map[string]bool, len(excluded))
+	for _, e := range excluded {
+		f := filepath.ToSlash(s.trimWorkdir(e.File))
+		all = append(all, f)
+		gone[f] = true
+	}
+	isGone := func(key string) bool { return gone[requestedFor(key, all)] }
+	for key, st := range r.Files {
+		if !isGone(key) {
+			continue
+		}
+		r.Killed -= st.Killed
+		r.Survived -= st.Survived
+		r.Timeout -= st.Timeout
+		r.Errors -= st.Errors
+		r.NotCovered -= st.NotCovered
+		delete(r.Files, key)
+	}
+	r.Surviving = slices.DeleteFunc(r.Surviving, func(m Mutant) bool { return isGone(m.File) })
+	r.Score = PooledScore(r.Killed, r.Survived, r.Timeout)
 }
 
 const (
@@ -562,12 +825,22 @@ func (s *Stryker) runArgs(files []string, ranges map[string][]Range) (argv []str
 	if _, err := argfence.Fence("npx", "mutate path", requested...); err != nil {
 		return nil, nil, err
 	}
+	// A comma is the one character no escape can carry: Stryker's CLI splits
+	// --mutate on "," before it globs anything, so "src/a,b.ts" would become
+	// the two globs "src/a" and "b.ts" — the file dropped, a stranger maybe
+	// mutated. The leg's static exclusion normally removes such a path before
+	// it gets here; this is the backstop, and it refuses rather than guesses.
+	for _, f := range requested {
+		if strings.Contains(f, ",") {
+			return nil, nil, fmt.Errorf("stryker: cannot pass %q to --mutate: the path contains a comma, and stryker splits --mutate on ',' before matching, so it would become two globs", f)
+		}
+	}
 	mutate := make([]string, 0, len(requested))
 	for _, f := range requested {
 		// ORDER, again. The escape runs on the PATH, and the range is appended
 		// to the escaped result — never the other way round. escapeGlobMeta
-		// rewrites "[" and "]" into bracket expressions, and a ":10-12" already
-		// glued on would be inside the string it inspects. Stryker's own
+		// wraps the final segment in "@(...)", and a ":10-12" already glued on
+		// would end up inside the wrapper, part of the filename. Stryker's own
 		// spec is "<glob>:<start>-<end>", so the range is the suffix by
 		// definition.
 		escaped := escapeGlobMeta(f)
@@ -760,12 +1033,31 @@ func (s *Stryker) parseRanged(data []byte, requested []string, ranges map[string
 // remained, which looks exactly like a healthy run. Six real SvelteKit route
 // files vanished that way on 2026-08-26.
 //
-// The bracket-EXPRESSION form is the fix: "[[]" is a class containing only "[",
-// "[]]" one containing only "]". Backslash escaping is the obvious alternative
-// and it is WRONG — Stryker builds its FileMatcher with
-// normalizeFileName(path.resolve(pattern)) and normalizeFileName is
-// replace(/\\/g, "/"), so every backslash becomes a forward slash before
-// minimatch sees the pattern and "\\[id\\]" matches nothing either, silently.
+// "[" is not the only character minimatch reads. "*" and "?" are wildcards, so
+// star*.ts also matches starX.ts — the opposite failure, a file that is NOT in
+// the diff mutated beside the one that is. "{" and "}" open a brace expansion
+// ({1..3} is three globs). An extglob introducer — @ ! + ? * — directly before
+// "(" makes a pattern list, so +page@(group).svelte is read as +pagegroup.svelte
+// and the real file is dropped. A leading "!" is Stryker's own negation marker,
+// checked on the raw pattern before any glob library sees it.
+//
+// The bracket-EXPRESSION form is the fix for every one of them: "[[]" is a class
+// containing only "[", "[*]" one containing only "*", and so on. Backslash
+// escaping is the obvious alternative and it is WRONG — Stryker builds its
+// FileMatcher with normalizeFileName(path.resolve(pattern)) and
+// normalizeFileName is replace(/\\/g, "/"), so every backslash becomes a forward
+// slash before minimatch sees the pattern and "\\[id\\]" matches nothing either,
+// silently. A leading "!" cannot be bracketed (Stryker tests the first byte, not
+// a glob), so it gets a "./" prefix instead: the pattern no longer starts with
+// "!", and path.resolve discards the "./" before matching.
+//
+// Parentheses are rewritten only where minimatch would read them: after an
+// introducer, or inside the final-segment wrapper below, where they would close
+// it early. A SvelteKit group like (app) is literal to minimatch everywhere
+// else and stays byte-identical, so the commonest route shape is not churned.
+// "|" is literal outside an extglob and an alternation inside one, so it too is
+// bracketed only inside the wrapper. Spaces and a bare "@" mean nothing to
+// either layer and are left alone.
 //
 // LAYER 2 — npm, before Stryker is even spawned. dross invokes stryker through
 // `npx`, and npm runs the command via `sh -c` after escaping each argument with
@@ -773,48 +1065,101 @@ func (s *Stryker) parseRanged(data []byte, requested []string, ranges map[string
 //
 //	/[\t\n\r "#$&'()*;<>?\\`|~]/
 //
-// "[" and "]" are absent from that set. So a bracket-only path is handed to the
-// shell UNQUOTED, the shell glob-expands "[[]id[]]" back to the real on-disk
-// name "[id]", and Stryker receives exactly the raw form layer 1 was escaping
-// away. The cruelty is the condition: the shell only expands a glob that
-// MATCHES, so the escape is undone precisely when the file exists — the one
-// case that matters. (npm 11.14.1; "*" and "?" ARE in the set and pass through
-// untouched, which is why this shows up as a brackets-only defect.)
+// "[", "]", "{" and "}" are absent from that set. So a bracket-only path is
+// handed to the shell UNQUOTED, the shell glob-expands "[[]id[]]" back to the
+// real on-disk name "[id]" (and a bash-backed sh brace-expands "{1..3}"), and
+// Stryker receives exactly the raw form layer 1 was escaping away. The cruelty
+// is the condition: the shell only expands a glob that MATCHES, so the escape is
+// undone precisely when the file exists — the one case that matters.
+// (npm 11.14.1.)
 //
-// So the last path segment is wrapped in an extglob, "@(name)". To minimatch
-// that is a no-op — "@(x)" matches exactly x — while the parentheses put the
-// argument inside npm's quoting set, so the shell never sees a glob at all.
-// Measured: the wrapped form reaches Stryker byte-identical, and matches the
-// target file while not matching an unrelated one.
+// So whenever the path was rewritten at all, the last path segment is wrapped
+// in an extglob, "@(name)". To minimatch that is a no-op — "@(x)" matches
+// exactly x — while the parentheses put the argument inside npm's quoting set,
+// so the shell never sees a glob at all. Measured: the wrapped form reaches
+// Stryker byte-identical, and matches the target file while not matching an
+// unrelated one. An extglob is matched within one path segment, so a wrapper
+// spanning "/" would stop matching: the FINAL segment only.
 //
-// SINGLE PASS, deliberately. Two sequential ReplaceAll calls corrupt nested
-// brackets — the second pass rewrites the "]" the first pass just emitted, so
-// "[[opt]]" comes out mangled instead of "[[][[]opt[]][]]".
+// A comma cannot be expressed at all — Stryker splits --mutate on "," before it
+// globs anything — so runArgs refuses such a path; it never reaches here.
 //
-// A bracket-free path is returned byte-identical: neither layer misbehaves on
-// it, and rewriting it would change every existing measurement.
+// SINGLE PASS, deliberately. Sequential ReplaceAll calls corrupt nested
+// brackets — a "]" pass rewrites the "]" a "[" pass just emitted, so "[[opt]]"
+// comes out mangled instead of "[[][[]opt[]][]]".
+//
+// A path neither layer misbehaves on is returned byte-identical: rewriting it
+// would change every existing measurement.
 func escapeGlobMeta(path string) string {
-	if !strings.ContainsAny(path, "[]") {
+	if !needsGlobEscape(path) {
 		return path
 	}
+	final := strings.LastIndex(path, "/") + 1 // byte offset of the final segment
+
 	var b strings.Builder
-	b.Grow(len(path) + 8)
-	for _, r := range path {
-		switch r {
-		case '[':
-			b.WriteString("[[]")
-		case ']':
-			b.WriteString("[]]")
+	b.Grow(len(path) + 16)
+	if strings.HasPrefix(path, "!") {
+		b.WriteString("./")
+	}
+	var prev rune
+	// inGroup: this directory segment has had an introducer-paren bracketed,
+	// so every later paren in it is bracketed too — the pair stays a pair.
+	inGroup := false
+	for i, r := range path {
+		inFinal := i >= final
+		switch {
+		case r == '/':
+			inGroup = false
+			b.WriteRune(r)
+		case strings.ContainsRune("[]*?{}", r),
+			inFinal && strings.ContainsRune("()|", r):
+			bracketRune(&b, r)
+		case r == '(' && isExtglobIntroducer(prev):
+			inGroup = true
+			bracketRune(&b, r)
+		case inGroup && (r == '(' || r == ')'):
+			bracketRune(&b, r)
 		default:
 			b.WriteRune(r)
 		}
+		prev = r
 	}
 	escaped := b.String()
 
-	// Wrap the FINAL segment only. An extglob is matched within one path
-	// segment, so a wrapper spanning "/" would stop matching.
 	cut := strings.LastIndex(escaped, "/")
 	return escaped[:cut+1] + "@(" + escaped[cut+1:] + ")"
+}
+
+// needsGlobEscape reports whether minimatch or Stryker would read anything in
+// path as more than a literal: a glob metacharacter, a leading negation, or a
+// "(" an introducer turns into an extglob. "|" and other parentheses only
+// matter inside an extglob, which a path that needs none of the above never
+// gets.
+func needsGlobEscape(path string) bool {
+	if strings.ContainsAny(path, "[]*?{}") || strings.HasPrefix(path, "!") {
+		return true
+	}
+	var prev rune
+	for _, r := range path {
+		if r == '(' && isExtglobIntroducer(prev) {
+			return true
+		}
+		prev = r
+	}
+	return false
+}
+
+// isExtglobIntroducer reports whether r, directly before "(", makes minimatch
+// read the parenthesised run as an extglob pattern list.
+func isExtglobIntroducer(r rune) bool {
+	return strings.ContainsRune("@!+?*", r)
+}
+
+// bracketRune writes r as a one-character class: "[" + r + "]".
+func bracketRune(b *strings.Builder, r rune) {
+	b.WriteByte('[')
+	b.WriteRune(r)
+	b.WriteByte(']')
 }
 
 // strykerBuildCmd is the process-construction seam — see gremlinsBuildCmd.

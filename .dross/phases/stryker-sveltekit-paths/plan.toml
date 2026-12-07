@@ -1,0 +1,243 @@
+task_seq = 13
+[phase]
+  id = "stryker-sveltekit-paths"
+
+[[task]]
+  id = "t-12"
+  wave = 1
+  title = "README roadmap: close v1.9, add v1.10"
+  files = ["README.md"]
+  description = "Pre-existing red surfaced by t-1's writer: TestReadmeRoadmapMatchesRecordedMilestones fails because README lists v1.9 as active (recorded complete) and has no v1.10 section. Flip v1.9 to (complete) with every box ticked, and add an active v1.10 section with one box per recorded success criterion. Added mid-run with user approval."
+  test_contract = ["TestReadmeRoadmapMatchesRecordedMilestones goes green: v1.9 heading reads (complete) with no open boxes; v1.10 heading reads (active) with exactly 9 boxes"]
+  status = "done"
+
+[[task]]
+  id = "t-1"
+  wave = 1
+  title = "Escape every glob metachar in --mutate"
+  files = ["internal/mutation/stryker.go", "internal/mutation/stryker_test.go", "internal/mutation/escape_oracle_e2e_test.go"]
+  description = '''
+Extend escapeGlobMeta, still single-pass: * → [*], ? → [?], { → [{], } → [}]; | → [|] inside the @(...)-wrapped final segment; ( / ) → [(] / [)] ONLY after an extglob introducer (@ ! + ? *) or inside the wrapped final segment — plain (group) dirs stay byte-identical (D-3); a leading ! gets a ./ prefix. The final segment is wrapped in @(...) whenever the path was rewritten; spaces and a bare @ are not rewritten; the range suffix is appended AFTER the escape. runArgs keeps a defensive refusal of a comma path (the static excluder in t-2 is what normally removes it). Export the shape table as package-level test var routeShapes for t-9.
+'''
+  covers = ["c-1", "c-6"]
+  test_contract = [
+    '''TestStrykerEscapeEveryRouteShape (table over routeShapes): each row maps to a pinned escaped form and a drift names the row — rows [slug], [[lang]], [...rest], (group)/+layout.ts, +page.server.ts, +server.ts, +page@(group).svelte, {curly}, {1..3}, star*, q?, a|b, bang!, leading-!, at@, "with space"''',
+    '''TestStrykerEscapeSurvivesNpmArgQuoting (extended): every rewritten row contains a char from npm's quote set /[\t\n\r "#$&'()*;<>?\\`|~]/ and every unrewritten row contains none of []{}*? — a row sh -c could re-glob or brace-expand fails''',
+    '''TestStrykerEscapeNeutralisesLeadingBang: if !x.ts reaches the argv still starting with !, it fails''',
+    '''TestStrykerRangeSuffixFollowsEscape: if {x}/a.ts:3-4 is mangled because the range was appended before the escape, it fails''',
+    '''TestStrykerRunArgsRefusesCommaPath: runArgs(["src/a,b.ts"]) returns an error naming the path and "comma" and builds no argv — a silent split into two globs fails it''',
+    '''TestStrykerEscapedGlobsMatchUnderStrykersMinimatch (node-gated; t.Fatal under DROSS_REQUIRE_E2E): for every shape, node loads the minimatch @stryker-mutator/core resolves and applies Stryker's own transform (normalizeFileName(path.resolve(p)), dot:false, leading-! check); the escaped glob must match the literal file and reject its decoy sibling ([slug] vs s, {curly} vs curly, star* vs starX, q? vs qX, a|b vs a, +page@(group).svelte vs +pagegroup.svelte)''',
+    '''c-6: TestStrykerPlainPathsAreUnchanged, TestRunArgsWithNoRangesIsUnchanged, TestRunArgsEmitsLineRanges, the (app) rows of TestStrykerEscapeIsSinglePass / TestStrykerMutateEscapesBracketPaths, and escapeGlobMeta("src/lib/utils/format.ts") all stay green with NO edits''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = '''grep -q "createSplitter(',')" internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/stryker-cli.js'''
+
+  [[task.preconditions]]
+    run = "test -f internal/mutation/testdata/ts-project/node_modules/minimatch/package.json"
+
+  [[task.preconditions]]
+    run = "command -v node"
+
+[[task]]
+  id = "t-2"
+  wave = 1
+  title = "Classify test files and define exclusion types"
+  files = ["internal/mutation/adapter.go", "internal/mutation/stryker_testfiles.go", "internal/mutation/stryker_testfiles_test.go"]
+  description = '''
+adapter.go gains Exclusion{File, Reason} with Reason a typed enum of four FIXED dross labels ("test file" / "excluded by stryker config" / "outside stryker default globs" / "path contains a comma (stryker --mutate cannot express it)"), Report.Excluded []Exclusion (json:"-"), and an optional StaticExcluder interface. *Stryker implements StaticExcluder: a pure predicate, spawning nothing, that classifies a path as a test file when its basename matches *.test.* / *.spec.* (Stryker's t|T / s|S casing; covers *.svelte.test.ts and *.test.svelte.ts) OR any directory segment is __tests__ (locked test_file_patterns union), and as a comma path when it contains ",".
+'''
+  covers = ["c-2", "c-6"]
+  test_contract = [
+    '''TestStrykerTestFilePredicate: true for a.test.ts, a.spec.js, Widget.svelte.test.ts, x.test.svelte.ts, a.Test.tsx, a.Spec.mjs, x.test.cjs, src/__tests__/helper.ts; false for test.ts, spec.ts, contest.ts, latest.svelte, testing.ts, a.spec-helper.ts, spec/helper.ts, src/tests/x.ts, src/__tests__x/a.ts — a misclassification in either direction names the row''',
+    '''TestStrykerTestFilesCoverStrykerDefaultNegations (node-gated): over a probe set, every file Stryker's own default mutate globs exclude as test code (*.test / *.spec / __tests__) must be classified "test file" — a Stryker bump that widens its default reds it''',
+    '''TestStrykerStaticExcludesCommaPath: src/routes/a,b/+page.ts is excluded with the comma label; src/routes/ab/+page.ts is not excluded''',
+    '''TestExclusionReasonLabelsAreFixed: if any Reason label is not one of the four fixed strings, it fails''',
+    '''TestOnlyStrykerIsAStaticExcluder: if *Gremlins or *StrykerNet satisfies StaticExcluder, this fails (c-6)''',
+    '''TestTestNamedFilesStillDispatchToTheirAdapters (c-6): Supported(&Gremlins{}, foo_test.go), Supported(&StrykerNet{}, Foo.Tests.cs) and Dispatch("src/a.test.ts") → stryker stay unchanged — exclusion lives in the leg and verify, not in Supports''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = "test -f internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/config/index.js"
+
+[[task]]
+  id = "t-3"
+  wave = 1
+  title = "Carry node helper scripts over launcher stdin"
+  files = ["internal/mutation/launcher.go", "internal/mutation/launcher_test.go"]
+  description = '''
+Add Launcher.toolCmdStdin(argv, payload, local) — the stdin-carrying twin of toolCmd. Local and under a docker Prefix: cmd.Stdin = payload. Remote: the payload is appended after the ScriptAll stdin whose final line is `exec 'node' '-'`, so the exec'd node reads the rest of ssh's stdin. Same ensurePushed / ensureRestored gates as toolCmd. node's argfence rule (the only positional is the literal -) stays intact (D-1).
+'''
+  covers = ["c-3"]
+  test_contract = ["TestLauncherStdinPayloadLocal: cmd.Stdin yields the payload byte-for-byte and the argv is exactly what the local builder returned", "TestLauncherStdinPayloadFollowsTheExecLine: the recorded ssh stdin holds the payload exactly once, and only after the `exec 'node' '-'` line — placed before the exec, or duplicated, fails", "TestLauncherStdinPayloadReachesTheExecdProcess: piping the generated remote stdin through a LOCAL `bash -s` with a fake node that cats stdin gives stdout equal to the payload, and a payload line `touch $MARKER` leaves no marker", "TestLauncherStdinCallSharesPushAndRestore: toolCmdStdin then toolCmd records push → restore → helper ssh → tool ssh, with push and restore issued once", "TestLauncherStdinPayloadUnderPrefix: with Prefix \"docker compose exec app\", cmd.Stdin carries the payload byte-for-byte and the argv is the prefix followed by node - — a prefixed builder that drops Stdin fails it"]
+  status = "done"
+
+  [[task.preconditions]]
+    run = '''printf 'exec cat\nhello\n' | bash -s | grep -qx hello'''
+
+[[task]]
+  id = "t-4"
+  wave = 1
+  title = "Write the Stryker scope helper script"
+  files = ["internal/mutation/strykerscope_script.go", "internal/mutation/strykerscope_js_e2e_test.go"]
+  description = "strykerScopeScript is a Go raw-string const (never a .js file — TestDetectLanguagesDrossRootIsGoOnly). It reads a `const __dross = {files}` prelude; rebinds console.* to stderr before any import; resolves @stryker-mutator/core from the workdir and imports its config reader and FileMatcher by file URL (in the fixture: internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/config/config-reader.js and internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/config/file-matcher.js); calls the config reader with a stub logger on stderr; falls back to Stryker's own default mutate globs (read from the installed Stryker; source left to the implementer) when there is no config or no mutate key; matches with Stryker's FileMatcher (minimatch, locked glob_source). stdout carries exactly one framed line {\"dross_scope\":{\"files\":[echo],\"verdicts\":[\"mutate\"|\"config\"|\"default\"]}} or {\"dross_scope\":{\"error\":\"<code>\"}} with exit 2; codes no-core, no-config-reader, no-file-matcher, config-load, bad-mutate, no-default-mutate."
+  covers = ["c-2", "c-3"]
+  test_contract = [
+    '''All cases node-gated (t.Fatal under DROSS_REQUIRE_E2E), each in a t.TempDir project whose node_modules symlinks to the fixture's''',
+    '''TestStrykerScopeHelperHonoursConfigNegations: config ["src/**/*.ts","!src/lib/generated/**"] → [slug]/+page.ts mutate, src/lib/generated/x.ts config, scripts/b.ts config''',
+    '''TestStrykerScopeHelperAppliesPatternsInOrder: config ["src/**/*.ts","!src/gen/**","src/gen/keep.ts"] → keep.ts mutate; a set-difference implementation fails''',
+    '''TestStrykerScopeHelperHandlesRangeSuffixedPatterns: config ["src/a.ts:1-3"] → src/a.ts mutate''',
+    '''TestStrykerScopeHelperReadsEveryConfigFormat: stryker.conf.json, stryker.config.mjs, stryker.conf.cjs and .stryker.conf.js under "type":"module" each give the json row's decision''',
+    '''TestStrykerScopeHelperFallsBackToStrykerDefaults: with no config, and with a config lacking mutate, src/x.ts → mutate and scripts/x.ts → default''',
+    '''TestStrykerScopeHelperDefaultsComeFromStryker: the helper's defaults equal what Go reads directly from the installed Stryker package — hardcoded defaults fail''',
+    '''TestStrykerScopeHelperEmptyDefaultIsAnError: defaults resolving empty return no-default-mutate, never all-"default" verdicts''',
+    '''TestStrykerScopeHelperMatchesLikeStryker: over src/a.ts, src/.hidden/x.ts, src/routes/[slug]/+page.svelte, src/routes/(g)/x.ts, lib/x.mjs, scripts/x.ts under the defaults and three configs, verdicts equal Stryker's FileMatcher.matches called directly — a dot:true drift fails the .hidden row''',
+    '''TestStrykerScopeHelperStdoutIsOneFramedLine: the no-config case (Stryker logs "No config file specified") and a config that console.logs a JSON-looking line each yield exactly one framed line on stdout''',
+    '''TestStrykerScopeHelperNamesItsFailures: invalid JSON config → config-load; a throwing config → config-load; mutate: "src/**" (a string) → bad-mutate; empty node_modules → no-core — each exits non-zero with its code''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = "test -f internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/config/config-reader.js"
+
+  [[task.preconditions]]
+    run = "test -f internal/mutation/testdata/ts-project/node_modules/@stryker-mutator/core/dist/src/config/file-matcher.js"
+
+  [[task.preconditions]]
+    run = "command -v node"
+
+[[task]]
+  id = "t-5"
+  wave = 1
+  title = "Add the SvelteKit fixture and path guards"
+  files = [
+    "internal/mutation/testdata/ts-project/sveltekit/stryker.conf.json",
+    "internal/mutation/testdata/ts-project/sveltekit/vitest.config.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/+page.svelte",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/+page.svelte.test.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/[slug]/+page.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/[slug]/page.test.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/(marketing)/about/+page.server.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/routes/(marketing)/about/page.server.test.ts",
+    "internal/mutation/testdata/ts-project/sveltekit/src/lib/generated/schema.ts",
+    "internal/mutation/sveltekit_fixture_test.go",
+    "internal/mutation/testdata_paths_test.go",
+  ]
+  description = '''
+A package.json-less SvelteKit-shaped sub-project inside ts-project, run with Workdir "sveltekit", reusing ts-project's pinned node_modules (no second lockfile, npm ci, audit allowlist or dependabot entry — D-8). Config mutate ["src/**/*.{ts,svelte}","!src/**/*.test.ts","!src/lib/generated/**"]; every route source is imported by a colocated test; vitest config copies the parent's svelte transform with include ["src/**/*.test.ts"]. The * / ? shapes are never committed (t-9 materialises them at test time). Fixture data only — mostly mechanical.
+'''
+  covers = ["c-2", "c-3", "c-4"]
+  test_contract = [
+    '''TestSvelteKitFixtureHasEveryShape: the tree has a [param] dir, a (group) dir, +page.svelte, +page.ts, +page.server.ts, a *.svelte.test.ts beside its component and a config-excluded source; the config has ≥1 positive and ≥1 ! entry; every non-test, non-generated source has a colocated test that imports it — deleting any shape or the negation fails it''',
+    '''TestSvelteKitFixtureInheritsParentToolchain: if sveltekit/ has a package.json or node_modules (npx would then fetch an unpinned stryker), it fails''',
+    '''TestTestdataPathsAreModuleZipSafe: every path under internal/mutation/testdata (skipping node_modules, reports, .stryker-tmp) passes golang.org/x/mod/module.CheckFilePath — a committed star* or q? path fails it''',
+    '''TestFixtureIsAWellFormedProject, TestDeepFixtureStaysDeep and TestStrykerRunsEndToEnd stay green unedited; the parent's vitest include keeps the sveltekit tests out of the existing run''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = '''cd internal/mutation/testdata/ts-project/src && test "$(npm prefix)" = "$(cd .. && pwd)"'''
+
+  [[task.preconditions]]
+    run = "go list -m golang.org/x/mod"
+
+[[task]]
+  id = "t-11"
+  wave = 2
+  title = "Parse the Stryker scope helper output"
+  files = ["internal/mutation/strykerscope.go", "internal/mutation/strykerscope_test.go"]
+  description = "strykerscope.go (never stryker.go — taint companion) parses the helper response: takes the LAST {\"dross_scope\":…} framed line; requires the echo to equal the request byte-for-byte and len(verdicts) == len(files); maps mutate/config/default verdicts to fixed-label Exclusions; maps each error code (no-core, no-config-reader, no-file-matcher, config-load, bad-mutate, no-default-mutate) to a dross-authored error carrying no helper text. Pure function over bytes — spawns nothing."
+  covers = ["c-3", "c-5"]
+  test_contract = ["TestStrykerScopeParseIntegrity: an echo differing by one byte (NFC vs NFD é, $ expanded), 2 verdicts for 3 files, verdict \"maybe\", or no framed line is each an error, never keep-all; noise lines before the framed line still parse; with two framed lines the LAST wins", "TestStrykerScopeVerdictsMapToFixedLabels: config → \"excluded by stryker config\", default → \"outside stryker default globs\", mutate → kept; a free-text label fails it", "TestStrykerScopeErrorCodesAreDrossAuthored: each of the six error codes and a malformed stdout yields an error naming \"stryker scope\" plus a dross-authored cause; a canary string placed in the response is absent from every error"]
+  status = "done"
+  depends_on = ["t-2"]
+
+[[task]]
+  id = "t-6"
+  wave = 3
+  title = "Partition the Stryker leg before --mutate"
+  files = ["internal/mutation/stryker.go", "internal/mutation/stryker_partition_test.go", "internal/mutation/launcher_lock_test.go", "internal/mutation/strykerscope.go"]
+  description = "runRanges: (1) drops StaticExcluder files (tests, comma paths) BEFORE newLauncher — a defence for direct callers; nothing left → return Report{Excluded}, spawn nothing. (2) After the restoreArgv refusal, runs strykerScopeScript via lr.toolCmdStdin on the leg's own launcher (one push/restore/lock), honouring Prefix and Workdir, bounded by strykerScopeTimeout (production 2m, a package var tests lower) which kills the local process AND the remote ssh call so a hung node never holds the helicon lock. (3) Hands the output to t-11's parser. (4) All excluded → return before clearReport and the tool. (5) runArgs only on kept files, files[i]/requested[i] aligned. Files outside Workdir pass through unpartitioned; Excluded paths are repo-relative; report rows/survivors for excluded files dropped. ReuseReport arm applies only the static filter and spawns nothing (D-10, accepted trade-off): a config-excluded file is NOT attributed on the reuse path — it stays in Files and a stderr line says reuse cannot apply stryker config exclusions. TestMain parks the scope seam on keep-everything (launcherHold precedent); tests opt in with useRealScope(t)."
+  covers = ["c-2", "c-3", "c-5", "c-6"]
+  depends_on = ["t-1", "t-3", "t-4", "t-11"]
+  test_contract = ["TestStrykerNeverPassesTestFilesToMutate: files [src/a.ts, src/a.test.ts, src/W.svelte.test.ts, src/b.spec.js, src/__tests__/h.ts], NO config, keep-all stub → --mutate == \"src/a.ts\", the stub was asked only about src/a.ts, Excluded holds four \"test file\" entries", "TestDirectRunNeverMutatesTests: if Run([a.test.ts, b.ts]) puts a.test.ts in --mutate, it fails", "TestStrykerCommaPathSkippedNotFatal: Run([src/a,b.ts, src/c.ts]) → --mutate == \"src/c.ts\", Excluded holds src/a,b.ts with the comma label, no error", "TestStrykerConfigExclusionNeverReachesMutate: the stub excludes src/gen/x.ts as config → --mutate lacks it and its reason is \"excluded by stryker config\"", "TestStrykerAllExcludedLaunchesNothing (c-5): (a) only test files with a Remote target → zero launcherCommand calls and launcherHold never called; (b) helper excludes all → no rm/mkdir, tool or fetch, strykerBuildCmd never called; both: LegWall ok=false, counts 0, Score 0", "TestStrykerExclusionsAreRepoRelative: with Workdir \"web\", Excluded entries carry the \"web/\" prefix", "TestOutsideWorkdirPassesThrough: if a file outside Workdir is sent to the helper or dropped from the argv, it fails", "TestPartitionKeepsFilesAndRequestedAligned: [Widget.svelte, Widget.svelte.test.ts, Other.svelte] ranged → constructs asked only for files[i] paired with requested[i]", "TestStrykerScopeFailureIsALegError: a non-zero helper exit, or a hanging fake node killed by a lowered strykerScopeTimeout (local and remote fakes), yields an error naming \"stryker scope\"; the tool never spawns and the lock is released — a fail-open to mutate-everything fails it", "TestStrykerScopeTimeoutProductionValue: strykerScopeTimeout saved before TestMain is 2m — an unbounded or zero default fails it", "TestStrykerScopeEmptyStdinNamesTheCause: with a Prefix whose fake drops stdin (docker exec without -i), the error names that the runtime prefix must forward stdin, never a bare parse failure", "TestStrykerRemoteScopeRunsAfterRestoreBeforeTool: real seam + fake launcherCommand → hold → push → restore → scope ssh (stdin carries `const __dross`) → rm/mkdir → tool → fetch → release; push and restore issued once", "TestStrykerScopeHonoursDockerPrefix: Prefix \"docker compose exec app\" → helper argv [docker compose exec app node -]", "TestStrykerReuseReportSkipsTestFilesWithoutSpawning: a reused report naming a.ts and a.test.ts with a Survived mutant in the test file → no spawn, Excluded={a.test.ts}, no Surviving or Files row for a.test.ts, no checkInstrumented refusal", "TestStrykerReuseReportConfigExclusionIsDegraded (pins D-10): on the reuse path a config-excluded file with no mutants stays in Files with no Excluded entry, and stderr carries the \"reuse cannot apply stryker config exclusions\" line — attributing it, or dropping the line, fails it", "TestStrykerOrdinaryPathArgvUnchangedThroughScope (c-6): with a keep-all stub the argv is byte-equal to \"--mutate src/lib/util.ts:3-9\", whole and ranged", "TestStrykerScopeSeamDefaultIsReal: the production default saved before TestMain's swap has the same reflect pointer as (*Stryker).scope", "c-6 adjacency: stryker_test.go, range_test.go, argv_test.go, restore_test.go, launcher_test.go and remote_failure_test.go pass with NO edits", "Companion gate: `go test ./internal/cmd -run 'Taint|ExecConsent|Audit'` stays green (TestAuditScansMutationAndShip and the subprocargs node entry unchanged under stdin transport)"]
+  status = "done"
+
+[[task]]
+  id = "t-7"
+  wave = 2
+  title = "Record exclusions in verify; skip empty legs"
+  files = ["internal/verify/verify.go", "internal/verify/exclusion_test.go", "internal/toolfence/fields.go"]
+  description = '''
+RunScoped applies the StaticExcluder per adapter BEFORE resolveConstructs/PlanRanges (D-2): excluded files go to t.Skipped with their fixed label and leave the leg's Files. In the success arm, Report.Excluded entries move into t.Skipped and are pruned from the leg's Files/Ranges/WholeFile — only files actually dispatched to that leg; foreign entries ignored. A leg whose kept set is empty is not recorded as a LanguageRun; error legs untouched. Update the MutationSkipped doc and the toolfence SkippedFile.Reason Why/Writers: the reason is a dross constant, never helper output.
+'''
+  covers = ["c-2", "c-3", "c-5", "c-6"]
+  depends_on = ["t-2"]
+  test_contract = ["TestRunScopedNeverPlansTestFiles: a fake ConstructResolver recording a call for a.test.ts fails it", "TestRunScopedMovesExclusionsIntoSkipped: a fake RangeRunner returns Excluded [a.test.ts \"test file\", gen.ts \"excluded by stryker config\"] for [a.ts, a.test.ts, gen.ts] with hunks on all three → Skipped holds both with reasons, leg.Files == [a.ts], Ranges/WholeFile have no key for the excluded two", "TestRunScopedRecordsNoLegWhenEverythingExcluded (c-5): static + config mix → no stryker LanguageRun; Skeleton gives MutationStatus \"skipped\", MutationScore 0, MutantsInScope 0, one NOTE \"skipped <f>: <reason>\" per file — a 1.0 score or \"measured\" status fails it", "TestRunScopedMixedLegKeepsMeasuredStatus: a measured gremlins fake beside an all-excluded stryker fake → status \"measured\" from gremlins only, no stryker leg", "TestOtherAdaptersCandidateListsUnchanged (c-6): change set with x_test.go, Foo.test.cs and a.test.ts — if the gremlins or stryker-net fakes receive a different file list than before, it fails", "TestForeignExclusionIgnored: an Excluded entry naming a file the adapter was never given landing in Skipped fails it", "Toolfence companions stay green with the updated SkippedFile.Reason Why/Writers: internal/toolfence TestRegistryPinsEveryDeclaredField and TestValidateNamesEveryMalformedShape; internal/cmd TestNoStaleDeclaration and TestEveryPersistedTextSinkIsDeclared", "TestRunRecordsAdapterErrorAndContinues and TestNonGoPhaseIsNotAllSkipped stay green unedited"]
+  status = "done"
+
+[[task]]
+  id = "t-8"
+  wave = 2
+  title = "Report nothing-measured; drop excluded files from ETA"
+  files = ["internal/cmd/verify.go", "internal/cmd/verify_summary_test.go", "internal/cmd/verify_eta.go", "internal/cmd/verify_eta_stryker_test.go"]
+  description = "printVerifySummary: when there are no legs and at least one Skipped entry carries an exclusion label (test file / excluded by stryker config / outside stryker default globs / comma), print \"nothing measured: every changed file was skipped\" instead of \"no adapter ran\", plus \"skipped <file> — <reason>\" per file. --skip-mutation runs and docs-only phases (Skipped reasons \"no mutation adapter for .x\") keep \"no adapter ran\". strykerLegs drops StaticExcluder-excluded files, so an all-test change set announces no Stryker ETA (D-11)."
+  covers = ["c-5"]
+  depends_on = ["t-2"]
+  test_contract = ["TestVerifySummaryAllExcludedSaysNothingMeasured: printVerifySummary on Tests{Skipped only} prints \"skipped <file> — <reason>\" per file and a \"nothing measured\" line, and contains neither \"1.00\" nor \"score=1\" nor \"no adapter ran\"", "TestStrykerETASkipsAllTestLeg: if strykerLegs still returns a leg for an all-test change set, it fails", "TestVerifySummaryPrintsPackagesAndSurvivors stays green unedited", "TestVerifySummaryNoAdapterWordingKeptForUnsupportedFiles: Tests{Skipped: [README.md \"no mutation adapter for .md\"]} still prints \"no adapter ran\" and no \"nothing measured\" line"]
+  status = "done"
+
+[[task]]
+  id = "t-9"
+  wave = 4
+  title = "Prove every route shape mutates end-to-end"
+  files = ["internal/mutation/stryker_shapes_e2e_test.go"]
+  description = '''
+Materialise a t.TempDir() project: copies of ts-project's package.json and vitest.config.ts, a stryker.conf.json with mutate ["src/**/*.{ts,svelte}","!src/**/*.test.ts"], a node_modules symlink, one mutable file per routeShapes row (including the uncommittable *, ?, {}, !, @, | and space shapes) each with a colocated test, and a decoy sibling aXb/tally.ts beside a*b/tally.ts. Run the real Stryker adapter with useRealScope(t) over every shape source plus its test in one run.
+'''
+  covers = ["c-1", "c-2"]
+  depends_on = ["t-1", "t-6"]
+  test_contract = [
+    '''TestSvelteKitPathsEveryShapeIsMutated (node-gated; t.Fatal under DROSS_REQUIRE_E2E): every routeShapes source has Killed+Survived+Timeout+Errors ≥ 1 in report.Files and a failure names the dropped shape; stderr lacks "did not result in any files"; every colocated test is in Report.Excluded as "test file" and absent from report.Files; the decoy aXb/tally.ts has zero mutants (no wildcard overmatch) — iterating t-1's table means an escape row cannot exist without an e2e proof''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = '''cd internal/mutation/testdata/ts-project && node -e "process.exit(require('./node_modules/@stryker-mutator/core/package.json').version==='9.6.1'?0:1)"'''
+
+  [[task.preconditions]]
+    run = "command -v npx"
+
+[[task]]
+  id = "t-10"
+  wave = 5
+  title = "Run the SvelteKit verify leg in CI"
+  files = ["internal/verify/sveltekit_e2e_test.go", ".github/workflows/ci.yml", "internal/cmd/ci_go_test_step_test.go"]
+  description = "PAIR GATE (holds even under --solo): before ci.yml is edited, audit it against ~/.claude/memory/reference_ci_supply_chain_hardening.md and surface the findings to the user via AskUserQuestion with fix offers; edit only after the user answers. Then: a node-gated internal/verify e2e drives verify.RunScoped + Skeleton with a real &mutation.Stryker{ProjectRoot: <abs ts-project>, Workdir: \"sveltekit\"} over every fixture file; its skip reason mirrors e2eSkipReason locally (D-9). The mutation-ts job's single go test invocation gains -p 1 (packages sequential — no shared-node_modules collision), ./internal/verify/, and selectors for TestStrykerEscapedGlobsMatch, TestStrykerScopeHelper, TestStrykerTestFilesCoverStryker, TestSvelteKitPaths and the existing-but-unselected TestStrykerInstrumentsBracketPaths. Still one invocation, no -timeout."
+  covers = ["c-1", "c-2", "c-3", "c-4", "c-5"]
+  depends_on = ["t-4", "t-5", "t-6", "t-7", "t-9"]
+  test_contract = [
+    '''TestSvelteKitPathsVerifyLegEndToEnd (node-gated; t.Fatal under DROSS_REQUIRE_E2E): one typescript leg with no Error; every route source (+page.svelte, [slug]/+page.ts, (marketing)/about/+page.server.ts) has ≥1 mutant in leg.Mutation.Files; no *.test.ts in leg.Files or leg.Mutation.Files; Skipped holds every test file as "test file" and src/lib/generated/schema.ts as "excluded by stryker config"; Skeleton status "measured"''',
+    '''TestSvelteKitPathsVerifyLegAllExcluded (node-gated): only the fixture's tests plus the generated file → no stryker LanguageRun, status "skipped", MutationScore 0, every file named in Skipped (c-5 against the real helper)''',
+    '''TestCIMutationTSSelectsTheNewE2E: the mutation-ts invocation lists ./internal/verify/ and -p 1; its compiled -run regex matches TestSvelteKitPathsVerifyLegEndToEnd, TestSvelteKitPathsEveryShapeIsMutated, TestStrykerEscapedGlobsMatchUnderStrykersMinimatch, TestStrykerInstrumentsBracketPaths, TestStrykerTestFilesCoverStrykerDefaultNegations and each TestStrykerScopeHelper* func found by scanning sources; every selector alternative names a real Test func, so a typo or rename fails it''',
+    '''TestCIGoTestStepsLive stays green (updated to allow -p 1): exactly one go test in mutation-ts, no -timeout, piped to testsummary''',
+  ]
+  status = "done"
+
+  [[task.preconditions]]
+    run = '''test -r "$HOME/.claude/memory/reference_ci_supply_chain_hardening.md"'''
+
+  [[task.preconditions]]
+    run = '''cd internal/mutation/testdata/ts-project && node -e "process.exit(require('./node_modules/@stryker-mutator/core/package.json').version==='9.6.1'?0:1)"'''
+
+[[task]]
+  id = "t-13"
+  wave = 1
+  title = "Pin the scope helper's two untested answer arms"
+  files = ["internal/mutation/stryker_partition_test.go"]
+  description = "Verify found two in-hunk survivors whose case arms in (*Stryker).scope (internal/mutation/stryker.go) no test runs: line 526 'case err != nil' (exit 0, stdout present but parseStrykerScope fails) and line 528 'case exit != 0' (a well-framed answer, then a non-zero exit). TestStrykerScopeFailureIsALegError's 'local non-zero exit' case only reaches the err&&exit arm at 524. Add two subtests beside it, using useRealScope + localNode with a fake node that prints (a) a malformed framed line and exits 0, (b) a valid framed answer and exits 3. Each must return an ErrStrykerScope error, never a report, and never spawn the tool. Test-only: no production change."
+  test_contract = ["if the exit-0 parse-failure arm of scope() stops returning its error, a subtest of TestStrykerScopeFailureIsALegError (malformed answer, exit 0) fails", "if scope() accepts a well-framed answer from a helper that exited non-zero, a subtest of TestStrykerScopeFailureIsALegError (valid answer, non-zero exit) fails"]
+  status = "done"
+  covers = ["c-3"]

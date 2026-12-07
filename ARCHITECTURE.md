@@ -178,9 +178,10 @@ A newer push to a PR cancels the CI run it supersedes while every main push keep
 - `concurrencyProblems` (one top-level block, `ci-` prefix, PR ref arm, `run_id` arm, PR-only cancel; no job-level override) — `internal/cmd/ci_concurrency_test.go:27`
 - `workflowSteps` (the shared line scanner: a job's steps with their `uses:`, `shell:`, `if:`, `with:`, `env:` and `run:` lines; no YAML dependency) — `internal/cmd/ci_go_test_step_test.go:46`
 - `goTestStepProblems` (rejects a go test lacking `-json`, `pipefail` or the testsummary pipe, any `-timeout`, and in the test job any `-short`/`-skip`/`-run` or a lost `-race`/`-count=1`/`./...`) — `internal/cmd/ci_go_test_step_test.go:230`
+- `TestCIMutationTSSelectsTheNewE2E` (the mutation-ts job's `-run` selector reaches every node-gated e2e, including the SvelteKit verify leg, under `DROSS_REQUIRE_E2E`) — `internal/cmd/ci_go_test_step_test.go:483`
 - `timingCacheProblems` (restore before and save after the test job's go test, both keyed `test-timing-<sha>`; the save gated to `always()`, a main push and attempt 1; one `${{ runner.temp }}` path shared by restore, save and `TESTSUMMARY_HISTORY`; no other step, job or workflow env carries the history) — `internal/cmd/ci_timing_cache_test.go:52`
 
-_introduced cmd-test-duration · d443bd9 · extended ci-timing-trend_
+_introduced cmd-test-duration · d443bd9 · extended ci-timing-trend · extended stryker-sveltekit-paths · 171867a7_
 
 ### CI test summary
 
@@ -432,7 +433,7 @@ A collect is **not a second-class verdict**: it goes through the same `finishVer
 - `cancelLine` (teardown text as a pure helper, so the process-group kill is assertable without a host) — `internal/cmd/verify.go:885`
 - `finishVerify` (the one seam turning a completed run into tests.json + the verify.toml skeleton, shared by both paths) — `internal/cmd/verify.go:1128`
 - `collectHostLog` (collect fetches `<runDir>/log` through the production `remote.FetchArgs` + `classifyFetch` and prints the log path or `log unavailable` — never neither, an empty host log included) — `internal/cmd/verify.go:1498`
-- `mutation.ReportlessExit` (one shared rule refusing a package that wrote no report and exited non-zero) — `internal/mutation/launcher.go:951`
+- `mutation.ReportlessExit` (one shared rule refusing a package that wrote no report and exited non-zero) — `internal/mutation/launcher.go:1015`
 - `TestVerifyDetachDispatchesThroughTheCommand` (flags driven through `Verify`'s own RunE, not just the helpers) — `internal/cmd/verify_detach_test.go:532`
 - `TestCollectWritesTheSameArtefactsAnAttachedRunWould` (a detached collect rebuilds scope, filters out-of-scope survivors and stamps the recorded host) — `internal/cmd/verify_results_test.go:413`
 - `fetchSpy` (runs the real `detachFetchReports` with only `runDetachArgv` stubbed, so the exit-code fetch is asserted hostlessly) — `internal/cmd/verify_results_test.go:694`
@@ -785,7 +786,7 @@ _introduced milestone-branch-model · extended state-json-branch-safety · exten
 
 - `milestoneCloseout` (the four collectors: unverified, not-done, unabsorbed-deferred and undisposed-survivor items with ack ids and clearing commands; collector errors become blocking lines) — `internal/cmd/milestone_closeout.go:90`
 - `notDoneDetail` (not-done kind reuses phase.Done and contains the id before any stat; only ErrNotExist reads as unscaffolded) — `internal/cmd/milestone_closeout.go:191`
-- `SurvivorRecord` (verify.toml persists each undisposed out-of-scope survivor — key, file:line, op — for close-out to re-classify against the accept/route stores) — `internal/verify/verify.go:420`
+- `SurvivorRecord` (verify.toml persists each undisposed out-of-scope survivor — key, file:line, op — for close-out to re-classify against the accept/route stores) — `internal/verify/verify.go:427`
 - `Milestone.Ack` (`[[closeout_ack]]` records upserted by item with a required reason; `ParseAckItem` holds the phase:/deferred:/survivor: id grammar) — `internal/milestone/milestone.go:47`
 - `milestoneAck` (`dross milestone ack <item> --reason` records an ack for a currently-unresolved or already-acked item; unverified phases refused) — `internal/cmd/milestone_ack.go:30`
 - `joinCloseoutAcks` (partitions acks into applied and stale; Blocking counts unacked items plus collector errors; deterministic render) — `internal/cmd/milestone_closeout_render.go:44`
@@ -824,33 +825,37 @@ A phase's mutation score covers only the files that phase touched: a survivor in
 - `NewScope` (git ∪ changes.json union) — `internal/verify/scope.go:102`
 - `Scope.Origin` (in-hunk vs inherited tag) — `internal/verify/scope.go:228`
 - `phaseScope` (merge-base resolution, git file set + hunks, degraded fallback) — `internal/cmd/verifyscope.go:45`
-- `FilterReport` (split against scope, recompute counts, tag survivors) — `internal/verify/verify.go:308`
-- `IsTestdataPath` (one segment-scoped testdata rule shared by the drain and verify) — `internal/verify/verify.go:392`
-- `RunScoped` (Stryker legs instrument only the construct-widened hunks via the optional `RangeRunner`; gremlins and hunk-less scopes fall open to whole files) — `internal/verify/verify.go:704`
+- `FilterReport` (split against scope, recompute counts, tag survivors) — `internal/verify/verify.go:315`
+- `IsTestdataPath` (one segment-scoped testdata rule shared by the drain and verify) — `internal/verify/verify.go:399`
+- `RunScoped` (Stryker legs instrument only the construct-widened hunks via the optional `RangeRunner`; gremlins and hunk-less scopes fall open to whole files) — `internal/verify/verify.go:791`
 - `ConstructResolver` (the optional adapter capability beside `RangeRunner`: a file's top-level construct spans; `Construct.Label` is what provenance prints) — `internal/mutation/construct.go:68`
 - `Stryker.Constructs` (`@babel/parser` out of Stryker's own tree under `node -`, source on stdin, every failure a dross-authored `ErrASTUnavailable` cause; `.svelte` resolves too: the project's `svelte/compiler` finds each script and markup node, `@babel/parser` reads the script bodies, and `mergeConstructs` fuses spans sharing a line) — `internal/mutation/construct.go:142`
-- `resolveConstructs` (asks the resolver for exactly the files the planner would range, before dispatch, never for a hunk-less scope, an absent file or a malformed hunk) — `internal/verify/verify.go:640`
+- `resolveConstructs` (asks the resolver for exactly the files the planner would range, before dispatch, never for a hunk-less scope, an absent file or a malformed hunk) — `internal/verify/verify.go:647`
 - `expandToConstructs` (pure hunk→construct widening: full span per construct, split across constructs, uncovered lines stay a bare `hunk` range, output never overlaps) — `internal/verify/range_expand.go:30`
-- `RangeRunner` (the optional adapter capability; `Range.Valid` is the one validator shared with stryker's argv) — `internal/mutation/adapter.go:186`
-- `Stryker.RunRanges` (`file:start-end` argv) — `internal/mutation/stryker.go:117`
-- `svelteRanges` (a ranged `.svelte` is instrumented whole and narrowed from the report, because Stryker reads `--mutate` ranges per script block) — `internal/mutation/stryker.go:668`
+- `RangeRunner` (the optional adapter capability; `Range.Valid` is the one validator shared with stryker's argv) — `internal/mutation/adapter.go:263`
+- `Stryker.RunRanges` (`file:start-end` argv) — `internal/mutation/stryker.go:126`
+- `svelteRanges` (a ranged `.svelte` is instrumented whole and narrowed from the report, because Stryker reads `--mutate` ranges per script block) — `internal/mutation/stryker.go:941`
 - `PlanRanges` (pure per-leg planner over an `ASTIndex`: ranged with its construct, or whole-file with a closed named reason; absent → malformed → ast-unavailable → ranged) — `internal/verify/range_provenance.go:108`
-- `runPlanned` (every leg persists `ranges` + `whole_file` from the one plan it dispatched; plan Degraded lines land on Scope deduped) — `internal/verify/verify.go:676`
-- `printRangeProvenance` (verify.toml legs + verify output state ranged vs whole-file per leg with the reason, one line per range naming its construct) — `internal/cmd/verify.go:1958`
+- `runPlanned` (every leg persists `ranges` + `whole_file` from the one plan it dispatched; plan Degraded lines land on Scope deduped) — `internal/verify/verify.go:683`
+- `printRangeProvenance` (verify.toml legs + verify output state ranged vs whole-file per leg with the reason, one line per range naming its construct) — `internal/cmd/verify.go:1984`
 - `verifyScope` (`dross verify scope <phase>`: raw hunks beside per-leg effective ranges; `--json` verbatim; no run → error naming the fix) — `internal/cmd/verifyscope.go:212`
-- `MutationOutOfScope` (all-filtered run status) — `internal/verify/verify.go:53`
-- `printScopeSummary` (scoped file list + `(+N more)` overflow) — `internal/cmd/verify.go:1917`
+- `MutationOutOfScope` (all-filtered run status) — `internal/verify/verify.go:57`
+- `printScopeSummary` (scoped file list + `(+N more)` overflow) — `internal/cmd/verify.go:1943`
 - `TestFilterReportDropsTestdataEntirely` (fixtures leave through neither exit) — `internal/verify/verify_test.go:592`
 - `TestWholeFileReasonsAreAClosedSet` (the fallback vocabulary cannot grow silently) — `internal/verify/range_provenance_test.go:365`
 - `TestASTUnavailableDegradesAndFallsWholeOnlyItsOwnFile` (an unresolvable file falls open under the one closed reason with its cause on the degraded line, and its sibling still ranges) — `internal/verify/range_provenance_test.go:218`
 - `TestConstructRangeRecoversTheDeepMutant` (the acceptance proof against real Stryker on the committed fixture: construct span 62 mutants vs the retired ±25 window 50 vs the bare line 0; node-gated) — `internal/mutation/construct_e2e_test.go:97`
 - `TestNoPadHeuristicResidue` (calibrated scan keeping the retired pad heuristic out of the three docs and every shipped .go) — `internal/cmd/pad_residue_test.go:111`
-- `mutation.Supported` (a leg records only the files its adapter can mutate — the detached collector no longer lists README.md on the gremlins leg) — `internal/mutation/adapter.go:198`
-- `constructLabel` (readouts print each range's construct; a record written before constructs reads `construct unrecorded`, never a pad) — `internal/cmd/verify.go:1951`
+- `mutation.Supported` (a leg records only the files its adapter can mutate — the detached collector no longer lists README.md on the gremlins leg) — `internal/mutation/adapter.go:275`
+- `constructLabel` (readouts print each range's construct; a record written before constructs reads `construct unrecorded`, never a pad) — `internal/cmd/verify.go:1977`
 - `TestRangedDispatchReachesTheAdapterEndToEnd` (the scope pipeline's hunk keys and the adapter's dispatched paths share one vocabulary — a real two-line edit reaches `RunRanges` as its enclosing construct's span {30,50}) — `internal/cmd/verify_range_e2e_test.go:26`
 - `TestVerifyCover_WholeFileListTruncation` (whole-file `(+N more)` overflow count and `ProvenanceOf`'s nil-scope projection pinned in-package) — `internal/cmd/verify_test.go:499`
+- `moveReportedExclusions` (static and leg-reported exclusions land in tests.json `skipped` with fixed labels, are pruned from the leg's files/ranges/whole_file, and a leg whose kept set is empty is not recorded) — `internal/verify/verify.go:741`
+- `everyFileExcluded` (an all-excluded change set prints `nothing measured` plus one skipped line per file, never a 1.00) — `internal/cmd/verify.go:1849`
+- `strykerLegs` (statically excluded files are dropped before the ETA, so an all-test change set announces none) — `internal/cmd/verify_eta.go:255`
+- `TestSvelteKitPathsVerifyLegEndToEnd` (real Stryker through `RunScoped` over the SvelteKit fixture: every route source mutated, no test file on the leg, config exclusions skipped) — `internal/verify/sveltekit_e2e_test.go:93`
 
-_introduced mutation-diff-scope · cd0b5f6 · extended survivor-drain · f508b72 · extended mutation-range-provenance · e876c4b · extended ast-aware-mutation-ranges · 76c304f · extended scoped-commit-gate · 41146bbb_
+_introduced mutation-diff-scope · cd0b5f6 · extended survivor-drain · f508b72 · extended mutation-range-provenance · e876c4b · extended ast-aware-mutation-ranges · 76c304f · extended scoped-commit-gate · 41146bbb · extended stryker-sveltekit-paths · c8f5f91d_
 
 ### Mutation ETA
 
@@ -863,10 +868,10 @@ Before a mutation leg dispatches, `dross verify` prints each gremlins package wi
 - `excludePath` (info/exclude lookup seam so every record() refusal path is reachable and asserted) — `internal/mutationtiming/store.go:350`
 - `PackageTiming` (gremlins Run/Collect expose per-package elapsed time, row counts and EffectiveWorkers) — `internal/mutation/gremlins.go:149`
 - `LegTimer` (Stryker/StrykerNet leg wall time measured from the later of run start and host-lock grant) — `internal/mutation/launcher.go:152`
-- `legWall` (a successful leg's wall time rides on LanguageRun.Wall without changing tests.json) — `internal/verify/verify.go:814`
+- `legWall` (a successful leg's wall time rides on LanguageRun.Wall without changing tests.json) — `internal/verify/verify.go:917`
 - `buildGremlinsETA` (the counts-and-ETA block printed before an attached or detached gremlins leg, stamped on the detached record) — `internal/cmd/verify_eta.go:68`
 - `previewGremlinsETA` (`--skip-mutation` prints the same block without dispatching, only when the project runs a gremlins leg) — `internal/cmd/verify_eta.go:161`
-- `strykerETALine` (duration-only Stryker ETA from per-host leg wall times; each finished leg recorded) — `internal/cmd/verify_eta.go:272`
+- `strykerETALine` (duration-only Stryker ETA from per-host leg wall times; each finished leg recorded) — `internal/cmd/verify_eta.go:283`
 - `recordAttachedTimings` (attached and collected runs record per-package throughput under their host, once per run) — `internal/cmd/verify_timing.go:74`
 - `printDetachedStatus` (elapsed on the host clock beside the dispatch ETA, lock wait excluded; only running/scheduled runs state an ETA) — `internal/cmd/verify.go:927`
 - `drossTimingIgnorePath` (init/onboard seed the timing store into .gitignore, bound to the store's own constant) — `internal/cmd/gitignore.go:29`
@@ -878,27 +883,36 @@ _introduced verify-eta · 2e57eb71_
 
 Language-specific mutation tools normalised to one Report (Stryker for TS/JS/Svelte, Gremlins for Go invoked per-package). Every mutant is attributed to its own file via per-file `FileStat` counters on the Report, which is what lets a report be rescored over a subset of files — and each adapter re-prefixes its native path keys to repo-relative form first, so package-granular Gremlins and file-granular Stryker/Stryker.NET reports (whose `FullPath` keys are absolute) both match a phase's change set. Stryker is invoked as `npx @stryker-mutator/core` (not the deprecated bare `stryker`) at an **exact pinned version** rather than whatever the registry currently serves as latest — the same pin backs the argv and the install hint, so a compromised release can't be pulled into a verify run — with a `[mutation.stryker] workdir` monorepo knob that round-trips repo-relative paths. In docker runtime mode the exec prefix is derived from `runtime.test_command` by `dockerPrefix`, whose leading binary must be **exactly** `docker` (a field check, not `HasPrefix`) so a committed `dockerevil …` can't promote an arbitrary PATH binary into the adapter's argv under clone-and-run. Package derivation is **file-typed, not directory-typed**: gremlins appends `/...` to every package argument, so deriving a package from every changed file's directory made a changed root-level `README.md` derive `.` and mutate the whole module — whose report was then merged alongside the per-package reports covering the same files, double-counting them. One phase's 808 in-scope mutants were really 512, with out-of-scope survivors surfacing from packages nowhere near it; the score looked plausible throughout because numerator and denominator inflated together, which is why the signature to read is the counts, not the ratio. Deriving only for directories that actually hold a `.go` file closes it here and also stops a Go-less directory earning a doomed invocation. The residue is filed rather than fixed (board DRO-291): a repo whose module root holds `.go` files still derives `.`, which is not reproducible here — there is no root package — and fixing it properly means deriving from `go list` rather than from directories. A package that contributes nothing to the merged score is never silently absent: Gremlins records it as a typed `Unmeasured` entry that distinguishes a missing report from an unreadable one from a genuinely zero-covered package, which is what lets the survivor drain treat an unmeasured package as fatal rather than as zero debt. The Stryker adapter's own process seams — report missing vs unreadable, parse error, an unknown future mutant status, and the Stryker.NET build-cmd prefix — are pinned by tests rather than accepted as untestable network/process boundaries. A reportless abort is also read for *why*: when the retained head carries stryker's own initial-test-run failure header, the error says stryker names only the first offender and truncates the rest, so the reader does not take the one test it printed for the whole problem. The note fires on that header alone — the list's own — and never on a bad `--mutate` glob, a missing runner or an instrumenter crash, which printed no list to truncate. Beyond those seams the Stryker adapter is now proven **end to end** against a committed TypeScript fixture: the real tool instruments the fixture, runs its vitest suite per mutant and writes a report the adapter reads back — the first check that exercises the argv, the config, the report path and the output format together, where every other Stryker test parses a canned report and would not notice two of them drifting apart. The fixture keeps one deliberately uncovered function so the run yields both killed and surviving mutants, which is what proves the report distinguishes them rather than reporting everything as killed. That leg is gated on the Node toolchain and skips with a message naming the tool and the install line when it is absent (locked `toolchain_gate_not_ci_install`: installing Stryker in CI pulls a large npm tree into a deliberately hardened workflow, so it is a decision of its own, not a step appended in passing). Dispatch is guarded separately and by extension — every extension the adapters claim must reach one, cross-checked against the adapters' own `Supports` in both directions — because the realistic regression is a single entry dropped from a switch, and that failure presents as a phase quietly measuring less with a green verify and no line saying anything was missed. `dross doctor` reports a missing local toolchain for the adapters a project actually configures, as an advisory: a Go-only clone is never failed for lacking Node, and a gremlins-only repo is never warned about it.
 
-- `Adapter` — `internal/mutation/adapter.go:135`
+- `Adapter` — `internal/mutation/adapter.go:212`
 - `Report` — `internal/mutation/adapter.go:22`
-- `FileStat` (per-file mutant counters backing subset rescoring) — `internal/mutation/adapter.go:57`
+- `FileStat` (per-file mutant counters backing subset rescoring) — `internal/mutation/adapter.go:134`
 - `Gremlins.Run` (per-package invocation + path re-prefix) — `internal/mutation/gremlins.go:179`
 - `packagesFromFiles` (a gremlins package only for directories carrying a changed `.go` file) — `internal/mutation/gremlins.go:747`
 - `goIgnoredDir` (testdata/, vendor/, `_`- and `.`-prefixed dirs never derive a gremlins package, so a fixture package is never handed to gremlins) — `internal/mutation/gremlins.go:779`
 - `Unmeasured` (typed per-package score exclusion: missing / unreadable / zero-covered) — `internal/mutation/gremlins.go:136`
-- `Stryker.Run` — `internal/mutation/stryker.go:100`
+- `Stryker.Run` — `internal/mutation/stryker.go:102`
 - `TestStrykerRunDistinguishesMissingFromUnreadable` (report-read, parse and unknown-status seams killed) — `internal/mutation/stryker_test.go:601`
-- `Stryker.runArgs` (npx invocation + workdir knob) — `internal/mutation/stryker.go:551`
-- `strykerPin` (exact `@stryker-mutator/core@9.6.1`, shared by the argv and the install hint) — `internal/mutation/stryker.go:529`
-- `strykerInitialTestFailureText` / `strykerInitialTestTruncationNote` (a no-report abort matching stryker's own initial-test-run header says the failure list is truncated by design) — `internal/mutation/stryker.go:337`
-- `Stryker.emptyDryRun` (a reportless `--allowEmpty` run of ranged `.svelte` files whose ranges touch no construct yields zero mutants, not a failed leg) — `internal/mutation/stryker.go:376`
+- `Stryker.runArgs` (npx invocation + workdir knob) — `internal/mutation/stryker.go:814`
+- `strykerPin` (exact `@stryker-mutator/core@9.6.1`, shared by the argv and the install hint) — `internal/mutation/stryker.go:792`
+- `strykerInitialTestFailureText` / `strykerInitialTestTruncationNote` (a no-report abort matching stryker's own initial-test-run header says the failure list is truncated by design) — `internal/mutation/stryker.go:600`
+- `Stryker.emptyDryRun` (a reportless `--allowEmpty` run of ranged `.svelte` files whose ranges touch no construct yields zero mutants, not a failed leg) — `internal/mutation/stryker.go:639`
 - `StrykerNet.rePrefixFiles` (absolute `FullPath` → repo-relative) — `internal/mutation/stryker_net.go:277`
 - `Gremlins.SetStream` (the per-mutant stream tees to a `*runlog.Log` instead of stderr; failure records point at the log without naming it) — `internal/mutation/gremlins.go:110`
-- `Stryker.SetStream` (stryker and stryker-net streams tee to a `*runlog.Log`; the failure head stays on stderr) — `internal/mutation/stryker.go:79`
+- `Stryker.SetStream` (stryker and stryker-net streams tee to a `*runlog.Log`; the failure head stays on stderr) — `internal/mutation/stryker.go:81`
 - `mutationcfg.DockerPrefix` (exact-`docker` exec-prefix guard) — `internal/mutationcfg/mutationcfg.go:273`
 - `mutationcfg.Configured` (one roster + `Source` seam builds every adapter for verify / doctor / drain; toolchain gaps and the docker prefix derive from the same roster) — `internal/mutationcfg/mutationcfg.go:217`
 - `TestStrykerRunsEndToEnd` (the real tool against a committed TS fixture: argv + config + report path + format, together) — `internal/mutation/stryker_e2e_test.go:48`
 - `TestEveryClaimedExtensionDispatches` (every claimed extension reaches an adapter; a dropped switch entry is named) — `internal/verify/dispatch_surface_test.go:42`
 - `checkMutationToolchain` (doctor's advisory for a missing local toolchain, scoped to configured adapters) — `internal/cmd/doctor.go:1296`
+- `escapeGlobMeta` (single-pass escape of every glob metacharacter — brackets, braces, `*`, `?`, `|`, extglob parens, a leading `!` — so SvelteKit route paths reach `--mutate` literally; `runArgs` refuses a comma path, which `--mutate` cannot express) — `internal/mutation/stryker.go:1093`
+- `Stryker.StaticExclusion` (pure predicate run before any process: test files — `*.spec.*`/`*.test.*` with Stryker's casing, `__tests__/` — and comma paths, under four fixed `ExclusionReason` labels) — `internal/mutation/stryker_testfiles.go:16`
+- `strykerScopeScript` (node helper loading the repo's Stryker config through Stryker's own ConfigReader and classifying each changed file mutate/config/default with Stryker's FileMatcher; one framed stdout line) — `internal/mutation/strykerscope_script.go:36`
+- `Launcher.toolCmdStdin` (stdin-carrying twin of `toolCmd`: the helper rides `cmd.Stdin` locally and under a prefix, and follows the `exec node -` line on a remote ssh stdin) — `internal/mutation/launcher.go:570`
+- `parseStrykerScope` (pure parser of the helper's framed line: byte-exact echo and verdict-count checks, verdicts to kept files or fixed-label exclusions, error codes to dross-authored `ErrStrykerScope` causes) — `internal/mutation/strykerscope.go:64`
+- `Stryker.scopePartition` (drops static exclusions, asks the helper on the leg's own launcher under `strykerScopeTimeout`, passes only kept files to `--mutate`; an all-excluded leg spawns no tool) — `internal/mutation/stryker.go:413`
+- `TestStrykerScopeFailureIsALegError` (a helper that fails, hangs, answers malformed at exit 0 or answers then exits non-zero fails the leg before the tool runs) — `internal/mutation/stryker_partition_test.go:458`
+- `TestSvelteKitFixtureHasEveryShape` (the SvelteKit-shaped sub-project — `[slug]`, `(marketing)`, `+page` routes, colocated tests, a config negation — on the parent's pinned toolchain) — `internal/mutation/sveltekit_fixture_test.go:50`
+- `TestSvelteKitPathsEveryShapeIsMutated` (real Stryker over every route-shape row: each gets mutants, colocated tests are excluded, an over-match decoy never is; node-gated) — `internal/mutation/stryker_shapes_e2e_test.go:53`
 
 A run compiles into a **scratch build cache it then throws away**, rather than into the developer's. The measurement that forced this: the Go build cache held 64 GB, of which 61 GB was 2,093 single-use archives averaging 30 MB and only 348 MB was genuinely-shared stdlib and deps — and an earlier symptom was a 399 GB cache that filled the disk and failed a verify outright. The cause is structural, not incidental: gremlins copies the module into a fresh `gremlins-PID/wd-RANDOM` every run and Go keys the build cache on source file paths, so every run re-stores every package under new keys and **nothing is ever reused across runs**. That zero reuse is exactly why scratch-and-wipe costs no rebuild time, and why a size ceiling on the shared cache was the wrong mechanism — it would evict the developer's genuinely warm entries while doing nothing about the churn. Which variables to redirect is declared by the **stack profile** (`mutation_cache.vars`), not by a table inside the runner, so adding a language stays a toml drop-in; the names are validated at load because they reach an `export NAME=value` line on a remote shell. Resolution prefers the recorded `stack.profile` and falls back to detection, without which the feature would have been inert on every repo predating that field — dross's own `project.toml` has none. Both transports redirect at the single construction point they share: a local run overrides the ambient variable in `cmd.Env` (last occurrence wins, which is what makes it an override rather than an accompaniment), and a remote run exports the same values plus `TMPDIR` — needed because gremlins copies the module through `os.MkdirTemp`, which honours `TMPDIR` and not `GOTMPDIR`, so redirecting the toolchain alone covers the compiler and leaves the harness on whatever volume the host defaults to (on the granted host, RAM). The scratch sits **beside** the tree, never inside it: a live run proved that placement wrong by making every `t.TempDir()` a child of the repo, so `FindRoot` walked up into the repo under test and nine root-discovery tests went red on the host while staying green locally. It is created before the tool runs — an exported path nothing creates is not a redirection but a broken run — and wiped on every exit path, with a failed wipe reported and never fatal, because losing a completed measurement to a cleanup error is worse than the disk it reclaims. Measured on the run that verified it: 26 GB into the scratch, shared cache unchanged at 1223 MB throughout, all of it reclaimed afterwards.
 
@@ -912,11 +926,11 @@ A failed tool invocation is recorded **one way**, by every adapter. The cut is a
 
 - `RecordToolFailure` (the one constructor: tool, exit status, capture — no parameter can carry text) — `internal/mutation/toolfail.go:90`
 - `headBuffer` / `printHead` (byte-counting capped tee; the head renders to a **writer**, never to a string) — `internal/mutation/toolfail.go:175`
-- `Stryker.Run` (reportless + uninstrumented paths print the head and return a record) — `internal/mutation/stryker.go:100`
+- `Stryker.Run` (reportless + uninstrumented paths print the head and return a record) — `internal/mutation/stryker.go:102`
 - `noReportError` (stryker.net's no-report case, discriminated where the exit status is known) — `internal/mutation/stryker_net.go:368`
 - `TestRecordRealExitStatusOne` (a literal exit status of 1 is not the did-not-start sentinel; `RecordLegError` carries a non-nil error's text) — `internal/mutation/toolfail_test.go:221`
 
-_introduced c8b346e · extended 01c10f0 · extended context-hygiene · extended self-audit · de8b076 · extended config-trust-hardening · 266a84d · extended mutation-diff-scope · 16d4426 · extended survivor-drain · 87ba203 · extended multilang-verify-signal · a58de69 · extended cache-budget-prune · 1b777e4 · extended milestone-push-failure-tests · 4f53aa5 · extended remote-run-detach · daf7206 · extended tool-output-not-persisted · 69bfc6e · extended cmd-package-decomposition · 4dad99f · extended test-output-summaries · 311ce9e · extended scoped-commit-gate · 15182445 · extended verify-eta · 0f2af585_
+_introduced c8b346e · extended 01c10f0 · extended context-hygiene · extended self-audit · de8b076 · extended config-trust-hardening · 266a84d · extended mutation-diff-scope · 16d4426 · extended survivor-drain · 87ba203 · extended multilang-verify-signal · a58de69 · extended cache-budget-prune · 1b777e4 · extended milestone-push-failure-tests · 4f53aa5 · extended remote-run-detach · daf7206 · extended tool-output-not-persisted · 69bfc6e · extended cmd-package-decomposition · 4dad99f · extended test-output-summaries · 311ce9e · extended scoped-commit-gate · 15182445 · extended verify-eta · 0f2af585 · extended stryker-sveltekit-paths · 39edb7f8_
 
 ### One-way door decisions
 
@@ -1155,7 +1169,7 @@ Keeps the README's command table from lying about the CLI: `newRoot` is extracte
 
 The guard is now a family of four over every surface that can name a command: the README table, `ship.md`, the curated hint table, and — added last — the `dross …` invocations the CLI *prints at the user* from Go string literals. That fourth surface is where the family's own gap was found: a command can be unregistered from `newRoot` while an error message still tells the user to run it, and the resulting "unknown command" pushes them back to the raw git incantation the guard exists to retire. Mutation testing cannot catch it either (gremlins skips `./cmd/dross` as a zero-covered-mutant blind spot), so the guard is proven by hand-mutation: deleting `cmd.Checkout()` leaves the rest of the suite green and turns this one red. It reads **string literals only** — a stale name in a comment misleads a reader, but only a narration string reaches the user.
 
-_introduced readme-truth-pass · extended complete-base-truth · extended completion-state-truth · 1ecde33 · extended test-lane-config · d894a29 · extended lane-host-affinity · e52f843 · extended scoped-commit-gate · 8c66089_
+_introduced readme-truth-pass · extended complete-base-truth · extended completion-state-truth · 1ecde33 · extended test-lane-config · d894a29 · extended lane-host-affinity · e52f843 · extended scoped-commit-gate · 8c66089 · extended stryker-sveltekit-paths · f68e76fb_
 
 ### Red proof pins
 
@@ -1202,12 +1216,12 @@ Bootstrap answers for **lanes as well as adapters**, off the same single probe a
 - `planLaneStep` (every declared lane's toolchain planned alongside the adapters, from the shared probe and resolver; a declared install line is consent-gated at plan time) — `internal/cmd/remote_bootstrap.go:225`
 - `remoteProbeTools` (one probe returning two disjoint attributions — the adapter that wants a tool, and the lane that does) — `internal/cmd/doctor.go:1344`
 - `measuredOnOf` (provenance from the adapters used and the tuning that produced them) — `internal/cmd/verify.go:1595`
-- `verify.MeasuredAfterFallback` (a fallback names both machines; a plain "local" would lose the unmet expectation) — `internal/verify/verify.go:116`
+- `verify.MeasuredAfterFallback` (a fallback names both machines; a plain "local" would lose the unmet expectation) — `internal/verify/verify.go:120`
 
 **The pool is resolved once, and every surface that names a host walks it.** A grant is no longer one machine: `[[remote_pool]]` declares candidates, the scalar `remote_host` grant stays candidate zero inside the same reader, and one probe answers for the whole set. The scalar-only reader was **deleted** rather than kept beside the pool walk (locked `resolution_has_one_implementation`) — four callers each doing their own resolution is how `dross doctor`, `dross remote status`, `dross remote bootstrap` and `dross test lane install` came to name a machine the next run would not use, and a second correct implementation is one refactor away from being a second wrong one. The failure was silent: the surfaces simply disagreed. Because behaviour cannot see a duplicate that happens to agree today, the guarantee is pinned **structurally**, by an AST scan for any surviving `readRemoteGrant` definition, beside the behavioural fixture (pool declared, scalar host down) that compares the resolver against what a run would pick. A host that ANSWERED and failed comes back as the failing candidate rather than as an anonymous error, so the message names the machine; a host that could not be *reached* is skipped and announced, and the walk continues. Bootstrap follows the same widening: it provisions **every** granted candidate off that one probe, reporting per host what installed, what was already present and what could not be reached — an unreachable candidate never aborts the rest, and the non-zero exit names the host left unprovisioned, so a partly-provisioned pool cannot read as success to a script.
 
 - `bootstrapPool` (provisions every granted candidate from its own probed readiness; per-host sections, one dead host does not stop the others, non-zero exit names the unprovisioned) — `internal/cmd/remote_bootstrap_cmd.go:117`
-- `verify.MeasuredAcross` (measured_on names every machine a run used and each leg carries its own host, so two runs measured on different candidates are distinguishable after the fact) — `internal/verify/verify.go:138`
+- `verify.MeasuredAcross` (measured_on names every machine a run used and each leg carries its own host, so two runs measured on different candidates are distinguishable after the fact) — `internal/verify/verify.go:142`
 - `TestScalarGrantResolutionIsGone` (the structural half: an AST scan refusing a second resolver, which output assertions cannot see) — `internal/cmd/local_resolution_test.go:41`
 - `TestACommandFailureNamesTheMachineThatFailed` (a failed pool resolution names the machine that failed rather than an anonymous granted host) — `internal/cmd/local_resolution_test.go:201`
 
@@ -1672,7 +1686,7 @@ Every surviving mutant a verify run reports carries exactly one state — in-dif
 - `survivorDrain` (repo-wide undisposed gate; unmeasured package fatal, testdata excluded, self-routing refused) — `internal/cmd/survivor_drain.go:239`
 - `runGremlinsOverPackages` (drain writes gremlins' per-mutant stream to a `verify-<phase|drain>-gremlins` run log and prints its path) — `internal/cmd/survivor_drain.go:129`
 - `survivor.ReadRawReport` (drain's `go list` / coverage spawns and the raw gremlins decode live in survivor, not cmd) — `internal/survivor/drain.go:84`
-- `workTreeIdentifier` (verify resolves identity against the working tree) — `internal/cmd/verify.go:1999`
+- `workTreeIdentifier` (verify resolves identity against the working tree) — `internal/cmd/verify.go:2025`
 - `TestAttributionCeilingIsReal` (live fixture proving the gremlins NOT-COVERED ceiling the shared category rests on) — `internal/mutation/ceiling_test.go:180`
 - `TestRepoAcceptanceReasonsCiteRealTests` (every acceptance reason names a checkable justification) — `internal/survivor/reasons_repo_test.go:181`
 - `TestSurvivorDrainBacklogClosed` (CI gate: the routed backlog is empty and nothing was re-routed past the phase) — `internal/cmd/survivor_backlog_repo_test.go:320`
@@ -1680,7 +1694,7 @@ Every surviving mutant a verify run reports carries exactly one state — in-dif
 - `routeClosed` (the audit skips a route closed by evidence — `boardsync.Disposed`'s record, or absorption by a criterion of its completed destination; board sync does not yet count absorption for survivor-keyed routes) — `internal/cmd/survivor_backlog_repo_test.go:350`
 - verify.md §2 four-state close-out table + the two drain verbs — `assets/prompts/verify.md:78`
 - `StaleAcceptancesAgainst` (staleness also asks whether the SURVIVOR is gone, not only the source line) — `internal/survivor/stale.go:120`
-- `printLifecycleSummary` (stdout takes the gate count from the same summary verify.toml writes) — `internal/cmd/verify.go:2112`
+- `printLifecycleSummary` (stdout takes the gate count from the same summary verify.toml writes) — `internal/cmd/verify.go:2138`
 - `survivor.Save` (survivors.toml patched in place through `project.SaveTOML`: unchanged entries and their `# dross:allow-secret` markers stay byte-identical) — `internal/survivor/store.go:276`
 - `deferred.FindBySurvivor` (re-routing a survivor moves its one existing entry — same id, same board card — instead of filing another; the same target writes nothing) — `internal/deferred/deferred.go:187`
 
@@ -1937,7 +1951,7 @@ Captured subprocess output is never persisted: tests.json, verify.toml, PR bodie
 
 - `toolfence.Fields` (the registry: every persisted field that may carry tool-derived text, with one of three dispositions, plus the four walked roots) — `internal/toolfence/fields.go:111`
 - `LegError` / `RecordLegError` (the named carrier; it does not rewrite dross-authored diagnostics) — `internal/mutation/toolfail.go:150`
-- `RunScoped` (the persisted leg-error string comes from the carrier, the one write the walker accepts) — `internal/verify/verify.go:704`
+- `RunScoped` (the persisted leg-error string comes from the carrier, the one write the walker accepts) — `internal/verify/verify.go:791`
 - `scanRecordedWrites` (two-way walk over four roots: every sink declared, every `Recorded` write from the carrier) — `internal/cmd/toolfence_carrier_test.go:209`
 - `TestEveryPersistedTextSinkIsDeclared` (a new text sink without a declaration, or a stale declaration, is named by file and line) — `internal/cmd/toolfence_enum_test.go:60`
 - `bodySites` (sink-keyed enumeration of every PR and board body composer, with a per-group vacuity floor) — `internal/boardsync/toolfence_composer_test.go:308`
@@ -1979,7 +1993,7 @@ _introduced tracked-path-containment · fcc36fe · extended mutation-range-prove
 Map acceptance criteria to tests and run mutation testing; decide pass/partial/fail. The mutation leg is scoped to the phase's own diff (see **Mutation diff scoping**), so the score and verdict rest only on files the phase touched, survivors are weighted by their in-hunk/inherited origin tag, and an all-filtered run resolves through the non-threshold branch as `out-of-scope` rather than a bare 0.00. One formula computes the score everywhere — `mutation.PooledScore`, killed/(killed+survived+timeout), pooled across language legs. Three used to disagree: verify.toml took the MEAN across legs, telemetry pooled with timeouts excluded, and the adapter doc claimed a fourth thing none of them did, so a phase's judgement depended on which surface you read. Pooling because a mean over legs of unequal size hands the smaller leg the louder vote (1/1 beside 0/9 is a 0.10 suite the mean called 0.50); timeouts in the denominator because a mutant that timed out was not killed, and excluding it let a suite that hangs on its hardest mutants outscore one that fails them. The score is printed **with the count it was computed over**, plus the uncoverable share when non-zero — 0.90 over 10 mutants and over 400 are the same number and not the same evidence, and a survivor the tooling cannot reach is a different fact from one the tests missed. "Cannot reach" is decided, not assumed: gremlins' NOT COVERED also holds lines in a count-0 block — reachable code no test ran — so `SplitNotCovered` places each NOT COVERED survivor with the drain's own `survivor.Derive` over a `-run=^$` block profile (compiled, no tests run). Only a line no go-cover block holds is uncoverable; a count-0 line is named a test gap and stays in the reachable denominator, and so does one no profile placed. That split is the only efficacy figure printed — the per-leg line carries raw counts — because a second, unsplit per-leg figure printed 1.00 beside it. The mutation verdict gates on an **absolute count** of undisposed in-scope survivors, not a score ratio: `UnclassifiedInScope` counts only survivors carrying no disposition, out-of-scope ones never reach it, and any single unclassified survivor inside the phase's own diff fails the phase — there is no tolerance band and the prompt carries no score cutoff. An adapter failure records `LanguageRun.Error` plus a FLAG finding and continues — other language legs' reports are never discarded — and a `[mutation] adapters` allowlist filters adapters by name, with filtered files falling to Skipped rather than silently passing. Verify's own wrap-up resolves "the next phase" from the **milestone's `phases` array**, not from `dross phase list`: that command is a directory listing of SCAFFOLDED phases, so using it made every unstarted successor invisible and narrated a phase 9 of 14 as the last in its milestone (2026-08-13), sending the user to the wrong next command. `phase list` remains the fallback only when no milestone is active. A resolved verdict is recorded to telemetry exactly once: `finalizeVerify` writes a `finalized = true` marker back into verify.toml as the idempotency guard (works under telemetry opt-out and log rotation; a re-run reports "already recorded", exit 0), stamps verify pending/outcome events with the phase id, and backs the auto-heal in the ship / phase-complete gates so a resolved-but-unrecorded verdict can't sit unfinalized.
 
 - `Verify` (CLI) — `internal/cmd/verify.go:48`
-- `verify.Run` — `internal/verify/verify.go:622`
+- `verify.Run` — `internal/verify/verify.go:629`
 - `VerifySummary.UnclassifiedInScope` (absolute undisposed-in-scope gate, not a ratio) — `internal/verify/verify.go:285`
 - `LanguageRun.Error` (record-and-continue adapter failure) — `internal/verify/verify.go:83`
 - `configuredAdapters` (`[mutation] adapters` allowlist) — `internal/cmd/verify.go:1655`
@@ -1991,9 +2005,9 @@ Map acceptance criteria to tests and run mutation testing; decide pass/partial/f
 - `TestVerifyPromptOffloadGuidance` (verify.md §2 size-gated offload — large criterion-mapping reads fan to read-only subagents; judgement + verdict stay main-loop) — `internal/cmd/verify_prompt_test.go:24`
 - survivor lifecycle wiring (loads the acceptance store + cross-phase routed map, persists key/state into tests.json, prints the four counts, reports structural orphans (file or text gone) as BLOCKING findings naming `dross survivor retire <key>`, keeps uncheckable entries as NOTEs — see **Survivor lifecycle**) — `internal/cmd/verify.go:122`
 - `mutation.PooledScore` (the one formula: pooled across legs, timeouts in the denominator) — `internal/mutation/score.go:31`
-- `printOverallScore` (score printed with its in-scope denominator; no-block uncoverable, count-0 test-gap and unplaced shares named, the reachable efficacy the only one) — `internal/cmd/verify.go:1847`
-- `verify.SplitNotCovered` (NOT COVERED split through a fakeable `CoverageClassifier`; `NotCoveredPackages` feeds the profile only repo-local, `./`-rooted Go packages) — `internal/verify/verify.go:1164`
-- `profileClassifier` (verify's classifier IS the drain's `survivor.Derive`, so the two cannot disagree on what is uncoverable) — `internal/cmd/verify.go:1889`
+- `printOverallScore` (score printed with its in-scope denominator; no-block uncoverable, count-0 test-gap and unplaced shares named, the reachable efficacy the only one) — `internal/cmd/verify.go:1873`
+- `verify.SplitNotCovered` (NOT COVERED split through a fakeable `CoverageClassifier`; `NotCoveredPackages` feeds the profile only repo-local, `./`-rooted Go packages) — `internal/verify/verify.go:1267`
+- `profileClassifier` (verify's classifier IS the drain's `survivor.Derive`, so the two cannot disagree on what is uncoverable) — `internal/cmd/verify.go:1915`
 - `streamLegs` (each streaming mutation leg writes its tool stream to its own `verify-<phase>-<leg>-<ts>.log`; collecting a detached run pulls the host's log into one) — `internal/cmd/verify.go:1458`
 - `verify.LegLines` (per-package killed / survived / not covered / timed out rows and each in-scope survivor's file:line under a leg's counts line — no per-mutant lines reach the conversation) — `internal/verify/legsummary.go:21`
 
@@ -2005,7 +2019,7 @@ A pass verdict covers the tree its run measured, not whatever ships later. Every
 
 - `treefp.MeasuredTree` (the verdict's tree: `add -A` into a scratch index, `.dross` and `ARCHITECTURE.md` out as literal paths at the dross root, HEAD read before staging) — `internal/treefp/treefp.go:98`
 - `verify.ClassifyFreshness` (fresh / stale with sorted changed paths or why they could not be listed / unknown / malformed; tests.json's copy stands in only from the same run) — `internal/verify/freshness.go:71`
-- `verify.VerifyMeta` (`measured_commit` / `measured_tree`, omitempty, so a legacy verdict re-saves byte for byte) — `internal/verify/verify.go:431`
+- `verify.VerifyMeta` (`measured_commit` / `measured_tree`, omitempty, so a legacy verdict re-saves byte for byte) — `internal/verify/verify.go:438`
 - `captureMeasuredTree` (attached capture; refuses inside a git tree when it cannot fingerprint, records none outside one) — `internal/cmd/verify.go:1233`
 - `reportTreeDrift` (names every path that moved since the tree was taken, with the .gitignore hint for tool output) — `internal/cmd/verify.go:1268`
 - `dispatchDetached` (takes the tree after the probe and before the push; the run record carries it) — `internal/cmd/verify.go:370`

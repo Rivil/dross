@@ -192,26 +192,13 @@ jobs:
       # report fails rather than passing as empty. --omit=dev is deliberately
       # NOT passed — every dependency here is a devDependency, so omitting
       # them would audit nothing and pass by construction.
-      #   GHSA-fc5q-39xc-vjpf — picomatch <= 4.0.7 ReDoS (published
-      #   2026-10-19, no patched version); reached via vitest/vite, matching
-      #   only this repo's own globs in a fixture that never ships.
-      #   GHSA-ghv9-86vm-4v8m — cross-spawn 7.0.x command injection when
-      #   spawning batch files on Windows (critical); reached via
-      #   @stryker-mutator/core > execa. Fixed in 7.1.0 (2026-11-28), inside the
-      #   cooldown until 2026-12-05: bump the lockfile then and drop this entry.
-      #   This fixture never runs on Windows.
-      #   GHSA-m6qr-m48x-3xhh — cross-spawn 7.0.4-7.0.x argument injection on
-      #   Windows via backslashes before a double quote (high, published
-      #   2026-12-04); same path and same fix (7.1.0) as the entry above, so it
-      #   clears the cooldown on 2026-12-05 too: drop both with that bump.
+      #   Allowlisted today: none.
       - name: npm audit (fixture)
         working-directory: internal/mutation/testdata/ts-project
         shell: bash
         run: |
           set -euo pipefail
-          allow='GHSA-fc5q-39xc-vjpf
-          GHSA-ghv9-86vm-4v8m
-          GHSA-m6qr-m48x-3xhh'
+          allow=''
           report="$RUNNER_TEMP/npm-audit.json"
           npm audit --json > "$report" || true
           if ! jq -e 'has("vulnerabilities")' "$report" > /dev/null; then
@@ -231,16 +218,21 @@ jobs:
           done
           exit "$blocking"
 
-      # Both node-gated legs: the adapter's whole-file run, and the
-      # construct-range proof (three Stryker runs against the real
-      # @babel/parser in the fixture tree — the ±25 window vs the enclosing
-      # construct). Selected by name because the rest of the package runs in
-      # the `test` job; DROSS_REQUIRE_E2E above turns a skip here into a
-      # failure, which only means something for tests this selector reaches.
+      # Every node-gated leg: the adapter's whole-file run, the construct-range
+      # proof (three Stryker runs against the real @babel/parser in the fixture
+      # tree — the ±25 window vs the enclosing construct), the bracket-path
+      # run, the escape oracle under Stryker's own minimatch, the scope helper
+      # against the installed Stryker, the test-file superset check, and the
+      # SvelteKit route-shape and verify-leg runs (internal/verify). Selected by
+      # name because the rest of both packages runs in the `test` job;
+      # DROSS_REQUIRE_E2E above turns a skip here into a failure, which only
+      # means something for tests this selector reaches
+      # (TestCIMutationTSSelectsTheNewE2E). -p 1: both packages run Stryker in
+      # the one shared fixture node_modules, so they must not run at once.
       # Piped through cmd/testsummary like the test job's run.
       - name: stryker end-to-end mutation run
         shell: bash
-        run: set -o pipefail; go test -count=1 -json -run 'TestStrykerRunsEndToEnd|TestConstructRangeRecoversTheDeepMutant|TestBabelParsesGenericsAndJSX|TestRealParserSpansMatchTheExpansion|TestUnresolvableParserIsUnavailable' ./internal/mutation/ | go run ./cmd/testsummary
+        run: set -o pipefail; go test -p 1 -count=1 -json -run 'TestStrykerRunsEndToEnd|TestConstructRangeRecoversTheDeepMutant|TestBabelParsesGenericsAndJSX|TestRealParserSpansMatchTheExpansion|TestUnresolvableParserIsUnavailable|TestStrykerInstrumentsBracketPaths|TestStrykerEscapedGlobsMatch|TestStrykerScopeHelper|TestStrykerTestFilesCoverStryker|TestSvelteKitPaths' ./internal/mutation/ ./internal/verify/ | go run ./cmd/testsummary
 
   # The release's goreleaser, validated before main. The version lives in
   # .github/actions/goreleaser at an exact pin; every PR — the weekly

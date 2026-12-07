@@ -539,36 +539,100 @@ func (l *Launcher) ensurePushed() error {
 // test process" means in practice.
 func (l *Launcher) toolCmd(argv []string, local func([]string) *exec.Cmd) (*exec.Cmd, error) {
 	if !l.remoteRun() {
-		cmd := local(argv)
-		// The scratch is applied HERE rather than inside each adapter's own
-		// buildCmd seam, because this is the one construction point both
-		// transports pass through — an adapter that grew its own would be an
-		// adapter whose runs quietly kept using the shared cache.
-		assignments, err := l.localCacheEnv()
+		return l.localToolCmd(argv, local)
+	}
+	full, script, err := l.remoteToolScript(argv)
+	if err != nil {
+		return nil, err
+	}
+	return launcherCommand(full, script), nil
+}
+
+// toolCmdStdin is toolCmd for a command that reads a program from its stdin —
+// `node -` running a helper script the adapter ships as a Go string.
+//
+// The script travels on stdin rather than as `node -e <script>` so node's
+// argfence rule holds unchanged: its only positional is the literal `-`, and no
+// argv ever carries code. That also keeps the payload out of every process list
+// and clear of the per-argument length cap.
+//
+// Local, and under a runtime Prefix, the payload is the command's Stdin. The
+// prefix is the adapter's own builder's business; this only guarantees the
+// payload is attached to whatever that builder returned.
+//
+// Remote, ssh's stdin is ALREADY taken: it is the script `bash -s` reads. The
+// payload is appended after that script, whose last line exec's the command.
+// bash reads a script from a pipe one byte at a time precisely so that a child
+// can inherit the unread rest, so the exec'd node is left reading exactly the
+// payload and bash never sees a byte of it. The push, restore and host-lock
+// gates are toolCmd's own, so a helper call and the tool call that follows it
+// share one push and one restore.
+func (l *Launcher) toolCmdStdin(argv []string, payload string, local func([]string) *exec.Cmd) (*exec.Cmd, error) {
+	if !l.remoteRun() {
+		cmd, err := l.localToolCmd(argv, local)
 		if err != nil {
 			return nil, err
 		}
-		if len(assignments) > 0 {
-			// os.Environ() first so the assignments WIN: exec resolves a
-			// repeated name to the last occurrence, which is what lets a
-			// scratch override an ambient GOCACHE the developer exported.
-			cmd.Env = append(append(os.Environ(), cmd.Env...), assignments...)
-		}
+		cmd.Stdin = strings.NewReader(payload)
 		return cmd, nil
 	}
-	if err := l.ensurePushed(); err != nil {
+	full, script, err := l.remoteToolScript(argv)
+	if err != nil {
 		return nil, err
 	}
-	if err := l.ensureRestored(); err != nil {
+	// ScriptAll ends its command line with a newline. Anything else means the
+	// shape this handoff relies on has changed underneath it, and a payload
+	// glued onto a line bash has not finished reading would run as shell.
+	line, ok := strings.CutSuffix(script, "\n")
+	if !ok {
+		return nil, fmt.Errorf("mutation: the remote script for %s does not end its command line, so a stdin payload cannot follow it", l.Target.Host)
+	}
+	// `|| exit` closes the one path on which bash WOULD read the payload: a
+	// step before the exec failing (the cd, the scratch mkdir) short-circuits
+	// the `&&` chain, the exec never happens, and bash carries on reading
+	// stdin — the helper's source — as shell commands. Exiting there ends the
+	// run with that step's own status, and the payload is never interpreted.
+	return launcherCommand(full, line+" || exit\n"+payload), nil
+}
+
+// localToolCmd is the local half of toolCmd and toolCmdStdin: the adapter's
+// own builder, plus this run's scratch cache environment.
+func (l *Launcher) localToolCmd(argv []string, local func([]string) *exec.Cmd) (*exec.Cmd, error) {
+	cmd := local(argv)
+	// The scratch is applied HERE rather than inside each adapter's own
+	// buildCmd seam, because this is the one construction point both
+	// transports pass through — an adapter that grew its own would be an
+	// adapter whose runs quietly kept using the shared cache.
+	assignments, err := l.localCacheEnv()
+	if err != nil {
 		return nil, err
+	}
+	if len(assignments) > 0 {
+		// os.Environ() first so the assignments WIN: exec resolves a
+		// repeated name to the last occurrence, which is what lets a
+		// scratch override an ambient GOCACHE the developer exported.
+		cmd.Env = append(append(os.Environ(), cmd.Env...), assignments...)
+	}
+	return cmd, nil
+}
+
+// remoteToolScript passes the push and restore gates and returns the ssh argv
+// and the stdin script that runs argv on the remote, exec'd as the script's
+// final command.
+func (l *Launcher) remoteToolScript(argv []string) ([]string, string, error) {
+	if err := l.ensurePushed(); err != nil {
+		return nil, "", err
+	}
+	if err := l.ensureRestored(); err != nil {
+		return nil, "", err
 	}
 	t, err := l.toolTarget()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	full, err := remote.SSHArgs(t)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// mkdir FIRST, in the same script. The exported TMPDIR points here and
 	// gremlins copies the module through os.MkdirTemp, which fails outright
@@ -581,9 +645,9 @@ func (l *Launcher) toolCmd(argv []string, local func([]string) *exec.Cmd) (*exec
 	}
 	script, err := remote.ScriptAll(t, cmds)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return launcherCommand(full, script), nil
+	return full, script, nil
 }
 
 // remoteScratch is this run's scratch directory ON THE HOST, or "" when there

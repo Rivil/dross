@@ -1508,24 +1508,6 @@
   accepted_in = "tool-output-not-persisted"
 
 [[accepted]]
-  key = "62ef2ef2e9e5e470"
-  file = "internal/toolfence/fields.go"
-  op = "ARITHMETIC_BASE"
-  text = "Why: \"dross's own reason no adapter ran on a file — a missing extension mapping, or \" +"
-  line = 220
-  category = "gremlins-var-initializer"
-  accepted_in = "tool-output-not-persisted"
-
-[[accepted]]
-  key = "e28a9845768eab33"
-  file = "internal/toolfence/fields.go"
-  op = "ARITHMETIC_BASE"
-  text = "\"a path that no longer exists in the working tree. No tool is invoked on a \" +"
-  line = 221
-  category = "gremlins-var-initializer"
-  accepted_in = "tool-output-not-persisted"
-
-[[accepted]]
   key = "0d7ccdf7e3f041c9"
   file = "internal/toolfence/fields.go"
   op = "ARITHMETIC_BASE"
@@ -5863,3 +5845,129 @@
   line = 101
   accepted_in = "verify-eta"
   category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "f88d34e88f829488"
+  file = "internal/mutation/stryker.go"
+  op = "ARITHMETIC_BASE"
+  text = "var strykerScopeTimeout = 2 * time.Minute"
+  line = 366
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "93a04bc338384a19"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "Why: \"dross's own reason no adapter mutated a file — a missing extension mapping, \" +"
+  line = 220
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "055a72378097004d"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"a path that no longer exists in the working tree, or one of the four fixed \" +"
+  line = 221
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "d7b75d4573e7b918"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"mutation.ExclusionReason labels a leg excluded it with (test file, excluded by \" +"
+  line = 222
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "c6c48a7cbb0b2f6d"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"stryker config, outside stryker default globs, comma path). Those labels are \" +"
+  line = 223
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "2cce93a71a0c5a2f"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"dross constants: the Stryker scope helper's verdict only SELECTS one \" +"
+  line = 224
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "20a667ca715659af"
+  file = "internal/toolfence/fields.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"(parseStrykerScope), and nothing the helper or the tool printed is ever copied \" +"
+  line = 225
+  accepted_in = "stryker-sveltekit-paths"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "feeaf2c69d6737b5"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil && exit != 0:"
+  line = 524
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9f20440641e34610"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r == '/':"
+  line = 1111
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "882f736e49502865"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r == '(' && isExtglobIntroducer(prev):"
+  line = 1117
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "689cfa223050bbad"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case inGroup && (r == '(' || r == ')'):"
+  line = 1120
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "12c02272014fc238"
+  file = "internal/cmd/doctor_board_ado.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 136
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1b1f7fae9a8cf8e8"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 526
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f320f8b840244cfe"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case exit != 0:"
+  line = 528
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"

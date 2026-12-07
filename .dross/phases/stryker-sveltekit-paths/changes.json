@@ -1,0 +1,665 @@
+{
+  "phase": "stryker-sveltekit-paths",
+  "pr": 278,
+  "base": "milestone/v1.10",
+  "base_commit": "47cf7d29843439e3ac0479283beb228687b84c4e",
+  "status": "shipped",
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/mutation/stryker.go",
+        "internal/mutation/stryker_test.go",
+        "internal/mutation/escape_oracle_e2e_test.go"
+      ],
+      "commit": "02b3f5d",
+      "completed_at": "2026-12-05T08:48:49.784598Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "escapeGlobMeta",
+          "loc": "internal/mutation/stryker.go:830",
+          "what": "single-pass escape of every glob metachar (brackets braces star question pipe extglob parens leading bang) so route paths reach --mutate literally; runArgs refuses comma paths"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/verify/sveltekit_e2e_test.go",
+        ".github/workflows/ci.yml",
+        "internal/cmd/ci_go_test_step_test.go"
+      ],
+      "commit": "171867a",
+      "completed_at": "2026-12-05T13:18:56.292115Z",
+      "landmarks": [
+        {
+          "feature": "mutation-ts CI leg",
+          "symbol": "TestSvelteKitPathsVerifyLegEndToEnd",
+          "loc": "internal/verify/sveltekit_e2e_test.go:93",
+          "what": "real SvelteKit verify leg through RunScoped+Skeleton runs in the mutation-ts CI job (-p 1, both packages, every node-gated selector pinned by TestCIMutationTSSelectsTheNewE2E)"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/mutation/strykerscope.go",
+        "internal/mutation/strykerscope_test.go"
+      ],
+      "commit": "49a8921",
+      "completed_at": "2026-12-05T11:42:51.269626Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "parseStrykerScope",
+          "loc": "internal/mutation/strykerscope.go:64",
+          "what": "pure parser of the scope helper's last framed line: byte-exact echo and verdict count checks, verdicts to kept files or fixed-label Exclusions, six error codes to dross-authored ErrStrykerScope causes"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "README.md"
+      ],
+      "commit": "f68e76f",
+      "completed_at": "2026-12-05T08:32:19.765955Z",
+      "landmarks": [
+        {
+          "feature": "project docs",
+          "symbol": "README Roadmap",
+          "loc": "README.md:464",
+          "what": "roadmap marks v1.9 complete and lists v1.10's nine success criteria"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/mutation/stryker_partition_test.go"
+      ],
+      "commit": "679db576",
+      "completed_at": "2026-12-07T07:45:26.655666Z",
+      "landmarks": [
+        {
+          "feature": "stryker leg scope",
+          "symbol": "TestStrykerScopeFailureIsALegError",
+          "loc": "internal/mutation/stryker_partition_test.go:497",
+          "what": "pins scope()'s exit-0 parse-failure and answered-then-nonzero-exit arms as leg errors"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/mutation/adapter.go",
+        "internal/mutation/stryker_testfiles.go",
+        "internal/mutation/stryker_testfiles_test.go"
+      ],
+      "commit": "255741f",
+      "completed_at": "2026-12-05T08:55:24.088948Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "Stryker.StaticExclusion",
+          "loc": "internal/mutation/stryker_testfiles.go:16",
+          "what": "pure path predicate excluding test files (*.spec.*/*.test.* with Stryker casing, __tests__/) and comma paths under four fixed ExclusionReason labels"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/mutation/launcher.go",
+        "internal/mutation/launcher_test.go"
+      ],
+      "commit": "f90f37c",
+      "completed_at": "2026-12-05T09:06:47.930148Z",
+      "landmarks": [
+        {
+          "feature": "remote mutation launcher",
+          "symbol": "Launcher.toolCmdStdin",
+          "loc": "internal/mutation/launcher.go:570",
+          "what": "stdin-carrying twin of toolCmd: payload on cmd.Stdin locally and under a prefix, appended after the exec node - line on remote ssh stdin, sharing push/restore gates"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/mutation/strykerscope_script.go",
+        "internal/mutation/strykerscope_js_e2e_test.go"
+      ],
+      "commit": "b41ebc9",
+      "completed_at": "2026-12-05T11:31:13.655009Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "strykerScopeScript",
+          "loc": "internal/mutation/strykerscope_script.go:36",
+          "what": "node helper that loads the repo's Stryker config via Stryker's ConfigReader and classifies each changed file mutate/config/default with Stryker's FileMatcher, emitting one framed stdout line"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/mutation/testdata/ts-project/sveltekit/stryker.conf.json",
+        "internal/mutation/testdata/ts-project/sveltekit/vitest.config.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/+page.svelte",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/+page.svelte.test.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/[slug]/+page.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/[slug]/page.test.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/(marketing)/about/+page.server.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/routes/(marketing)/about/page.server.test.ts",
+        "internal/mutation/testdata/ts-project/sveltekit/src/lib/generated/schema.ts",
+        "internal/mutation/sveltekit_fixture_test.go",
+        "internal/mutation/testdata_paths_test.go"
+      ],
+      "commit": "0aa21f9",
+      "completed_at": "2026-12-05T11:37:57.532099Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "TestSvelteKitFixtureHasEveryShape",
+          "loc": "internal/mutation/sveltekit_fixture_test.go:51",
+          "what": "SvelteKit-shaped sub-project ([slug], (marketing), +page routes, colocated tests, config negation) on the parent's pinned toolchain, guarded for shape, toolchain inheritance and module-zip-safe paths"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/mutation/stryker.go",
+        "internal/mutation/stryker_partition_test.go",
+        "internal/mutation/launcher_lock_test.go",
+        "internal/mutation/strykerscope.go"
+      ],
+      "commit": "39edb7f",
+      "completed_at": "2026-12-05T12:49:31.897965Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "Stryker.scopePartition",
+          "loc": "internal/mutation/stryker.go:413",
+          "what": "runRanges drops static exclusions before launch, asks the scope helper on the leg's own launcher (bounded by strykerScopeTimeout, Prefix/Workdir honoured), and passes only kept files to --mutate; all-excluded legs spawn no tool"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/exclusion_test.go",
+        "internal/toolfence/fields.go"
+      ],
+      "commit": "c8f5f91",
+      "completed_at": "2026-12-05T11:58:37.688081Z",
+      "landmarks": [
+        {
+          "feature": "verify mutation scoping",
+          "symbol": "moveReportedExclusions",
+          "loc": "internal/verify/verify.go:741",
+          "what": "RunScoped moves static and leg-reported exclusions into tests.json skipped with fixed labels, prunes them from the leg's Files/Ranges/WholeFile, and records no leg whose kept set is empty"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_summary_test.go",
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_eta_stryker_test.go"
+      ],
+      "commit": "15b0afa",
+      "completed_at": "2026-12-05T12:07:17.815435Z",
+      "landmarks": [
+        {
+          "feature": "verify summary",
+          "symbol": "everyFileExcluded",
+          "loc": "internal/cmd/verify.go:1849",
+          "what": "verify prints nothing measured plus one skipped line per file when every changed file was excluded, and strykerLegs drops statically excluded files so an all-test change set announces no ETA"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/mutation/stryker_shapes_e2e_test.go"
+      ],
+      "commit": "456ec96",
+      "completed_at": "2026-12-05T13:00:50.7967Z",
+      "landmarks": [
+        {
+          "feature": "stryker mutation leg",
+          "symbol": "TestSvelteKitPathsEveryShapeIsMutated",
+          "loc": "internal/mutation/stryker_shapes_e2e_test.go:56",
+          "what": "real Stryker run over every routeShapes row materialised at test time proves each shape gets mutants, colocated tests are excluded, and the a*b decoy is never over-matched"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "needsGlobEscape and escapeGlobMeta each restate the extglob-introducer rule (isExtglobIntroducer(prev) before '('); they agree today, but a future change to one must be mirrored in the other or a path could be rewritten without needing it, or the reverse",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "inGroup in escapeGlobMeta (internal/mutation/stryker.go) brackets every later paren in a directory segment once one introducer-paren is seen, including plain ones; harmless because [(] still matches a literal '(', and the rows covered by the minimatch oracle test pass",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the oracle test checks Stryker's matcher layer only; the npm/sh layer is covered by the npm quote-character property test, not by actually running sh -c",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Uncommented discarded error at internal/cmd/ci_go_test_step_test.go:462 in e2eTestFuncs: `rel, _ := filepath.Rel(root, src)` drops the filepath.Rel error with no stated reason. Add a comment saying why it cannot fail, or t.Fatal on it.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The testFuncDecl regex only finds funcs whose parameter is literally `t *testing.T`. A Test func named that way under another parameter name (e.g. `tt *testing.T`) would be missed by e2eTestFuncs. That makes TestCIMutationTSSelectsTheNewE2E fail falsely (the safe direction) rather than pass falsely.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "`i := i` in TestCIMutationTSSelectsTheNewE2E is redundant under Go 1.22+ per-iteration loop variables.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "svelteKitE2ESkipReason is stricter than e2eSkipReason: it checks node_modules/svelte/package.json rather than node_modules alone, matching requireSvelte. That is reasonable, since the fixture includes a .svelte route.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The description's PAIR GATE (audit ci.yml against the supply-chain reference and ask the user before editing) is a process step; the diff cannot show whether it happened, so this review does not verify it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "svelteKitE2ESkipReason checks node_modules/svelte/package.json, which is stricter than the bare node_modules check in internal/mutation's e2eSkipReason. Its install hint (npm ci --ignore-scripts) also differs from the original's (npm install). It still names the tool and how to get it, so D-9 holds.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestCIMutationTSSelectsTheNewE2E keeps the last mutation-ts invocation if there are several. TestCIGoTestStepsLive separately enforces exactly one, so this is safe.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "json.Unmarshal's error is discarded at strykerscope.go:139 on purpose: it becomes the fixed 'malformed' cause so no helper text reaches the message. The design comment explains this, so the error is surfaced, not swallowed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Go's JSON decoder replaces invalid UTF-8 with U+FFFD. A changed file whose name is not valid UTF-8 would fail the byte-for-byte echo check and be reported as a scope error, not mutated. That is safe, but it may surprise a user.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When an answer carries both 'error' and files/verdicts, the error wins. The helper never sends both, so this is only an observation.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Docs-only change; the 9-box count for v1.10 is checked against the recorded milestone by TestReadmeRoadmapMatchesRecordedMilestones, which the reviewer could not cross-check without reading .dross/milestones",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestStrykerTestFilesCoverStrykerDefaultNegations re-checks node on PATH after requireE2E; the fixture gate likely already covers node, so the second check is redundant but harmless",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "StaticExclusion returns ExcludedTestFile before ExcludedCommaPath for a test file with a comma in its path; the order is documented and pinned by TestStrykerStaticExcludesCommaPath's third case",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The default-negation probe test fails fatally when either the excluded or the mutated count is zero, so a broken read of Stryker's defaults cannot pass it vacuously",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "toolCmdStdin has no production caller yet in this diff; only tests use it. Wiring it up is presumably a sibling task's job, and a linter's unused-code check (staticcheck U1000) would not fire because the tests reference it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "The `|| exit` appended after the exec line goes beyond the record but is sound: if the cd or mkdir fails, bash can no longer read the payload as shell. The 'cd fails' subtest of TestLauncherStdinPayloadReachesTheExecdProcess covers it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "strykerscope_script.go: the range suffix is stripped only from positive patterns (`if (!negated) { rangeRegex.exec... }`). Stryker's ProjectReader.filterMutatePattern strips it from negations too (project-reader.js:98 passes pattern.substring(1) into filterMutatePattern, which applies MUTATION_RANGE_REGEX at :193). So with a config of ['src/**/*.ts', '!src/a.ts:1-3'], Stryker unselects src/a.ts but the helper's glob 'src/a.ts:1-3' matches nothing, and src/a.ts wrongly gets 'mutate'. This is a rare path and no test covers it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Errors that are not a ScopeError (for example a missing or malformed __dross prelude) are logged to stderr but reported as 'config-load'. Failing to load fs/project-reader.js is reported as 'no-file-matcher'. Both are surfaced, just under a broad code.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestStrykerScopeHelperDefaultsComeFromStryker reads the defaults from @stryker-mutator/api's schema, so it is independent of the helper's source (core's options-validator defaultOptions), and its probe set checks that both selected and unselected files occur.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "TestStrykerScopeHelperDefaultsComeFromStryker alone would not catch an exact hardcoded copy of today's defaults; the 'hardcoded defaults fail' property is actually enforced by TestStrykerScopeHelperEmptyDefaultIsAnError's fakeCore, where a hardcoded list would yield verdicts instead of no-default-mutate",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the frameAndExit write callback ignores its err argument (strykerscope_script.go, frameAndExit); a failed stdout write still surfaces as an unhandled stream 'error', so this is not a silent swallow, but a comment would make that explicit",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "no test reaches the no-config-reader or no-file-matcher codes; the test_contract does not require them",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "TestSvelteKitFixtureHasEveryShape requires at least one positive mutate glob but not that one reaches .svelte files; narrowing \"src/**/*.{ts,svelte}\" to \"src/**/*.ts\" would leave +page.svelte unmutated without failing this guard (the c-4 end-to-end leg would still catch it)",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the colocated-import check only matches double-quoted `from \"./x\"` specifiers; this works for the fixture as committed but is brittle if a test switches quote style",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-2",
+          "text": "internal/mutation/stryker.go:493 (scope's strykerScopeTimeout timer): `_ = cmd.Process.Kill()` discards the Kill error with no adjacent comment giving the reason. Add one (e.g. the process may already have exited; the timeout is surfaced through timedOut either way).",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-3",
+          "text": "internal/mutation/stryker_partition_test.go TestStrykerScopeHonoursDockerPrefix: `gotDir, _ := filepath.EvalSymlinks(...)` and `wantDir, _ := filepath.EvalSymlinks(...)` discard errors with no comment. If both fail, both are \"\" and the workdir assertion passes vacuously. Check the errors with t.Fatal.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The scope helper now runs (local spawn, or remote push+restore+ssh) before runArgs, so argv refusals such as a leading-dash path (argfence) or the comma backstop fire only after a spawn. The record specifies this order (after restoreArgv), and nothing reaches argv, but a refusal that used to come before any spawn now has one in front of it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "scope(): if the timer fires between cmd.Wait returning and timer.Stop, a helper that finished cleanly is reported as killed at the bound. This race is shared with the construct.go pattern; the window is tiny.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "scope(): the non-ExitError wait failure (e.g. exec.ErrWaitDelay) is surfaced as ErrStrykerScope but drops waitErr's own text. It fails closed; it just doesn't name the cause.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "dropExcluded resolves keys with requestedFor over the kept and excluded paths together, so a kept file whose path ends with an excluded one keeps its rows. Aggregates are re-derived across all five FileStat counters.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "stryker.go scope(): when Wait fails with an error that is not an ExitError, the cause is dropped. It returns \"the helper did not run to completion\" without wrapping waitErr, so a pipe or I/O failure (for example one hit after WaitDelay expires) is surfaced with no detail. Wrap waitErr with %w.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "stryker.go runRanges: runArgs' path refusals (a leading-dash path, a stray comma) now run after scopePartition. On a remote leg, a request runArgs will refuse now pays for a host hold, push, restore and a node helper call first, where before it was refused before any push. The refusal still returns a nil report, so the result is unchanged, but the remote work is wasted. Consider validating the kept paths before the scope call.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "scope(): the timer can fire in the gap between Wait returning and timer.Stop. A helper that finished right at the bound would then be reported as timed out. This is harmless, since the leg fails closed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestStrykerScopeHonoursDockerPrefix gets helperArgv by calling s.buildCmd from inside the strykerBuildCmd fake. That shows what the production builder makes of [node -] with the Prefix. That scope sends [node -] is pinned separately, by the stdin and pwd captures.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "dropExcluded uses requestedFor over the kept and excluded paths together, so the longest suffix wins. A kept file whose path ends in an excluded one keeps its rows, and Score is re-derived with PooledScore, which is the formula parseRanged uses.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "moveReportedExclusions (internal/verify/verify.go ~line 755) copies e.Reason into SkippedFile.Reason without checking mutation.ExclusionReason.Valid(); the toolfence claim that the reason is always a fixed dross label rests on every adapter (today only parseStrykerScope) building Exclusions from the fixed table. A Valid() guard (error or log on an unknown label) would enforce the claim instead of trusting it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "An all-excluded leg still appends its FilterReport-dropped survivors to t.OutOfScope before the leg is dropped; this is intentional and commented.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Three extra tests beyond the contract (TestRunScopedNeverLaunchesAnAllStaticLeg, TestRepeatedExclusionMovedOnce, TestErrorLegCarriesOnlyItsDispatchedFiles) cover the unlaunched-leg, dedupe and error-leg-files edges.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The MutationStatus switch in printVerifySummary (/Users/rivil/Development/dross/internal/cmd/verify.go:1819) has no arm for MutationMeasured (value set defined in /Users/rivil/Development/dross/internal/verify/verify.go:37-57). This was already the case before this diff and is deliberate: printOverallScore prints the measured line. This diff only changes the Skipped arm.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "everyFileExcluded returns true when at least one skipped file carries an exclusion label, so a run mixing README.md ('no mutation adapter') with excluded test files also prints 'nothing measured'. Every file really was skipped, and each is named with its reason, so the wording is still accurate.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestStrykerETASkipsAllTestLeg covers test-file, __tests__ and comma-path exclusions in strykerLegs and announceStrykerETAs, and a control case with one source file to show the leg returns.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/mutation/stryker_shapes_e2e_test.go:108 gates on requireE2E, but routeShapes includes the .svelte row (+page@(group).svelte), which needs the svelte compiler. A node_modules older than the svelte pin will fail this test with a vague Stryker error instead of naming the out-of-date install the way requireSvelte (construct_e2e_test.go:36) does. Consider requireSvelte here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "The stryker.conf.json mutate list adds escapeGlobMeta(\"!x.ts\") to the two globs in the task description, so the root-level leading-! row passes the config scope. Colocated tests are named *.spec.ts, not *.test.ts. That is a reasonable choice: it avoids vite reading q? as a query string, and since the config only negates *.test.ts, it checks dross's own test-file classification and not the repo's negation glob.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The decoy is written to disk but left out of the files handed to the adapter, so any mutants on it can only come from an escaped glob matching too widely. The check is sound.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "TestSvelteKitPathsEveryShapeIsMutated is not reached by the mutation-ts job's -run selector (/Users/rivil/Development/dross/.github/workflows/ci.yml:243), the only job that sets DROSS_REQUIRE_E2E and installs Node; in the `test` job it silently skips, so the 'escape row cannot exist without an e2e proof' guarantee holds only on developer machines unless a sibling task wires it in",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Colocated tests are named *.spec.ts rather than *.test.ts so vitest never loads the q? module id; the comment explains it and isStrykerTestFile is asserted per test, so the c-2 exclusion is still exercised",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Filenames containing *, ?, | cannot be created on Windows; harmless today since CI runs on ubuntu and the test is node-gated",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}
