@@ -492,6 +492,32 @@ func TestStrykerScopeFailureIsALegError(t *testing.T) {
 		assertScopeError(t, rep, err)
 	})
 
+	// The helper ran to exit 0 but its framed line does not parse: the parse
+	// error alone fails the leg — no exit code to blame, none named.
+	t.Run("local malformed answer, exit 0", func(t *testing.T) {
+		useRealScope(t)
+		localNode(t, exec.Command("sh", "-c", `printf '%s\n' '{"dross_scope":nope}'`))
+		s := &Stryker{ProjectRoot: t.TempDir()}
+		rep, err := s.Run([]string{"src/a.ts"})
+		assertScopeError(t, rep, err)
+		if err != nil && (!strings.Contains(err.Error(), "malformed") || strings.Contains(err.Error(), "exited")) {
+			t.Errorf("error is not the bare parse failure: %v", err)
+		}
+	})
+
+	// A well-framed answer from a helper that then exited non-zero is not an
+	// answer to trust: the exit fails the leg.
+	t.Run("local valid answer, non-zero exit", func(t *testing.T) {
+		useRealScope(t)
+		localNode(t, exec.Command("sh", "-c", `printf '%s\n' '{"dross_scope":{"files":["src/a.ts"],"verdicts":["mutate"]}}'; exit 3`))
+		s := &Stryker{ProjectRoot: t.TempDir()}
+		rep, err := s.Run([]string{"src/a.ts"})
+		assertScopeError(t, rep, err)
+		if err != nil && !strings.Contains(err.Error(), "answered but exited 3") {
+			t.Errorf("error does not name the non-zero exit after an answer: %v", err)
+		}
+	})
+
 	t.Run("local hang is killed", func(t *testing.T) {
 		useRealScope(t)
 		lowerScopeTimeout(t)
