@@ -1508,24 +1508,6 @@
   accepted_in = "tool-output-not-persisted"
 
 [[accepted]]
-  key = "62ef2ef2e9e5e470"
-  file = "internal/toolfence/fields.go"
-  op = "ARITHMETIC_BASE"
-  text = "Why: \"dross's own reason no adapter ran on a file — a missing extension mapping, or \" +"
-  line = 220
-  category = "gremlins-var-initializer"
-  accepted_in = "tool-output-not-persisted"
-
-[[accepted]]
-  key = "e28a9845768eab33"
-  file = "internal/toolfence/fields.go"
-  op = "ARITHMETIC_BASE"
-  text = "\"a path that no longer exists in the working tree. No tool is invoked on a \" +"
-  line = 221
-  category = "gremlins-var-initializer"
-  accepted_in = "tool-output-not-persisted"
-
-[[accepted]]
   key = "0d7ccdf7e3f041c9"
   file = "internal/toolfence/fields.go"
   op = "ARITHMETIC_BASE"
