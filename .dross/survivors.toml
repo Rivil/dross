@@ -5953,3 +5953,21 @@
   line = 136
   accepted_in = "stryker-sveltekit-paths"
   category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1b1f7fae9a8cf8e8"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 526
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f320f8b840244cfe"
+  file = "internal/mutation/stryker.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case exit != 0:"
+  line = 528
+  accepted_in = "stryker-sveltekit-paths"
+  category = "gremlins-attribution-ceiling"
