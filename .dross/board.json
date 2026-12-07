@@ -127,6 +127,16 @@
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
+    "slug:detached-run-isolation": "DRO-1287",
+    "slug:detached-run-resume": "DRO-1289",
+    "slug:lane-host-pinning": "DRO-1292",
+    "slug:multi-host-fanout": "DRO-1293",
+    "slug:reverify-changed-files": "DRO-1288",
+    "slug:run-notifications": "DRO-1290",
+    "slug:ship-loop-hygiene": "DRO-1284",
+    "slug:status-truth": "DRO-1286",
+    "slug:survivor-truth": "DRO-1285",
+    "slug:toolchain-pinning": "DRO-1291",
     "someday:id:010e057c10c922c6": "DRO-286",
     "someday:id:014be4c1f424f656": "DRO-45",
     "someday:id:0182df9deb7a1aff": "DRO-549",
