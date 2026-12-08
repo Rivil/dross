@@ -1,7 +1,9 @@
 package boardsync
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,6 +84,20 @@ func catchUpInScope(namespaces []string) bool {
 
 func missingFor(ctx *Ctx, id string) (MissingPhase, error) {
 	m := MissingPhase{Phase: id}
+	dir := phase.Dir(ctx.Root, id)
+	// A missing plan.toml means no tasks; an unreadable one means the task
+	// list is unknown. plan is nil either way, but only the first may take the
+	// link shortcut below — a corrupt plan could hide an unlinked task, so it
+	// falls through to the label lookup, as catch-up did before links counted.
+	plan, planErr := phase.LoadPlan(filepath.Join(dir, "plan.toml"))
+	planKnown := planErr == nil || errors.Is(planErr, fs.ErrNotExist)
+	// board.json linking the phase card and every plan task is the whole
+	// answer for a complete phase (locked card_identity): its identity tags
+	// may already be collected, so a label lookup would read every card as
+	// missing. Only an artefact with no link is looked up by label.
+	if planKnown && fullyLinked(ctx, id, plan) {
+		return m, nil
+	}
 	found, err := ctx.Client.ListIssues(forge.IssueFilter{State: "all", Labels: []string{PhaseLabel(id)}})
 	if err != nil {
 		return m, Wrap(err)
@@ -108,8 +124,7 @@ func missingFor(ctx *Ctx, id string) (MissingPhase, error) {
 	}
 	m.PhaseCard = !phaseCard
 
-	dir := phase.Dir(ctx.Root, id)
-	if plan, err := phase.LoadPlan(filepath.Join(dir, "plan.toml")); err == nil {
+	if plan != nil {
 		for _, t := range plan.Task {
 			if _, linked := ctx.Board.TaskIssue(id, t.ID); !linked && !taskCards[t.ID] {
 				m.Tasks = append(m.Tasks, t.ID)
@@ -122,6 +137,23 @@ func missingFor(ctx *Ctx, id string) (MissingPhase, error) {
 		}
 	}
 	return m, nil
+}
+
+// fullyLinked reports whether board.json links phase id's card and the card
+// of every task plan lists (a nil plan has none).
+func fullyLinked(ctx *Ctx, id string, plan *phase.Plan) bool {
+	if _, ok := ctx.Board.PhaseIssue(id); !ok {
+		return false
+	}
+	if plan == nil {
+		return true
+	}
+	for _, t := range plan.Task {
+		if _, ok := ctx.Board.TaskIssue(id, t.ID); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // ApplyMissing creates each missing phase's cards at their terminal state

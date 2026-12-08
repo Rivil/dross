@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Rivil/dross/internal/board"
+	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/forge"
 	"github.com/Rivil/dross/internal/phase"
 )
@@ -204,6 +205,15 @@ func syncOneTask(ctx *Ctx, phaseID, parent string, t phase.Task, status string, 
 // and a re-clone with no cache must still find what is already there rather
 // than creating a second issue for every task.
 func resolveTaskIssue(ctx *Ctx, phaseID, taskID string) (string, error) {
+	if key, ok := ctx.Board.TaskIssue(phaseID, taskID); ok && changes.Complete(ctx.Root, phaseID) {
+		// A complete phase's link is the card identity: see resolveLinkedCard.
+		found, err := resolveLinkedCard(ctx, key, board.TaskKey(phaseID, taskID))
+		if err != nil || found != "" {
+			return found, err
+		}
+		delete(ctx.Board.Tasks, board.TaskKey(phaseID, taskID))
+		return "", nil
+	}
 	if key, ok := ctx.Board.TaskIssue(phaseID, taskID); ok {
 		if iss, err := ctx.Client.GetIssue(key); err == nil && iss != nil && HasMarker(*iss) {
 			return key, nil
