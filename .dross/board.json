@@ -5495,8 +5495,8 @@
     },
     "ship-loop-hygiene/t-18": {
       "issue": "DRO-1312",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "ship-loop-hygiene/t-2": {
       "issue": "DRO-1296",

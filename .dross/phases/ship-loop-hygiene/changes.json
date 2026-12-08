@@ -167,6 +167,21 @@
         }
       ]
     },
+    "t-18": {
+      "files": [
+        ".dross/board.json"
+      ],
+      "commit": "551572e1",
+      "completed_at": "2026-12-08T18:07:15.399534Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "printReapTags",
+          "loc": "internal/cmd/issue_reap_cmd.go:162",
+          "what": "live DRO drain via two approved reap applies: 1472 identity tags collected, 657 closed catch-up cards linked, 0 collectable left"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/cmd/phase_finalize.go",
