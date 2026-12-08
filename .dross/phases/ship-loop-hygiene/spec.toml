@@ -1,3 +1,5 @@
+new = ["card_identity_test.go", "remint_test.go", "adopt.go"]
+
 [phase]
   id = "ship-loop-hygiene"
   title = "ship-loop-hygiene"
@@ -68,6 +70,13 @@
   key = "adopt_body"
   choice = "An adopted PR's title and body are overwritten with ship's generated title and .dross-filtered body, exactly as if ship had opened it; explicit --body / --body-file still win, and ship narrates that it replaced the body."
   why = "Ship owns the phase PR; the adoption case is a PR opened mid-phase for a side purpose (e.g. #134's CI-timing draft) whose text is a placeholder."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "c1_scope"
+  choice = "c-1's stderr guarantee covers the gh JSON readers on the ship and phase-complete paths; ListOpenPRs keeps its deliberate stderr discard for the silent watch digest."
+  why = "The watch digest is designed to be silent and an existing test pins the discard; the gh 2.105 banner bug lives in the CombinedOutput readers, not in ListOpenPRs, which already decodes stdout only."
   locked = true
   reversibility = "reversible"
 

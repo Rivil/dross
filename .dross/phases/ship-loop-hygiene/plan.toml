@@ -44,12 +44,7 @@ description = """
 For a phase whose changes.json reads complete: ResolvePhaseIssue/resolveTaskIssue return the linked key with no label lookup; a GetIssue transport error is returned as an error (only a 404 drops the link, with no label/title fallback); missingFor skips its ListIssues when board.json links the phase card and every plan task. Unlinked artefacts keep the label fallback (card_identity, amended + re-confirmed).
 """
 covers = ["c-7"]
-test_contract = [
-  """complete phase, link present, faultBoard GetIssue → 503 → FinalizePhase returns an error, board.json still links the key, CreateIssue count == 0 (red under today's DeletePhase + label fallback)""",
-  """complete, fully linked phase whose tracker cards carry no identity labels (the already-collected fixture) → FindMissing returns nothing and makes 0 ListIssues calls""",
-  """complete phase, phase card linked, one plan task unlinked → missingFor still label-looks-up that task and finds the labelled card (no duplicate in Missing)""",
-  """in-flight phase with a dead link → today's re-resolve unchanged (existing phase.go tests green)""",
-]
+test_contract = ["complete phase, link present, faultBoard GetIssue → 503 → FinalizePhase returns an error, board.json still links the key, CreateIssue count == 0 (red under today's DeletePhase + label fallback)", "complete, fully linked phase whose tracker cards carry no identity labels (the already-collected fixture) → FindMissing returns nothing and makes 0 ListIssues calls", "complete phase, phase card linked, one plan task unlinked → missingFor still label-looks-up that task and finds the labelled card (no duplicate in Missing)", "in-flight phase with a dead link → today's re-resolve unchanged (existing phase.go tests green)", "the already-collected fixture is collectedIdentityFixture, defined in card_identity_test.go (t-4 defines its own remintFixture; no shared helper across the two wave-1 tasks)"]
 status = "pending"
 
 [[task]]
@@ -61,13 +56,7 @@ description = """
 finalizeCard/finalizePlanTask: for a card resolved through a board.json link, want carries only marker + status; mergeLabels keeps identity labels the card still has and adds none (a card created at finalize still gets them). For a complete phase, labelledTaskCards is replaced by board.json task links the plan does not list, so no dross/phase: ListIssues runs there. reap --undo strips dross/phase: and dross/task: labels of complete, linked phases from PriorLabels before relabelling.
 """
 covers = ["c-7", "c-8"]
-test_contract = [
-  """linked card with tags already collected, reopened by a human → re-run FinalizePhase closes it and the UpdateIssue label set holds no dross/phase:x or dross/task:x/* (red while want lists PhaseLabel)""",
-  """linked card still carrying its tags (first finalize) → the tags survive the update""",
-  """card created during finalize → CreateIssue labels include PhaseLabel and TaskLabel""",
-  """FinalizePhase re-run on the collected fixture → 0 CreateIssue and 0 ListIssues""",
-  """undo of a ledger whose PriorLabels hold dross/phase:x for a complete, linked phase → labels written without it; the same ledger for an in-flight phase → restored verbatim""",
-]
+test_contract = ["linked card with tags already collected, reopened by a human → re-run FinalizePhase closes it and the UpdateIssue label set holds no dross/phase:x or dross/task:x/* (red while want lists PhaseLabel)", "linked card still carrying its tags (first finalize) → the tags survive the update", "card created during finalize → CreateIssue labels include PhaseLabel and TaskLabel", "FinalizePhase re-run on the collected fixture → 0 CreateIssue and 0 ListIssues", "undo of a ledger whose PriorLabels hold dross/phase:x for a complete, linked phase → labels written without it; the same ledger for an in-flight phase → restored verbatim", "the collected-card fixture is remintFixture, defined in remint_test.go (distinct from t-3's collectedIdentityFixture, so parallel wave-1 writers cannot collide on a symbol)"]
 status = "pending"
 
 [[task]]
@@ -93,7 +82,7 @@ id = "t-6"
 wave = 2
 depends_on = ["t-1"]
 title = "Retry chore-PR arm while not mergeable, bounded"
-files = ["internal/ship/automerge.go", "internal/ship/automerge_test.go"]
+files = ["internal/ship/automerge.go", "internal/ship/automerge_test.go", "internal/ship/ghrun_test.go"]
 description = """
 Arm, view and direct-merge go through ghOutput (t-1); autoMergeOutcome is c-1's 4th JSON reader and automerge.go leaves the guard allowlist. On "Pull Request is not mergeable" (read from stderr and stdout): re-read the PR (MERGED → Merged; autoMergeRequest set → AutoEnabled), else armSleep(backoff) and retry up to armAttempts within armMaxWait. Exhaustion returns ErrArmNotMergeable{PR} (PR number, never gh text; NOT ErrAutoMergeUnavailable). Any other refusal returns at once. Each gh arm/view call has a timeout seam.
 """
@@ -119,13 +108,7 @@ description = """
 YouTrack: ListLabelNames from the paged /issueTags index (ytPaged); DeleteLabel → DELETE /api/issueTags/{id}, 404 → false, evict the tagIDs entry; ensureTag/applyTags re-create a tag deleted after loadTags. Jira: DeleteLabel returns the LabelsVanish marker with zero HTTP requests. Compile-time assertions for both.
 """
 covers = ["c-5", "c-6"]
-test_contract = [
-  """stub with tags on 2 pages → DeleteLabel of a page-2 name sends DELETE /api/issueTags/<that id>""",
-  """a second DeleteLabel of the same name on the same client → (false, nil) with 0 new requests""",
-  """tag deleted server-side after loadTags → CreateIssue with that tag re-creates it via POST /issueTags instead of failing on the dead id""",
-  """DELETE 404 → (false, nil); 403 → error""",
-  """Jira: httptest request counter == 0 and the result is the LabelsVanish marker""",
-]
+test_contract = ["stub with tags on 2 pages → DeleteLabel of a page-2 name sends DELETE /api/issueTags/<that id>", "a second DeleteLabel of the same name on the same client → (false, nil) with 0 new requests", "tag deleted server-side after loadTags → CreateIssue with that tag re-creates it via POST /issueTags instead of failing on the dead id", "DELETE 404 → (false, nil); 403 → error", "Jira: httptest request counter == 0 and the result is the LabelsVanish marker", "YouTrack ListLabelNames(\"dross/task:foo/\") over an /issueTags index holding dross/task:foo/t-1 and dross/task:foo-bar/t-1 returns only the foo tag; a page-2 match is included"]
 status = "pending"
 
 [[task]]
@@ -134,16 +117,9 @@ wave = 2
 depends_on = ["t-5"]
 title = "Collect labels on GitHub and Azure Boards"
 files = ["internal/forge/github.go", "internal/forge/azureboards_tags.go", "internal/forge/labels_github_test.go", "internal/forge/azureboards_tags_test.go"]
-description = """
-GitHub: paged label listing (also fixes listLabelNames' single page feeding FilterKnownLabels before ListIssues); DELETE /repos/o/r/labels/{PathEscape(name)}. ADO: GET _apis/wit/tags, DELETE _apis/wit/tags/{escaped}?api-version=<configured>. 404 → false on both; compile-time assertions. Prefer a function-local decode struct; if a package-level json-tagged type is added, update internal/cmd/testdata/pathfence_scan/not_paths.txt in lockstep.
-"""
+description = "GitHub: paged label listing (also fixes listLabelNames' single page feeding FilterKnownLabels before ListIssues); DELETE /repos/o/r/labels/{PathEscape(name)}. ADO: GET _apis/wit/tags, DELETE _apis/wit/tags/{escaped}?api-version=<configured>. 404 → false on both; compile-time assertions. JSON decode structs are function-local (no new package-level json-tagged type), so internal/cmd/testdata/pathfence_scan/not_paths.txt needs no row."
 covers = ["c-5", "c-6"]
-test_contract = [
-  """GitHub stub with 150 labels on 2 pages → ListIssues filtered by a page-2 identity label returns its issue (red today: FilterKnownLabels drops it)""",
-  """DeleteLabel("dross/phase:x") sends a path containing "dross%2Fphase"; 404 → (false, nil); 500 → error naming the tag""",
-  """ADO DeleteLabel hits /_apis/wit/tags/dross%2Fphase… with the configured api-version; 404 → (false, nil)""",
-  """TestEveryPathShapedFieldIsDeclared stays green""",
-]
+test_contract = ["GitHub stub with 150 labels on 2 pages → ListIssues filtered by a page-2 identity label returns its issue (red today: FilterKnownLabels drops it)", "DeleteLabel(\"dross/phase:x\") sends a path containing \"dross%2Fphase\"; 404 → (false, nil); 500 → error naming the tag", "ADO DeleteLabel hits /_apis/wit/tags/dross%2Fphase… with the configured api-version; 404 → (false, nil)", "TestEveryPathShapedFieldIsDeclared stays green", "GitHub and ADO: ListLabelNames(\"dross/task:foo/\") over a listing holding dross/task:foo/t-1 and dross/task:foo-bar/t-1 returns only the foo tag"]
 status = "pending"
 
 [[task]]
@@ -191,25 +167,16 @@ id = "t-11"
 wave = 3
 depends_on = ["t-9"]
 title = "Adopt PRs on the REST ship providers"
-files = ["internal/ship/adopt_rest.go", "internal/ship/adopt_rest_test.go"]
-description = """
-forgejo/gitea: PATCH pulls/{n} title/body then requested_reviewers; gitlab: PUT merge_requests/{iid} title/description/reviewer_ids (gitlabReviewerIDs); bitbucket: PUT title/description/draft/reviewers; ADO: PATCH title/description/isDraft then one adoAddReviewer per reviewer. On title-prefix forges strip "Draft:"/"WIP:" unless opts.Draft, prefix "Draft: " when set.
-"""
+files = ["internal/ship/adopt.go", "internal/ship/adopt_rest.go", "internal/ship/adopt_rest_test.go"]
+description = "Wire the REST providers into AdoptPR's dispatch (adopt.go). forgejo/gitea: PATCH pulls/{n} title/body then requested_reviewers; gitlab: PUT merge_requests/{iid} title/description/reviewer_ids (gitlabReviewerIDs); bitbucket: PUT title/description/draft/reviewers; ADO: PATCH title/description/isDraft then one adoAddReviewer per reviewer. Never re-draft (same rule as GitHub t-9): Draft=false marks a draft ready (strip \"Draft:\"/\"WIP:\" on title-prefix forges, draft:false / isDraft:false elsewhere); Draft=true leaves the PR's current draft state — a draft keeps its \"Draft: \" prefix on the generated title, a ready PR stays ready."
 covers = ["c-4"]
-test_contract = [
-  """gitlab MR "Draft: placeholder", Draft=false → PUT title == generated title with no prefix; Draft=true → "Draft: <generated>\"""",
-  """forgejo "WIP: x" → PATCH title without the prefix""",
-  """bitbucket draft PR, Draft=false → PUT carries draft:false""",
-  """ADO Draft=false → isDraft:false; Draft=true → no isDraft:false; the 2nd reviewer PUT is sent even when the 1st fails, and the warning names the rejected reviewer""",
-  """every stub asserts body/description == opts.Body (red if the placeholder survives)""",
-  """AdoptPR on each of the 5 providers no longer returns ErrAdoptUnsupported""",
-]
+test_contract = ["gitlab MR \"Draft: placeholder\", Draft=false → PUT title == generated title with no prefix; Draft=true → \"Draft: <generated>\"; a ready MR with Draft=true → generated title with NO \"Draft: \" prefix (never re-drafts)", "forgejo \"WIP: x\" → PATCH title without the prefix", "bitbucket draft PR, Draft=false → PUT carries draft:false; ready PR, Draft=true → PUT carries no draft:true", "ADO Draft=false → isDraft:false; Draft=true → no isDraft field sent; the 2nd reviewer PUT is sent even when the 1st fails, and the warning names the rejected reviewer", "every stub asserts body/description == opts.Body (red if the placeholder survives)", "AdoptPR on each of the 5 providers no longer returns ErrAdoptUnsupported"]
 status = "pending"
 
 [[task]]
 id = "t-12"
-wave = 3
-depends_on = ["t-2", "t-6"]
+wave = 4
+depends_on = ["t-2", "t-6", "t-13"]
 title = "Fail complete naming the unarmed chore PR"
 files = ["internal/cmd/chorepr.go", "internal/cmd/chorepr_test.go", "internal/cmd/phase.go", "internal/cmd/phase_complete_arm_test.go"]
 description = """
@@ -251,18 +218,10 @@ id = "t-14"
 wave = 3
 depends_on = ["t-10"]
 title = "Reap tag lane: core"
-files = ["internal/boardsync/reap_tags.go", "internal/boardsync/reap_tags_test.go", "internal/boardsync/reap.go"]
-description = """
-ReapPlan.Tags. FindCollectableTags(ctx, namespaces) walks every complete phase with CollectPhaseTags(dryRun), scoped like catch-up (no --namespace, or Phases/Tasks). Not a ReapLanes entry and absent from Inventory (doctor/watch). A minted tag whose phase dir is gone is kept as "no phase record". ApplyTags runs after Apply/ApplyMissing.
-"""
+files = ["internal/boardsync/reap_tags.go", "internal/boardsync/reap_tags_test.go", "internal/boardsync/reap.go", "internal/boardsync/reap_apply.go"]
+description = "ReapPlan.Tags. FindCollectableTags(ctx, namespaces) walks every complete phase with CollectPhaseTags(dryRun), scoped like catch-up (no --namespace, or Phases/Tasks). Not a ReapLanes entry and absent from Inventory (doctor/watch). A minted tag whose phase dir is gone is kept as \"no phase record\". ApplyTags (wired in reap_apply.go after ApplyMissing) deletes exactly the tags the plan listed (locked backfill_surface): tags catch-up mints during the same --apply are left for the next run, whose dry run lists them."
 covers = ["c-6"]
-test_contract = [
-  """3 complete phases + 1 in-flight + 1 tag of a deleted phase dir → only the complete phases' tags are collectable, each with "board.json links <KEY>"; the orphan is kept "no phase record"; the in-flight phase is absent; 0 DeleteLabel calls on the dry path""",
-  """apply where catch-up creates phase P's cards → P's fresh tags are collected in the same run (red if collect runs before ApplyMissing)""",
-  """--namespace Quicks/Backlog → 0 ListLabelNames calls; Phases or Tasks (any case) → lane runs""",
-  """Inventory makes 0 ListLabelNames calls""",
-  """one DELETE failing → the rest still deleted; the error names the tag""",
-]
+test_contract = ["3 complete phases + 1 in-flight + 1 tag of a deleted phase dir → only the complete phases' tags are collectable, each with \"board.json links <KEY>\"; the orphan is kept \"no phase record\"; the in-flight phase is absent; 0 DeleteLabel calls on the dry path", "apply where catch-up creates phase P's cards → P's freshly minted tags are NOT deleted in that run (DeleteLabel only for tags in plan.Tags), and the next FindCollectableTags lists them (red if ApplyTags re-plans after ApplyMissing)", "--namespace Quicks/Backlog → 0 ListLabelNames calls; Phases or Tasks (any case) → lane runs", "Inventory makes 0 ListLabelNames calls", "one DELETE failing → the rest still deleted; the error names the tag"]
 status = "pending"
 
 [[task]]
@@ -291,16 +250,9 @@ wave = 4
 depends_on = ["t-14"]
 title = "Reap tag lane: print and apply"
 files = ["internal/cmd/issue_reap_cmd.go", "internal/cmd/issue_reap_cmd_test.go"]
-description = """
-RunE fills plan.Tags from FindCollectableTags as it fills plan.Missing. printReapPlan prints "Tags (N collectable, M kept)", one line per tag with its record ("phases/<id>/changes.json status=complete; board.json links <keys>") and "[kept] <reason>" lines; "no stranded mirrors" counts tags too. Long help names the lane; Short and flags unchanged, so cli_tree.txt is untouched.
-"""
+description = "RunE fills plan.Tags from FindCollectableTags as it fills plan.Missing. printReapPlan prints \"Tags (N collectable, M kept)\", one line per tag with its record (\"phases/<id>/changes.json status=complete; board.json links <keys>\") and \"[kept] <reason>\" lines; \"no stranded mirrors\" counts tags too. Long help names the lane and contains the phrase \"collectable tags\" (t-18's precondition greps for it). Short and flags unchanged, so cli_tree.txt is untouched."
 covers = ["c-6"]
-test_contract = [
-  """dry run → each tag printed with "status=complete" and its linked keys; 0 DELETE requests""",
-  """--apply deletes exactly the listed tags; a second dry run prints no Tags section and "no stranded mirrors"; a second --apply deletes nothing""",
-  """a kept tag prints "[kept]" and is still on the fake after --apply""",
-  """the cmd/dross/testdata/cli_tree.txt golden test fails if a flag or Short line was added""",
-]
+test_contract = ["dry run → each tag printed with \"status=complete\" and its linked keys; 0 DELETE requests", "--apply deletes exactly the listed tags; a second dry run prints no Tags section and \"no stranded mirrors\"; a second --apply deletes nothing", "a kept tag prints \"[kept]\" and is still on the fake after --apply", "the cmd/dross/testdata/cli_tree.txt golden test fails if a flag or Short line was added", "`dross issue reap --help` output contains \"collectable tags\" (t-18's binary-freshness precondition reads it; removing the phrase fails the help test)"]
 status = "pending"
 
 [[task]]
@@ -324,15 +276,18 @@ status = "pending"
 [[task]]
 id = "t-18"
 wave = 5
-depends_on = ["t-16"]
+depends_on = ["t-7", "t-13", "t-16"]
 title = "Drain DRO's tag pile via reap"
 files = [".dross/board.json"]
-description = """
-Operational, pair-gated, never under --solo without an ask (tag deletion is one-way). After `make install` (r-01), run `dross issue reap` (dry) against DRO and show the user the Tags section; run `--apply` only on the user's explicit yes, then dry-run again. Kept tags are reported, not forced. board.json changes only if catch-up writes links.
-"""
+description = "Operational, pair-gated, never under --solo without an ask (tag deletion is one-way). After `make install` (r-01; the precondition refuses a pre-lane binary), run `dross issue reap` (dry) against DRO and show the user the Tags section, with the expected request count (one ListIssues per tag plus a recheck per delete: ~2.5k YouTrack requests for ~1243 tags) before asking; run `--apply` only on the user's explicit yes, then dry-run again. Kept tags are reported, not forced. board.json changes only if catch-up writes links."
 covers = ["c-6"]
 test_contract = [
   """the first dry run lists > 0 collectable tags and the post-apply dry run lists 0 (a lane that dry-runs but never deletes leaves the count unchanged and fails)""",
   """YouTrack GET /api/issueTags filtered to the dross/ prefix: the count drops by exactly the applied count, and every remaining dross/phase: or dross/task: tag is one the plan named as kept""",
 ]
 status = "pending"
+
+[[task.preconditions]]
+run = "dross issue reap --help | grep -ci 'collectable tags'"
+min = 1.0
+why = "installed dross must carry the reap tag lane (r-01: make install first)"
