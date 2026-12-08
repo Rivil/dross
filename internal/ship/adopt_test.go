@@ -151,13 +151,29 @@ func TestAdoptGitHubRefusesASecretBeforeAnySpawn(t *testing.T) {
 	}
 }
 
-// TestAdoptUnwiredProvider: a provider without adoption answers the sentinel.
-func TestAdoptUnwiredProvider(t *testing.T) {
+// TestAdoptUnknownProvider: a provider ship does not know is a config error,
+// never the ErrAdoptUnsupported skip, and nothing is spawned.
+func TestAdoptUnknownProvider(t *testing.T) {
 	refuseGh(t)
-	if _, err := AdoptPR(OpenOpts{Provider: "forgejo"}, 17); !errors.Is(err, ErrAdoptUnsupported) {
-		t.Errorf("err = %v, want ErrAdoptUnsupported", err)
+	_, err := AdoptPR(OpenOpts{Provider: "sourcehut"}, 17)
+	if err == nil || errors.Is(err, ErrAdoptUnsupported) || !strings.Contains(err.Error(), `"sourcehut"`) {
+		t.Errorf("err = %v, want an unsupported-provider error naming it", err)
 	}
 	if reflect.ValueOf(AdoptPRFunc).Pointer() != reflect.ValueOf(AdoptPR).Pointer() {
 		t.Error("AdoptPRFunc must default to AdoptPR")
+	}
+}
+
+// TestAdoptGitHubEditFailureWithReviewersIsNotRetried: an edit that fails for
+// a reason that names no reviewer is the edit's failure — no reviewer-less
+// retry, no warning blaming the reviewers.
+func TestAdoptGitHubEditFailureWithReviewersIsNotRetried(t *testing.T) {
+	calls, _ := scriptGhStderr(t, ghReply{out: adoptViewReady}, ghReply{err: "HTTP 502: Bad Gateway", exit: 1})
+	_, err := AdoptPR(adoptOpts([]string{"alice"}, false), 17)
+	if err == nil {
+		t.Fatal("a failed edit was reported as an adoption")
+	}
+	if n := adoptCount(*calls, "edit"); n != 1 {
+		t.Errorf("%d edit(s) after a non-reviewer failure, want 1: %v", n, *calls)
 	}
 }

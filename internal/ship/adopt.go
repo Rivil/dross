@@ -1,6 +1,7 @@
 package ship
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,10 +11,15 @@ import (
 	"github.com/Rivil/dross/internal/secretscan"
 )
 
-// ErrAdoptUnsupported is AdoptPR's answer for a provider whose adoption is not
-// wired. Ship narrates the skip and keeps the PR as it found it: an unwired
-// backend is a supported shape, not a failure.
+// ErrAdoptUnsupported is the answer for a ship provider whose adoption is not
+// wired. Every provider in configenum.ShipProviders is wired today; the
+// sentinel stays as the contract a new provider lands under. Ship narrates
+// the skip and keeps the PR as it found it: an unwired backend is a supported
+// shape, not a failure.
 var ErrAdoptUnsupported = errors.New("adopting an open PR is not supported for this provider")
+
+// errAdoptNeedsNumber is AdoptPR's answer to a PR number it cannot address.
+var errAdoptNeedsNumber = errors.New("adopt needs a PR number")
 
 // AdoptResult is what adopting an open PR did to it.
 type AdoptResult struct {
@@ -35,13 +41,24 @@ type AdoptResult struct {
 // It never re-drafts a PR that is ready.
 func AdoptPR(opts OpenOpts, n int) (AdoptResult, error) {
 	if n <= 0 {
-		return AdoptResult{}, errors.New("adopt needs a PR number")
+		return AdoptResult{}, errAdoptNeedsNumber
 	}
 	switch configenum.Normalize(opts.Provider) {
 	case "github":
 		return adoptGitHubPR(opts, n)
+	case "forgejo", "gitea":
+		return adoptForgejoPR(opts, n)
+	case "gitlab":
+		return adoptGitLabMR(opts, n)
+	case "bitbucket":
+		return adoptBitbucketPR(opts, n)
+	case "azure-devops":
+		return adoptAzureDevOpsPR(opts, n)
 	default:
-		return AdoptResult{}, ErrAdoptUnsupported
+		// Not ErrAdoptUnsupported: that names a provider ship knows but
+		// cannot adopt on, which ship narrates as a skip. A provider ship
+		// does not know at all is a config error, as it is to OpenPR.
+		return AdoptResult{}, fmt.Errorf("unsupported provider %q (expected %s)", opts.Provider, configenum.ShipProviders.List())
 	}
 }
 
@@ -84,12 +101,14 @@ func adoptGitHubPR(opts OpenOpts, n int) (AdoptResult, error) {
 	what := fmt.Sprintf("gh pr edit #%d", n)
 	res := AdoptResult{BodyReplaced: true, Reviewers: opts.Reviewers}
 	if _, err := ghOutput(what, edit...); err != nil {
-		if len(opts.Reviewers) == 0 {
+		if len(opts.Reviewers) == 0 || !ghRefusedReviewer(err) {
 			return AdoptResult{}, err
 		}
 		// gh refuses the whole edit when one reviewer is refused. The title
 		// and body are what adoption is for, so they go on alone, and the
 		// reviewers become a warning: gh's words about them are on stderr.
+		// Only a refusal that names a reviewer is retried — any other
+		// failure is the edit's own and is returned as it is.
 		if _, err := ghOutput(what, "pr", "edit", "--title", opts.Title, "--body", opts.Body, "--", pr); err != nil {
 			return AdoptResult{}, err
 		}
@@ -104,4 +123,12 @@ func adoptGitHubPR(opts OpenOpts, n int) (AdoptResult, error) {
 		res.MarkedReady = true
 	}
 	return res, nil
+}
+
+// ghRefusedReviewer reports whether a failed gh pr edit failed over a
+// reviewer: gh's stderr names one ("could not request reviewer", "Reviews may
+// only be requested from collaborators").
+func ghRefusedReviewer(err error) bool {
+	var ge *ghError
+	return errors.As(err, &ge) && bytes.Contains(bytes.ToLower(ge.Stderr), []byte("review"))
 }
