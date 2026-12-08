@@ -488,22 +488,56 @@ func (c *Client) EnsureLabels(specs []LabelSpec) (map[string]int, error) {
 	return out, nil
 }
 
+// loadLabels reads the repo's whole label index into the cache, once per
+// client. It pages to the end: a board past its first page of labels (DRO
+// carries well over a thousand identity tags) would otherwise read every
+// later label as unknown — FilterKnownLabels would drop it from a ListIssues
+// filter, and the collector would never see it. It stops at the first page
+// that adds no label it has not seen, which also ends the walk on a server
+// that ignores the page parameter.
 func (c *Client) loadLabels() error {
 	if len(c.labelIDs) > 0 {
 		return nil // already populated this run
 	}
-	var labels []struct {
-		ID   int    `json:"id"`
-		Name string `json:"name"`
+	sizeParam := "limit"
+	if c.isGitLab() {
+		sizeParam = "per_page"
 	}
-	if err := c.do("GET", c.path("/labels")+"?limit=100", nil, &labels); err != nil {
-		return fmt.Errorf("list labels: %w", err)
+	// Pages land in a local index, cached only once the walk is complete: a
+	// later page failing must not leave a truncated index behind for the
+	// len(c.labelIDs) > 0 guard to trust on the next call.
+	index := map[string]int{}
+	for page := 1; ; page++ {
+		var labels []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		}
+		q := url.Values{}
+		q.Set(sizeParam, strconv.Itoa(labelPageSize))
+		q.Set("page", strconv.Itoa(page))
+		if err := c.do("GET", c.path("/labels")+"?"+q.Encode(), nil, &labels); err != nil {
+			return fmt.Errorf("list labels: %w", err)
+		}
+		added := 0
+		for _, l := range labels {
+			if _, seen := index[l.Name]; !seen {
+				added++
+			}
+			index[l.Name] = l.ID
+		}
+		if added == 0 {
+			for name, id := range index {
+				c.labelIDs[name] = id
+			}
+			return nil
+		}
 	}
-	for _, l := range labels {
-		c.labelIDs[l.Name] = l.ID
-	}
-	return nil
 }
+
+// labelPageSize is the page size asked of the label index. A server that caps
+// it lower still pages correctly: loadLabels ends on an empty page, not on a
+// short one.
+const labelPageSize = 100
 
 // resolveLabelIDs maps label names to ids, creating any that don't exist with
 // the default color.
@@ -966,7 +1000,7 @@ func (c *Client) doRaw(method, endpoint string, body any, out any) error {
 		case 404:
 			hint = fmt.Sprintf(" (repo %s/%s or endpoint not found — check [remote].url and .api_base)", c.owner, c.repo)
 		}
-		return fmt.Errorf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)
+		return &restStatusError{Status: resp.StatusCode, msg: fmt.Sprintf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)}
 	}
 	if out != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, out); err != nil {
@@ -975,6 +1009,17 @@ func (c *Client) doRaw(method, endpoint string, body any, out any) error {
 	}
 	return nil
 }
+
+// restStatusError is a non-2xx answer from the forge REST API. Its message is
+// the one doRaw always returned; Status lets a caller that must tell "gone"
+// from "failed" (DeleteLabel's 404) ask with errors.As instead of reading
+// prose.
+type restStatusError struct {
+	Status int
+	msg    string
+}
+
+func (e *restStatusError) Error() string { return e.msg }
 
 // splitOwnerRepo parses a canonical https://host/owner/repo URL. Duplicated
 // from internal/ship (unexported there) to keep the packages decoupled.
