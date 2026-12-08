@@ -393,13 +393,25 @@ func Ship() *cobra.Command {
 			opts.Title = title
 			opts.Body = body
 			opts.Draft = draft
+			if auto {
+				// Per-invocation, non-destructive: request zero reviewers
+				// for this run without mutating remote.reviewers config.
+				// --auto governs prompts/defaults only — the generated body
+				// stays the default and explicit --body/--body-file/--draft
+				// still win (they were already applied above). Downstream
+				// narration, adoption + telemetry read opts.Reviewers, so
+				// clearing it here — ahead of both the adopt and the open —
+				// is the single source that suppresses every reviewer
+				// request and zeroes the telemetry count too.
+				opts.Reviewers = nil
+			}
 
 			// (b') Record first, provider fallback (the existing_pr_source
 			//      locked decision). Only when the record carries no number
 			//      is the provider asked for an open PR with head phase/<id>
 			//      — the narrow window where ship died between opening the
 			//      PR and writing the record, which the record cannot
-			//      answer. A hit is recorded like a re-run's existing PR; an
+			//      answer. A hit is adopted, then recorded like a re-run's existing PR; an
 			//      unwired provider announces the skip and opens; any other
 			//      lookup failure refuses before OpenPR — fail-closed, since
 			//      "could not check" read as "none" is the duplicate this
@@ -409,9 +421,18 @@ func Ship() *cobra.Command {
 				found, ferr := ship.FindOpenPRByHeadFunc(opts, phaseBranch)
 				switch {
 				case ferr == nil && found != nil && found.Number > 0:
+					narrate("found open PR #%d for %s — recording it rather than opening a second\n", found.Number, phaseBranch)
+					// A PR the record does not name was opened by someone
+					// else (or by a ship that died before recording it), so
+					// it is brought to the state a PR ship opened is in
+					// (locked adopt_body) — BEFORE the record names it, so a
+					// failed adoption leaves the record empty and the re-run
+					// lands here and adopts again.
+					if err := adoptOpenPR(narrate, opts, found.Number, p.Remote.Provider); err != nil {
+						return fmt.Errorf("adopt open PR #%d on %s: %w; fix and re-run `dross ship %s`", found.Number, phaseBranch, err, phaseID)
+					}
 					existingPR = found.Number
 					existingURL = found.URL
-					narrate("found open PR #%d for %s — recording it rather than opening a second\n", found.Number, phaseBranch)
 				case errors.Is(ferr, ship.ErrHeadPRLookupUnsupported):
 					narrate("open-PR lookup skipped: %s does not support it; opening\n", p.Remote.Provider)
 				case ferr != nil:
@@ -422,17 +443,6 @@ func Ship() *cobra.Command {
 			// (c) Open the PR — unless the record (or the lookup above)
 			//     already names one, in which case the run is a retry and
 			//     there is nothing to open.
-			if auto {
-				// Per-invocation, non-destructive: request zero reviewers
-				// for this run without mutating remote.reviewers config.
-				// --auto governs prompts/defaults only — the generated body
-				// stays the default and explicit --body/--body-file/--draft
-				// still win (they were already applied above). Downstream
-				// narration + telemetry read opts.Reviewers, so clearing it
-				// here is the single source that suppresses the "Reviewers
-				// requested" line and zeroes the telemetry count too.
-				opts.Reviewers = nil
-			}
 			var res *ship.OpenResult
 			existing := existingPR > 0
 			if existing {
@@ -737,6 +747,34 @@ func shipComment() *cobra.Command {
 	c.Flags().StringVar(&body, "body", "", "comment body (markdown)")
 	c.Flags().StringVar(&bodyFile, "body-file", "", "read comment body from file")
 	return c
+}
+
+// adoptOpenPR adopts open PR n through ship.AdoptPRFunc and narrates what it
+// did. An unwired provider (ship.ErrAdoptUnsupported) is narrated as a skip
+// and the PR is recorded as found; a reviewer shortfall is the result's
+// non-fatal Warning; any other error is returned for the caller to refuse on.
+func adoptOpenPR(narrate func(string, ...any), opts ship.OpenOpts, n int, provider string) error {
+	res, err := ship.AdoptPRFunc(opts, n)
+	switch {
+	case errors.Is(err, ship.ErrAdoptUnsupported):
+		narrate("adopting PR #%d skipped: %s does not support it; its title and body stay as they are\n", n, provider)
+		return nil
+	case err != nil:
+		return err
+	}
+	if res.BodyReplaced {
+		narrate("replaced PR #%d's title and body with ship's generated ones\n", n)
+	}
+	if res.MarkedReady {
+		narrate("marked PR #%d ready for review\n", n)
+	}
+	if len(res.Reviewers) > 0 {
+		narrate("Reviewers requested: %s\n", strings.Join(res.Reviewers, ", "))
+	}
+	if res.Warning != "" {
+		narrate("Warning: %s\n", res.Warning)
+	}
+	return nil
 }
 
 // shipResultTag classifies a ship's outcome into a single token. Used
