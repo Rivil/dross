@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -389,4 +390,118 @@ func phaseCompleteEvents(t *testing.T) int {
 		}
 	}
 	return n
+}
+
+// finalizeStepFixture is TestFinalizeBoardRoutesThroughChorePR's protected
+// base — phase p complete, main refusing direct pushes, board on f — with no
+// open chore PR, so publishing board.json opens one. publishFails makes that
+// open fail.
+func finalizeStepFixture(t *testing.T, f *taskCloseFake, publishFails bool) string {
+	t.Helper()
+	dir, origin := setupMilestoneRepo(t)
+	setProtectRemote(t, dir, "github", "")
+	t.Setenv("MOCK_TOKEN", "secret")
+	allowBoardHost(t, dir, f)
+	pointBoardAt(t, f, true, "MOCK_TOKEN")
+	writeSpec(t, dir, "p", "[phase]\n  id = \"p\"\n  title = \"P\"\n")
+	mustWrite(t, filepath.Join(dir, ".dross", "phases", "p", "changes.json"), `{"phase":"p","status":"complete","tasks":{}}`)
+	mustGit(t, dir, "add", ".dross")
+	mustGit(t, dir, "commit", "-q", "-m", "phase p complete")
+	mustGit(t, dir, "push", "-q", "-u", "origin", "main")
+
+	protectedOrigin(t, origin, false)
+	stubBranchRules(t, protectedRules(t))
+	stubChoreSeams(t, &choreSeams{autoRes: ship.AutoMergeResult{AutoEnabled: true}})
+	if publishFails {
+		ship.OpenPRFunc = func(ship.OpenOpts) (*ship.OpenResult, error) {
+			return nil, errors.New("forge said no")
+		}
+	}
+	return dir
+}
+
+// TestCompletePublishOnlyFailureNamesThePublishStep (c-3): every card closed,
+// only board.json's chore publish failed — the error names the publish step
+// and its retry, and never says the board was not finalized.
+func TestCompletePublishOnlyFailureNamesThePublishStep(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, true)
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	for _, want := range []string{"publish board.json", "dross issue phase finalize p", "every board card is closed"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "was not finalized") {
+		t.Errorf("err = %q says the board was not finalized, yet every card closed", err)
+	}
+	phaseCard, _ := phaseCards(t, f, "p")
+	if phaseCard == "" {
+		t.Fatal("no phase card was created")
+	}
+	wantCardTerminal(t, f, phaseCard, "complete")
+}
+
+// TestCompleteCardFailureStillNotFinalized: a refused card with the publish
+// fine is still "board was not finalized" — not every failure is a publish.
+func TestCompleteCardFailureStillNotFinalized(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, false)
+	f.mu.Lock()
+	f.refuse["1"] = true // the phase card is created first
+	f.mu.Unlock()
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	if !strings.Contains(err.Error(), "board was not finalized") || !strings.Contains(err.Error(), "dross issue phase finalize p") {
+		t.Errorf("err = %q, want the not-finalized text and its retry", err)
+	}
+	if strings.Contains(err.Error(), "every board card is closed") || strings.Contains(err.Error(), "publish board.json") {
+		t.Errorf("err = %q blames the publish for a refused card", err)
+	}
+}
+
+// TestCompleteCardAndPublishFailureNamesBoth: a refused card AND a failed
+// publish — the message names the card and the publish step.
+func TestCompleteCardAndPublishFailureNamesBoth(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, true)
+	f.mu.Lock()
+	f.refuse["1"] = true
+	f.mu.Unlock()
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	for _, want := range []string{"board was not finalized", "publish board.json", "phase 1", "dross issue phase finalize p"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+}
+
+// TestBoardNotFinalizedClassifiesSteps pins the classifier over each shape
+// finalizeBoard returns.
+func TestBoardNotFinalizedClassifiesSteps(t *testing.T) {
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name         string
+		err          error
+		notFinalized bool
+		names        string
+	}{
+		{"board unreachable", errors.New("YOUTRACK_TOKEN is unset"), true, ""},
+		{"cards", &finalizeStepError{Step: stepCloseCards, Err: boom}, true, ""},
+		{"commit only", errors.Join(nil, &finalizeStepError{Step: stepCommitBoard, Err: boom}), false, "commit board.json failed"},
+		{"publish only", errors.Join(nil, &finalizeStepError{Step: stepPublishBoard, Err: boom}), false, "publish board.json failed"},
+		{"cards and publish", errors.Join(&finalizeStepError{Step: stepCloseCards, Err: boom}, &finalizeStepError{Step: stepPublishBoard, Err: boom}), true, "publish board.json failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := boardNotFinalized("x", tc.err).Error()
+			if got := strings.Contains(msg, "was not finalized"); got != tc.notFinalized {
+				t.Errorf("msg = %q, not-finalized = %v, want %v", msg, got, tc.notFinalized)
+			}
+			if tc.names != "" && !strings.Contains(msg, tc.names) {
+				t.Errorf("msg = %q, want %q", msg, tc.names)
+			}
+			if !strings.Contains(msg, "dross issue phase finalize x") {
+				t.Errorf("msg = %q, want the retry named", msg)
+			}
+		})
+	}
 }

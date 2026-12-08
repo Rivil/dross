@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -30,15 +31,18 @@ func finalizeBoard(repoDir, phaseID, base string) error {
 	if !enabled {
 		return nil
 	}
-	finalizeErr := boardsync.FinalizePhase(ctx, phaseID)
+	var finalizeErr error
+	if err := boardsync.FinalizePhase(ctx, phaseID); err != nil {
+		finalizeErr = &finalizeStepError{Step: stepCloseCards, Err: err}
+	}
 	// What the finalizer did write is committed and routed even when a card
 	// failed: those links let the retry resume instead of starting over.
 	if _, err := autoCommitDrossDirt(repoDir, "finalizing the board"); err != nil {
-		return errors.Join(finalizeErr, fmt.Errorf("commit board.json: %w", err))
+		return errors.Join(finalizeErr, &finalizeStepError{Step: stepCommitBoard, Err: err})
 	}
 	route, err := routeBaseChores(repoDir, base)
 	if err != nil {
-		return errors.Join(finalizeErr, fmt.Errorf("publish board.json: %w", err))
+		return errors.Join(finalizeErr, &finalizeStepError{Step: stepPublishBoard, Err: err})
 	}
 	if c := route.ChorePR; c != nil {
 		Printf("board record: %s\n", c.narrate())
@@ -46,9 +50,72 @@ func finalizeBoard(repoDir, phaseID, base string) error {
 	return finalizeErr
 }
 
+// The steps finalizeBoard can fail at, as finalizeStepError names them.
+const (
+	stepCloseCards   = "close cards"
+	stepCommitBoard  = "commit board.json"
+	stepPublishBoard = "publish board.json"
+)
+
+// finalizeStepError is one finalizeBoard step that failed. Which step it was
+// decides what complete tells the user: a card left open means the board was
+// not finalized, while a board.json that only failed to commit or publish
+// means every card is already closed and only the record is behind.
+type finalizeStepError struct {
+	Step string
+	Err  error
+}
+
+func (e *finalizeStepError) Error() string { return e.Step + ": " + e.Err.Error() }
+
+func (e *finalizeStepError) Unwrap() error { return e.Err }
+
+// finalizeFailedSteps walks err — a single error or an errors.Join tree — and
+// returns the finalizeStepErrors in it. other reports any error that is not
+// one: openBoard's failure, before a single card was asked about, is one.
+func finalizeFailedSteps(err error) (steps []*finalizeStepError, other bool) {
+	if err == nil {
+		return nil, false
+	}
+	if se, ok := err.(*finalizeStepError); ok {
+		return []*finalizeStepError{se}, false
+	}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, e := range j.Unwrap() {
+			s, o := finalizeFailedSteps(e)
+			steps = append(steps, s...)
+			other = other || o
+		}
+		return steps, other
+	}
+	return nil, true
+}
+
 // boardNotFinalized is the error complete returns when the completion stood but
-// the board did not follow. It names the one command that finishes the job.
+// the board did not follow. It names what failed and the one command that
+// finishes the job: when only board.json's commit or publish failed, every
+// card is already closed, and saying "the board was not finalized" would send
+// the user looking at cards that are fine.
 func boardNotFinalized(phaseID string, err error) error {
+	steps, other := finalizeFailedSteps(err)
+	cardsFailed := other || len(steps) == 0
+	var record []string
+	for _, s := range steps {
+		if s.Step == stepCloseCards {
+			cardsFailed = true
+			continue
+		}
+		record = append(record, s.Step)
+	}
+	if !cardsFailed {
+		return fmt.Errorf("%s is complete and every board card is closed, but %s failed: %w — "+
+			"re-run `dross issue phase finalize %s`", phaseID, strings.Join(record, " and "), err, phaseID)
+	}
+	if len(record) > 0 {
+		return fmt.Errorf("%s is complete, but its board was not finalized and %s failed: %w\n"+
+			"Re-run `dross issue phase finalize %s` once the board is reachable — the completion record is already written",
+			phaseID, strings.Join(record, " and "), err, phaseID)
+	}
 	return fmt.Errorf("%s is complete, but its board was not finalized: %w\n"+
 		"Re-run `dross issue phase finalize %s` once the board is reachable — the completion record is already written", phaseID, err, phaseID)
 }
