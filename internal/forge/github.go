@@ -3,6 +3,7 @@ package forge
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -178,21 +179,69 @@ func (c *GitHubClient) CloseIssue(key string) error {
 // (GitHub's issues endpoint returns both, and each PR carries a pull_request
 // object) so inbound triage never surfaces PRs as new work.
 // listLabelNames reads the repo's label index — the label vocabulary a query
-// may name. A failure refuses the query rather than degrading it: an
-// unfiltered list on a busy repo is far worse than an error.
+// may name — every page of it. A failure refuses the query rather than
+// degrading it: an unfiltered list on a busy repo is far worse than an error.
+// Paged because a repo past 100 labels would otherwise read every later label
+// as unknown, and FilterKnownLabels would drop it from a ListIssues filter —
+// a dross/phase: label on page 2 found no cards. The walk ends at the first
+// page that adds no label it has not seen.
 func (c *GitHubClient) listLabelNames() ([]string, error) {
-	var labels []struct {
-		Name string `json:"name"`
+	seen := map[string]bool{}
+	names := []string{}
+	for page := 1; ; page++ {
+		var labels []struct {
+			Name string `json:"name"`
+		}
+		q := url.Values{}
+		q.Set("per_page", "100")
+		q.Set("page", strconv.Itoa(page))
+		if err := c.do("GET", c.repoPath("/labels")+"?"+q.Encode(), nil, &labels); err != nil {
+			return nil, fmt.Errorf("list labels: %w", err)
+		}
+		added := 0
+		for _, l := range labels {
+			if !seen[l.Name] {
+				seen[l.Name] = true
+				names = append(names, l.Name)
+				added++
+			}
+		}
+		if added == 0 {
+			return names, nil
+		}
 	}
-	if err := c.do("GET", c.repoPath("/labels")+"?per_page=100", nil, &labels); err != nil {
-		return nil, fmt.Errorf("list labels: %w", err)
-	}
-	names := make([]string, 0, len(labels))
-	for _, l := range labels {
-		names = append(names, l.Name)
-	}
-	return names, nil
 }
+
+// ListLabelNames implements LabelDeleter: the repo's labels starting with
+// prefix, every page read.
+func (c *GitHubClient) ListLabelNames(prefix string) ([]string, error) {
+	names, err := c.listLabelNames()
+	if err != nil {
+		return nil, err
+	}
+	index := make(map[string]bool, len(names))
+	for _, n := range names {
+		index[n] = true
+	}
+	return namesWithPrefix(index, prefix), nil
+}
+
+// DeleteLabel implements LabelDeleter: DELETE /repos/{o}/{r}/labels/{name},
+// the name path-escaped so the "/" of dross/phase:x rides as %2F. GitHub
+// answers 404 for a label that is not there: nothing to delete.
+func (c *GitHubClient) DeleteLabel(name string) (bool, error) {
+	err := c.do("DELETE", c.repoPath("/labels/"+url.PathEscape(name)), nil, nil)
+	var status *restStatusError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &status) && status.Status == http.StatusNotFound:
+		return false, nil
+	}
+	return false, fmt.Errorf("delete label %q: %w", name, err)
+}
+
+var _ LabelDeleter = (*GitHubClient)(nil)
 
 // Labels are OR'd: GitHub's `labels=` param intersects the names it is given,
 // so several labels in one request match only issues carrying all of them. One
@@ -414,7 +463,7 @@ func (c *GitHubClient) doRaw(method, endpoint string, body, out any) error {
 		case 404:
 			hint = fmt.Sprintf(" (repo %s/%s or endpoint not found — check [board].project)", c.owner, c.repo)
 		}
-		return fmt.Errorf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)
+		return &restStatusError{Status: resp.StatusCode, msg: fmt.Sprintf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)}
 	}
 	if out != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, out); err != nil {
