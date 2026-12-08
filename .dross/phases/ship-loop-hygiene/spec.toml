@@ -1,4 +1,4 @@
-new = ["card_identity_test.go", "remint_test.go", "adopt.go"]
+new = ["card_identity_test.go", "remint_test.go", "adopt.go", "ghrun_test.go"]
 
 [phase]
   id = "ship-loop-hygiene"
