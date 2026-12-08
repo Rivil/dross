@@ -71,13 +71,9 @@ func gitHubPRStatus(opts OpenOpts) (PRStatus, error) {
 	// one — so it exits "accepts at most 1 arg(s), received 3". Because
 	// ghCommand is a test double, that shape passes its unit test while ship's
 	// merge-status path is dead against the real binary.
-	cmd, err := screenedGH("pr", "view", "--json", "state,mergedAt,baseRefName", "--", strconv.Itoa(opts.PRNumber))
+	out, err := ghOutput(fmt.Sprintf("gh pr view #%d", opts.PRNumber), "pr", "view", "--json", "state,mergedAt,baseRefName", "--", strconv.Itoa(opts.PRNumber))
 	if err != nil {
 		return PRStatus{}, err
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return PRStatus{}, ghFailed(fmt.Sprintf("gh pr view #%d", opts.PRNumber), err, out)
 	}
 	var view struct {
 		State       string `json:"state"`

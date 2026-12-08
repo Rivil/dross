@@ -53,13 +53,9 @@ func gitHubOpenPRByHead(head string) (*OpenResult, error) {
 	}
 	// head rides the value slot of its own flag — see openGitHubPR — so a
 	// head of "--state" is a branch name, not a flag overriding the filter.
-	cmd, err := screenedGH("pr", "list", "--head", head, "--state", "open", "--json", "number,url")
+	out, err := ghOutput("gh pr list --head "+head, "pr", "list", "--head", head, "--state", "open", "--json", "number,url")
 	if err != nil {
 		return nil, err
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, ghFailed("gh pr list --head "+head, err, out)
 	}
 	var prs []struct {
 		Number int    `json:"number"`
