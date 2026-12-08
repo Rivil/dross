@@ -32,6 +32,10 @@ type applyYT struct {
 	// refuseTags makes every tag write fail, to prove a refused relabel does
 	// not demote a verified close.
 	refuseTags bool
+	// tagDeletes is every tag definition the reap tag lane deleted;
+	// untagged is every per-issue tag removal, as "KEY label".
+	tagDeletes []string
+	untagged   []string
 
 	// failReadAfter names cards whose GET starts returning 500 once they have
 	// been read this many times, modelling a tracker that goes away mid-sweep.
@@ -124,6 +128,21 @@ func (f *applyYT) handler(t *testing.T) http.HandlerFunc {
 			_, _ = io.WriteString(w, f.render(key))
 		case r.URL.Path == "/api/issueTags" && r.Method == "POST":
 			_, _ = io.WriteString(w, `{"id":"tid-x"}`)
+		case strings.HasPrefix(r.URL.Path, "/api/issueTags/") && r.Method == "DELETE":
+			// The reap tag lane deleting a tag definition: YouTrack removes it
+			// from every issue carrying it.
+			name := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/issueTags/"), "tid-")
+			f.tagDeletes = append(f.tagDeletes, name)
+			for key, labels := range f.labels {
+				var kept []string
+				for _, l := range labels {
+					if l != name {
+						kept = append(kept, l)
+					}
+				}
+				f.labels[key] = kept
+			}
+			_, _ = io.WriteString(w, `{}`)
 		case strings.HasSuffix(r.URL.Path, "/tags") && r.Method == "POST":
 			if f.refuseTags {
 				w.WriteHeader(http.StatusInternalServerError)
@@ -150,6 +169,8 @@ func (f *applyYT) handler(t *testing.T) http.HandlerFunc {
 				for _, l := range f.labels[parts[0]] {
 					if "tid-"+l != parts[1] && l != parts[1] {
 						kept = append(kept, l)
+					} else {
+						f.untagged = append(f.untagged, parts[0]+" "+l)
 					}
 				}
 				f.labels[parts[0]] = kept
@@ -495,9 +516,20 @@ func TestReapedCardCarriesTheLaneTerminalLabel(t *testing.T) {
 			}
 		}
 	}
-	// The identity labels the discovery sweep depends on must survive.
-	if !slicesHas(f.labels["PROJ-2"], boardsync.TaskLabel("01-auth", "t-1")) || !slicesHas(f.labels["PROJ-2"], boardsync.LabelMarker) {
-		t.Errorf("PROJ-2 lost an identity label: %v", f.labels["PROJ-2"])
+	// The relabel touches only the status label: it never untags the marker
+	// or an identity label. The identity tag does leave PROJ-2 — but only
+	// through the tag lane deleting the tag itself (01-auth is complete and
+	// board.json links the card, locked card_identity), never per issue.
+	if !slicesHas(f.labels["PROJ-2"], boardsync.LabelMarker) {
+		t.Errorf("PROJ-2 lost the dross marker: %v", f.labels["PROJ-2"])
+	}
+	for _, u := range f.untagged {
+		if !strings.Contains(u, "dross/status:") {
+			t.Errorf("the relabel untagged %q — only the status label is its to change", u)
+		}
+	}
+	if !slicesHas(f.tagDeletes, boardsync.TaskLabel("01-auth", "t-1")) {
+		t.Errorf("tag lane deletes = %v, want the collected identity tag among them", f.tagDeletes)
 	}
 }
 

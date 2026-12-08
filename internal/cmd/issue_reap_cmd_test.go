@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -276,5 +277,107 @@ func TestReapDryRunListsMissingPhase(t *testing.T) {
 	// warning on. The catch-up's own identity lookup must stay silent.
 	if strings.Contains(stderr, "dross/phase:p") {
 		t.Errorf("the catch-up identity lookup warned:\n%s", stderr)
+	}
+}
+
+// reapTagsRepo is a forgejo board where phase 01-auth (t-1, t-2) and its
+// task cards were synced — linked in board.json, carrying their identity
+// tags — and the phase has since completed.
+func reapTagsRepo(t *testing.T) (*taskCloseFake, string) {
+	t.Helper()
+	f := newTaskCloseFake(t)
+	dir := taskCloseRepo(t, "forgejo", f, "t-1", "t-2")
+	if err := runCmd(t, Issue(), "task", "sync", "01-auth", "--status", "task-in-review"); err != nil {
+		t.Fatalf("task sync: %v", err)
+	}
+	writeChanges(t, dir, "01-auth", "complete")
+	return f, dir
+}
+
+var reapTagsWant = []string{"dross/phase:01-auth", "dross/task:01-auth/t-1", "dross/task:01-auth/t-2"}
+
+func reapTagsRun(t *testing.T, args ...string) string {
+	t.Helper()
+	var out string
+	_ = captureStderr(t, func() {
+		out = captureStdout(t, func() {
+			if err := runCmd(t, Issue(), append([]string{"reap"}, args...)...); err != nil {
+				t.Fatalf("reap %v: %v", args, err)
+			}
+		})
+	})
+	return out
+}
+
+// TestReapTagLaneDryRunThenApply: the dry run lists each tag with its record
+// and deletes nothing; --apply deletes exactly those; a second dry run is
+// clean and a second --apply deletes nothing.
+func TestReapTagLaneDryRunThenApply(t *testing.T) {
+	f, _ := reapTagsRepo(t)
+
+	out := reapTagsRun(t)
+	if !strings.Contains(out, "Tags (3 collectable, 0 kept)") {
+		t.Fatalf("dry run has no tag lane:\n%s", out)
+	}
+	for _, tag := range reapTagsWant {
+		line := ""
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, tag+" ") {
+				line = l
+			}
+		}
+		if !strings.Contains(line, "status=complete") || !strings.Contains(line, "board.json links ") {
+			t.Errorf("%s: line %q, want its completion record and its link", tag, line)
+		}
+	}
+	if got := f.deletedLabels(); len(got) != 0 {
+		t.Fatalf("the dry run deleted %v", got)
+	}
+
+	reapTagsRun(t, "--apply")
+	got := f.deletedLabels()
+	sort.Strings(got)
+	if !reflect.DeepEqual(got, reapTagsWant) {
+		t.Errorf("--apply deleted %v, want exactly the listed %v", got, reapTagsWant)
+	}
+
+	out = reapTagsRun(t)
+	if strings.Contains(out, "Tags (") || !strings.Contains(out, "no stranded mirrors") {
+		t.Errorf("second dry run is not clean:\n%s", out)
+	}
+	reapTagsRun(t, "--apply")
+	if n := len(f.deletedLabels()); n != len(reapTagsWant) {
+		t.Errorf("a second --apply deleted more: %v", f.deletedLabels())
+	}
+}
+
+// TestReapTagLaneKeepsAForeignCarrier: a card board.json does not link
+// carries the phase tag — the plan prints it [kept] and --apply leaves it.
+func TestReapTagLaneKeepsAForeignCarrier(t *testing.T) {
+	f, _ := reapTagsRepo(t)
+	f.mu.Lock()
+	f.issues["99"] = []string{"dross/phase:01-auth"}
+	f.mu.Unlock()
+
+	out := reapTagsRun(t)
+	if !strings.Contains(out, "dross/phase:01-auth") || !strings.Contains(out, "[kept]") || !strings.Contains(out, "99") {
+		t.Errorf("dry run does not print the kept tag and its card:\n%s", out)
+	}
+	reapTagsRun(t, "--apply")
+	if !slicesHas(f.labelsOf("99"), "dross/phase:01-auth") {
+		t.Errorf("the foreign card lost its tag: %v", f.labelsOf("99"))
+	}
+	for _, d := range f.deletedLabels() {
+		if d == "dross/phase:01-auth" {
+			t.Error("--apply deleted a tag a foreign card carries")
+		}
+	}
+}
+
+// TestReapHelpNamesTheTagLane: t-18's freshness precondition greps the
+// installed binary's help for this phrase.
+func TestReapHelpNamesTheTagLane(t *testing.T) {
+	if !strings.Contains(issueReap().Long, "collectable tags") {
+		t.Error("`dross issue reap --help` no longer says \"collectable tags\"")
 	}
 }
