@@ -2,5 +2,1054 @@
   "phase": "ship-loop-hygiene",
   "base": "milestone/v1.10",
   "base_commit": "9a30abbbe4f1b50d960d8a186644194e1b6384b0",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/ship/ghrun.go",
+        "internal/ship/ghrun_test.go",
+        "internal/ship/headpr.go",
+        "internal/ship/basepr.go",
+        "internal/ship/merged.go"
+      ],
+      "commit": "b32ccab9",
+      "completed_at": "2026-12-08T13:48:09.054803Z",
+      "landmarks": [
+        {
+          "feature": "forge PR lookups",
+          "symbol": "ghOutput",
+          "loc": "internal/ship/ghrun.go:34",
+          "what": "runs gh with stdout and stderr apart so JSON readers decode stdout only and a failure surfaces gh's stderr"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/boardsync/collect.go",
+        "internal/boardsync/collect_test.go",
+        "internal/boardsync/doubles_test.go"
+      ],
+      "commit": "1d3ec67f",
+      "completed_at": "2026-12-08T15:12:41.943883Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "CollectPhaseTags",
+          "loc": "internal/boardsync/collect.go:55",
+          "what": "deletes a complete phase's identity tags only when every carrier is a board.json-linked card of that phase; re-checks carriers before each delete, keeps possibly-truncated listings"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/ship/adopt.go",
+        "internal/ship/adopt_rest.go",
+        "internal/ship/adopt_rest_test.go",
+        "internal/ship/adopt_test.go",
+        "internal/secretscan/sinks.go",
+        "internal/secretscan/sinks_test.go",
+        "internal/ship/redact_test.go"
+      ],
+      "commit": "402e89bf",
+      "completed_at": "2026-12-08T15:26:53.067997Z",
+      "landmarks": [
+        {
+          "feature": "ship PR adoption",
+          "symbol": "adoptForgejoPR",
+          "loc": "internal/ship/adopt_rest.go:92",
+          "what": "forgejo/gitea/gitlab/bitbucket/ADO adoption: read draft state, overwrite title/body, never re-draft, reviewers only when configured; forgejoReq is a declared screened transport"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/chorepr.go",
+        "internal/cmd/chorepr_test.go",
+        "internal/cmd/phase.go",
+        "internal/cmd/phase_complete_arm_test.go"
+      ],
+      "commit": "63448849",
+      "completed_at": "2026-12-08T16:29:17.748216Z",
+      "landmarks": [
+        {
+          "feature": "chore PR arm exhaustion",
+          "symbol": "withCompleteRerun",
+          "loc": "internal/cmd/phase.go:821",
+          "what": "publishChorePR wraps ErrArmNotMergeable naming chore PR #N with no recovery text; phase complete's early/record routes append 'dross phase complete \u003cid\u003e', the board route names 'dross issue phase finalize \u003cid\u003e'"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/phase_finalize.go",
+        "internal/cmd/phase_complete_board_test.go",
+        "internal/cmd/issue_task_close_test.go",
+        "internal/cmd/ado_board_fake_test.go"
+      ],
+      "commit": "4e0b1e12",
+      "completed_at": "2026-12-08T15:51:27.23979Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "finalizeBoard",
+          "loc": "internal/cmd/phase_finalize.go:68",
+          "what": "after cards close and board.json publishes, finalize collects the phase's identity tags on a fresh client and prints board tags: collected N, kept M; a collect failure is the 'collect tags' step"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/boardsync/reap_tags.go",
+        "internal/boardsync/reap_tags_test.go",
+        "internal/boardsync/reap.go",
+        "internal/boardsync/reap_apply.go"
+      ],
+      "commit": "3e6a7cb0",
+      "completed_at": "2026-12-08T16:00:43.96375Z",
+      "landmarks": [
+        {
+          "feature": "reap tag lane",
+          "symbol": "FindCollectableTags",
+          "loc": "internal/boardsync/reap_tags.go:34",
+          "what": "ReapPlan.Tags lists complete phases' redundant identity tags (orphans kept 'no phase record'); ApplyTags runs after catch-up and deletes exactly the planned tags"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/cmd/ship.go",
+        "internal/cmd/ship_adopt_test.go",
+        "internal/cmd/hermetic_env_test.go"
+      ],
+      "commit": "26202207",
+      "completed_at": "2026-12-08T16:10:33.847302Z",
+      "landmarks": [
+        {
+          "feature": "ship PR adoption",
+          "symbol": "adoptOpenPR",
+          "loc": "internal/cmd/ship.go:756",
+          "what": "ship adopting an open PR its record lacks overwrites title/body (--body/--body-file win), marks ready unless --draft, requests reviewers (nil under --auto) before recording the PR; unsupported is a narrated skip"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/cmd/issue_reap_cmd.go",
+        "internal/cmd/issue_reap_cmd_test.go",
+        "internal/cmd/issue_reap_apply_test.go"
+      ],
+      "commit": "893d6949",
+      "completed_at": "2026-12-08T16:36:19.932767Z",
+      "landmarks": [
+        {
+          "feature": "reap tag lane",
+          "symbol": "printReapTags",
+          "loc": "internal/cmd/issue_reap_cmd.go:162",
+          "what": "dross issue reap prints 'Tags (N collectable, M kept)' with each tag's completion record and link; --apply deletes exactly those; help names 'collectable tags'"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "README.md",
+        "ARCHITECTURE.md",
+        "assets/prompts/_ship.recovery.md",
+        "internal/cmd/readme_board_finalize_test.go",
+        "internal/cmd/ship_prompt_test.go"
+      ],
+      "commit": "9d002462",
+      "completed_at": "2026-12-08T16:51:42.030397Z",
+      "landmarks": [
+        {
+          "feature": "ship recovery modes",
+          "symbol": "Board record not published",
+          "loc": "assets/prompts/_ship.recovery.md:17",
+          "what": "docs: complete collects identity tags, reap tag lane, ship adoption, card_identity rule; recovery modes for an unpublished board record and an unarmed chore PR"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/cmd/phase_finalize.go",
+        "internal/cmd/phase_complete_board_test.go"
+      ],
+      "commit": "51317a53",
+      "completed_at": "2026-12-08T13:55:13.100605Z",
+      "landmarks": [
+        {
+          "feature": "board finalize on complete",
+          "symbol": "boardNotFinalized",
+          "loc": "internal/cmd/phase_finalize.go:99",
+          "what": "classifies finalizeBoard's step errors so a publish-only failure names the publish step and its retry instead of 'board was not finalized'"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/boardsync/phase.go",
+        "internal/boardsync/task.go",
+        "internal/boardsync/reap_catchup.go",
+        "internal/boardsync/card_identity_test.go"
+      ],
+      "commit": "da3f6843",
+      "completed_at": "2026-12-08T14:04:38.585476Z",
+      "landmarks": [
+        {
+          "feature": "issue-board sync",
+          "symbol": "resolveLinkedCard",
+          "loc": "internal/boardsync/phase.go:98",
+          "what": "a complete phase's board.json link is its card identity: no label fallback, only a 404/410 drops the link, a transport error keeps it"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/boardsync/finalize.go",
+        "internal/boardsync/reap_undo.go",
+        "internal/boardsync/remint_test.go"
+      ],
+      "commit": "44494e1f",
+      "completed_at": "2026-12-08T14:14:43.714158Z",
+      "landmarks": [
+        {
+          "feature": "issue-board sync",
+          "symbol": "linkedCardLabels",
+          "loc": "internal/boardsync/finalize.go:291",
+          "what": "finalize asks a link-resolved card for marker+status only and reads strays from board.json links, so a collected identity tag is never re-minted; reap --undo strips them too"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/forge/labels.go",
+        "internal/forge/forge.go",
+        "internal/forge/labels_rest_test.go"
+      ],
+      "commit": "e8938fa5",
+      "completed_at": "2026-12-08T14:25:15.527304Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "LabelDeleter",
+          "loc": "internal/forge/labels.go:23",
+          "what": "optional board capability to list labels by prefix over every page and delete a label object (404 = nothing to delete); forgejo/gitea/gitlab implement it"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/ship/automerge.go",
+        "internal/ship/automerge_test.go",
+        "internal/ship/ghrun_test.go"
+      ],
+      "commit": "57bc7318",
+      "completed_at": "2026-12-08T14:35:14.972249Z",
+      "landmarks": [
+        {
+          "feature": "chore PR auto-merge",
+          "symbol": "AutoMergePR",
+          "loc": "internal/ship/automerge.go:52",
+          "what": "retries GitHub's 'not mergeable' arm refusal with backoff, bounded by armAttempts/armMaxWait, ending in ArmNotMergeableError; each gh call is time-bounded and read from stdout only"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/forge/youtrack.go",
+        "internal/forge/jira.go",
+        "internal/forge/labels_youtrack_test.go",
+        "internal/forge/labels_jira_test.go"
+      ],
+      "commit": "a14a29a3",
+      "completed_at": "2026-12-08T14:50:17.703124Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "YouTrackClient.DeleteLabel",
+          "loc": "internal/forge/youtrack.go:828",
+          "what": "deletes a YouTrack issueTag by id from the paged index (404 = gone) and re-creates a tag deleted after the index loaded; Jira answers ErrLabelsVanish with no request"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/forge/github.go",
+        "internal/forge/azureboards_tags.go",
+        "internal/forge/labels_github_test.go",
+        "internal/forge/azureboards_tags_test.go"
+      ],
+      "commit": "207bf427",
+      "completed_at": "2026-12-08T14:56:39.946937Z",
+      "landmarks": [
+        {
+          "feature": "board tag collection",
+          "symbol": "AzureBoardsClient.DeleteLabel",
+          "loc": "internal/forge/azureboards_tags.go:53",
+          "what": "GitHub pages its label index and deletes labels by escaped name; Azure Boards lists/deletes wit tags at the pinned adoTagsAPIVersion"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/ship/adopt.go",
+        "internal/ship/adopt_test.go"
+      ],
+      "commit": "6ce60bf8",
+      "completed_at": "2026-12-08T15:01:35.183689Z",
+      "landmarks": [
+        {
+          "feature": "ship PR adoption",
+          "symbol": "AdoptPR",
+          "loc": "internal/ship/adopt.go:36",
+          "what": "brings an already-open PR to ship's own state: generated title/body applied, a draft marked ready unless --draft, reviewers requested (a refused reviewer only warns)"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestGhJSONReadersNeverMergeStreams only matches a func that calls both .CombinedOutput() and an identifier literally named json.Unmarshal in one body; an aliased encoding/json import or a run/decode split across two helpers slips past it. Adequate for the contract (the merged.go mutation is caught, and TestGhJSONReadersGuardCatchesAMergedReader proves the guard is not vacuous).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ghError.Stdout/Stderr are not yet read by any production code (t-6 is the planned consumer); the taint engine keys their taint by field (taint_engine_test.go reverseMode FieldAddr case), so the returned error value is not tainted by them today.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "automerge.go is allowlisted for the whole file in internal/ship/ghrun_test.go ghrunMergedStreamAllowed until t-6, as the task record states, so a new merged-stream reader added there would not be caught in the meantime.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "Swallowed error at internal/boardsync/collect.go:123 (presentPhaseTags): `if plan, err := phase.LoadPlan(...); err == nil {` drops every LoadPlan error, including a malformed plan.toml as well as a missing one, with no comment and nothing logged. finalize.go:49 explains the same discard in a comment and reap_catchup.go:92 tells ErrNotExist apart from other errors. Fix: add a comment giving the reason, or surface errors other than ErrNotExist. The plan lookup is redundant anyway, because every dross/task:\u003cid\u003e/ name in the index is already in `want`, so dropping it is another fix.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "Silent catch-all at internal/boardsync/collect.go:87-94: the switch on DeleteLabel's (deleted, err) handles ErrLabelsVanish, other errors and deleted=true, but deleted=false with a nil error (forge/labels.go:27-30: the label is not in the index, or the tracker answered 404) matches no case. The tag is then missing from both Deleted and Kept, so the report quietly leaves out a tag that was present at planning time. Record it, for example as already gone.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "A dry run on a board whose labels vanish (Jira) lists every present tag in Deleted and never sets Noop, because the ErrLabelsVanish check only happens at DeleteLabel time. The dry-run plan therefore promises deletes that --apply turns into a no-op.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/boardsync/doubles_test.go:35-36 still says faultBoard 'deliberately satisfies neither optional capability, so a test of a capability gate cannot pass because the double happened to offer it', but faultBoard now implements forge.LabelDeleter. Any future LabelDeleter gate test that uses faultBoard would pass for the wrong reason. Update the comment and the double list in lines 30-33.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "collectListPageLimit = 50 is hard-coded as the per-page size for every backend. If a backend's ListIssues pages differently, the 'may be truncated' guard does not match that backend's actual page size.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The race, prefix-sibling and truncation tests are real tests: each would fail if its guard were removed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "On a board whose labels vanish on their own (Jira), a dry run lists every present tag in rep.Deleted (collect.go dryRun branch), though an apply would delete nothing and only set Noop. The c-6 reap dry-run plan built on this would show tags as collectable that will never be deleted. Consider detecting vanish before reporting dry deletes.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "When DeleteLabel answers ErrLabelsVanish, only rep.Noop = true is recorded. The tag itself appears in none of Deleted, Kept or Gone, so the report does not say which tags reached the no-op.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The first carrier listing and the apply-time re-check run back to back for each tag, with nothing in between. The re-check meets the contract but only covers a very short window, and it doubles the ListIssues calls. Planning every tag first and re-checking at delete time would make the re-check more useful.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The tag set comes only from ListLabelNames. The plan.toml and board.json task tags in the description are not merged in, which gives the same result because only tags present in the index are processed and the index is read in full.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The faultBoard DeleteLabel double filters iss.Labels in place (iss.Labels[:0]). Slices that ListIssues returned earlier may share that backing array and change underneath the caller. This only affects tests, and the current tests are not affected.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-4",
+          "text": "internal/ship/adopt_rest.go:73 forgejoReq: `respBody, _ := io.ReadAll(resp.Body)` discards the read error with no comment stating why; a failed read quietly becomes a truncated or empty body. The same pattern exists uncommented in jsonGet, gitlabReq, bbRequest, adoRequest and jsonPost, but this diff adds a new instance. Add a reason comment or surface the error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/ship/adopt_rest.go adoptGitLabMR: the reviewer switch has a silent implicit default. When gitlabReviewerIDs returns no ids and no error (every username unresolved), no reviewer_ids are sent and no warning is set, so configured reviewers vanish without a word. This mirrors openGitLabPR, but c-4 says configured reviewers are requested.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/ship/adopt_rest.go adoptGitLabMR: when only some usernames resolve, res.Reviewers = opts.Reviewers reports every configured reviewer as requested, including the ones that were skipped.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "adoptBitbucketPR treats any 400 with reviewers on board as a reviewer refusal. If the 400 had another cause, the reviewer-less retry fails too and its error is returned, so nothing is lost silently; only the first 400's text is dropped.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The GitHub change (retry without reviewers only when gh's stderr mentions 'review') and the unknown-provider config error are outside the REST description but sit in declared files. Both are tested: TestAdoptGitHubEditFailureWithReviewersIsNotRetried and TestAdoptUnknownProvider.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "ghRefusedReviewer (internal/ship/adopt.go) treats any gh stderr containing the substring \"review\" as a reviewer refusal; a gh failure that merely mentions reviews (e.g. a GraphQL error about pull request reviews) would trigger the reviewer-less retry and blame the reviewers. Matching the specific phrases quoted in its comment would be tighter. This change also alters GitHub adoption behaviour, which is beyond this task's REST-provider description (adopt.go is a declared file).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "adoptGitLabMR: when only some reviewers resolve, the resolved ids are still sent as reviewer_ids, but res.Reviewers stays nil, so reviewers that were actually requested are reported as not requested. The warning counts the unmatched ones but does not name which they were.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "adoptBitbucketPR treats any 400 while reviewers are attached as a reviewer refusal and retries without them; a 400 caused by something else fails the retry too and returns an error, so nothing is lost, only an extra request is made.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The body == opts.Body assertion is made once per provider (GitLab titles, Forgejo/Gitea WIP, Bitbucket draft and retry, ADO draft) rather than in every test; the reviewer-only tests do not repeat it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "TestCompleteBoardRouteArmExhausted builds complete's board-route error by calling boardNotFinalized(\"p\", finalizeBoard(...)) itself instead of running `phase complete`. The contract line says 'complete exits non-zero'. This matches phase.go:802-803 today, but the test would not notice if complete stopped composing the error that way. It also checks phase \"p\", not the contract's \"x\".",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ship (ship.go:338/343), quick and milestone close (milestone.go:1172) now pass the arm-exhausted error up with no recovery command. That is intended: the description leaves each of those callers to add its own, and this task does not claim them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The arm-exhausted branch no longer prints the chore PR's URL to stderr, unlike the generic arm-failure branch. That matches the task's taint-audit rule of naming the PR by number only.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "narrateCollect (internal/cmd/phase_finalize.go:85-88) returns early on rep.Noop and never prints rep.Kept. On Jira, a tag kept because a card board.json does not link carries it is silently left out of the report, even though c-5's locked card_identity says kept tags are reported.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "rep.Gone (tags that were already absent when the delete ran) is not counted or named in the 'board tags:' line; it is only used to decide whether to print on failure (phase_finalize.go:72).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestCompletePublishFailureLeavesTagsForTheRetry checks deletedLabels(), which records only successful deletes, not every DELETE request. This is enough here because the fixture's labels exist and any DELETE would succeed and be recorded.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "taskCloseFake's GET /issues now answers with real label/state filtering instead of always returning []. This changes the shared fake for every existing test in the package.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-6",
+          "text": "internal/boardsync/reap_tags.go:130-137 — the switch on DeleteLabel's (bool, error) result only handles ErrLabelsVanish, err != nil and ok==true. The ok==false, err==nil outcome (the tracker reports the label already gone; collect.go:95-96 records it as Gone) falls through with no comment, no count and no narration, so a planned tag vanishes from the 'collected N, kept M' summary. Add a default arm that counts or narrates it as gone, or comment why dropping it is intended.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The ApplyTags re-check path (tagKeeper keeps a planned tag because a card picked it up between plan and apply) narrates 'kept' but no test exercises it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "FindCollectableTags returns an empty plan with no message when the client is not a forge.LabelDeleter. The doc comment explains this, but in the reap plan an unsupported board looks the same as one with nothing to collect.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Apply now runs the tag lane even when ApplyMissing fails and joins all three errors; the comment explains this and the planned tags do not depend on catch-up.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestApplyTagsLeavesCatchUpMintsForTheNextRun would go red if ApplyTags re-planned after ApplyMissing: a DeleteLabel outside plan.Tags fails it, and the next plan must carry only p's tags. boardsync.FinalizePhase does not itself collect tags, so the fixture is sound.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "internal/boardsync/reap_tags.go:131 ApplyTags: the forge.ErrLabelsVanish arm (Jira) is commented but never counted or narrated, so on Jira a dry plan listing N collectable tags is followed by 'collected 0, kept 0, already gone 0'. The summary does not add up to the plan, which the 'gone' arm's comment says it should, and the locked tag_providers decision calls the Jira path a *recorded* no-op. Consider printing a line or a fourth count for it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "FindCollectableTags makes two ListLabelNames calls per complete phase, then two more for the orphan scan. If a provider's ListLabelNames walks the whole label index, a dry run on a large board reads that index about 2N+2 times. Listing it once and filtering locally would do.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "orphanPhaseTags checks the tag's id with phase.DirExists and ignores the legacy NN- prefix that phase.Dir resolves. A tag whose id differs from its directory name only by that prefix is kept as 'no phase record'. That is the safe direction, but the reason it gives is wrong.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "collectableWhy reports 'board.json links KEY' even for a tag present in the index with zero carriers. Deleting it is still correct; only the stated reason is imprecise.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "internal/cmd/ship.go:424 narrates 'recording it rather than opening a second' before adoptOpenPR runs, so a failed adoption prints that it is recording a PR it then refuses to record; the error that follows makes the outcome clear",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "The fixture's spec, verify and changes data carry no .dross/ path, so the strings.Contains(o.Body, \".dross/\") check in TestShipAdoptNormalizesFoundPR cannot fail on its own; the exact-equality check against BuildPRBody is what pins the filtered body",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "issue_reap_apply_test.go: TestReapedCardCarriesTheLaneTerminalLabel dropped its identity-label survival check. It now checks that the relabel only ever untags dross/status: labels and that the identity tag went through the tag lane's definition delete. This is consistent with locked card_identity.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "TestReapTagLaneKeepsAForeignCarrier checks for card key \"99\" with strings.Contains over all output rather than on the [kept] line itself, so it is a loose check that the kept reason names the foreign card.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the `dross architecture check` contract line was checked by sampling the citations: every new codemap entry and the sampled re-pointed ones (adopt.go:42, ghrun.go:34, collect.go:55, reap_tags.go:34, phase.go:98, labels.go:23, phase.go:965, phase_finalize.go:28/174, ship_prompt_test.go:327/361/401/461/539/681, redact_test.go:201/244, hermetic_env_test.go:287) resolve to their symbols; the command itself was not run",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "recoveryModeParagraph relies on normalisePrompt keeping newlines (it does), so the mode→command check really is scoped to each mode's own paragraph",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "When only the publish fails, the message says the step name twice (\"but publish board.json failed: publish board.json: open a chore PR ...\") because finalizeStepError.Error() puts the step in front of the wrapped error. It reads awkwardly but is correct.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "boardNotFinalized treats every step other than \"close cards\" as a board.json record step, so t-13's planned \"collect tags\" step will land in the 'every board card is closed' wording by default. That is deliberate and does not hide the failure, but t-13 should confirm the wording fits a tag step.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestCompleteCardFailureStillNotFinalized would also pass if finalizeBoard returned nil: boardNotFinalized(nil) still produces the 'was not finalized' text. The test leans on the refused card making FinalizePhase fail; asserting err from finalizeBoard is non-nil first would make it airtight.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-7",
+          "text": "internal/boardsync/reap_catchup.go:86-89: the phase.LoadPlan error (planErr) is thrown away with `plan = nil` and no comment saying why. A decode error is treated the same as a missing file. Since fullyLinked returns true for a nil plan, a linked phase with a corrupt plan.toml skips every label lookup and FindMissing reports nothing missing, with nothing logged. Fix it in one of two ways: tolerate only fs.ErrNotExist and return the other errors, or add a comment explaining why the discard is safe. Separately, `plan = nil` is redundant because LoadPlan already returns nil on error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/boardsync/phase.go:113-115: cardNotFound counts only 404 (and fs.ErrNotExist) as gone. GitHub answers a deleted issue with HTTP 410 Gone, which would be treated as a transport error. The link is kept and FinalizePhase fails on every re-run, with no way to recover except editing board.json by hand.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "resolveLinkedCard treats a (nil, nil) GetIssue answer as 'the tracker no longer has it' and drops the link with a warning. finalizeCard treats the same answer as an error ('does not resolve'). The two readings disagree, though no real client appears to return (nil, nil).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "changes.Complete reloads changes.json on every ResolvePhaseIssue/resolveTaskIssue call, once per task card during finalize. This is correct, just repeated work.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "TestCompleteLinkNotFoundDropsLinkWithoutLabelFallback asserts zero ListIssues only after the phase-card 404; the resolveTaskIssue 404 leg (card_identity_test.go:74-79) never re-checks ListIssues, so a task-side label fallback would go unnoticed",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "cardNotFound (phase.go) also treats HTTP 410 as gone, while the task record says only a 404 drops the link. It is defensible for GitHub's deleted issues, and it is the only not-found signal; detection works by matching the text 'HTTP 404'/'HTTP 410', which relies on every forge's error format staying the same",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ResolvePhaseIssue/resolveTaskIssue now call changes.Complete per card, re-reading changes.json once for each task during finalize; cheap, but could be read once by the caller",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "finalize.go:104-111: when linkTracked is true, strays come only from board.json links, and finalizeCard turns a GetIssue failure into a `task \u003cid\u003e` failure. A stray link whose card was deleted on the tracker (a task the plan no longer lists) now fails every re-run instead of being dropped. The old label lookup could not return a deleted card, and plan tasks go through resolveLinkedCard, which drops a 404 link. This undercuts c-8's 'exits 0' in that rare case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "finalize.go:104-111: once the phase and every plan task are linked, the label lookup is skipped completely. A stray card that carries dross/phase:\u003cid\u003e and dross/task:\u003cid\u003e/\u003ct\u003e but has no board.json link is then never finalized. card_identity keeps the label fallback for unlinked artefacts. The task record asks for this replacement, but the gap should be known.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "reap_undo.go:110-123: collectedIdentity strips dross/phase:X when board.json links phase X to any card, without checking that card.Issue is the linked card. A duplicate or unlinked card that reap closed would lose its only identity label on undo. card_identity keeps the tag in exactly that case, because not every card carrying it is linked. The doc comment says 'whose card board.json links', which the code does not check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "remint_test.go: the in-flight undo subtest writes status \"in_progress\", which is not a defined changes status (only shipped and complete exist). The test is still valid because changes.Complete only compares against \"complete\".",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "finalize.go:104-112: strays come from board.json links only when linkTracked is true, meaning every plan task is linked. If one plan task has no link, the code falls back to labelledTaskCards (a ListIssues query on dross/phase:). A stray that board.json links but whose tags were already collected is not in that result, so it is silently not finalized.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "finalize.go:123/134: each linked stray is read twice, because resolveLinkedCard and finalizeCard both call GetIssue on the same key.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reap_undo.go:64: if a ledger's PriorLabels held only collected identity labels, withoutCollectedIdentity returns an empty list and Undo writes it, clearing the card's labels. This is unlikely because the dross marker is normally among them.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "Uncommented swallowed errors in the new stub handler, /Users/rivil/Development/dross/internal/forge/labels_rest_test.go:64 and :77 (`_ = json.NewEncoder(w).Encode(...)`), :73 (`_ = json.NewDecoder(r.Body).Decode(\u0026in)`) and :79 (`_, _ = w.Write(...)`). The Decode discard is a quiet fallback: a malformed POST /labels body silently becomes a nameless label, and TestRestDeleteLabelEvictsTheCachedID (which only counts POSTs) would still pass. Fail the request or t.Errorf on a decode error, and comment why the ResponseWriter write errors are safe to discard.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "loadLabels (/Users/rivil/Development/dross/internal/forge/forge.go:506-527) fills c.labelIDs page by page. If a later page fails, the error is returned but the earlier pages stay cached, so the next call on the same client passes the `len(c.labelIDs) \u003e 0` guard. ListLabelNames and DeleteLabel then work from a truncated index and report a partial result as complete. Consider loading into a local map and assigning it only on success.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The gitea path assertion uses a prefix count (`DELETE /repos/o/r/labels/2`), which would also match /labels/2x. It is effectively exact with a two-label stub.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The description's \"LabelsVanish marker\" is implemented as the ErrLabelsVanish sentinel error that DeleteLabel returns, not as a marker type. That is consistent with the interface's doc comment.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "ErrLabelsVanish (the LabelsVanish marker) is declared in internal/forge/labels.go but nothing in this diff returns or tests it; presumably the Jira task will use it",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GitLab's project labels list includes ancestor-group labels by default (include_ancestor_groups=true), so ListLabelNames could return a group label that DeleteLabel cannot delete through the project endpoint. This is unlikely for dross-minted tags, which are created as project labels",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "loadLabels caches only after a complete walk, and TestRestLoadLabelsCachesOnlyACompleteIndex covers a failing page 2",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-2",
+          "text": "internal/ship/automerge.go:100 discards verr from autoMergeOutcome with no adjacent comment giving the reason. When the view times out or is screened out (armGH returns said == nil), nothing reaches stderr and the loop quietly retries. On exhaustion it then reports ArmNotMergeableError although the real cause was a failed view. Add a comment saying why the error is dropped, and ideally surface the view-timeout case.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The record says arm, view and direct-merge 'go through ghOutput (t-1)'. Instead the diff adds armGH, a near-copy of ghOutput with a timeout and no printing. The reason given (the 'clean status' refusal should not print) holds, but stderr and stdout are now split in two places, and a later fix to one copy can miss the other. Consider giving ghOutput the timeout and a quiet option instead.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "armGH: if the timer fires after cmd.Wait returns but before timer.Stop, timedOut is set and a gh call that actually succeeded is reported as 'no answer within'. The window is tiny, but checking runErr first, or checking whether the process was killed, would remove it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "A view that reads CLOSED, or any state other than MERGED or armed, is treated like 'not yet mergeable', so a closed PR uses up every retry and sleep before failing. This happens only if gh says 'not mergeable' for a closed PR.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The doc comment on the armNotMergeable constant in automerge_test.go still calls it 'notMergeable'.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestArmRetryIsBounded sets armMaxWait to 12s, so the second backoff (10s) is cut to 7s and the third would be cut to zero. The cap is really tested, not trivially met.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "The description says arm, view and direct-merge go through ghOutput (t-1), but the diff adds a parallel armGH (internal/ship/automerge.go) that copies ghOutput's stdout/stderr split (internal/ship/ghrun.go:34-51) instead of calling it or extending it with a timeout/quiet option. The behaviour matches, but the stream-joining logic is now duplicated.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "AutoMergePR retry loop: once waited reaches armMaxWait, d is clamped to 0 and the remaining attempts (up to armAttempts) fire back to back with no wait. With the defaults (6 attempts, 90s; backoff 5/10/20/30/25) the budget runs out exactly at the last sleep, so this only bites with tuned bounds. Consider stopping when the wait budget is spent.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "armTimeout (60s) applies to each arm call and each between-tries view call, and neither counts against armMaxWait, so the worst-case wall clock is about armAttempts x 2 x armTimeout + armMaxWait (around 13.5 min). It is still bounded.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A CLOSED PR ends the retry at once (errPRClosed), and a failed between-tries view is reported on stderr and the arm retried. Both have tests (TestArmStopsOnAClosedPR, TestArmSaysWhenTheViewFails).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Jira ListLabelNames is a new paged walk (needed to satisfy the LabelDeleter assertion) while the pre-existing internal listLabelNames in /Users/rivil/Development/dross/internal/forge/jira.go:239 still reads a single maxResults=1000 page; the two label reads now differ in completeness",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "tagGone treats a 400 tag-write refusal as possibly stale and spends one GET /issueTags/{id} to confirm before re-creating; the original write error is surfaced whenever the read-back is not a 404",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "DeleteLabel on GitHub (github.go DeleteLabel) and ADO (azureboards_tags.go:119) reads any 404 as (false, nil), including a wrong repo or project, which the doRaw 404 hint itself names. A misconfigured board would report every tag as already gone. This matches the test_contract and the REST backend, and in practice ListLabelNames fails first, but nothing in the delete path tells the two cases apart.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "adoTagsAPIVersion is pinned to \"7.1\" with no preview suffix, which differs from the plan's expected -preview form. The code comment cites the Microsoft Learn Tags List/Delete 7.1 pages as its source. The reviewer cannot check those pages, but a wrong pin fails loudly: a 400 error names the api-version.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "One test_contract line says ADO DeleteLabel uses 'the configured api-version' and another says it sends adoTagsAPIVersion. The code and TestADODeleteLabel follow the pinned constant, as the description requires. TestADOTagsCarryThePinnedVersion configures 6.0 rather than 7.1. That is the stronger test, because 7.1 equals the pin and would pass even without the override.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GitHub listLabelNames stops at the first page that adds no unseen label, so a full last page costs one extra request. Like any offset paging, it can skip a label if the index shifts while it is being read.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/ship/adopt.go:99-104 the default arm returns ErrAdoptUnsupported for every non-github provider, including unknown or misspelled ones; since ship narrates ErrAdoptUnsupported as a supported skip, an invalid provider is quietly skipped where OpenPR (open.go:64-65) errors with 'unsupported provider'. Consider listing the wired-later ShipProviders explicitly and erroring on the rest.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/ship/adopt.go:145-157 any failure of the reviewer-bearing `pr edit` (not only a refused reviewer) triggers the reviewer-less retry; a transient failure that clears on retry drops the reviewers and returns a warning that attributes it to the reviewers.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the edit-failure test scripts a draft view, so a `pr ready` after the failed edit would be observable; the secret test is real because without the pre-scan the view spawn would trip refuseGh.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }

@@ -3051,6 +3051,91 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "ship-loop-hygiene/t-1": {
+      "issue": "DRO-1295",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-10": {
+      "issue": "DRO-1304",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-11": {
+      "issue": "DRO-1305",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-12": {
+      "issue": "DRO-1309",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-13": {
+      "issue": "DRO-1306",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-14": {
+      "issue": "DRO-1307",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-15": {
+      "issue": "DRO-1308",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-16": {
+      "issue": "DRO-1310",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-17": {
+      "issue": "DRO-1311",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-2": {
+      "issue": "DRO-1296",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-3": {
+      "issue": "DRO-1297",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-4": {
+      "issue": "DRO-1298",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-5": {
+      "issue": "DRO-1299",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-6": {
+      "issue": "DRO-1300",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-7": {
+      "issue": "DRO-1301",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-8": {
+      "issue": "DRO-1302",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "ship-loop-hygiene/t-9": {
+      "issue": "DRO-1303",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "solo-task-review/t-1": {
       "issue": "DRO-815",
       "plan_status": "done",
