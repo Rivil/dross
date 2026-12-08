@@ -194,10 +194,12 @@ func Apply(ctx *Ctx, plan *ReapPlan) error {
 	}
 	// Catch-up runs after the closes, so a phase whose own card was stranded
 	// is already terminal and FinalizePhase only adds what is missing.
-	if err := ApplyMissing(ctx, plan.Missing); err != nil {
-		return errors.Join(closeErr, err)
-	}
-	return closeErr
+	missErr := ApplyMissing(ctx, plan.Missing)
+	// The tag lane runs last and on the plan as listed: tags catch-up just
+	// minted are not in plan.Tags, so they wait for the next run's dry plan.
+	// It runs even when catch-up failed — the planned tags do not depend on it.
+	tagErr := ApplyTags(ctx, plan.Tags)
+	return errors.Join(closeErr, missErr, tagErr)
 }
 
 // relabelReapedCard rewrites the card's `dross/status:` label to the lane

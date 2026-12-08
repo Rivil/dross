@@ -67,6 +67,11 @@ type ReapPlan struct {
 	// Missing are completed phases the board has no card for — the catch-up
 	// half of the sweep. --apply creates them at their terminal state.
 	Missing []MissingPhase
+	// Tags are complete phases' identity tags only board.json-linked cards
+	// carry (FindCollectableTags) — --apply deletes exactly these. KeptTags
+	// are the tags the lane leaves, each with its reason.
+	Tags     []ReapTag
+	KeptTags []ReapTag
 }
 
 // ReapLane is one mirror class: the board.Board map field that records it and
