@@ -8,12 +8,16 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
-// ghReply is one scripted gh invocation's combined output and exit status.
+// ghReply is one scripted gh invocation's stdout, stderr and exit status;
+// sleep, when set, makes the fake gh hang that many seconds first.
 type ghReply struct {
-	out  string
-	exit int
+	out   string
+	exit  int
+	err   string
+	sleep int
 }
 
 // scriptGh swaps ghCommand for a fake that answers each call with the next
@@ -40,8 +44,8 @@ func scriptGhStderr(t *testing.T, replies ...ghReply) (*[][]string, *strings.Bui
 			t.Fatalf("unexpected gh call #%d: %v", len(calls), args)
 		}
 		r := replies[len(calls)-1]
-		cmd := exec.Command("sh", "-c", `printf '%s' "$OUT"; exit "$CODE"`)
-		cmd.Env = append(os.Environ(), "OUT="+r.out, "CODE="+strconv.Itoa(r.exit))
+		cmd := exec.Command("sh", "-c", `[ "$SLEEP" -gt 0 ] && exec sleep "$SLEEP"; printf '%s' "$OUT"; printf '%s' "$ERR" >&2; exit "$CODE"`)
+		cmd.Env = append(os.Environ(), "OUT="+r.out, "ERR="+r.err, "CODE="+strconv.Itoa(r.exit), "SLEEP="+strconv.Itoa(r.sleep))
 		return cmd
 	}
 	t.Cleanup(func() { ghCommand = prev })
@@ -134,7 +138,7 @@ func TestAutoMergeOutcomes(t *testing.T) {
 		{"view is not JSON", []ghReply{{}, {out: "something new\n"}}, AutoMergeResult{}, false, true},
 		{"view fails", []ghReply{{}, {out: "HTTP 502\n", exit: 1}}, AutoMergeResult{}, false, true},
 		{"auto-merge disabled for the repo", []ghReply{{out: disabledOut, exit: 1}}, AutoMergeResult{}, true, true},
-		{"other refusal", []ghReply{{out: "GraphQL: Pull request is not mergeable\n", exit: 1}}, AutoMergeResult{}, false, true},
+		{"other refusal", []ghReply{{out: "GraphQL: Could not resolve to a PullRequest with the number of 12.\n", exit: 1}}, AutoMergeResult{}, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls, stderr := scriptGhStderr(t, tc.replies...)
@@ -225,5 +229,210 @@ func TestDefaultSeams(t *testing.T) {
 	}
 	if reflect.ValueOf(AutoMergePRFunc).Pointer() != reflect.ValueOf(AutoMergePR).Pointer() {
 		t.Error("AutoMergePRFunc must default to AutoMergePR")
+	}
+}
+
+// armNotMergeable is GitHub's answer while it is still computing a fresh PR's
+// mergeability.
+const armNotMergeable = "GraphQL: Pull Request is not mergeable (enablePullRequestAutoMerge)\n"
+
+// armFastClock shortens the arm bound for a test and records every sleep the
+// retry asks for instead of sleeping.
+func armFastClock(t *testing.T, attempts int, maxWait time.Duration) *[]time.Duration {
+	t.Helper()
+	prevA, prevW, prevS, prevT := armAttempts, armMaxWait, armSleep, armTimeout
+	t.Cleanup(func() { armAttempts, armMaxWait, armSleep, armTimeout = prevA, prevW, prevS, prevT })
+	var slept []time.Duration
+	armAttempts, armMaxWait = attempts, maxWait
+	armSleep = func(d time.Duration) { slept = append(slept, d) }
+	return &slept
+}
+
+// armCount counts the arm calls (`pr merge --auto`) among calls.
+func armCount(calls [][]string) int {
+	n := 0
+	for _, c := range calls {
+		if len(c) > 2 && c[1] == "merge" && c[2] == "--auto" {
+			n++
+		}
+	}
+	return n
+}
+
+// TestArmRetriesWhileNotMergeable (c-2): two not-mergeable refusals, then the
+// arm succeeds — AutoEnabled after three arm calls and two sleeps.
+func TestArmRetriesWhileNotMergeable(t *testing.T) {
+	slept := armFastClock(t, 6, 90*time.Second)
+	calls := scriptGh(t,
+		ghReply{out: armNotMergeable, exit: 1}, ghReply{out: viewNeither},
+		ghReply{out: armNotMergeable, exit: 1}, ghReply{out: viewNeither},
+		ghReply{}, ghReply{out: viewArmed},
+	)
+	got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (AutoMergeResult{AutoEnabled: true}) {
+		t.Errorf("result = %+v, want AutoEnabled", got)
+	}
+	if n := armCount(*calls); n != 3 {
+		t.Errorf("%d arm call(s), want 3: %v", n, *calls)
+	}
+	if len(*slept) != 2 {
+		t.Errorf("slept %v, want two waits", *slept)
+	}
+}
+
+// TestArmStopsWhenThePRMergedUnderTheRefusal: not mergeable, but the PR reads
+// MERGED — Merged, with no further arm call.
+func TestArmStopsWhenThePRMergedUnderTheRefusal(t *testing.T) {
+	armFastClock(t, 6, 90*time.Second)
+	calls := scriptGh(t, ghReply{out: armNotMergeable, exit: 1}, ghReply{out: viewMerged})
+	got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err != nil || got != (AutoMergeResult{Merged: true}) {
+		t.Fatalf("result = %+v, %v; want Merged", got, err)
+	}
+	if n := armCount(*calls); n != 1 {
+		t.Errorf("%d arm call(s), want 1", n)
+	}
+}
+
+// TestArmRetryIsBounded (c-9): GitHub never relents — exactly armAttempts arm
+// calls, then ErrArmNotMergeable (never ErrAutoMergeUnavailable), a zero
+// result, sleeps inside armMaxWait, and no real waiting.
+func TestArmRetryIsBounded(t *testing.T) {
+	start := time.Now()
+	slept := armFastClock(t, 4, 12*time.Second)
+	var replies []ghReply
+	for i := 0; i < 4; i++ {
+		replies = append(replies, ghReply{out: armNotMergeable, exit: 1}, ghReply{out: viewNeither})
+	}
+	calls, stderr := scriptGhStderr(t, replies...)
+	got, err := AutoMergePR(autoMergeOpts, 41, "merge")
+	if !errors.Is(err, ErrArmNotMergeable) || errors.Is(err, ErrAutoMergeUnavailable) {
+		t.Fatalf("err = %v, want ErrArmNotMergeable and not ErrAutoMergeUnavailable", err)
+	}
+	if got != (AutoMergeResult{}) {
+		t.Errorf("result = %+v, want zero", got)
+	}
+	if n := armCount(*calls); n != 4 {
+		t.Errorf("%d arm call(s), want exactly armAttempts = 4", n)
+	}
+	var total time.Duration
+	for _, d := range *slept {
+		total += d
+	}
+	if total > 12*time.Second {
+		t.Errorf("slept %v in all, past armMaxWait 12s", total)
+	}
+	var arm *ArmNotMergeableError
+	if !errors.As(err, &arm) || arm.PR != 41 || arm.Attempts != 4 {
+		t.Errorf("err = %#v, want *ArmNotMergeableError{PR: 41, Attempts: 4}", err)
+	}
+	if strings.Contains(err.Error(), "GraphQL") || strings.Contains(err.Error(), "enablePullRequestAutoMerge") {
+		t.Errorf("gh's text reached the error: %q", err)
+	}
+	if !strings.Contains(stderr.String(), "not mergeable") {
+		t.Errorf("stderr = %q, want gh's last refusal there", stderr.String())
+	}
+	if el := time.Since(start); el > time.Second {
+		t.Errorf("the bounded retry took %v of wall clock", el)
+	}
+}
+
+// TestArmOtherRefusalsAreNotRetried: only "not mergeable" retries.
+func TestArmOtherRefusalsAreNotRetried(t *testing.T) {
+	armFastClock(t, 6, 90*time.Second)
+	t.Run("not allowed", func(t *testing.T) {
+		calls := scriptGh(t, ghReply{out: disabledOut, exit: 1})
+		_, err := AutoMergePR(autoMergeOpts, 12, "merge")
+		if !errors.Is(err, ErrAutoMergeUnavailable) || len(*calls) != 1 {
+			t.Errorf("err = %v after %d call(s), want ErrAutoMergeUnavailable after 1", err, len(*calls))
+		}
+	})
+	t.Run("clean status", func(t *testing.T) {
+		calls := scriptGh(t, ghReply{out: cleanOut, exit: 1}, ghReply{out: mergedOut})
+		got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+		if err != nil || got != (AutoMergeResult{Merged: true}) || len(*calls) != 2 {
+			t.Errorf("result %+v, %v after %d call(s), want the direct merge", got, err, len(*calls))
+		}
+	})
+	t.Run("unresolvable PR", func(t *testing.T) {
+		calls := scriptGh(t, ghReply{err: "GraphQL: Could not resolve to a PullRequest with the number of 12.\n", exit: 1})
+		_, err := AutoMergePR(autoMergeOpts, 12, "merge")
+		if err == nil || errors.Is(err, ErrArmNotMergeable) || errors.Is(err, ErrAutoMergeUnavailable) || len(*calls) != 1 {
+			t.Errorf("err = %v after %d call(s), want a plain error after 1", err, len(*calls))
+		}
+	})
+}
+
+// TestArmReadsNotMergeableFromStderr: gh's refusal on stderr alone, stdout
+// empty, is still retried.
+func TestArmReadsNotMergeableFromStderr(t *testing.T) {
+	armFastClock(t, 6, 90*time.Second)
+	calls := scriptGh(t, ghReply{err: armNotMergeable, exit: 1}, ghReply{out: viewNeither}, ghReply{}, ghReply{out: viewArmed})
+	got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err != nil || got != (AutoMergeResult{AutoEnabled: true}) {
+		t.Fatalf("result = %+v, %v; want AutoEnabled after a retry", got, err)
+	}
+	if n := armCount(*calls); n != 2 {
+		t.Errorf("%d arm call(s), want 2", n)
+	}
+}
+
+// TestArmCallTimesOut: a gh that never answers fails the arm instead of
+// hanging it.
+func TestArmCallTimesOut(t *testing.T) {
+	armFastClock(t, 6, 90*time.Second)
+	armTimeout = 200 * time.Millisecond
+	scriptGh(t, ghReply{sleep: 5})
+	start := time.Now()
+	_, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err == nil || !strings.Contains(err.Error(), "no answer within") {
+		t.Errorf("err = %v, want a timeout", err)
+	}
+	if el := time.Since(start); el > 3*time.Second {
+		t.Errorf("a hung gh held the arm for %v", el)
+	}
+}
+
+// TestArmViewIgnoresStderrBanner (c-1): the view's answer decodes with gh
+// 2.105's preview banner on stderr beside it.
+func TestArmViewIgnoresStderrBanner(t *testing.T) {
+	scriptGh(t, ghReply{}, ghReply{out: viewArmed, err: ghrunBanner})
+	got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err != nil || got != (AutoMergeResult{AutoEnabled: true}) {
+		t.Errorf("result = %+v, %v; want AutoEnabled", got, err)
+	}
+}
+
+// TestArmStopsOnAClosedPR: a PR that reads CLOSED can never become
+// mergeable — the retry ends at once, with no sleep.
+func TestArmStopsOnAClosedPR(t *testing.T) {
+	slept := armFastClock(t, 6, 90*time.Second)
+	calls := scriptGh(t, ghReply{out: armNotMergeable, exit: 1}, ghReply{out: `{"autoMergeRequest":null,"state":"CLOSED"}`})
+	_, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err == nil || !strings.Contains(err.Error(), "closed") || errors.Is(err, ErrArmNotMergeable) {
+		t.Errorf("err = %v, want the closed PR named", err)
+	}
+	if armCount(*calls) != 1 || len(*slept) != 0 {
+		t.Errorf("%d arm call(s), %d sleep(s); want 1 and 0", armCount(*calls), len(*slept))
+	}
+}
+
+// TestArmSaysWhenTheViewFails: a view that fails between tries is said on
+// stderr, not swallowed, and the arm is still retried.
+func TestArmSaysWhenTheViewFails(t *testing.T) {
+	armFastClock(t, 6, 90*time.Second)
+	calls, stderr := scriptGhStderr(t, ghReply{out: armNotMergeable, exit: 1}, ghReply{out: "not json"}, ghReply{}, ghReply{out: viewArmed})
+	got, err := AutoMergePR(autoMergeOpts, 12, "merge")
+	if err != nil || got != (AutoMergeResult{AutoEnabled: true}) {
+		t.Fatalf("result = %+v, %v; want AutoEnabled after the retry", got, err)
+	}
+	if !strings.Contains(stderr.String(), "could not read PR #12 between tries") {
+		t.Errorf("stderr = %q, want the failed view said", stderr.String())
+	}
+	if armCount(*calls) != 2 {
+		t.Errorf("%d arm call(s), want 2", armCount(*calls))
 	}
 }

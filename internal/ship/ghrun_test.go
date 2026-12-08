@@ -148,11 +148,9 @@ func TestGhPRStatusUnparseableOutputGoesToStderr(t *testing.T) {
 }
 
 // ghrunMergedStreamAllowed lists the files still allowed a func that both
-// merges gh's streams and decodes JSON. automerge.go leaves when its arm and
-// view move onto ghOutput (t-6).
-var ghrunMergedStreamAllowed = map[string]bool{
-	"automerge.go": true,
-}
+// merges gh's streams and decodes JSON. It is empty: automerge.go, the last,
+// left it when its arm and view moved onto stdout-only reads (t-6).
+var ghrunMergedStreamAllowed = map[string]bool{}
 
 // ghrunMergedStreamReaders names every func in the parsed files that calls
 // .CombinedOutput() and json.Unmarshal in the same body, as "file:func".
