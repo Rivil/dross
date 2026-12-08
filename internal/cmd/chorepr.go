@@ -76,7 +76,9 @@ func choreBranch(base string) string {
 // gets a new PR. Then it arms auto-merge with the merge-commit method, so the
 // merged base carries these exact commits and local base fast-forwards to it.
 // Auto-merge being unavailable still succeeds: the PR is open and its URL is
-// reported for a human to merge.
+// reported for a human to merge. An arm retry that ran out on "not mergeable"
+// (ship.ErrArmNotMergeable) is an error naming the chore PR; the caller says
+// how to retry.
 //
 // On mainBranch a batch that would change the release tag is refused before
 // any ref moves: auto-merge would make that merge — and the release
@@ -136,6 +138,14 @@ func publishChorePR(repoDir string, opts ship.OpenOpts, base, mainBranch string)
 	switch {
 	case errors.Is(err, ship.ErrAutoMergeUnavailable):
 		c.Manual = true
+	case errors.Is(err, ship.ErrArmNotMergeable):
+		// The arm retry ran out with GitHub still computing mergeability. Not
+		// Manual — auto-merge is on, and a later arm may well take — and never
+		// AutoMerge, so nothing narrates it armed. The PR is named by number
+		// alone (the URL gh printed is forge output), and no recovery command
+		// rides the error: ship, quick, milestone close and complete each
+		// re-run something different, so the caller adds its own.
+		return c, fmt.Errorf("chore PR #%d into %s is open, but auto-merge is not armed on it: %w", c.Number, base, err)
 	case err != nil:
 		fmt.Fprintf(os.Stderr, "chore PR: %s\n", c.URL)
 		what := "auto-merge"
