@@ -42,7 +42,7 @@ func rawShipBase(t *testing.T) string {
 	return string(b)
 }
 
-// TestShipPromptRecoverySection (c-5) gates the recovery cookbook: all six
+// TestShipPromptRecoverySection (c-5) gates the recovery cookbook: all eight
 // failure states and both recovery commands must be present, and the section
 // must never instruct manual .dross/ surgery (the drift the cookbook exists to
 // prevent). The cookbook lives in _ship.recovery.md behind ship_result=failed,
@@ -72,9 +72,25 @@ func TestShipPromptRecoverySection(t *testing.T) {
 		"record push failed",
 		"chore pr pending",
 		"board not finalized",
+		"board record not published",
+		"chore pr not armed",
 	} {
 		if !strings.Contains(recovery, mode) {
 			t.Errorf("ship.md Recovery lost failure mode %d %q", i+1, mode)
+		}
+	}
+
+	// A mode is only useful with its command beside it: each one-step fix
+	// must sit in its own mode's paragraph, not merely somewhere in the
+	// cookbook. The prompt is normalised (lowercased, backticks dropped), so
+	// each command is matched bare.
+	for _, m := range []struct{ mode, cmd string }{
+		{"board record not published", "dross issue phase finalize <phase-id>"},
+		{"chore pr not armed", "dross phase complete <phase-id>"},
+		{"chore pr not armed", "dross issue phase finalize <phase-id>"},
+	} {
+		if para := recoveryModeParagraph(recovery, m.mode); !strings.Contains(para, m.cmd) {
+			t.Errorf("ship.md Recovery mode %q never names %q:\n%s", m.mode, m.cmd, para)
 		}
 	}
 
@@ -101,6 +117,20 @@ func TestShipPromptRecoverySection(t *testing.T) {
 			t.Errorf("ship.md must not instruct manual .dross/ surgery (found %q)", n)
 		}
 	}
+}
+
+// recoveryModeParagraph is the paragraph of the Recovery cookbook that names
+// mode, or "" when none does: from the mode's name to the next blank line.
+func recoveryModeParagraph(recovery, mode string) string {
+	at := strings.Index(recovery, mode)
+	if at < 0 {
+		return ""
+	}
+	para := recovery[at:]
+	if end := strings.Index(para, "\n\n"); end >= 0 {
+		para = para[:end]
+	}
+	return para
 }
 
 // TestShipPromptReadsTypedLandmarks proves c-1's consumer side: ship.md §3.5

@@ -41,8 +41,9 @@ func hasVerb(verbs []string, verb string) bool {
 }
 
 // TestReadmeDocumentsBoardFinalize: README names the absorb verb, says
-// `dross phase complete` closes the board cards, and says reap creates the
-// cards a completed phase is missing.
+// `dross phase complete` closes the board cards and then collects the phase's
+// identity tags, says reap creates the cards a completed phase is missing and
+// drains the tags of phases completed before complete collected them.
 func TestReadmeDocumentsBoardFinalize(t *testing.T) {
 	readme := docText(t, "README.md")
 	for _, want := range []struct{ phrase, why string }{
@@ -51,6 +52,9 @@ func TestReadmeDocumentsBoardFinalize(t *testing.T) {
 		{"every task card closes at task-complete and the phase card at complete", "the cards complete closes, at their terminal statuses"},
 		{"dross issue phase finalize <id>", "the retry when the board was unreachable at completion"},
 		{"creates the cards a completed phase is missing", "reap's catch-up of completed phases' missing cards"},
+		{"complete collects the phase's dross/phase: and dross/task: tags", "complete's tag collection once every card is closed"},
+		{"names that step instead of saying the board was not finalized", "a publish-only or tag-only failure names its step, not an unfinalized board"},
+		{"its tag lane lists the collectable tags", "reap's tag lane, the backfill for phases completed before collection"},
 	} {
 		if !strings.Contains(readme, want.phrase) {
 			t.Errorf("README.md never says %q — %s", want.phrase, want.why)
@@ -64,7 +68,9 @@ func TestReadmeDocumentsBoardFinalize(t *testing.T) {
 // TestArchitectureDocumentsBoardFinalize: ARCHITECTURE.md no longer gives ship
 // the terminal closes, no longer keeps `dross phase complete` off the board,
 // no longer closes a routed item on its destination shipping, and places the
-// Phases/Tasks terminal emissions in finalize.go rather than the prompts.
+// Phases/Tasks terminal emissions in finalize.go rather than the prompts. It
+// also states that a complete phase's board.json links are its cards' identity
+// (locked card_identity) and the tag collector's keep rule built on it.
 func TestArchitectureDocumentsBoardFinalize(t *testing.T) {
 	arch := docText(t, "ARCHITECTURE.md")
 	for _, stale := range []struct{ phrase, why string }{
@@ -93,6 +99,8 @@ func TestArchitectureDocumentsBoardFinalize(t *testing.T) {
 		{"internal/boardsync/finalize.go", "the Phases and Tasks terminal emissions' home"},
 		{"a routed item closes on its disposition record, never on its destination finishing", "backlog sync's routed-item rule"},
 		{"the sweep also creates what is missing", "reap's catch-up of completed phases' missing cards"},
+		{"board.json's links are the card identity", "locked card_identity: a complete phase's cards are found by link, not label"},
+		{"a minted tag is deleted only when board.json links every card carrying it", "the collector's keep rule"},
 	} {
 		if !strings.Contains(section, want.phrase) {
 			t.Errorf("ARCHITECTURE.md's Issue board sync section never says %q — %s", want.phrase, want.why)
