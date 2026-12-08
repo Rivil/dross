@@ -28,12 +28,15 @@ import (
 // it, so a test picks the narrowest board that can express its case:
 //
 //	fakeBoard   (sync_test.go)  an in-memory tracker that records writes
-//	faultBoard  per-key failures, a refused close, a scripted milestone
+//	faultBoard  per-key failures, a refused close, a scripted milestone,
+//	            and forge.LabelDeleter over its cards' labels
 //	stateBoard  faultBoard + forge.StateWriter
 //	linkBoard   faultBoard + forge.IssueLinker
 //
-// faultBoard deliberately satisfies neither optional capability, so a test of
-// a capability gate cannot pass because the double happened to offer it.
+// faultBoard deliberately satisfies neither StateWriter nor IssueLinker, so a
+// test of those gates cannot pass because the double happened to offer it. It
+// does satisfy LabelDeleter: a test of the LabelDeleter gate must use
+// fakeBoard, which does not.
 
 // milestoneCall is one EnsureMilestone request as the board received it.
 type milestoneCall struct{ Title, Body string }
@@ -54,6 +57,15 @@ type faultBoard struct {
 	refuseClose map[string]bool // CloseIssue returns nil and the issue stays open
 	listErr     error
 
+	// The label index LabelDeleter reads: every label a card carries, plus
+	// extraLabels (a label no card carries), minus deletedLabels. failDelete
+	// makes DeleteLabel fail for a name; listFail makes ListIssues fail for a
+	// one-label filter naming it.
+	extraLabels   map[string]bool
+	deletedLabels map[string]bool
+	failDelete    map[string]error
+	listFail      map[string]error
+
 	milestoneID  string
 	milestoneErr error
 	milestones   []milestoneCall
@@ -71,6 +83,11 @@ func newFaultBoard() *faultBoard {
 		failCreate:  map[string]error{},
 		refuseClose: map[string]bool{},
 		milestoneID: "7",
+
+		extraLabels:   map[string]bool{},
+		deletedLabels: map[string]bool{},
+		failDelete:    map[string]error{},
+		listFail:      map[string]error{},
 	}
 }
 
@@ -158,7 +175,62 @@ func (f *faultBoard) ListIssues(filter forge.IssueFilter) ([]forge.Issue, error)
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
+	if len(filter.Labels) == 1 {
+		if err := f.listFail[filter.Labels[0]]; err != nil {
+			return nil, err
+		}
+	}
 	return f.fakeBoard.ListIssues(filter)
+}
+
+// ListLabelNames makes faultBoard a forge.LabelDeleter: the label index is
+// every label its cards carry plus extraLabels, minus the deleted ones.
+func (f *faultBoard) ListLabelNames(prefix string) ([]string, error) {
+	f.record("ListLabelNames", prefix)
+	index := map[string]bool{}
+	for _, iss := range f.issues {
+		for _, l := range iss.Labels {
+			index[l] = true
+		}
+	}
+	for l := range f.extraLabels {
+		index[l] = true
+	}
+	var out []string
+	for l := range index {
+		if strings.HasPrefix(l, prefix) && !f.deletedLabels[l] {
+			out = append(out, l)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// DeleteLabel deletes the label object: it leaves the index and every card
+// carrying it, as a tracker's tag delete strips it from its issues.
+func (f *faultBoard) DeleteLabel(name string) (bool, error) {
+	f.record("DeleteLabel", name)
+	if err := f.failDelete[name]; err != nil {
+		return false, err
+	}
+	present := f.extraLabels[name]
+	for _, iss := range f.issues {
+		kept := iss.Labels[:0]
+		for _, l := range iss.Labels {
+			if l == name {
+				present = true
+				continue
+			}
+			kept = append(kept, l)
+		}
+		iss.Labels = kept
+	}
+	if !present || f.deletedLabels[name] {
+		return false, nil
+	}
+	f.deletedLabels[name] = true
+	delete(f.extraLabels, name)
+	return true, nil
 }
 
 // stateWrite is one successful SetStateRaw.
@@ -211,8 +283,9 @@ func (l *linkBoard) LinkIssues(from, to string) error {
 }
 
 var (
-	_ forge.StateWriter = (*stateBoard)(nil)
-	_ forge.IssueLinker = (*linkBoard)(nil)
+	_ forge.LabelDeleter = (*faultBoard)(nil)
+	_ forge.StateWriter  = (*stateBoard)(nil)
+	_ forge.IssueLinker  = (*linkBoard)(nil)
 )
 
 // boardCtx returns a Ctx over client rooted in a fresh TempDir, with an empty
