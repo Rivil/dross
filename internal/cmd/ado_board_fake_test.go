@@ -100,11 +100,16 @@ type adoFake struct {
 	refuseState bool // every System.State write is a rule error (TF401320)
 	dropState   bool // every System.State write is accepted (200) and not recorded
 	wiqlStatus  int  // when set, every WIQL is answered with this status
+	// tagIndex is the project's tag definitions, lower-cased name → name, as
+	// _apis/wit/tags lists them: a tag lands in it when an item first takes
+	// it and leaves only by a DELETE, which also takes it off every item.
+	tagIndex   map[string]string
+	tagDeletes []string // every tag a DELETE removed, in order
 }
 
 func newADOFake(t *testing.T) *adoFake {
 	t.Helper()
-	f := &adoFake{t: t, items: map[int]*adoFakeItem{}, next: 100}
+	f := &adoFake{t: t, items: map[int]*adoFakeItem{}, next: 100, tagIndex: map[string]string{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -121,6 +126,18 @@ func (f *adoFake) seed(id int, typ, state, tags string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.items[id] = &adoFakeItem{typ: typ, state: state, title: fmt.Sprintf("%s %d", typ, id), tags: adoFakeTags(tags), rev: 1}
+	f.indexTags(f.items[id].tags)
+}
+
+// indexTags adds each tag of a stored tag set to the project's definitions.
+func (f *adoFake) indexTags(tags string) {
+	for _, tag := range strings.Split(tags, ";") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			if _, ok := f.tagIndex[strings.ToLower(tag)]; !ok {
+				f.tagIndex[strings.ToLower(tag)] = tag
+			}
+		}
+	}
 }
 
 func (f *adoFake) handle(w http.ResponseWriter, r *http.Request) {
@@ -211,6 +228,7 @@ func (f *adoFake) answer(r *http.Request, raw []byte) (int, any) {
 		}
 		f.next++
 		f.items[f.next] = it
+		f.indexTags(it.tags)
 		f.mirror(f.next, nil, it.rels)
 		return http.StatusOK, f.itemJSON(f.next, it, expand)
 
@@ -238,8 +256,48 @@ func (f *adoFake) answer(r *http.Request, raw []byte) (int, any) {
 		}
 		cp.rev++
 		f.items[id] = cp
+		f.indexTags(cp.tags)
 		f.mirror(id, it.rels, cp.rels)
 		return http.StatusOK, f.itemJSON(id, cp, expand)
+
+	// The tag definitions, the whole list in one answer.
+	case r.Method == http.MethodGet && p == "/wit/tags":
+		names := make([]string, 0, len(f.tagIndex))
+		for _, n := range f.tagIndex {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		vals := []map[string]string{}
+		for i, n := range names {
+			vals = append(vals, map[string]string{"id": fmt.Sprintf("tag-%d", i), "name": n})
+		}
+		return http.StatusOK, map[string]any{"count": len(vals), "value": vals}
+
+	// A tag definition deleted by name: it leaves the list and every work
+	// item that carried it, each such item taking a new revision.
+	case r.Method == http.MethodDelete && strings.HasPrefix(p, "/wit/tags/"):
+		name, err := url.PathUnescape(strings.TrimPrefix(p, "/wit/tags/"))
+		if err != nil {
+			return adoFakeRefuse(http.StatusBadRequest, "the tag name is not a valid path segment")
+		}
+		if _, ok := f.tagIndex[strings.ToLower(name)]; !ok {
+			return adoFakeRefuse(http.StatusNotFound, "TF401444: Tag "+name+" does not exist.")
+		}
+		delete(f.tagIndex, strings.ToLower(name))
+		f.tagDeletes = append(f.tagDeletes, name)
+		for _, it := range f.items {
+			var kept []string
+			for _, tag := range strings.Split(it.tags, ";") {
+				if tag = strings.TrimSpace(tag); tag != "" && !strings.EqualFold(tag, name) {
+					kept = append(kept, tag)
+				}
+			}
+			if tags := adoFakeTags(strings.Join(kept, ";")); tags != it.tags {
+				it.tags = tags
+				it.rev++
+			}
+		}
+		return http.StatusNoContent, nil
 
 	case r.Method == http.MethodPost && p == "/wit/wiql":
 		if mediaType(r) != "application/json" {
@@ -767,6 +825,35 @@ func (f *adoFake) idsOf(typ string) []int {
 		}
 	}
 	sort.Ints(out)
+	return out
+}
+
+// deletedTags is every tag definition a DELETE removed, in order.
+func (f *adoFake) deletedTags() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.tagDeletes...)
+}
+
+// tagsOf is id's stored tag set.
+func (f *adoFake) tagsOf(id int) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if it := f.items[id]; it != nil {
+		return it.tags
+	}
+	return ""
+}
+
+// definedTags is the project's tag definitions, sorted.
+func (f *adoFake) definedTags() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.tagIndex))
+	for _, n := range f.tagIndex {
+		out = append(out, n)
+	}
+	sort.Strings(out)
 	return out
 }
 

@@ -17,7 +17,9 @@ import (
 // task-complete and the phase card at complete (boardsync.FinalizePhase), then
 // the board.json it wrote is committed and published like any other .dross
 // chore on the base, so complete still hands back a clean tree level with
-// origin. With board sync off it builds no client and makes no call.
+// origin. Last, once both succeeded, the phase's dross/phase: and dross/task:
+// tags are collected (boardsync.CollectPhaseTags). With board sync off it
+// builds no client and makes no call.
 //
 // `dross phase complete` runs it last, after the completion record and the
 // branch teardown (locked board_failure_posture): a board that cannot be
@@ -47,7 +49,52 @@ func finalizeBoard(repoDir, phaseID, base string) error {
 	if c := route.ChorePR; c != nil {
 		Printf("board record: %s\n", c.narrate())
 	}
-	return finalizeErr
+	if finalizeErr != nil {
+		return finalizeErr
+	}
+	// Tags go last, once every card is closed and board.json — the links that
+	// are the cards' identity from here on (locked card_identity) — is out. A
+	// tag collected before its link was published would leave a clone or a
+	// re-run with neither to find the card by.
+	//
+	// On a fresh client: the finalizer's client cached the label index as it
+	// stood before it created any card, and gitlab mints the label objects of
+	// a card it creates without a word to the client — collecting through that
+	// cache would miss every tag this run minted.
+	ctx, _, err = openBoard()
+	if err != nil {
+		return &finalizeStepError{Step: stepCollectTags, Err: err}
+	}
+	rep, err := boardsync.CollectPhaseTags(ctx, phaseID, false)
+	if err != nil {
+		// What did go is still said; a collect that failed before touching a
+		// tag says nothing beyond its error.
+		if len(rep.Deleted)+len(rep.Kept)+len(rep.Gone) > 0 {
+			narrateCollect(rep)
+		}
+		return &finalizeStepError{Step: stepCollectTags, Err: err}
+	}
+	narrateCollect(rep)
+	return nil
+}
+
+// narrateCollect prints what the tag collector did: how many of the phase's
+// identity tags it deleted, and each one it kept with the reason — a card
+// board.json does not link carries it, so the tag is that card's identity.
+func narrateCollect(rep boardsync.CollectReport) {
+	if rep.Noop {
+		Print("board tags: none to collect — this board's labels vanish once no card carries them")
+		return
+	}
+	line := fmt.Sprintf("board tags: collected %d, kept %d", len(rep.Deleted), len(rep.Kept))
+	if len(rep.Kept) > 0 {
+		kept := make([]string, 0, len(rep.Kept))
+		for _, k := range rep.Kept {
+			kept = append(kept, k.Tag+": "+k.Why)
+		}
+		line += " (" + strings.Join(kept, "; ") + ")"
+	}
+	Print(line)
 }
 
 // The steps finalizeBoard can fail at, as finalizeStepError names them.
@@ -55,12 +102,14 @@ const (
 	stepCloseCards   = "close cards"
 	stepCommitBoard  = "commit board.json"
 	stepPublishBoard = "publish board.json"
+	stepCollectTags  = "collect tags"
 )
 
 // finalizeStepError is one finalizeBoard step that failed. Which step it was
 // decides what complete tells the user: a card left open means the board was
-// not finalized, while a board.json that only failed to commit or publish
-// means every card is already closed and only the record is behind.
+// not finalized, while a board.json that only failed to commit or publish, or
+// tags that failed to collect, means every card is already closed and only
+// the record or the tag cleanup is behind.
 type finalizeStepError struct {
 	Step string
 	Err  error
