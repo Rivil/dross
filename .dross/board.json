@@ -74,6 +74,7 @@
     "scanner-self-exclusion": "DRO-404",
     "scoped-commit-gate": "DRO-1094",
     "secret-detection": "DRO-459",
+    "ship-loop-hygiene": "DRO-1294",
     "solo-task-review": "DRO-814",
     "solo-task-subagent": "DRO-1012",
     "spec-edge-probe": "DRO-1130",

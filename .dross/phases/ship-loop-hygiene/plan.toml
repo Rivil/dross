@@ -1,0 +1,338 @@
+[phase]
+id = "ship-loop-hygiene"
+
+[[task]]
+id = "t-1"
+wave = 1
+title = "Read gh JSON from stdout only"
+files = ["internal/ship/ghrun.go", "internal/ship/ghrun_test.go", "internal/ship/headpr.go", "internal/ship/basepr.go", "internal/ship/merged.go"]
+description = "Add ghOutput(what, args...) on screenedGH: separate stdout/stderr buffers, decode stdout only; on failure route stderr (then stdout) through ghFailed and return a *ghError holding both streams. Convert the three JSON readers (pr list --head, pr list --base, pr view state). Add a func-level source guard: no non-test internal/ship func both calls CombinedOutput and json.Unmarshal (automerge.go allowlisted until t-6). Keep every existing test name (TestNoTestLost / internal/cmd/testdata/cli_surface/tests_before.txt) and every //dross:taint-cleared marker on its decoded value.\nScope (user decision): c-1's stderr-surfacing applies to the four ship/complete JSON readers; ListOpenPRs (watch digest) keeps its deliberate stderr discard."
+covers = ["c-1"]
+test_contract = [
+  """fake gh prints valid JSON on stdout plus gh 2.105's "Event subscriptions are in preview" banner on stderr, exit 0 → gitHubOpenPRByHead, gitHubOpenPRsTargeting and gitHubPRStatus each decode their value (one subtest per reader; a reader still parsing merged streams fails its subtest)""",
+  """fake gh writes CANARY to stderr only, exit 1 → each error names its subcommand and "exit status 1"; CANARY appears on ghStderr and never inside the error""",
+  """stubFailingGH (canary on stdout, exit 1) → TestGhFailureOutputGoesToStderr stays green unchanged""",
+  """garbage on stdout for gitHubPRStatus → still printed, and the error is the fixed "not the JSON it promises" prose""",
+  """adding .CombinedOutput() + json.Unmarshal to a func in merged.go → TestGhJSONReadersNeverMergeStreams fails naming that func""",
+  """a moved or dropped taint marker fails TestNoRawGhCommandCallOutsideTheSeam, TestNoSpawnOutputEscapes or TestGhMarkersAreLoadBearing""",
+]
+status = "pending"
+
+[[task]]
+id = "t-2"
+wave = 1
+title = "Name the failed finalize step"
+files = ["internal/cmd/phase_finalize.go", "internal/cmd/phase_complete_board_test.go"]
+description = """
+finalizeBoard returns a typed finalizeStepError{Step, Err} with steps "close cards" (FinalizePhase), "commit board.json" (autoCommitDrossDirt) and "publish board.json" (routeBaseChores); t-13 adds "collect tags". boardNotFinalized becomes a classifier: cards failed → today's text; only commit/publish failed → "<id> is complete and every board card is closed, but publish board.json failed: … — re-run `dross issue phase finalize <id>`"; both failed → both named.
+"""
+covers = ["c-3"]
+test_contract = [
+  """HTTP board fake closes every card, ship.OpenPRFunc (chore PR) stubbed to fail → the error contains "publish board.json" and "dross issue phase finalize x", does NOT contain "was not finalized", and the fake shows every card terminal""",
+  """a card refused (taskCloseFake.refuse) with publish fine → still "board was not finalized" (red if every failure is now called publish)""",
+  """card refused AND publish failing → the message names the card key and the publish step""",
+  """TestCompleteBoardFailureKeepsCompletion and TestCompleteUnreachableBoardNamesRetry stay green""",
+]
+status = "pending"
+
+[[task]]
+id = "t-3"
+wave = 1
+title = "Resolve complete-phase cards by board.json link"
+files = ["internal/boardsync/phase.go", "internal/boardsync/task.go", "internal/boardsync/reap_catchup.go", "internal/boardsync/card_identity_test.go"]
+description = """
+For a phase whose changes.json reads complete: ResolvePhaseIssue/resolveTaskIssue return the linked key with no label lookup; a GetIssue transport error is returned as an error (only a 404 drops the link, with no label/title fallback); missingFor skips its ListIssues when board.json links the phase card and every plan task. Unlinked artefacts keep the label fallback (card_identity, amended + re-confirmed).
+"""
+covers = ["c-7"]
+test_contract = [
+  """complete phase, link present, faultBoard GetIssue → 503 → FinalizePhase returns an error, board.json still links the key, CreateIssue count == 0 (red under today's DeletePhase + label fallback)""",
+  """complete, fully linked phase whose tracker cards carry no identity labels (the already-collected fixture) → FindMissing returns nothing and makes 0 ListIssues calls""",
+  """complete phase, phase card linked, one plan task unlinked → missingFor still label-looks-up that task and finds the labelled card (no duplicate in Missing)""",
+  """in-flight phase with a dead link → today's re-resolve unchanged (existing phase.go tests green)""",
+]
+status = "pending"
+
+[[task]]
+id = "t-4"
+wave = 1
+title = "Never re-mint a collected identity tag"
+files = ["internal/boardsync/finalize.go", "internal/boardsync/reap_undo.go", "internal/boardsync/remint_test.go"]
+description = """
+finalizeCard/finalizePlanTask: for a card resolved through a board.json link, want carries only marker + status; mergeLabels keeps identity labels the card still has and adds none (a card created at finalize still gets them). For a complete phase, labelledTaskCards is replaced by board.json task links the plan does not list, so no dross/phase: ListIssues runs there. reap --undo strips dross/phase: and dross/task: labels of complete, linked phases from PriorLabels before relabelling.
+"""
+covers = ["c-7", "c-8"]
+test_contract = [
+  """linked card with tags already collected, reopened by a human → re-run FinalizePhase closes it and the UpdateIssue label set holds no dross/phase:x or dross/task:x/* (red while want lists PhaseLabel)""",
+  """linked card still carrying its tags (first finalize) → the tags survive the update""",
+  """card created during finalize → CreateIssue labels include PhaseLabel and TaskLabel""",
+  """FinalizePhase re-run on the collected fixture → 0 CreateIssue and 0 ListIssues""",
+  """undo of a ledger whose PriorLabels hold dross/phase:x for a complete, linked phase → labels written without it; the same ledger for an in-flight phase → restored verbatim""",
+]
+status = "pending"
+
+[[task]]
+id = "t-5"
+wave = 1
+title = "Add LabelDeleter capability, forge REST backend"
+files = ["internal/forge/labels.go", "internal/forge/forge.go", "internal/forge/labels_rest_test.go"]
+description = """
+Optional capability beside StateWriter, off BoardClient: ListLabelNames(prefix) ([]string, error), DeleteLabel(name) (deleted bool, err error), and a LabelsVanish marker for no-op backends. On the forgejo/gitea/gitlab Client: fully page loadLabels (today one ?limit=100 page), delete by id (forgejo/gitea) or escaped name (gitlab), 404 → (false, nil), evict the labelIDs entry so resolveLabelIDs re-creates a label deleted after the cache loaded. Compile-time var _ LabelDeleter = (*Client)(nil).
+"""
+covers = ["c-5", "c-6"]
+test_contract = [
+  """forgejo stub with 250 labels on 3 pages → ListLabelNames("dross/phase:") includes the page-3 match (red on a single page)""",
+  """gitea stub: DeleteLabel sends DELETE /repos/o/r/labels/<id>; gitlab stub: DeleteLabel("dross/task:foo/t-1") hits the label path with "/" escaped as %2F (exact paths asserted; one stub per dialect per locked tag_providers)""",
+  """DELETE 404 → (false, nil); 403 → error naming the label; label absent from the index → 0 DELETE requests""",
+  """after DeleteLabel, CreateIssue with that label POSTs /labels again (no stale cached id)""",
+  """ListLabelNames("dross/task:foo/") never returns "dross/task:foo-bar/t-1\"""",
+]
+status = "pending"
+
+[[task]]
+id = "t-6"
+wave = 2
+depends_on = ["t-1"]
+title = "Retry chore-PR arm while not mergeable, bounded"
+files = ["internal/ship/automerge.go", "internal/ship/automerge_test.go"]
+description = """
+Arm, view and direct-merge go through ghOutput (t-1); autoMergeOutcome is c-1's 4th JSON reader and automerge.go leaves the guard allowlist. On "Pull Request is not mergeable" (read from stderr and stdout): re-read the PR (MERGED → Merged; autoMergeRequest set → AutoEnabled), else armSleep(backoff) and retry up to armAttempts within armMaxWait. Exhaustion returns ErrArmNotMergeable{PR} (PR number, never gh text; NOT ErrAutoMergeUnavailable). Any other refusal returns at once. Each gh arm/view call has a timeout seam.
+"""
+covers = ["c-1", "c-2", "c-9"]
+test_contract = [
+  """not-mergeable ×2, then arm OK + view armed → AutoEnabled after 3 arm calls and 2 fake sleeps""",
+  """not-mergeable, then view MERGED → Merged and no further arm call""",
+  """always not-mergeable → exactly armAttempts arm calls, then errors.Is(err, ErrArmNotMergeable) && !errors.Is(err, ErrAutoMergeUnavailable); zero-valued result; sum(fake sleeps) ≤ armMaxWait; test wall clock < 1s""",
+  """"Auto merge is not allowed" → 1 call, ErrAutoMergeUnavailable; "clean status" → direct-merge path; "Could not resolve to a PullRequest" → 1 call, plain error, no retry""",
+  """"not mergeable" only on stderr with empty stdout → still retried""",
+  """gh stub sleeping past the shortened arm timeout → timeout error, never a hang""",
+  """banner on stderr + valid view JSON → autoMergeOutcome decodes it""",
+]
+status = "pending"
+
+[[task]]
+id = "t-7"
+wave = 2
+depends_on = ["t-5"]
+title = "Collect labels on YouTrack; Jira no-op"
+files = ["internal/forge/youtrack.go", "internal/forge/jira.go", "internal/forge/labels_youtrack_test.go", "internal/forge/labels_jira_test.go"]
+description = """
+YouTrack: ListLabelNames from the paged /issueTags index (ytPaged); DeleteLabel → DELETE /api/issueTags/{id}, 404 → false, evict the tagIDs entry; ensureTag/applyTags re-create a tag deleted after loadTags. Jira: DeleteLabel returns the LabelsVanish marker with zero HTTP requests. Compile-time assertions for both.
+"""
+covers = ["c-5", "c-6"]
+test_contract = [
+  """stub with tags on 2 pages → DeleteLabel of a page-2 name sends DELETE /api/issueTags/<that id>""",
+  """a second DeleteLabel of the same name on the same client → (false, nil) with 0 new requests""",
+  """tag deleted server-side after loadTags → CreateIssue with that tag re-creates it via POST /issueTags instead of failing on the dead id""",
+  """DELETE 404 → (false, nil); 403 → error""",
+  """Jira: httptest request counter == 0 and the result is the LabelsVanish marker""",
+]
+status = "pending"
+
+[[task]]
+id = "t-8"
+wave = 2
+depends_on = ["t-5"]
+title = "Collect labels on GitHub and Azure Boards"
+files = ["internal/forge/github.go", "internal/forge/azureboards_tags.go", "internal/forge/labels_github_test.go", "internal/forge/azureboards_tags_test.go"]
+description = """
+GitHub: paged label listing (also fixes listLabelNames' single page feeding FilterKnownLabels before ListIssues); DELETE /repos/o/r/labels/{PathEscape(name)}. ADO: GET _apis/wit/tags, DELETE _apis/wit/tags/{escaped}?api-version=<configured>. 404 → false on both; compile-time assertions. Prefer a function-local decode struct; if a package-level json-tagged type is added, update internal/cmd/testdata/pathfence_scan/not_paths.txt in lockstep.
+"""
+covers = ["c-5", "c-6"]
+test_contract = [
+  """GitHub stub with 150 labels on 2 pages → ListIssues filtered by a page-2 identity label returns its issue (red today: FilterKnownLabels drops it)""",
+  """DeleteLabel("dross/phase:x") sends a path containing "dross%2Fphase"; 404 → (false, nil); 500 → error naming the tag""",
+  """ADO DeleteLabel hits /_apis/wit/tags/dross%2Fphase… with the configured api-version; 404 → (false, nil)""",
+  """TestEveryPathShapedFieldIsDeclared stays green""",
+]
+status = "pending"
+
+[[task]]
+id = "t-9"
+wave = 2
+depends_on = ["t-1"]
+title = "Add ship.AdoptPR with the GitHub backend"
+files = ["internal/ship/adopt.go", "internal/ship/adopt_test.go"]
+description = """
+AdoptPR(opts, n) → AdoptResult{BodyReplaced, MarkedReady, Reviewers}. GitHub: `gh pr view --json isDraft -- n` via ghOutput; `gh pr edit --title T --body B [--add-reviewer r]… -- n`; `gh pr ready -- n` only when draft && !opts.Draft (never re-drafts). Reviewer failure is a non-fatal warning beside the result. Providers not yet wired return ErrAdoptUnsupported until t-11. Adds the AdoptPRFunc seam.
+"""
+covers = ["c-4"]
+test_contract = [
+  """argv by index: ["pr","edit","--title",T,"--body",B,"--add-reviewer","alice","--","17"]; a title "--json" and body "--draft" stay in their value slots""",
+  """draft PR + Draft=false → exactly one `pr ready`; Draft=true → never; already-ready PR → never (a re-adopt makes no failing call)""",
+  """Reviewers nil → no --add-reviewer; reviewer failure → title/body still applied and a warning returned""",
+  """`pr edit` exits 1 → error "gh pr edit #n", gh stderr on ghStderr, `pr ready` never spawned""",
+  """body carrying a token → secretscan refuses before any gh spawn""",
+]
+status = "pending"
+
+[[task]]
+id = "t-10"
+wave = 2
+depends_on = ["t-3", "t-4", "t-5"]
+title = "Collect a complete phase's tags safely"
+files = ["internal/boardsync/collect.go", "internal/boardsync/collect_test.go", "internal/boardsync/doubles_test.go"]
+description = "CollectPhaseTags(ctx, phaseID, dryRun) → CollectReport{Deleted, Kept[{tag, card, why}], Noop}. Refuse unless changes.json reads complete. Tag set = PhaseLabel ∪ ListLabelNames(TaskLabel(id,\"\")) ∪ task tags from plan.toml ∪ task tags from .dross/board.json links. Per present tag: ListIssues(State all, [tag]); delete only when every carrier is board.json-linked as this phase's phase/task card, else keep and name the card; listing error or page-full result → keep \"listing may be truncated\"; re-check carriers right before each delete; no LabelDeleter → error; LabelsVanish → recorded no-op; record-and-continue per tag. faultBoard gains a LabelDeleter that strips the label from its cards."
+covers = ["c-5", "c-7"]
+test_contract = [
+  """unlinked duplicate phase card carries dross/phase:x → tag kept, report names the card, 0 DeleteLabel for it""",
+  """carrier linked under phase y → kept""",
+  """listing returns exactly the page limit → kept with "listing may be truncated\"""",
+  """collecting foo never deletes dross/phase:foo-bar or dross/task:foo-bar/t-1""",
+  """phase not complete → error and 0 DeleteLabel calls""",
+  """tag absent from the index → 0 DeleteLabel calls for it""",
+  """apply-time recheck: the fake adds an unlinked carrier after planning → that tag kept, 0 deletes""",
+  """one DeleteLabel error → the others still deleted, and the error names the failed tag""",
+  """c-7 round trip on faultBoard: FinalizePhase → CollectPhaseTags → FindMissing empty; a second FinalizePhase makes 0 Create/Update/Close; Discover yields no candidate and no unclassifiable card""",
+]
+status = "pending"
+
+[[task]]
+id = "t-11"
+wave = 3
+depends_on = ["t-9"]
+title = "Adopt PRs on the REST ship providers"
+files = ["internal/ship/adopt_rest.go", "internal/ship/adopt_rest_test.go"]
+description = """
+forgejo/gitea: PATCH pulls/{n} title/body then requested_reviewers; gitlab: PUT merge_requests/{iid} title/description/reviewer_ids (gitlabReviewerIDs); bitbucket: PUT title/description/draft/reviewers; ADO: PATCH title/description/isDraft then one adoAddReviewer per reviewer. On title-prefix forges strip "Draft:"/"WIP:" unless opts.Draft, prefix "Draft: " when set.
+"""
+covers = ["c-4"]
+test_contract = [
+  """gitlab MR "Draft: placeholder", Draft=false → PUT title == generated title with no prefix; Draft=true → "Draft: <generated>\"""",
+  """forgejo "WIP: x" → PATCH title without the prefix""",
+  """bitbucket draft PR, Draft=false → PUT carries draft:false""",
+  """ADO Draft=false → isDraft:false; Draft=true → no isDraft:false; the 2nd reviewer PUT is sent even when the 1st fails, and the warning names the rejected reviewer""",
+  """every stub asserts body/description == opts.Body (red if the placeholder survives)""",
+  """AdoptPR on each of the 5 providers no longer returns ErrAdoptUnsupported""",
+]
+status = "pending"
+
+[[task]]
+id = "t-12"
+wave = 3
+depends_on = ["t-2", "t-6"]
+title = "Fail complete naming the unarmed chore PR"
+files = ["internal/cmd/chorepr.go", "internal/cmd/chorepr_test.go", "internal/cmd/phase.go", "internal/cmd/phase_complete_arm_test.go"]
+description = """
+publishChorePR maps ErrArmNotMergeable to an error naming "chore PR #N" (number only, never the gh-printed URL — taint audit), "still not mergeable after N tries" and a recovery command; it never sets AutoMerge, so narrate() cannot say armed. Recovery per route: early and record routes (phase.go routeBaseChores calls) → `dross phase complete <id>` (re-joins the open chore PR and re-arms); board route → `dross issue phase finalize <id>` via t-2's publish step.
+"""
+covers = ["c-9", "c-2"]
+test_contract = [
+  """AutoMergePRFunc stub returns ErrArmNotMergeable for #41 on the board route → complete exits non-zero; the error contains "#41" and "dross issue phase finalize x"; stdout never contains "auto-merge armed\"""",
+  """same stub on the record route → the error names chore PR #41 and `dross phase complete x`""",
+  """board-route recovery: a second finalizeBoard with the stub now AutoEnabled exits 0, joins #41 and opens no 2nd PR""",
+  """record-route recovery: a `phase complete x` re-run with the stub now AutoEnabled exits 0, joins #41 (FindOpenPRByHeadFunc hit) and opens no 2nd PR (red if complete short-circuits before routeBaseChores)""",
+  """ErrAutoMergeUnavailable still succeeds with "merge it by hand" (red if exhaustion is folded into Manual or the reverse)""",
+]
+status = "pending"
+
+[[task]]
+id = "t-13"
+wave = 3
+depends_on = ["t-2", "t-8", "t-10"]
+title = "Collect tags at the end of finalize"
+files = ["internal/cmd/phase_finalize.go", "internal/cmd/phase_complete_board_test.go", "internal/cmd/issue_task_close_test.go", "internal/cmd/ado_board_fake_test.go"]
+description = """
+finalizeBoard runs CollectPhaseTags only after FinalizePhase AND the board.json publish both succeeded, then prints "board tags: collected N, kept M (…)". A collect failure is the "collect tags" finalizeStepError naming `dross issue phase finalize <id>`. The HTTP board fakes (forgejo, gitlab, ADO dialects) answer paged label listing and label/tag DELETE.
+"""
+covers = ["c-5", "c-7", "c-8"]
+test_contract = [
+  """complete against taskCloseFake (forgejo and gitlab dialects) → no dross/phase:x or dross/task:x/* label left on the fake""",
+  """publish forced to fail → 0 DELETE requests; a later `issue phase finalize x` collects them""",
+  """label DELETE → 500 → exit non-zero naming "collect tags" and "dross issue phase finalize x"; every card closed; no "was not finalized\"""",
+  """a foreign unlinked card carries dross/phase:x → exit 0; stdout names the kept tag and the card""",
+  """TestCompleteRerunIsReadOnly extended: a second `phase complete x` AND `issue phase finalize x` both exit 0 with 0 non-GET board requests (DELETE included), HEAD unchanged, board.json byte-identical, OpenPRFunc and AutoMergePRFunc never called""",
+  """after the collecting complete, `dross issue reap` (dry) prints no Missing line for x and no Unclassifiable card""",
+  """ADO fake: tags removed through _apis/wit/tags during complete (an unrouted DELETE fails the run)""",
+]
+status = "pending"
+
+[[task]]
+id = "t-14"
+wave = 3
+depends_on = ["t-10"]
+title = "Reap tag lane: core"
+files = ["internal/boardsync/reap_tags.go", "internal/boardsync/reap_tags_test.go", "internal/boardsync/reap.go"]
+description = """
+ReapPlan.Tags. FindCollectableTags(ctx, namespaces) walks every complete phase with CollectPhaseTags(dryRun), scoped like catch-up (no --namespace, or Phases/Tasks). Not a ReapLanes entry and absent from Inventory (doctor/watch). A minted tag whose phase dir is gone is kept as "no phase record". ApplyTags runs after Apply/ApplyMissing.
+"""
+covers = ["c-6"]
+test_contract = [
+  """3 complete phases + 1 in-flight + 1 tag of a deleted phase dir → only the complete phases' tags are collectable, each with "board.json links <KEY>"; the orphan is kept "no phase record"; the in-flight phase is absent; 0 DeleteLabel calls on the dry path""",
+  """apply where catch-up creates phase P's cards → P's fresh tags are collected in the same run (red if collect runs before ApplyMissing)""",
+  """--namespace Quicks/Backlog → 0 ListLabelNames calls; Phases or Tasks (any case) → lane runs""",
+  """Inventory makes 0 ListLabelNames calls""",
+  """one DELETE failing → the rest still deleted; the error names the tag""",
+]
+status = "pending"
+
+[[task]]
+id = "t-15"
+wave = 3
+depends_on = ["t-9"]
+title = "Normalize an adopted PR in ship"
+files = ["internal/cmd/ship.go", "internal/cmd/ship_adopt_test.go", "internal/cmd/hermetic_env_test.go"]
+description = """
+Only in the provider-lookup branch (record held no PR), call ship.AdoptPRFunc before changes.SetPR with the generated title, the body (--body/--body-file win), Draft, and Reviewers (nil under --auto). Narrate that it replaced the title and body. An adoption error returns before the record is written; a reviewer warning is non-fatal; ErrAdoptUnsupported is narrated as a skip. TestMain stubs AdoptPRFunc and the never-dials registry gains it.
+"""
+covers = ["c-4"]
+test_contract = [
+  """FindOpenPRByHeadFunc → #9; the AdoptPRFunc stub sees Title == generated title, Body == the BuildPRBody output (no .dross/ path), Draft=false, Reviewers == configured""",
+  """--body-file f → Body == f's bytes; --draft → Draft true; --auto → Reviewers empty""",
+  """AdoptPRFunc error → ship exits non-zero, changes.json PR stays 0, and a re-run re-adopts""",
+  """record already holds a PR (re-run) → AdoptPRFunc never called""",
+  """adoption narration contains "replaced"; a fresh-open run's narration doesn't""",
+  """TestHermeticBranchProtection_NeverDials fails if AdoptPRFunc is left at its gh default""",
+]
+status = "pending"
+
+[[task]]
+id = "t-16"
+wave = 4
+depends_on = ["t-14"]
+title = "Reap tag lane: print and apply"
+files = ["internal/cmd/issue_reap_cmd.go", "internal/cmd/issue_reap_cmd_test.go"]
+description = """
+RunE fills plan.Tags from FindCollectableTags as it fills plan.Missing. printReapPlan prints "Tags (N collectable, M kept)", one line per tag with its record ("phases/<id>/changes.json status=complete; board.json links <keys>") and "[kept] <reason>" lines; "no stranded mirrors" counts tags too. Long help names the lane; Short and flags unchanged, so cli_tree.txt is untouched.
+"""
+covers = ["c-6"]
+test_contract = [
+  """dry run → each tag printed with "status=complete" and its linked keys; 0 DELETE requests""",
+  """--apply deletes exactly the listed tags; a second dry run prints no Tags section and "no stranded mirrors"; a second --apply deletes nothing""",
+  """a kept tag prints "[kept]" and is still on the fake after --apply""",
+  """the cmd/dross/testdata/cli_tree.txt golden test fails if a flag or Short line was added""",
+]
+status = "pending"
+
+[[task]]
+id = "t-17"
+wave = 5
+depends_on = ["t-11", "t-12", "t-13", "t-15", "t-16"]
+title = "Document tag collection, adoption, recoveries"
+files = ["README.md", "ARCHITECTURE.md", "assets/prompts/_ship.recovery.md", "internal/cmd/readme_board_finalize_test.go", "internal/cmd/ship_prompt_test.go"]
+description = """
+README: complete collects the phase's dross/phase: and dross/task: tags and names a publish-only failure; reap lists and drains collectable tags; ship normalizes an adopted PR. ARCHITECTURE: the card_identity rule in issue-board-sync, the collector's keep rule, codemap entries (ghOutput, AdoptPR, CollectPhaseTags, FindCollectableTags), re-pointed file:line citations. _ship.recovery.md: "board record not published" and "chore PR not armed" modes, each with its command. One docs layer with its paired phrase guards. r-01: `make install` before relying on the prompt edit.
+"""
+covers = ["c-3", "c-4", "c-5", "c-6", "c-9"]
+test_contract = [
+  """TestReadmeDocumentsBoardFinalize requires the tag collection at complete and the reap tag lane; deleting either sentence fails it""",
+  """TestArchitectureDocumentsBoardFinalize requires "board.json's links are the card identity\"""",
+  """ship_prompt_test's recovery-mode list requires "board record not published" with `dross issue phase finalize <phase-id>` and the chore-PR arm mode; deleting either fails it""",
+  """`dross architecture check` reports 0 moved and exits 0 (red if a line shift left a stale citation)""",
+]
+status = "pending"
+
+[[task]]
+id = "t-18"
+wave = 5
+depends_on = ["t-16"]
+title = "Drain DRO's tag pile via reap"
+files = [".dross/board.json"]
+description = """
+Operational, pair-gated, never under --solo without an ask (tag deletion is one-way). After `make install` (r-01), run `dross issue reap` (dry) against DRO and show the user the Tags section; run `--apply` only on the user's explicit yes, then dry-run again. Kept tags are reported, not forced. board.json changes only if catch-up writes links.
+"""
+covers = ["c-6"]
+test_contract = [
+  """the first dry run lists > 0 collectable tags and the post-apply dry run lists 0 (a lane that dry-runs but never deletes leaves the count unchanged and fails)""",
+  """YouTrack GET /api/issueTags filtered to the dross/ prefix: the count drops by exactly the applied count, and every remaining dross/phase: or dross/task: tag is one the plan named as kept""",
+]
+status = "pending"

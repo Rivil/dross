@@ -44,11 +44,11 @@
 
 [[decisions]]
   key = "card_identity"
-  choice = "For a complete phase, board.json's phase and task links are the card identity and label lookups are skipped; a minted tag is deleted only when board.json links every card carrying it, otherwise it is kept and reported."
+  choice = "For a complete phase, board.json's phase and task links are the card identity: label lookups are skipped for every artefact board.json links, and only an artefact with no link keeps the label fallback; a minted tag is deleted only when board.json links every card carrying it, otherwise it is kept and reported."
   why = "board.json already links 82 phases and 733 tasks to card keys; catch-up, finalize re-runs and reap discovery find cards by dross/phase: labels, so collecting tags without another identity would blind them and mint duplicates."
   locked = true
   reversibility = "one-way"
-  confirmed = "sha256:c49a826562e97c78e37f1640d3a3ce28f95b02193c572569c608cf48766079d0"
+  confirmed = "sha256:9decb3b0d175d155332d1529068b3d6871dec185eb05ef7ca1b1f8541786c724"
 
 [[decisions]]
   key = "tag_providers"
