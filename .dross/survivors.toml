@@ -58,6 +58,10 @@
   name = "scanner-no-progress-guard"
   reason = "A no-progress guard in internal/shellscan's parser loops — parseList's `if p.pos == start`, and parseCommand's `if p.pos == before` after parseRedirect and after readWord: when an iteration consumed nothing it fails the scan and steps one byte, so a future grammar gap degrades to Partial instead of looping forever. No input reaches one today: parseList hands every byte to a branch that consumes it, atRedirect only returns true where parseRedirect will consume an operator from redirOps, and readWord only stalls on a metacharacter parseCommand has already dispatched. Checked 2026-10-03 by fuzzing (FuzzScan, 53.6M executions, ~1,100 new interesting inputs) a copy of the package with each guard replaced by a panic: none fired. The mutants here only change what an unreachable branch does (the string-concatenation ARITHMETIC_BASE is not even viable). Keep the guards; if one is ever reached, TestFuzzSeedsNeverPanic and the fuzz harness's Partial/Problem invariant are where it shows."
 
+[[category]]
+  name = "unreachable-defensive-branch"
+  reason = "Unreachable defensive branch: utf16.RuneLen returns -1 only for surrogate halves or runes above MaxRune, and ranging over a Go string never yields either (invalid UTF-8 decodes to U+FFFD, RuneLen 1), so utf16Len's else n++ arm cannot run. Its reachable arms — 1-unit BMP and 2-unit astral runes — are pinned by TestOpenAzureDevOpsPRLongDescription."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -6339,7 +6343,7 @@
   text = "n++"
   line = 122
   accepted_in = "ship-loop-hygiene"
-  reason = "Unreachable defensive branch: utf16.RuneLen returns -1 only for surrogate halves (U+D800–U+DFFF) or runes above MaxRune, and ranging over a Go string never yields either — invalid UTF-8 decodes to U+FFFD, whose RuneLen is 1. The else n++ arm cannot run, so no test can reach the mutant; the coverage profile shows its block at count 0 under the full ship suite."
+  category = "unreachable-defensive-branch"
 
 [[accepted]]
   key = "5803748e5c9d5087"

@@ -182,6 +182,26 @@
         }
       ]
     },
+    "t-19": {
+      "files": [
+        "internal/cmd/phase_complete_armretry_test.go",
+        "internal/cmd/test_files_built_test.go",
+        "internal/boardsync/reap_tags_test.go",
+        "internal/ship/adopt_test.go",
+        "internal/ship/adopt_rest_test.go",
+        "internal/ship/automerge_test.go"
+      ],
+      "commit": "c1708c38",
+      "completed_at": "2026-12-09T17:09:06.620652Z",
+      "landmarks": [
+        {
+          "feature": "test build hygiene",
+          "symbol": "TestTrackedTestFilesAreBuilt",
+          "loc": "internal/cmd/test_files_built_test.go:1",
+          "what": "fails naming any tracked *_test.go a GOOS/GOARCH filename suffix excludes on both linux/amd64 and darwin/arm64"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/cmd/phase_finalize.go",
@@ -699,6 +719,35 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "recoveryModeParagraph relies on normalisePrompt keeping newlines (it does), so the mode→command check really is scoped to each mode's own paragraph",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-19": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "phase_complete_armretry_test.go is a pure rename (blob 8b9ddb51 unchanged); its helpers (choreSeams, stubChoreSeams, ghPlay, stubForge, githubSim.land/mergeCommit, finalizeStepFixture, boardNotFinalized, withCompleteRerun) all exist, and stubForge restores the AutoMergePRFunc/FindOpenPRByHeadFunc the record-route test overrides",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "nameExcludedTests judges the file name only (OpenFile stubbed to a bare package clause), so a test file excluded by a //go:build line is not caught; this matches the contract, which is about filename suffixes only",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "the test_contract says '\u003e=2 collectable tags', but reap_tags.go:103 sorts orphanPhaseTags, which go to the kept list; TestFindCollectableTagsSortsOrphansByTag asserts kept order, which is the line the survivor sits on",
           "resolution": "non-blocking, left"
         }
       ]

@@ -5498,6 +5498,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "ship-loop-hygiene/t-19": {
+      "issue": "DRO-1970",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "ship-loop-hygiene/t-2": {
       "issue": "DRO-1296",
       "plan_status": "done",
