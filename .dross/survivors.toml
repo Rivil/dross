@@ -6461,3 +6461,12 @@
   line = 98
   accepted_in = "ship-loop-hygiene"
   category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "772d343279e3542f"
+  file = "internal/ship/adopt_rest.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 171
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"

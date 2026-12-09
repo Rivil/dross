@@ -1,597 +1,101 @@
 [verify]
   phase = "ship-loop-hygiene"
-  generated_at = 2026-12-08T22:41:00.66803Z
-  verdict = "fail"
+  generated_at = 2026-12-09T22:15:49.793957Z
+  verdict = "pass"
   finalized = true
-  finalized_at = 2026-12-09T10:38:44.684559Z
-  measured_commit = "47321b82dd4bb087a624183146823186329eab73"
-  measured_tree = "ffb903334a2267d351f9c5e46298222dc34165e0"
+  finalized_at = 2026-12-09T22:17:47.087014Z
+  measured_commit = "58d75addd2e57bad7dba6d650d0cba126bd03fc8"
+  measured_tree = "1a3e97d48ec08ed464897cb20003ee1b1e8bfa2e"
 
 [summary]
   mutation_status = "measured"
   measured_on = "helicon"
-  mutation_score = 0.9601203912716328
-  mutants_killed = 1276
-  mutants_survived = 53
-  mutants_not_covered = 53
+  mutation_score = 0.963882618510158
+  mutants_killed = 1281
+  mutants_survived = 48
+  mutants_not_covered = 48
   mutants_no_block = 47
-  mutants_test_gap = 6
+  mutants_test_gap = 1
   mutants_in_scope = 1329
-  unclassified_in_scope = 25
+  unclassified_in_scope = 0
   criteria_total = 9
-  criteria_covered = 8
-  criteria_uncovered = 1
+  criteria_covered = 9
+  criteria_uncovered = 0
 
   [[summary.leg]]
     language = "go"
     tool = "gremlins"
-    killed = 1276
-    survived = 53
+    killed = 1281
+    survived = 48
     timeout = 0
     in_scope = 1329
-    score = 0.9601203912716328
-    file_count = 55
+    score = 0.963882618510158
+    file_count = 56
     measured_on = "helicon"
-    whole_file = ["internal/boardsync/card_identity_test.go — adapter-lacks-range-runner", "internal/boardsync/collect.go — adapter-lacks-range-runner", "internal/boardsync/collect_test.go — adapter-lacks-range-runner", "internal/boardsync/doubles_test.go — adapter-lacks-range-runner", "internal/boardsync/finalize.go — adapter-lacks-range-runner", "internal/boardsync/phase.go — adapter-lacks-range-runner", "internal/boardsync/reap.go — adapter-lacks-range-runner", "internal/boardsync/reap_apply.go — adapter-lacks-range-runner", "internal/boardsync/reap_catchup.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags_test.go — adapter-lacks-range-runner", "internal/boardsync/reap_undo.go — adapter-lacks-range-runner", "internal/boardsync/remint_test.go — adapter-lacks-range-runner", "internal/boardsync/task.go — adapter-lacks-range-runner", "internal/cmd/ado_board_fake_test.go — adapter-lacks-range-runner", "internal/cmd/chorepr.go — adapter-lacks-range-runner", "internal/cmd/chorepr_test.go — adapter-lacks-range-runner", "internal/cmd/hermetic_env_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_apply_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd_test.go — adapter-lacks-range-runner", "internal/cmd/issue_task_close_test.go — adapter-lacks-range-runner", "internal/cmd/phase.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_arm_test.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_board_test.go — adapter-lacks-range-runner", "internal/cmd/phase_finalize.go — adapter-lacks-range-runner", "internal/cmd/readme_board_finalize_test.go — adapter-lacks-range-runner", "internal/cmd/ship.go — adapter-lacks-range-runner", "internal/cmd/ship_adopt_test.go — adapter-lacks-range-runner", "internal/cmd/ship_prompt_test.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags_test.go — adapter-lacks-range-runner", "internal/forge/forge.go — adapter-lacks-range-runner", "internal/forge/github.go — adapter-lacks-range-runner", "internal/forge/jira.go — adapter-lacks-range-runner", "internal/forge/labels.go — adapter-lacks-range-runner", "internal/forge/labels_github_test.go — adapter-lacks-range-runner", "internal/forge/labels_jira_test.go — adapter-lacks-range-runner", "internal/forge/labels_rest_test.go — adapter-lacks-range-runner", "internal/forge/labels_youtrack_test.go — adapter-lacks-range-runner", "internal/forge/youtrack.go — adapter-lacks-range-runner", "internal/secretscan/sinks.go — adapter-lacks-range-runner", "internal/secretscan/sinks_test.go — adapter-lacks-range-runner", "internal/ship/adopt.go — adapter-lacks-range-runner", "internal/ship/adopt_rest.go — adapter-lacks-range-runner", "internal/ship/adopt_rest_test.go — adapter-lacks-range-runner", "internal/ship/adopt_test.go — adapter-lacks-range-runner", "internal/ship/automerge.go — adapter-lacks-range-runner", "internal/ship/automerge_test.go — adapter-lacks-range-runner", "internal/ship/basepr.go — adapter-lacks-range-runner", "internal/ship/ghrun.go — adapter-lacks-range-runner", "internal/ship/ghrun_test.go — adapter-lacks-range-runner", "internal/ship/headpr.go — adapter-lacks-range-runner", "internal/ship/merged.go — adapter-lacks-range-runner", "internal/ship/redact_test.go — adapter-lacks-range-runner"]
+    whole_file = ["internal/boardsync/card_identity_test.go — adapter-lacks-range-runner", "internal/boardsync/collect.go — adapter-lacks-range-runner", "internal/boardsync/collect_test.go — adapter-lacks-range-runner", "internal/boardsync/doubles_test.go — adapter-lacks-range-runner", "internal/boardsync/finalize.go — adapter-lacks-range-runner", "internal/boardsync/phase.go — adapter-lacks-range-runner", "internal/boardsync/reap.go — adapter-lacks-range-runner", "internal/boardsync/reap_apply.go — adapter-lacks-range-runner", "internal/boardsync/reap_catchup.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags_test.go — adapter-lacks-range-runner", "internal/boardsync/reap_undo.go — adapter-lacks-range-runner", "internal/boardsync/remint_test.go — adapter-lacks-range-runner", "internal/boardsync/task.go — adapter-lacks-range-runner", "internal/cmd/ado_board_fake_test.go — adapter-lacks-range-runner", "internal/cmd/chorepr.go — adapter-lacks-range-runner", "internal/cmd/chorepr_test.go — adapter-lacks-range-runner", "internal/cmd/hermetic_env_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_apply_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd_test.go — adapter-lacks-range-runner", "internal/cmd/issue_task_close_test.go — adapter-lacks-range-runner", "internal/cmd/phase.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_armretry_test.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_board_test.go — adapter-lacks-range-runner", "internal/cmd/phase_finalize.go — adapter-lacks-range-runner", "internal/cmd/readme_board_finalize_test.go — adapter-lacks-range-runner", "internal/cmd/ship.go — adapter-lacks-range-runner", "internal/cmd/ship_adopt_test.go — adapter-lacks-range-runner", "internal/cmd/ship_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/test_files_built_test.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags_test.go — adapter-lacks-range-runner", "internal/forge/forge.go — adapter-lacks-range-runner", "internal/forge/github.go — adapter-lacks-range-runner", "internal/forge/jira.go — adapter-lacks-range-runner", "internal/forge/labels.go — adapter-lacks-range-runner", "internal/forge/labels_github_test.go — adapter-lacks-range-runner", "internal/forge/labels_jira_test.go — adapter-lacks-range-runner", "internal/forge/labels_rest_test.go — adapter-lacks-range-runner", "internal/forge/labels_youtrack_test.go — adapter-lacks-range-runner", "internal/forge/youtrack.go — adapter-lacks-range-runner", "internal/secretscan/sinks.go — adapter-lacks-range-runner", "internal/secretscan/sinks_test.go — adapter-lacks-range-runner", "internal/ship/adopt.go — adapter-lacks-range-runner", "internal/ship/adopt_rest.go — adapter-lacks-range-runner", "internal/ship/adopt_rest_test.go — adapter-lacks-range-runner", "internal/ship/adopt_test.go — adapter-lacks-range-runner", "internal/ship/automerge.go — adapter-lacks-range-runner", "internal/ship/automerge_test.go — adapter-lacks-range-runner", "internal/ship/basepr.go — adapter-lacks-range-runner", "internal/ship/ghrun.go — adapter-lacks-range-runner", "internal/ship/ghrun_test.go — adapter-lacks-range-runner", "internal/ship/headpr.go — adapter-lacks-range-runner", "internal/ship/merged.go — adapter-lacks-range-runner", "internal/ship/redact_test.go — adapter-lacks-range-runner"]
 
 [[criterion]]
   id = "c-1"
   status = "covered"
   tests = ["internal/ship/ghrun_test.go:TestGhJSONReadersIgnoreStderrBanner", "internal/ship/ghrun_test.go:TestGhJSONReadersSurfaceStderrOnFailure", "internal/ship/ghrun_test.go:TestGhJSONReadersNeverMergeStreams", "internal/ship/automerge_test.go:TestArmViewIgnoresStderrBanner"]
-  notes = "banner on stderr beside valid JSON decodes for pr list --head/--base, pr view and the arm view; failing gh surfaces stderr on ghStderr; AST guard with an empty allowlist forbids CombinedOutput+json in one func"
+  notes = "banner on stderr beside valid JSON decodes for pr list --head/--base, pr view and the arm view; a failing gh surfaces its stderr; AST guard forbids CombinedOutput+json in one func"
 
 [[criterion]]
   id = "c-2"
   status = "covered"
   tests = ["internal/ship/automerge_test.go:TestArmRetriesWhileNotMergeable", "internal/ship/automerge_test.go:TestArmReadsNotMergeableFromStderr", "internal/ship/automerge_test.go:TestArmStopsWhenThePRMergedUnderTheRefusal"]
-  notes = "two not-mergeable refusals then armed after 3 arm calls; refusal on stderr alone still retried; MERGED under the refusal stops the loop"
+  notes = "two not-mergeable refusals then armed on the 3rd call; refusal on stderr alone still retried; MERGED under the refusal stops the loop"
 
 [[criterion]]
   id = "c-3"
   status = "covered"
   tests = ["internal/cmd/phase_complete_board_test.go:TestCompletePublishOnlyFailureNamesThePublishStep", "internal/cmd/phase_complete_board_test.go:TestCompleteTagDeleteFailureNamesCollectStep"]
-  notes = "publish-only failure names 'publish board.json' + finalize retry and never 'was not finalized'; the e2e collect-step test pins complete's use of boardNotFinalized (phase.go:803)"
+  notes = "publish-only failure names 'publish board.json' + the finalize retry and never 'was not finalized'"
 
 [[criterion]]
   id = "c-4"
   status = "covered"
-  tests = ["internal/cmd/ship_adopt_test.go:TestShipAdoptNormalizesFoundPR", "internal/cmd/ship_adopt_test.go:TestShipAdoptExplicitFlagsWin", "internal/ship/adopt_test.go:TestAdoptGitHubMarksADraftReady", "internal/ship/adopt_test.go:TestAdoptGitHubReviewers", "internal/ship/adopt_rest_test.go:TestAdoptGitLabTitles"]
-  notes = "adopted PR gets body == ship's generated body, generated title, ready, configured reviewers, no second POST; per-provider backends tested; adopt.go:98 and adopt_rest.go:171 error paths have no running test (survivors below)"
+  tests = ["internal/cmd/ship_adopt_test.go:TestShipAdoptNormalizesFoundPR", "internal/cmd/ship_adopt_test.go:TestShipAdoptExplicitFlagsWin", "internal/ship/adopt_test.go:TestAdoptGitHubMarksADraftReady", "internal/ship/adopt_test.go:TestAdoptGitHubReviewers", "internal/ship/adopt_test.go:TestAdoptGitHubUnparseableView", "internal/ship/adopt_rest_test.go:TestAdoptGitLabTitles", "internal/ship/adopt_rest_test.go:TestAdoptGitLabReviewerLookupFailureWarns"]
+  notes = "adopted PR gets ship's title + filtered body, ready, configured reviewers, no second POST, per provider; t-19 closed adopt.go:98 (killed) and adopt_rest.go:171 (arm body count 1, accepted as switch-case ceiling)"
 
 [[criterion]]
   id = "c-5"
   status = "covered"
   tests = ["internal/cmd/phase_complete_board_test.go:TestCompleteCollectsPhaseTags", "internal/cmd/phase_complete_board_test.go:TestCompleteCollectsADOTags", "internal/forge/labels_rest_test.go:TestRestDeleteLabelOutcomes", "internal/forge/labels_github_test.go:TestGitHubDeleteLabel", "internal/forge/labels_youtrack_test.go:TestYouTrackDeleteLabelOutcomes", "internal/forge/labels_jira_test.go:TestJiraDeleteLabelIsARecordedNoOp"]
-  notes = "complete on forgejo/gitlab/ADO leaves no dross/phase:x or dross/task:x/* label; each provider's DeleteLabel stubbed; Jira a recorded no-op"
+  notes = "complete leaves no dross/phase:x or dross/task:x/* label; each provider's DeleteLabel stubbed; Jira a recorded no-op"
 
 [[criterion]]
   id = "c-6"
   status = "covered"
-  tests = ["internal/cmd/issue_reap_cmd_test.go:TestReapTagLaneDryRunThenApply", "internal/boardsync/reap_tags_test.go:TestFindCollectableTagsPlansCompletePhasesOnly"]
-  notes = "dry run lists each tag with its record and deletes nothing, --apply deletes exactly those, second run clean; t-18 drained DRO live (1472 tags); tag-order sort comparator never runs (reap_tags.go:103 survivors)"
+  tests = ["internal/cmd/issue_reap_cmd_test.go:TestReapTagLaneDryRunThenApply", "internal/boardsync/reap_tags_test.go:TestFindCollectableTagsPlansCompletePhasesOnly", "internal/boardsync/reap_tags_test.go:TestFindCollectableTagsSortsOrphansByTag"]
+  notes = "dry run lists each tag with its record and deletes nothing, --apply deletes exactly those, re-run clean; t-19's sort test killed reap_tags.go:103"
 
 [[criterion]]
   id = "c-7"
   status = "covered"
   tests = ["internal/boardsync/collect_test.go:TestCollectRoundTripNeverRemints", "internal/boardsync/card_identity_test.go:TestFindMissingTrustsCompleteLinks", "internal/boardsync/remint_test.go:TestFinalizeNeverRemintsCollectedTags", "internal/cmd/phase_complete_board_test.go:TestCompleteCollectsPhaseTags"]
-  notes = "after collect: catch-up finds nothing missing with 0 ListIssues, re-run finalize writes nothing, reap Discover finds no candidate or unclassifiable card"
+  notes = "after collect: catch-up finds nothing missing with 0 ListIssues, re-run finalize writes nothing, reap Discover finds no candidate"
 
 [[criterion]]
   id = "c-8"
   status = "covered"
   tests = ["internal/cmd/phase_complete_board_test.go:TestCompleteRerunIsReadOnly", "internal/boardsync/remint_test.go:TestFinalizeRerunOnCollectedPhaseOnlyReads"]
-  notes = "second phase complete AND issue phase finalize: exit 0, 0 non-GET board requests, HEAD unchanged, board.json byte-identical, OpenPR/AutoMergePR never called"
+  notes = "second complete and finalize: exit 0, 0 non-GET board requests, HEAD unchanged, board.json byte-identical, no OpenPR/AutoMergePR"
 
 [[criterion]]
   id = "c-9"
-  status = "weak"
-  tests = ["internal/ship/automerge_test.go:TestArmRetryIsBounded", "internal/cmd/chorepr_test.go:TestChorePRArmExhaustedIsAnError"]
-  notes = "bounded retry (exactly armAttempts, sleeps within armMaxWait, ErrArmNotMergeable) and chore-PR naming are covered; complete's recovery command is not: its tests live in internal/cmd/phase_complete_arm_test.go, which the _arm GOARCH suffix excludes from every non-ARM32 build, so they have never compiled or run (phase.go:825 count 0); the 30s backoff cap never runs (automerge.go:148)"
+  status = "covered"
+  tests = ["internal/ship/automerge_test.go:TestArmRetryIsBounded", "internal/ship/automerge_test.go:TestArmBackoff", "internal/cmd/chorepr_test.go:TestChorePRArmExhaustedIsAnError", "internal/cmd/phase_complete_armretry_test.go:TestCompleteBoardRouteArmExhausted", "internal/cmd/phase_complete_armretry_test.go:TestCompleteRecordRouteArmExhausted", "internal/cmd/phase_complete_armretry_test.go:TestWithCompleteRerun", "internal/cmd/test_files_built_test.go:TestTrackedTestFilesAreBuilt"]
+  notes = "was weak: the _arm-suffixed file never built. Renamed in t-19 and now runs; phase.go:825 and automerge.go:148 (30s cap) killed; a guard test keeps any tracked test file from being GOOS/GOARCH-excluded again"
 
 [[finding]]
-  severity = "BLOCKING"
-  text = "internal/cmd/phase_complete_arm_test.go is never built: Go reads the _arm filename suffix as a GOARCH=arm constraint (go list shows it under IgnoredGoFiles), so TestCompleteRecordRouteArmExhausted, TestCompleteBoardRouteArmExhausted and TestWithCompleteRerun have never compiled or run on darwin/arm64, helicon or CI — c-9's phase-complete recovery command rests on them"
-
-[[finding]]
-  severity = "NOTE"
-  text = "post-run drain: 19 in-scope and 36 out-of-scope survivors accepted (switch-case / var-initializer attribution ceiling, each case arm's body count>0 in a local go-cover profile; azuredevops_open.go:122 unreachable); 6 in-scope survivors are real test gaps left BLOCKING — the user chose to fix them in this phase via a remediation task and re-verify"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/boardsync/collect.go:91 (CONDITIONALS_NEGATION) — accepted 1d0671140875857c as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/boardsync/phase.go:101 (CONDITIONALS_NEGATION) — accepted 387a2d65c7b65993 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/boardsync/phase.go:101 (CONDITIONALS_NEGATION) — accepted 387a2d65c7b65993 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/boardsync/phase.go:103 (CONDITIONALS_NEGATION) — accepted db21b80becc5a62d as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/boardsync/reap_tags.go:103 (CONDITIONALS_BOUNDARY)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/boardsync/reap_tags.go:103 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/boardsync/reap_tags.go:133 (CONDITIONALS_NEGATION) — accepted edf8b9d43ad15652 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/cmd/phase.go:825 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/cmd/ship.go:762 (CONDITIONALS_NEGATION) — accepted a67dfd3a11b74b90 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/labels.go:69 (CONDITIONALS_NEGATION) — accepted e2411a84844e40ad as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/labels.go:72 (CONDITIONALS_NEGATION) — accepted de9d15cfc918160c as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/youtrack.go:840 (CONDITIONALS_NEGATION) — accepted 14e4a0663e3d3596 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/youtrack.go:843 (CONDITIONALS_NEGATION) — accepted 4706339f0e36ea4f as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/azureboards_tags.go:57 (CONDITIONALS_NEGATION) — accepted 029615f1e5ee35d5 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/azureboards_tags.go:59 (CONDITIONALS_NEGATION) — accepted 39ab8d384fa3186e as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/github.go:236 (CONDITIONALS_NEGATION) — accepted c7ffe1e66c5bddc9 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/forge/github.go:238 (CONDITIONALS_NEGATION) — accepted a2004fc4d41e40c6 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/ship/adopt.go:98 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/ship/adopt_rest.go:171 (CONDITIONALS_NEGATION)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/ship/adopt_rest.go:173 (CONDITIONALS_BOUNDARY) — accepted a8bb0f5ddbb46ad3 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/ship/adopt_rest.go:173 (CONDITIONALS_NEGATION) — accepted 2b224a7965e6d553 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/ship/automerge.go:109 (CONDITIONALS_NEGATION) — accepted 7b79215d2e791532 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/ship/automerge.go:136 (ARITHMETIC_BASE) — accepted b5d140f11619f83a as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: gremlins mutant survived: internal/ship/automerge.go:141 (ARITHMETIC_BASE) — accepted 0e987536d18dd75b as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "BLOCKING"
-  text = "gremlins mutant survived: internal/ship/automerge.go:148 (ARITHMETIC_BASE)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:178 (CONDITIONALS_NEGATION) — accepted 22450877d01f1554 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:309 (CONDITIONALS_NEGATION) — accepted 2a08f7fc29703264 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:309 (CONDITIONALS_BOUNDARY) — accepted 2984d281e2c141b0 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:309 (CONDITIONALS_NEGATION) — accepted 2a08f7fc29703264 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:309 (CONDITIONALS_BOUNDARY) — accepted 2984d281e2c141b0 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:309 (CONDITIONALS_NEGATION) — accepted 2a08f7fc29703264 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:311 (CONDITIONALS_BOUNDARY) — accepted 9f6444c19f98e671 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards.go:311 (CONDITIONALS_NEGATION) — accepted 8dea3499bcc7e483 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards_meta.go:220 (CONDITIONALS_NEGATION) — accepted e4c241d6e7999ece as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/forge/azureboards_meta.go:222 (CONDITIONALS_NEGATION) — accepted 6166fe9c9bc9de9b as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_merge.go:24 (ARITHMETIC_BASE) — accepted e1bd1e29e3326c1e as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_merge.go:25 (ARITHMETIC_BASE) — accepted a708f4b255367960 as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_policy.go:254 (CONDITIONALS_NEGATION) — accepted 5803748e5c9d5087 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_automerge.go:120 (CONDITIONALS_NEGATION) — accepted eed785a24175dc1e as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_automerge.go:122 (CONDITIONALS_NEGATION) — accepted f2f8b0a4e2aea7ca as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
   severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_automerge.go:122 (CONDITIONALS_NEGATION) — accepted f2f8b0a4e2aea7ca as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
+  text = "cleared post-run: gremlins mutant survived: internal/ship/adopt_rest.go:171 (CONDITIONALS_NEGATION) — accepted 772d343279e3542f as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body adopt_rest.go:172 has count 1 under TestAdoptGitLabReviewerLookupFailureWarns in a local profile)"
 
 [[finding]]
   severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_automerge.go:124 (CONDITIONALS_NEGATION) — accepted dc85fc9e5be5a3dd as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
+  text = "skipped internal/cmd/phase_complete_arm_test.go: file no longer exists in the working tree"
 
 [[finding]]
   severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_threads.go:83 (CONDITIONALS_NEGATION) — accepted 73ab291d5b6edb4a as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_threads.go:83 (CONDITIONALS_BOUNDARY) — accepted 9afaf9d090bcf8a7 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_threads.go:83 (CONDITIONALS_NEGATION) — accepted 73ab291d5b6edb4a as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_threads.go:85 (CONDITIONALS_NEGATION) — accepted 701012b406c4bc0b as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_ci.go:120 (CONDITIONALS_NEGATION) — accepted e54b4b44936bd71e as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:186 (CONDITIONALS_NEGATION) — accepted 0bcea2045a1135c1 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:186 (CONDITIONALS_BOUNDARY) — accepted 3e689b080f36aa6b as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:186 (CONDITIONALS_NEGATION) — accepted 0bcea2045a1135c1 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:186 (CONDITIONALS_BOUNDARY) — accepted 3e689b080f36aa6b as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:186 (CONDITIONALS_NEGATION) — accepted 0bcea2045a1135c1 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:188 (CONDITIONALS_BOUNDARY) — accepted f882740e3df87ce4 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops.go:188 (CONDITIONALS_NEGATION) — accepted 9d0c8343b4324a1b as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:26 (ARITHMETIC_BASE) — accepted 478d02ccdbc13103 as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:27 (ARITHMETIC_BASE) — accepted ca28c69bce33bfc7 as const-initializer-arithmetic (package-level var initializer, no go-cover block; tests override the value)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:92 (CONDITIONALS_NEGATION) — accepted 6ea08a6458f6d541 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:98 (CONDITIONALS_NEGATION) — accepted 9d64940158c26039 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:107 (CONDITIONALS_NEGATION) — accepted 086153579a5a3efc as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:145 (CONDITIONALS_NEGATION) — accepted 37ae62c94711aae4 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:147 (CONDITIONALS_BOUNDARY) — accepted 12f3eeb83a07006c as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:147 (CONDITIONALS_NEGATION) — accepted e1cfea523df417d2 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/bitbucket_merge.go:147 (CONDITIONALS_NEGATION) — accepted e1cfea523df417d2 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:120 (CONDITIONALS_NEGATION) — accepted 26176a1189c4d33f as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:127 (CONDITIONALS_NEGATION) — accepted e7d9939fefad454a as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:129 (CONDITIONALS_NEGATION) — accepted 716c05be25b39dd1 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:131 (CONDITIONALS_NEGATION) — accepted b67e7e812cbec721 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:133 (CONDITIONALS_NEGATION) — accepted 06d9e1783b26b86a as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_ci.go:135 (CONDITIONALS_NEGATION) — accepted 170d9e4bf57784c1 as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body has count>0 in a local profile)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "cleared post-run: unclassified out-of-scope survivor: internal/ship/azuredevops_open.go:122 (INCREMENT_DECREMENT) — accepted 2b7346dca5addb54 with reason: unreachable defensive branch (utf16.RuneLen never returns -1 for a rune ranged from a Go string)"
-
-[[finding]]
-  severity = "NOTE"
-  text = "filtered 45 out-of-scope survivor(s) in files this phase did not touch — listed under `out_of_scope` in tests.json, not counted in the score"
-
-[[survivor]]
-  key = "22450877d01f1554"
-  file = "internal/forge/azureboards.go"
-  line = 178
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "2a08f7fc29703264"
-  file = "internal/forge/azureboards.go"
-  line = 309
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "2984d281e2c141b0"
-  file = "internal/forge/azureboards.go"
-  line = 309
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "9f6444c19f98e671"
-  file = "internal/forge/azureboards.go"
-  line = 311
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "8dea3499bcc7e483"
-  file = "internal/forge/azureboards.go"
-  line = 311
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "e4c241d6e7999ece"
-  file = "internal/forge/azureboards_meta.go"
-  line = 220
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "6166fe9c9bc9de9b"
-  file = "internal/forge/azureboards_meta.go"
-  line = 222
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "e1bd1e29e3326c1e"
-  file = "internal/ship/azuredevops_merge.go"
-  line = 24
-  op = "ARITHMETIC_BASE"
-
-[[survivor]]
-  key = "a708f4b255367960"
-  file = "internal/ship/azuredevops_merge.go"
-  line = 25
-  op = "ARITHMETIC_BASE"
-
-[[survivor]]
-  key = "5803748e5c9d5087"
-  file = "internal/ship/azuredevops_policy.go"
-  line = 254
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "eed785a24175dc1e"
-  file = "internal/ship/azuredevops_automerge.go"
-  line = 120
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "f2f8b0a4e2aea7ca"
-  file = "internal/ship/azuredevops_automerge.go"
-  line = 122
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "dc85fc9e5be5a3dd"
-  file = "internal/ship/azuredevops_automerge.go"
-  line = 124
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "73ab291d5b6edb4a"
-  file = "internal/ship/azuredevops_threads.go"
-  line = 83
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "9afaf9d090bcf8a7"
-  file = "internal/ship/azuredevops_threads.go"
-  line = 83
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "701012b406c4bc0b"
-  file = "internal/ship/azuredevops_threads.go"
-  line = 85
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "e54b4b44936bd71e"
-  file = "internal/ship/bitbucket_ci.go"
-  line = 120
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "0bcea2045a1135c1"
-  file = "internal/ship/azuredevops.go"
-  line = 186
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "3e689b080f36aa6b"
-  file = "internal/ship/azuredevops.go"
-  line = 186
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "f882740e3df87ce4"
-  file = "internal/ship/azuredevops.go"
-  line = 188
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "9d0c8343b4324a1b"
-  file = "internal/ship/azuredevops.go"
-  line = 188
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "478d02ccdbc13103"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 26
-  op = "ARITHMETIC_BASE"
-
-[[survivor]]
-  key = "ca28c69bce33bfc7"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 27
-  op = "ARITHMETIC_BASE"
-
-[[survivor]]
-  key = "6ea08a6458f6d541"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 92
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "9d64940158c26039"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 98
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "086153579a5a3efc"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 107
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "37ae62c94711aae4"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 145
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "12f3eeb83a07006c"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 147
-  op = "CONDITIONALS_BOUNDARY"
-
-[[survivor]]
-  key = "e1cfea523df417d2"
-  file = "internal/ship/bitbucket_merge.go"
-  line = 147
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "26176a1189c4d33f"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 120
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "e7d9939fefad454a"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 127
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "716c05be25b39dd1"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 129
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "b67e7e812cbec721"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 131
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "06d9e1783b26b86a"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 133
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "170d9e4bf57784c1"
-  file = "internal/ship/azuredevops_ci.go"
-  line = 135
-  op = "CONDITIONALS_NEGATION"
-
-[[survivor]]
-  key = "2b7346dca5addb54"
-  file = "internal/ship/azuredevops_open.go"
-  line = 122
-  op = "INCREMENT_DECREMENT"
+  text = "47 of 48 in-scope survivors have no go-cover block (switch-case / var-initializer ceiling, all accepted); efficacy over the 1282 reachable mutants = 1.00. All 6 test gaps from the previous fail verdict (reap_tags.go:103 x2, phase.go:825, adopt.go:98, adopt_rest.go:171, automerge.go:148) are closed"
