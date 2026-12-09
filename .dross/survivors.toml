@@ -5971,3 +5971,489 @@
   line = 528
   accepted_in = "stryker-sveltekit-paths"
   category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1d0671140875857c"
+  file = "internal/boardsync/collect.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 91
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "387a2d65c7b65993"
+  file = "internal/boardsync/phase.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil && iss != nil:"
+  line = 101
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "db21b80becc5a62d"
+  file = "internal/boardsync/phase.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil || cardNotFound(err):"
+  line = 103
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "edf8b9d43ad15652"
+  file = "internal/boardsync/reap_tags.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 133
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "a67dfd3a11b74b90"
+  file = "internal/cmd/ship.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 762
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e2411a84844e40ad"
+  file = "internal/forge/labels.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 69
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "de9d15cfc918160c"
+  file = "internal/forge/labels.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &status) && status.Status == http.StatusNotFound:"
+  line = 72
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "14e4a0663e3d3596"
+  file = "internal/forge/youtrack.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 840
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "4706339f0e36ea4f"
+  file = "internal/forge/youtrack.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &status) && status.Status == http.StatusNotFound:"
+  line = 843
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "029615f1e5ee35d5"
+  file = "internal/forge/azureboards_tags.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 57
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "39ab8d384fa3186e"
+  file = "internal/forge/azureboards_tags.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &status) && status.Status == http.StatusNotFound:"
+  line = 59
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "c7ffe1e66c5bddc9"
+  file = "internal/forge/github.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 236
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "a2004fc4d41e40c6"
+  file = "internal/forge/github.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &status) && status.Status == http.StatusNotFound:"
+  line = 238
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "a8bb0f5ddbb46ad3"
+  file = "internal/ship/adopt_rest.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(ids) < len(opts.Reviewers):"
+  line = 173
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "2b224a7965e6d553"
+  file = "internal/ship/adopt_rest.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(ids) < len(opts.Reviewers):"
+  line = 173
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "7b79215d2e791532"
+  file = "internal/ship/automerge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case verr == nil:"
+  line = 109
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b5d140f11619f83a"
+  file = "internal/ship/automerge.go"
+  op = "ARITHMETIC_BASE"
+  text = "armMaxWait  = 90 * time.Second"
+  line = 136
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "0e987536d18dd75b"
+  file = "internal/ship/automerge.go"
+  op = "ARITHMETIC_BASE"
+  text = "armTimeout = 60 * time.Second"
+  line = 141
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "22450877d01f1554"
+  file = "internal/forge/azureboards.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case host == adoServicesHost:"
+  line = 178
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "2984d281e2c141b0"
+  file = "internal/forge/azureboards.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case status == http.StatusNonAuthoritativeInfo, status >= 300 && status < 400:"
+  line = 309
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "2a08f7fc29703264"
+  file = "internal/forge/azureboards.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == http.StatusNonAuthoritativeInfo, status >= 300 && status < 400:"
+  line = 309
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9f6444c19f98e671"
+  file = "internal/forge/azureboards.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case status >= 300:"
+  line = 311
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "8dea3499bcc7e483"
+  file = "internal/forge/azureboards.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status >= 300:"
+  line = 311
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e4c241d6e7999ece"
+  file = "internal/forge/azureboards_meta.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 220
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "6166fe9c9bc9de9b"
+  file = "internal/forge/azureboards_meta.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &status) && status.Status == http.StatusNotFound:"
+  line = 222
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "3e689b080f36aa6b"
+  file = "internal/ship/azuredevops.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case status == http.StatusNonAuthoritativeInfo, status >= 300 && status < 400:"
+  line = 186
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "0bcea2045a1135c1"
+  file = "internal/ship/azuredevops.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == http.StatusNonAuthoritativeInfo, status >= 300 && status < 400:"
+  line = 186
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f882740e3df87ce4"
+  file = "internal/ship/azuredevops.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case status >= 300:"
+  line = 188
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9d0c8343b4324a1b"
+  file = "internal/ship/azuredevops.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status >= 300:"
+  line = 188
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "eed785a24175dc1e"
+  file = "internal/ship/azuredevops_automerge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now.status == \"completed\":"
+  line = 120
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "f2f8b0a4e2aea7ca"
+  file = "internal/ship/azuredevops_automerge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now.status == \"active\" && now.armedBy != \"\":"
+  line = 122
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "dc85fc9e5be5a3dd"
+  file = "internal/ship/azuredevops_automerge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now.status == \"active\":"
+  line = 124
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "26176a1189c4d33f"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"notapplicable\":"
+  line = 120
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e7d9939fefad454a"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"rejected\":"
+  line = 127
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "716c05be25b39dd1"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"approved\":"
+  line = 129
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b67e7e812cbec721"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"running\":"
+  line = 131
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "06d9e1783b26b86a"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"queued\":"
+  line = 133
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "170d9e4bf57784c1"
+  file = "internal/ship/azuredevops_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == \"broken\":"
+  line = 135
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e1bd1e29e3326c1e"
+  file = "internal/ship/azuredevops_merge.go"
+  op = "ARITHMETIC_BASE"
+  text = "adoMergeInterval = 3 * time.Second"
+  line = 24
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "a708f4b255367960"
+  file = "internal/ship/azuredevops_merge.go"
+  op = "ARITHMETIC_BASE"
+  text = "adoMergeWait     = 90 * time.Second"
+  line = 25
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "2b7346dca5addb54"
+  file = "internal/ship/azuredevops_open.go"
+  op = "INCREMENT_DECREMENT"
+  text = "n++"
+  line = 122
+  accepted_in = "ship-loop-hygiene"
+  reason = "Unreachable defensive branch: utf16.RuneLen returns -1 only for surrogate halves (U+D800–U+DFFF) or runes above MaxRune, and ranging over a Go string never yields either — invalid UTF-8 decodes to U+FFFD, whose RuneLen is 1. The else n++ arm cannot run, so no test can reach the mutant; the coverage profile shows its block at count 0 under the full ship suite."
+
+[[accepted]]
+  key = "5803748e5c9d5087"
+  file = "internal/ship/azuredevops_policy.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case s.refName == \"\":"
+  line = 254
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9afaf9d090bcf8a7"
+  file = "internal/ship/azuredevops_threads.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case ctx.RightFileStart != nil && ctx.RightFileStart.Line > 0:"
+  line = 83
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "73ab291d5b6edb4a"
+  file = "internal/ship/azuredevops_threads.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ctx.RightFileStart != nil && ctx.RightFileStart.Line > 0:"
+  line = 83
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "701012b406c4bc0b"
+  file = "internal/ship/azuredevops_threads.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ctx.LeftFileStart != nil:"
+  line = 85
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e54b4b44936bd71e"
+  file = "internal/ship/bitbucket_ci.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case unknown != \"\":"
+  line = 120
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "086153579a5a3efc"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == http.StatusBadRequest && bbMergeCheckRefusal(body):"
+  line = 107
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "37ae62c94711aae4"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case loc.Scheme != base.Scheme || !strings.EqualFold(loc.Host, base.Host):"
+  line = 145
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "12f3eeb83a07006c"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(loc.Path) <= len(prefix) || !strings.EqualFold(loc.Path[:len(prefix)], prefix) || path.Clean(loc.Path) != loc.Path:"
+  line = 147
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "e1cfea523df417d2"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(loc.Path) <= len(prefix) || !strings.EqualFold(loc.Path[:len(prefix)], prefix) || path.Clean(loc.Path) != loc.Path:"
+  line = 147
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "478d02ccdbc13103"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "ARITHMETIC_BASE"
+  text = "bbMergeInterval = 3 * time.Second"
+  line = 26
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "ca28c69bce33bfc7"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "ARITHMETIC_BASE"
+  text = "bbMergeWait     = 90 * time.Second"
+  line = 27
+  accepted_in = "ship-loop-hygiene"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "6ea08a6458f6d541"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == http.StatusOK:"
+  line = 92
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "9d64940158c26039"
+  file = "internal/ship/bitbucket_merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case status == http.StatusAccepted:"
+  line = 98
+  accepted_in = "ship-loop-hygiene"
+  category = "gremlins-attribution-ceiling"
