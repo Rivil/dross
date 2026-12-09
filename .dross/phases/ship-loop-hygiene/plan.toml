@@ -1,3 +1,4 @@
+task_seq = 19
 [phase]
 id = "ship-loop-hygiene"
 
@@ -254,3 +255,13 @@ why = "installed dross must carry the reap tag lane (r-01: make install first)"
 run = "grep -c -e '\"phase\": \"ship-loop-hygiene\"' -e '\"mode\": \"pair\"' .dross/gate/execute.json"
 min = 2.0
 why = "one-way live deletion: refuse under --solo; execute.json is tamper-guarded so only dross execute begin can record pair mode"
+
+[[task]]
+id = "t-19"
+wave = 1
+title = "Close verify's test gaps; build the ignored arm test file"
+files = ["internal/cmd/phase_complete_arm_test.go", "internal/cmd/phase_complete_armretry_test.go", "internal/cmd/test_files_built_test.go", "internal/boardsync/reap_tags_test.go", "internal/ship/adopt_test.go", "internal/ship/adopt_rest_test.go", "internal/ship/automerge_test.go"]
+description = "Verify (cc3a6d28, fail) found internal/cmd/phase_complete_arm_test.go never built: Go reads the _arm suffix as a GOARCH=arm constraint, so its c-9 tests (TestCompleteRecordRouteArmExhausted, TestCompleteBoardRouteArmExhausted, TestWithCompleteRerun) have never compiled or run. git mv it to internal/cmd/phase_complete_armretry_test.go and make its tests compile and pass as written in intent. Add a guard so no tracked *_test.go is silently excluded by a GOOS/GOARCH filename suffix on linux/amd64 and darwin/arm64. Then kill the 6 in-diff survivors that had no running test: reap_tags.go:103 x2 (tag sort order), adopt.go:98 (unparseable gh pr view), adopt_rest.go:171 (GitLab reviewer-id lookup error), automerge.go:148 (30s backoff cap), phase.go:825 (withCompleteRerun, killed by the rename). Tests only — no production change unless a newly-compiled test exposes a real bug."
+covers = ["c-9", "c-4", "c-6"]
+test_contract = ["go list -f '{{.IgnoredGoFiles}}' ./internal/cmd/ no longer lists the arm test file; TestCompleteRecordRouteArmExhausted, TestCompleteBoardRouteArmExhausted and TestWithCompleteRerun run and pass (go test -run shows them, not 'no tests to run')", "if a *_test.go is excluded by a GOOS/GOARCH filename suffix on both linux/amd64 and darwin/arm64, the new guard test fails naming the file (proven red on a fixture named x_arm_test.go)", "if FindCollectableTags stops sorting by Tag (reap_tags.go:103), a reap_tags test with >=2 collectable tags out of index order fails on the order", "if AdoptPR treats unparseable gh pr view output as success (adopt.go:98), a test with non-JSON view stdout fails: it wants an error naming the parse and no pr edit spawned", "if adoptGitLabMR drops the reviewer-lookup error arm (adopt_rest.go:171), a test whose user lookup fails wants res.Warning to say the reviewers could not be looked up while title and description were applied", "if armBackoff's 30s cap breaks (automerge.go:148), a test wants armBackoff(1)=5s, armBackoff(3)=20s and armBackoff(4) and a large attempt both = 30s"]
+status = "pending"
