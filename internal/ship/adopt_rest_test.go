@@ -399,3 +399,27 @@ func TestAdoptAzureDevOpsReviewerFailureContinues(t *testing.T) {
 		t.Errorf("Reviewers = %v, want only the added one", res.Reviewers)
 	}
 }
+
+// TestAdoptGitLabReviewerLookupFailureWarns: a user lookup GitLab refuses is
+// a warning saying the reviewers could not be looked up — not that they
+// matched no user — while the title and description still go on, with no
+// reviewer_ids and no reviewers reported.
+func TestAdoptGitLabReviewerLookupFailureWarns(t *testing.T) {
+	s, base := adoptGitLabStub(t, false)
+	s.routes["GET /users"] = adoptRestReply{403, `{"message":"403 Forbidden"}`}
+	res := adoptMustAdopt(t, adoptRestOpts(base, false, []string{"alice"}))
+	if !strings.Contains(res.Warning, "reviewers could not be looked up") || !strings.Contains(res.Warning, "title and description") {
+		t.Errorf("warning = %q, want it to say the reviewers could not be looked up while the title and description went on", res.Warning)
+	}
+	if res.Reviewers != nil || !res.BodyReplaced {
+		t.Errorf("result = %+v, want the body replaced and no reviewers reported", res)
+	}
+	put := s.update(t, "PUT", "/merge_requests/7")
+	if put["title"] != adoptRestTitle {
+		t.Errorf("title = %v, want %q", put["title"], adoptRestTitle)
+	}
+	adoptAssertBody(t, put, "description")
+	if _, ok := put["reviewer_ids"]; ok {
+		t.Error("the PUT carries reviewer_ids though the lookup failed")
+	}
+}

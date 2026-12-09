@@ -436,3 +436,22 @@ func TestArmSaysWhenTheViewFails(t *testing.T) {
 		t.Errorf("%d arm call(s), want 2", armCount(*calls))
 	}
 }
+
+// TestArmBackoff: the wait doubles from 5s and is capped at 30s — the step
+// that would be 40s, and an attempt whose shift overflows, both wait 30s.
+func TestArmBackoff(t *testing.T) {
+	for _, tc := range []struct {
+		attempt int
+		want    time.Duration
+	}{
+		{1, 5 * time.Second},
+		{2, 10 * time.Second},
+		{3, 20 * time.Second},
+		{4, 30 * time.Second},
+		{100, 30 * time.Second},
+	} {
+		if got := armBackoff(tc.attempt); got != tc.want {
+			t.Errorf("armBackoff(%d) = %v, want %v", tc.attempt, got, tc.want)
+		}
+	}
+}

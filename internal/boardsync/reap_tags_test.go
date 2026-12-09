@@ -237,3 +237,40 @@ func TestApplyTagsCountsATagAlreadyGone(t *testing.T) {
 		t.Errorf("output = %q, want every tag counted as already gone", out.String())
 	}
 }
+
+// reapTagsShuffledBoard answers ListLabelNames in reverse order, as a tracker
+// whose label index is not alphabetical does.
+type reapTagsShuffledBoard struct{ *faultBoard }
+
+func (b reapTagsShuffledBoard) ListLabelNames(prefix string) ([]string, error) {
+	names, err := b.faultBoard.ListLabelNames(prefix)
+	for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
+		names[i], names[j] = names[j], names[i]
+	}
+	return names, err
+}
+
+// TestFindCollectableTagsSortsOrphansByTag: tags of deleted phases come back
+// in index order zeta, alpha (and a task tag after them); the plan lists
+// them sorted by tag, so the dry run reads the same on every tracker.
+func TestFindCollectableTagsSortsOrphansByTag(t *testing.T) {
+	f := newFaultBoard()
+	ctx, _ := boardCtx(t, f)
+	for _, tag := range []string{PhaseLabel("alpha"), PhaseLabel("zeta"), TaskLabel("mid", "t-1")} {
+		f.extraLabels[tag] = true
+	}
+	ctx.Client = reapTagsShuffledBoard{f}
+
+	_, kept, err := FindCollectableTags(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(kept))
+	for _, k := range kept {
+		got = append(got, k.Tag)
+	}
+	want := []string{PhaseLabel("alpha"), PhaseLabel("zeta"), TaskLabel("mid", "t-1")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("kept = %v, want sorted by tag %v", got, want)
+	}
+}

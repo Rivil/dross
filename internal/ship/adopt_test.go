@@ -177,3 +177,23 @@ func TestAdoptGitHubEditFailureWithReviewersIsNotRetried(t *testing.T) {
 		t.Errorf("%d edit(s) after a non-reviewer failure, want 1: %v", n, *calls)
 	}
 }
+
+// TestAdoptGitHubUnparseableView: a view whose stdout is not JSON fails the
+// adoption naming the parse — it never reads as "not a draft" — gh's words
+// go to stderr, and no `pr edit` is spawned.
+func TestAdoptGitHubUnparseableView(t *testing.T) {
+	calls, stderr := scriptGhStderr(t, ghReply{out: "A new release of gh is available"}, ghReply{}, ghReply{})
+	res, err := AdoptPR(adoptOpts(nil, false), 17)
+	if err == nil || !strings.Contains(err.Error(), "parse gh pr view #17") {
+		t.Fatalf("err = %v, want it to name the parse of gh pr view #17", err)
+	}
+	if res.BodyReplaced {
+		t.Errorf("result = %+v, want nothing reported done", res)
+	}
+	if n := adoptCount(*calls, "edit"); n != 0 {
+		t.Errorf("%d `pr edit` spawned after an unparseable view: %v", n, *calls)
+	}
+	if !strings.Contains(stderr.String(), "A new release of gh") {
+		t.Errorf("stderr = %q, want gh's output there", stderr.String())
+	}
+}
