@@ -216,6 +216,16 @@ Record the resolved verdict from
 .I verify.toml
 as a telemetry outcome event.
 .TP
+.B dross verify rescore \fIphase-id\fR
+Apply the accepts and routes made since the last run to its recorded
+results, updating the survivor counts and findings in
+.I tests.json
+and
+.IR verify.toml .
+Runs no mutation tool. When a count moved the verdict goes back to pending;
+when none did, nothing is written. Refuses when code changed since the run
+or no results are recorded.
+.TP
 .B dross mutation remote grant \fIhost\fR \fIworkdir\fR
 Authorize mutation runs to execute on another machine. A remote run rsyncs
 this working tree to

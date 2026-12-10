@@ -3,6 +3,8 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,22 +49,120 @@ func verifyPromptBody(t *testing.T) string {
 	return expandedPrompt(t, "verify.md")
 }
 
+// mutationStatusListRE is verify.md's list of the values mutation_status takes.
+var mutationStatusListRE = regexp.MustCompile("`\\[summary\\]\\.mutation_status` \\(`([^`]+)`")
+
 // TestVerifyPromptNamesEveryMutationStatus is the ONLY gate keeping the prompt
 // in step with the Go constants: mutation_status is absent from
 // internal/configenum, so no enum-divergence check covers it. Adding a status
 // to verify.go without teaching the prompt about it would leave /dross-verify
 // applying the score thresholds to a value that has no score.
+//
+// It reads the list itself. A search of the whole prompt finds "failed" in the
+// `mutation=failed` trigger whether or not the list has it.
 func TestVerifyPromptNamesEveryMutationStatus(t *testing.T) {
-	prompt := verifyPromptBody(t)
-	for _, status := range []string{
+	m := mutationStatusListRE.FindStringSubmatch(verifyPromptBody(t))
+	if m == nil {
+		t.Fatal("verify.md no longer lists mutation_status's values after `[summary].mutation_status`")
+	}
+	got := strings.Split(m[1], " | ")
+	want := []string{
 		verify.MutationMeasured,
+		verify.MutationFailed,
 		verify.MutationUnmeasurable,
 		verify.MutationSkipped,
 		verify.MutationOutOfScope,
-	} {
-		if !strings.Contains(prompt, status) {
-			t.Errorf("verify.md never names mutation_status %q", status)
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("verify.md lists mutation_status as %q, want %q", got, want)
+	}
+}
+
+// verdictBranch returns verify.md's verdict rule opening with lead, up to the
+// blank line that ends it.
+func verdictBranch(t *testing.T, lead string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(verifyUpdateSection(t), "\n"+lead)
+	if !ok {
+		t.Fatalf("verify.md §3 has no verdict rule opening %q", lead)
+	}
+	branch, _, _ := strings.Cut(rest, "\n\n")
+	return lead + branch
+}
+
+// TestVerifyPromptFailedRunIsNeverAPass (survivor-truth c-5/c-6): a leg that
+// died left its files unmeasured, so neither full criterion coverage nor a
+// clean leg beside it makes the run a pass. finalize refuses one; the prompt
+// must not have the agent write it.
+func TestVerifyPromptFailedRunIsNeverAPass(t *testing.T) {
+	t.Run("failed is partial at best", func(t *testing.T) {
+		branch := verdictBranch(t, "If `mutation_status` is `failed`")
+		for _, want := range []string{"`partial` at best", "`fail` if any criterion is `uncovered`"} {
+			if !strings.Contains(branch, want) {
+				t.Errorf("the failed rule lost %q:\n%s", want, branch)
+			}
 		}
+		if strings.Contains(branch, "`pass`") {
+			t.Errorf("the failed rule offers a pass:\n%s", branch)
+		}
+	})
+	t.Run("coverage alone does not judge a failed run", func(t *testing.T) {
+		branch := verdictBranch(t, "If `mutation_status` is `unmeasurable`")
+		if !strings.Contains(branch, "base verdict on criterion coverage alone") {
+			t.Fatalf("this is not the coverage-only rule:\n%s", branch)
+		}
+		if strings.Contains(branch, verify.MutationFailed) {
+			t.Errorf("the coverage-only rule covers a failed run:\n%s", branch)
+		}
+	})
+	t.Run("a measured pass needs every leg to have finished", func(t *testing.T) {
+		branch := verdictBranch(t, "If `mutation_status == \"measured\"`")
+		_, pass, ok := strings.Cut(branch, "**`pass`**")
+		if !ok {
+			t.Fatalf("the measured rule has no pass bullet:\n%s", branch)
+		}
+		pass, _, _ = strings.Cut(pass, "\n")
+		if !strings.Contains(pass, "no leg carries an `error`") {
+			t.Errorf("the measured pass bullet allows a run with a failed leg:%s", pass)
+		}
+	})
+	t.Run("the mutation-error partial says so", func(t *testing.T) {
+		part := verifyPartial(t, "mutation-error")
+		for _, want := range []string{"Neither run is ever a `pass`", "`dross verify finalize` refuses one"} {
+			if !strings.Contains(part, want) {
+				t.Errorf("_verify.mutation-error.md lost %q", want)
+			}
+		}
+	})
+}
+
+// verifyPartial reads one of verify.md's partials as it is fetched.
+func verifyPartial(t *testing.T, name string) string {
+	t.Helper()
+	b, err := assets.FS.ReadFile("prompts/_verify." + name + ".md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestVerifyPromptRescoresAfterADrain (survivor-truth c-11): an accept or a
+// route changes no measurement, so picking it up must not cost another run. The
+// base prompt says it as well, because an in-diff survivor is cleared from §3
+// and never triggers the drain partial.
+func TestVerifyPromptRescoresAfterADrain(t *testing.T) {
+	const rescore = "dross verify rescore <phase>"
+	drain := verifyPartial(t, "drain")
+	if !strings.Contains(drain, "\n"+rescore+"\n") {
+		t.Errorf("_verify.drain.md has no `%s` command line", rescore)
+	}
+	if strings.Contains(strings.ReplaceAll(drain, "dross verify rescore", ""), "dross verify") {
+		t.Errorf("_verify.drain.md still sends a drained run back to `dross verify`:\n%s", drain)
+	}
+	if want := "After an accept or route, run `" + rescore + "`"; !strings.Contains(verifyUpdateSection(t), want) {
+		t.Errorf("verify.md §3 lost %q", want)
 	}
 }
 
@@ -474,6 +574,39 @@ func TestReadmeDocumentsVerifyScope(t *testing.T) {
 	body := docsBody(t, "README.md")
 	if !strings.Contains(body, "| `dross verify scope <phase>`") {
 		t.Error("README.md has no row for `dross verify scope <phase>`")
+	}
+}
+
+// TestDocsDescribeRescore (survivor-truth c-11): a reader choosing between a
+// rescore and another run has to learn both that it is cheap and when it will
+// not do.
+func TestDocsDescribeRescore(t *testing.T) {
+	row := readmeRow(t, "dross verify rescore <phase>")
+	for _, want := range []string{"runs no mutation tool", "Refuses", "when code changed since the run"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("README rescore row missing %q:\n%s", want, row)
+		}
+	}
+	if !strings.Contains(docsBody(t, "docs", "dross.1"), "\n.B dross verify rescore ") {
+		t.Error("docs/dross.1 has no `dross verify rescore` synopsis")
+	}
+}
+
+// TestReadmeDescribesFailedRunsAndColumns (survivor-truth c-5/c-6): the verify
+// rows name the failed status and what it means, and show a survivor the way
+// the summary prints it.
+func TestReadmeDescribesFailedRunsAndColumns(t *testing.T) {
+	for cmd, wants := range map[string][]string{
+		"dross verify <phase>":          {"`measured` / `failed` /", "it is never a pass", "`file:line:column`"},
+		"dross verify finalize <phase>": {"Refuses `pass` while any mutation leg in the run failed"},
+		"dross survivor drain":          {"`file:line:column`"},
+	} {
+		row := readmeRow(t, cmd)
+		for _, want := range wants {
+			if !strings.Contains(row, want) {
+				t.Errorf("README `%s` row missing %q:\n%s", cmd, want, row)
+			}
+		}
 	}
 }
 
