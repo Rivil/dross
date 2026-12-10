@@ -3,6 +3,23 @@
   "base": "milestone/v1.10",
   "base_commit": "a45ba3cd631a14082e97ec3f05ca99e5147586f3",
   "tasks": {
+    "quick-1": {
+      "files": [
+        "README.md",
+        "assets/prompts/execute.md",
+        "assets/prompts/plan-review.md",
+        "assets/prompts/plan.md",
+        "cmd/dross/testdata/cli_tree.txt",
+        "internal/cmd/execute.go",
+        "internal/cmd/execute_pitfalls.go",
+        "internal/cmd/execute_pitfalls_test.go",
+        "internal/cmd/task_dispatch.go",
+        "internal/cmd/trust.go"
+      ],
+      "commit": "d3ecf45",
+      "completed_at": "2026-12-10T17:06:57.133003Z",
+      "notes": "quick: Warn before /dross-execute starts about every task that would stop the run: missing or stale precondition consent, and under --solo a task whose precondition refuses outside pair mode. dross execute begin checks every pending task up front and names each one with the exact fix; /dross-plan shows the precondition commands and the same warnings at the lock question, and never adds a pair-only precondition on its own because a task touches a dev database."
+    },
     "t-1": {
       "files": [
         "internal/mutation/adapter.go",
