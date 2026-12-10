@@ -3,6 +3,7 @@ package forge
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -78,8 +79,9 @@ func (c *YouTrackClient) fixVersionsField() string {
 }
 
 var (
-	_ BoardClient = (*YouTrackClient)(nil)
-	_ IssueLinker = (*YouTrackClient)(nil)
+	_ BoardClient  = (*YouTrackClient)(nil)
+	_ IssueLinker  = (*YouTrackClient)(nil)
+	_ LabelDeleter = (*YouTrackClient)(nil)
 )
 
 // ytIssueFields is the projection requested on every issue read/write. Without
@@ -756,6 +758,95 @@ func (c *YouTrackClient) ensureTag(name string) (string, error) {
 	return created.ID, nil
 }
 
+// addTag puts the tag called name on issue key, creating the tag if need be.
+//
+// The id comes from the cached index, and the index can go stale: a tag
+// deleted after loadTags read it — by another dross run collecting a phase's
+// tags, or by hand — still sits in the cache under its dead id, and tagging
+// with that id fails. When the write is refused and a direct read of the id
+// confirms the tag is gone, the entry is evicted and the tag re-created under
+// a fresh id, once. A tag this call itself just created is never retried: a
+// refusal of a fresh id is not staleness.
+func (c *YouTrackClient) addTag(key, name string) error {
+	index, err := c.loadTags()
+	if err != nil {
+		return err
+	}
+	_, cached := index[name]
+	id, err := c.ensureTag(name)
+	if err != nil {
+		return err
+	}
+	err = c.postIssueTag(key, id)
+	if err != nil && cached && c.tagGone(id, err) {
+		delete(c.tagIDs, name)
+		if id, err = c.ensureTag(name); err != nil {
+			return err
+		}
+		err = c.postIssueTag(key, id)
+	}
+	if err != nil {
+		return fmt.Errorf("tag %s with %q: %w", key, name, err)
+	}
+	return nil
+}
+
+// postIssueTag attaches the tag entity id to issue key.
+func (c *YouTrackClient) postIssueTag(key, id string) error {
+	return c.do("POST", c.endpoint("/issues/"+key+"/tags")+"?fields=id", map[string]any{"id": id}, nil)
+}
+
+// tagGone reports whether a refused tag write failed because the tag entity id
+// no longer exists. Only a 400 or 404 refusal can mean a dead reference, and
+// even then the tag is read back by id before it is believed gone: re-creating
+// a tag that still exists would answer an HTTP 400 naming it, burying the
+// write's real failure. A read that fails any other way is not proof either.
+func (c *YouTrackClient) tagGone(id string, writeErr error) bool {
+	var status *restStatusError
+	if !errors.As(writeErr, &status) || (status.Status != http.StatusNotFound && status.Status != http.StatusBadRequest) {
+		return false
+	}
+	err := c.do("GET", c.endpoint("/issueTags/"+url.PathEscape(id))+"?fields=id", nil, nil)
+	return errors.As(err, &status) && status.Status == http.StatusNotFound
+}
+
+// ListLabelNames implements LabelDeleter: the names in the instance's tag
+// index that start with prefix, sorted. The index is the paged read loadTags
+// caches, so a match past the first page is listed.
+func (c *YouTrackClient) ListLabelNames(prefix string) ([]string, error) {
+	index, err := c.loadTags()
+	if err != nil {
+		return nil, err
+	}
+	return namesWithPrefix(index, prefix), nil
+}
+
+// DeleteLabel implements LabelDeleter: DELETE /api/issueTags/{id}. A name not
+// in the index costs no request. The cached id is evicted on success and on a
+// 404 alike, so a later ensureTag re-creates the tag rather than referencing
+// a dead id, and a second delete of the same name is a free (false, nil).
+func (c *YouTrackClient) DeleteLabel(name string) (bool, error) {
+	index, err := c.loadTags()
+	if err != nil {
+		return false, err
+	}
+	id, ok := index[name]
+	if !ok {
+		return false, nil
+	}
+	err = c.do("DELETE", c.endpoint("/issueTags/"+url.PathEscape(id)), nil, nil)
+	var status *restStatusError
+	switch {
+	case err == nil:
+		delete(c.tagIDs, name)
+		return true, nil
+	case errors.As(err, &status) && status.Status == http.StatusNotFound:
+		delete(c.tagIDs, name)
+		return false, nil
+	}
+	return false, fmt.Errorf("delete tag %q: %w", name, err)
+}
+
 // applyTags makes the issue's tag set exactly `names` — added tags are added,
 // tags no longer wanted are removed.
 //
@@ -786,12 +877,8 @@ func (c *YouTrackClient) applyTags(key string, names []string) error {
 		if _, ok := have[n]; ok {
 			continue
 		}
-		id, err := c.ensureTag(n)
-		if err != nil {
+		if err := c.addTag(key, n); err != nil {
 			return err
-		}
-		if err := c.do("POST", c.endpoint("/issues/"+key+"/tags")+"?fields=id", map[string]any{"id": id}, nil); err != nil {
-			return fmt.Errorf("tag %s with %q: %w", key, n, err)
 		}
 	}
 	for name, id := range have {
@@ -972,7 +1059,7 @@ func (c *YouTrackClient) doRaw(method, endpoint string, body, out any) error {
 		case 404:
 			hint = fmt.Sprintf(" (project %s or endpoint not found — check [board].base_url and .project)", c.project)
 		}
-		return fmt.Errorf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)
+		return &restStatusError{Status: resp.StatusCode, msg: fmt.Sprintf("%s %s: HTTP %d%s: %s", method, endpoint, resp.StatusCode, hint, snippet)}
 	}
 	if out != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, out); err != nil {

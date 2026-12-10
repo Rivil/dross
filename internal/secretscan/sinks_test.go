@@ -47,12 +47,12 @@ func TestTransportRegistryValidate(t *testing.T) {
 }
 
 // TestPublishSinkFuncsAreQualified pins the registry's shape so it cannot
-// silently shrink or drift: exactly twelve entries, every one over {ship, forge},
+// silently shrink or drift: exactly thirteen entries, every one over {ship, forge},
 // every Func a bare name or Recv.Method.
 func TestPublishSinkFuncsAreQualified(t *testing.T) {
 	ts := Transports()
-	if len(ts) != 12 {
-		t.Fatalf("registry holds %d transports, want 12", len(ts))
+	if len(ts) != 13 {
+		t.Fatalf("registry holds %d transports, want 13", len(ts))
 	}
 	funcShape := regexp.MustCompile(`^[A-Za-z_]\w*(\.[A-Za-z_]\w*)?$`)
 	pkgs := map[string]int{}

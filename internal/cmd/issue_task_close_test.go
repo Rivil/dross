@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,22 +34,31 @@ type taskCloseFake struct {
 	// provider decides the wire dialect the fake answers in: GitLab reads
 	// labels as plain strings and the others as {"name":...} objects, so one
 	// shape cannot serve both.
-	provider string
-	nextID   int
-	labelIDs map[string]int
-	issues   map[string][]string // issue key -> label names
+	provider  string
+	nextID    int
+	nextLabel int
+	labelIDs  map[string]int
+	issues    map[string][]string // issue key -> label names
+	// labelDeletes is every label object a DELETE removed, in order.
+	labelDeletes []string
+	// stripped is, per issue, the labels a label DELETE took off it — as a
+	// tracker does, deleting the object unlabels every issue — kept so a test
+	// can still tell which card was minted as what.
+	stripped map[string][]string
 	srv      *httptest.Server
 }
 
 func newTaskCloseFake(t *testing.T) *taskCloseFake {
 	t.Helper()
 	f := &taskCloseFake{
-		closes:   map[string]int{},
-		closed:   map[string]bool{},
-		refuse:   map[string]bool{},
-		labelIDs: map[string]int{},
-		issues:   map[string][]string{},
-		nextID:   1,
+		closes:    map[string]int{},
+		closed:    map[string]bool{},
+		refuse:    map[string]bool{},
+		labelIDs:  map[string]int{},
+		issues:    map[string][]string{},
+		stripped:  map[string][]string{},
+		nextID:    1,
+		nextLabel: 1,
 	}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
@@ -142,20 +153,42 @@ func (f *taskCloseFake) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	// The label index, paged as the trackers page it: by limit (forgejo,
+	// gitea) or per_page (gitlab, github), in id order, empty past the end.
 	case strings.HasSuffix(r.URL.Path, "/labels") && r.Method == "GET":
-		rows := []map[string]any{}
-		for name, id := range f.labelIDs {
-			rows = append(rows, map[string]any{"id": id, "name": name})
-		}
-		_ = json.NewEncoder(w).Encode(rows)
+		_ = json.NewEncoder(w).Encode(f.labelPage(r.URL.Query()))
 	case strings.HasSuffix(r.URL.Path, "/labels") && r.Method == "POST":
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		name, _ := in["name"].(string)
-		id := len(f.labelIDs) + 1
+		id := f.nextLabel
+		f.nextLabel++
 		f.labelIDs[name] = id
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "name": name})
+
+	// A label object deleted: by id on forgejo and gitea, by its path-escaped
+	// name on gitlab and github. Every issue carrying it loses it.
+	case r.Method == "DELETE" && strings.Contains(r.URL.Path, "/labels/") && !strings.Contains(r.URL.Path, "/issues/"):
+		name, ok := f.labelNamed(r.URL.EscapedPath())
+		if !ok {
+			http.Error(w, `{"message":"label not found"}`, http.StatusNotFound)
+			return
+		}
+		delete(f.labelIDs, name)
+		f.labelDeletes = append(f.labelDeletes, name)
+		for key, labels := range f.issues {
+			kept := labels[:0:0]
+			for _, l := range labels {
+				if l == name {
+					f.stripped[key] = append(f.stripped[key], l)
+					continue
+				}
+				kept = append(kept, l)
+			}
+			f.issues[key] = kept
+		}
+		w.WriteHeader(http.StatusNoContent)
 
 	// A whole-set label replace on an existing issue.
 	case strings.HasSuffix(r.URL.Path, "/labels") && r.Method == "PUT":
@@ -163,7 +196,7 @@ func (f *taskCloseFake) handle(w http.ResponseWriter, r *http.Request) {
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		if len(key) == 2 {
-			f.issues[key[1]] = namesFrom(in)
+			f.issues[key[1]] = f.indexLabels(namesFrom(in))
 		}
 		_, _ = io.WriteString(w, `{}`)
 
@@ -172,11 +205,15 @@ func (f *taskCloseFake) handle(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		key := strconv.Itoa(f.nextID)
 		f.nextID++
-		f.issues[key] = namesFrom(in)
+		f.issues[key] = f.indexLabels(namesFrom(in))
 		_ = json.NewEncoder(w).Encode(issueBody(key, map[string]any{"title": in["title"]}))
 
 	case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/issues"):
-		_, _ = io.WriteString(w, `[]`)
+		rows := []map[string]any{}
+		for _, key := range f.issuesMatching(r.URL.Query()) {
+			rows = append(rows, issueBody(key, nil))
+		}
+		_ = json.NewEncoder(w).Encode(rows)
 
 	case (r.Method == "PATCH" || r.Method == "PUT") && strings.Contains(r.URL.Path, "/issues/"):
 		key := lastSegment(r.URL.Path)
@@ -190,7 +227,7 @@ func (f *taskCloseFake) handle(w http.ResponseWriter, r *http.Request) {
 			f.closed[key] = !f.refuse[key]
 		}
 		if lbls, ok := in["labels"]; ok && lbls != nil {
-			f.issues[key] = namesFrom(in)
+			f.issues[key] = f.indexLabels(namesFrom(in))
 		}
 		_ = json.NewEncoder(w).Encode(issueBody(key, nil))
 
@@ -201,6 +238,109 @@ func (f *taskCloseFake) handle(w http.ResponseWriter, r *http.Request) {
 	default:
 		_, _ = io.WriteString(w, `[]`)
 	}
+}
+
+// indexLabels adds to the label index each name it lacks and returns names:
+// gitlab and github create a label object for a name an issue write uses,
+// where forgejo and gitea are only ever sent ids the index already holds.
+func (f *taskCloseFake) indexLabels(names []string) []string {
+	for _, n := range names {
+		if _, ok := f.labelIDs[n]; !ok {
+			f.labelIDs[n] = f.nextLabel
+			f.nextLabel++
+		}
+	}
+	return names
+}
+
+// labelPage is one page of the label index: rows in id order, sized by the
+// limit or per_page parameter, empty past the last label.
+func (f *taskCloseFake) labelPage(q url.Values) []map[string]any {
+	names := make([]string, 0, len(f.labelIDs))
+	for name := range f.labelIDs {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool { return f.labelIDs[names[i]] < f.labelIDs[names[j]] })
+	size := len(names)
+	for _, p := range []string{"limit", "per_page"} {
+		if n, err := strconv.Atoi(q.Get(p)); err == nil && n > 0 {
+			size = n
+		}
+	}
+	page, err := strconv.Atoi(q.Get("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	rows := []map[string]any{}
+	for i := (page - 1) * size; i < len(names) && i < page*size; i++ {
+		rows = append(rows, map[string]any{"id": f.labelIDs[names[i]], "name": names[i]})
+	}
+	return rows
+}
+
+// labelNamed resolves a label DELETE's path to the label it names: the last
+// segment after /labels/, an id on forgejo and gitea, a path-escaped name on
+// gitlab and github.
+func (f *taskCloseFake) labelNamed(escapedPath string) (string, bool) {
+	i := strings.LastIndex(escapedPath, "/labels/")
+	ref, err := url.PathUnescape(escapedPath[i+len("/labels/"):])
+	if err != nil {
+		return "", false
+	}
+	if f.provider == "gitlab" || f.provider == "github" {
+		_, ok := f.labelIDs[ref]
+		return ref, ok
+	}
+	for name, id := range f.labelIDs {
+		if strconv.Itoa(id) == ref {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// issuesMatching answers an issue listing honestly: the issues in the asked
+// state (open, opened, closed or all) carrying every label the comma-joined
+// labels parameter names, in key order. One page holds them all.
+func (f *taskCloseFake) issuesMatching(q url.Values) []string {
+	if page, err := strconv.Atoi(q.Get("page")); err == nil && page > 1 {
+		return nil
+	}
+	var want []string
+	for _, l := range strings.Split(q.Get("labels"), ",") {
+		if l != "" {
+			want = append(want, l)
+		}
+	}
+	keys := make([]string, 0, len(f.issues))
+	for key, labels := range f.issues {
+		switch q.Get("state") {
+		case "open", "opened":
+			if f.closed[key] {
+				continue
+			}
+		case "closed":
+			if !f.closed[key] {
+				continue
+			}
+		}
+		carries := true
+		for _, l := range want {
+			carries = carries && slicesHas(labels, l)
+		}
+		if carries {
+			keys = append(keys, key)
+		}
+	}
+	sort.Slice(keys, func(i, j int) bool { return mustAtoi(keys[i]) < mustAtoi(keys[j]) })
+	return keys
+}
+
+// deletedLabels is every label object a DELETE removed, in order.
+func (f *taskCloseFake) deletedLabels() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.labelDeletes...)
 }
 
 func mustAtoi(s string) int {

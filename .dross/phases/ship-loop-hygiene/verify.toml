@@ -1,0 +1,101 @@
+[verify]
+  phase = "ship-loop-hygiene"
+  generated_at = 2026-12-09T22:15:49.793957Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-09T22:17:47.087014Z
+  measured_commit = "58d75addd2e57bad7dba6d650d0cba126bd03fc8"
+  measured_tree = "1a3e97d48ec08ed464897cb20003ee1b1e8bfa2e"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.963882618510158
+  mutants_killed = 1281
+  mutants_survived = 48
+  mutants_not_covered = 48
+  mutants_no_block = 47
+  mutants_test_gap = 1
+  mutants_in_scope = 1329
+  unclassified_in_scope = 0
+  criteria_total = 9
+  criteria_covered = 9
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1281
+    survived = 48
+    timeout = 0
+    in_scope = 1329
+    score = 0.963882618510158
+    file_count = 56
+    measured_on = "helicon"
+    whole_file = ["internal/boardsync/card_identity_test.go — adapter-lacks-range-runner", "internal/boardsync/collect.go — adapter-lacks-range-runner", "internal/boardsync/collect_test.go — adapter-lacks-range-runner", "internal/boardsync/doubles_test.go — adapter-lacks-range-runner", "internal/boardsync/finalize.go — adapter-lacks-range-runner", "internal/boardsync/phase.go — adapter-lacks-range-runner", "internal/boardsync/reap.go — adapter-lacks-range-runner", "internal/boardsync/reap_apply.go — adapter-lacks-range-runner", "internal/boardsync/reap_catchup.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags.go — adapter-lacks-range-runner", "internal/boardsync/reap_tags_test.go — adapter-lacks-range-runner", "internal/boardsync/reap_undo.go — adapter-lacks-range-runner", "internal/boardsync/remint_test.go — adapter-lacks-range-runner", "internal/boardsync/task.go — adapter-lacks-range-runner", "internal/cmd/ado_board_fake_test.go — adapter-lacks-range-runner", "internal/cmd/chorepr.go — adapter-lacks-range-runner", "internal/cmd/chorepr_test.go — adapter-lacks-range-runner", "internal/cmd/hermetic_env_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_apply_test.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd.go — adapter-lacks-range-runner", "internal/cmd/issue_reap_cmd_test.go — adapter-lacks-range-runner", "internal/cmd/issue_task_close_test.go — adapter-lacks-range-runner", "internal/cmd/phase.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_armretry_test.go — adapter-lacks-range-runner", "internal/cmd/phase_complete_board_test.go — adapter-lacks-range-runner", "internal/cmd/phase_finalize.go — adapter-lacks-range-runner", "internal/cmd/readme_board_finalize_test.go — adapter-lacks-range-runner", "internal/cmd/ship.go — adapter-lacks-range-runner", "internal/cmd/ship_adopt_test.go — adapter-lacks-range-runner", "internal/cmd/ship_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/test_files_built_test.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags.go — adapter-lacks-range-runner", "internal/forge/azureboards_tags_test.go — adapter-lacks-range-runner", "internal/forge/forge.go — adapter-lacks-range-runner", "internal/forge/github.go — adapter-lacks-range-runner", "internal/forge/jira.go — adapter-lacks-range-runner", "internal/forge/labels.go — adapter-lacks-range-runner", "internal/forge/labels_github_test.go — adapter-lacks-range-runner", "internal/forge/labels_jira_test.go — adapter-lacks-range-runner", "internal/forge/labels_rest_test.go — adapter-lacks-range-runner", "internal/forge/labels_youtrack_test.go — adapter-lacks-range-runner", "internal/forge/youtrack.go — adapter-lacks-range-runner", "internal/secretscan/sinks.go — adapter-lacks-range-runner", "internal/secretscan/sinks_test.go — adapter-lacks-range-runner", "internal/ship/adopt.go — adapter-lacks-range-runner", "internal/ship/adopt_rest.go — adapter-lacks-range-runner", "internal/ship/adopt_rest_test.go — adapter-lacks-range-runner", "internal/ship/adopt_test.go — adapter-lacks-range-runner", "internal/ship/automerge.go — adapter-lacks-range-runner", "internal/ship/automerge_test.go — adapter-lacks-range-runner", "internal/ship/basepr.go — adapter-lacks-range-runner", "internal/ship/ghrun.go — adapter-lacks-range-runner", "internal/ship/ghrun_test.go — adapter-lacks-range-runner", "internal/ship/headpr.go — adapter-lacks-range-runner", "internal/ship/merged.go — adapter-lacks-range-runner", "internal/ship/redact_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/ship/ghrun_test.go:TestGhJSONReadersIgnoreStderrBanner", "internal/ship/ghrun_test.go:TestGhJSONReadersSurfaceStderrOnFailure", "internal/ship/ghrun_test.go:TestGhJSONReadersNeverMergeStreams", "internal/ship/automerge_test.go:TestArmViewIgnoresStderrBanner"]
+  notes = "banner on stderr beside valid JSON decodes for pr list --head/--base, pr view and the arm view; a failing gh surfaces its stderr; AST guard forbids CombinedOutput+json in one func"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/ship/automerge_test.go:TestArmRetriesWhileNotMergeable", "internal/ship/automerge_test.go:TestArmReadsNotMergeableFromStderr", "internal/ship/automerge_test.go:TestArmStopsWhenThePRMergedUnderTheRefusal"]
+  notes = "two not-mergeable refusals then armed on the 3rd call; refusal on stderr alone still retried; MERGED under the refusal stops the loop"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/phase_complete_board_test.go:TestCompletePublishOnlyFailureNamesThePublishStep", "internal/cmd/phase_complete_board_test.go:TestCompleteTagDeleteFailureNamesCollectStep"]
+  notes = "publish-only failure names 'publish board.json' + the finalize retry and never 'was not finalized'"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/ship_adopt_test.go:TestShipAdoptNormalizesFoundPR", "internal/cmd/ship_adopt_test.go:TestShipAdoptExplicitFlagsWin", "internal/ship/adopt_test.go:TestAdoptGitHubMarksADraftReady", "internal/ship/adopt_test.go:TestAdoptGitHubReviewers", "internal/ship/adopt_test.go:TestAdoptGitHubUnparseableView", "internal/ship/adopt_rest_test.go:TestAdoptGitLabTitles", "internal/ship/adopt_rest_test.go:TestAdoptGitLabReviewerLookupFailureWarns"]
+  notes = "adopted PR gets ship's title + filtered body, ready, configured reviewers, no second POST, per provider; t-19 closed adopt.go:98 (killed) and adopt_rest.go:171 (arm body count 1, accepted as switch-case ceiling)"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/phase_complete_board_test.go:TestCompleteCollectsPhaseTags", "internal/cmd/phase_complete_board_test.go:TestCompleteCollectsADOTags", "internal/forge/labels_rest_test.go:TestRestDeleteLabelOutcomes", "internal/forge/labels_github_test.go:TestGitHubDeleteLabel", "internal/forge/labels_youtrack_test.go:TestYouTrackDeleteLabelOutcomes", "internal/forge/labels_jira_test.go:TestJiraDeleteLabelIsARecordedNoOp"]
+  notes = "complete leaves no dross/phase:x or dross/task:x/* label; each provider's DeleteLabel stubbed; Jira a recorded no-op"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/issue_reap_cmd_test.go:TestReapTagLaneDryRunThenApply", "internal/boardsync/reap_tags_test.go:TestFindCollectableTagsPlansCompletePhasesOnly", "internal/boardsync/reap_tags_test.go:TestFindCollectableTagsSortsOrphansByTag"]
+  notes = "dry run lists each tag with its record and deletes nothing, --apply deletes exactly those, re-run clean; t-19's sort test killed reap_tags.go:103"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/boardsync/collect_test.go:TestCollectRoundTripNeverRemints", "internal/boardsync/card_identity_test.go:TestFindMissingTrustsCompleteLinks", "internal/boardsync/remint_test.go:TestFinalizeNeverRemintsCollectedTags", "internal/cmd/phase_complete_board_test.go:TestCompleteCollectsPhaseTags"]
+  notes = "after collect: catch-up finds nothing missing with 0 ListIssues, re-run finalize writes nothing, reap Discover finds no candidate"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/phase_complete_board_test.go:TestCompleteRerunIsReadOnly", "internal/boardsync/remint_test.go:TestFinalizeRerunOnCollectedPhaseOnlyReads"]
+  notes = "second complete and finalize: exit 0, 0 non-GET board requests, HEAD unchanged, board.json byte-identical, no OpenPR/AutoMergePR"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/ship/automerge_test.go:TestArmRetryIsBounded", "internal/ship/automerge_test.go:TestArmBackoff", "internal/cmd/chorepr_test.go:TestChorePRArmExhaustedIsAnError", "internal/cmd/phase_complete_armretry_test.go:TestCompleteBoardRouteArmExhausted", "internal/cmd/phase_complete_armretry_test.go:TestCompleteRecordRouteArmExhausted", "internal/cmd/phase_complete_armretry_test.go:TestWithCompleteRerun", "internal/cmd/test_files_built_test.go:TestTrackedTestFilesAreBuilt"]
+  notes = "was weak: the _arm-suffixed file never built. Renamed in t-19 and now runs; phase.go:825 and automerge.go:148 (30s cap) killed; a guard test keeps any tracked test file from being GOOS/GOARCH-excluded again"
+
+[[finding]]
+  severity = "NOTE"
+  text = "cleared post-run: gremlins mutant survived: internal/ship/adopt_rest.go:171 (CONDITIONALS_NEGATION) — accepted 772d343279e3542f as gremlins-attribution-ceiling (switch-case condition, no go-cover block; its arm body adopt_rest.go:172 has count 1 under TestAdoptGitLabReviewerLookupFailureWarns in a local profile)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/phase_complete_arm_test.go: file no longer exists in the working tree"
+
+[[finding]]
+  severity = "NOTE"
+  text = "47 of 48 in-scope survivors have no go-cover block (switch-case / var-initializer ceiling, all accepted); efficacy over the 1282 reachable mutants = 1.00. All 6 test gaps from the previous fail verdict (reap_tags.go:103 x2, phase.go:825, adopt.go:98, adopt_rest.go:171, automerge.go:148) are closed"

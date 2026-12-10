@@ -37,8 +37,9 @@ type JiraClient struct {
 }
 
 var (
-	_ BoardClient = (*JiraClient)(nil)
-	_ IssueLinker = (*JiraClient)(nil)
+	_ BoardClient  = (*JiraClient)(nil)
+	_ IssueLinker  = (*JiraClient)(nil)
+	_ LabelDeleter = (*JiraClient)(nil)
 )
 
 // defaultJiraIssueType is the issue type new dross issues are created as. Jira
@@ -239,6 +240,51 @@ func (c *JiraClient) listLabelNames() ([]string, error) {
 		return nil, fmt.Errorf("list labels: %w", err)
 	}
 	return page.Values, nil
+}
+
+// jiraLabelPageSize is the page ListLabelNames asks of the label index, and
+// jiraMaxLabelPages the walk's stop: a server that ignored startAt would hand
+// back the same unfinished page forever, and an error naming the cap is the
+// only honest end to that walk.
+const (
+	jiraLabelPageSize = 1000
+	jiraMaxLabelPages = 100
+)
+
+// ListLabelNames implements LabelDeleter: the labels in Jira's label index
+// that start with prefix, sorted, read to the page the index marks isLast.
+// They are listed even though DeleteLabel cannot delete them, so a collector
+// that asks which tags are present still reaches DeleteLabel and records the
+// no-op rather than concluding there was nothing to collect.
+func (c *JiraClient) ListLabelNames(prefix string) ([]string, error) {
+	seen := map[string]bool{}
+	startAt := 0
+	for range jiraMaxLabelPages {
+		var page struct {
+			IsLast bool     `json:"isLast"`
+			Values []string `json:"values"`
+		}
+		q := fmt.Sprintf("?startAt=%d&maxResults=%d", startAt, jiraLabelPageSize)
+		if err := c.do("GET", c.endpoint("/label")+q, nil, &page); err != nil {
+			return nil, fmt.Errorf("list labels: %w", err)
+		}
+		for _, v := range page.Values {
+			seen[v] = true
+		}
+		if page.IsLast || len(page.Values) == 0 {
+			return namesWithPrefix(seen, prefix), nil
+		}
+		startAt += len(page.Values)
+	}
+	return nil, fmt.Errorf("list labels: still not at the last page after %d × %d labels — the server appears to ignore startAt, and a truncated read here would be silently wrong", jiraMaxLabelPages, jiraLabelPageSize)
+}
+
+// DeleteLabel implements LabelDeleter as a recorded no-op. A Jira label is
+// free text on the issues that carry it, not an object of its own: there is
+// nothing to delete, and it vanishes from the index once no issue carries it.
+// It answers ErrLabelsVanish without a request.
+func (c *JiraClient) DeleteLabel(name string) (bool, error) {
+	return false, ErrLabelsVanish
 }
 
 // buildJQL assembles a JQL query scoped to the project, folding in the

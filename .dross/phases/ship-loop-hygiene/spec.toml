@@ -1,0 +1,96 @@
+new = ["card_identity_test.go", "remint_test.go", "adopt.go", "ghrun_test.go"]
+
+[phase]
+  id = "ship-loop-hygiene"
+  title = "ship-loop-hygiene"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "Every gh call dross parses as JSON reads stdout only: stderr text alongside valid JSON (e.g. gh 2.105's `gh event listen` hint banner) never fails the parse, and on a real gh failure its stderr is still surfaced."
+
+[[criteria]]
+  id = "c-2"
+  text = "Arming auto-merge on a chore PR right after a push succeeds without a manual re-run: when GitHub answers 'Pull Request is not mergeable' while it recomputes mergeability, dross retries the arm until the PR is armed (or merged) or GitHub gives a real refusal."
+  deferred = ["4c0e87a37bf9ac1e"]
+
+[[criteria]]
+  id = "c-3"
+  text = "When every board card closed but only the board.json chore publish failed, `phase complete` names the publish step as what failed, with its recovery command, instead of saying the board was not finalized."
+
+[[criteria]]
+  id = "c-4"
+  text = "When ship adopts an already-open PR it has no record of, the PR ends in the same state as one ship opened: generated title and .dross-filtered body applied, a draft marked ready (unless --draft), and configured reviewers requested."
+  deferred = ["650eafe718c4db40"]
+
+[[criteria]]
+  id = "c-5"
+  text = "After `phase complete`, no `dross/phase:<id>` or `dross/task:<id>/*` tag that dross minted for that phase remains on the board."
+  deferred = ["bd1e72da1a5f0812"]
+
+[[criteria]]
+  id = "c-6"
+  text = "A one-shot backfill collects the minted phase and task tags of phases that already completed, so the existing tag pile (1243 on DRO) drains."
+
+[[criteria]]
+  id = "c-7"
+  text = "After a phase's tags are collected, board catch-up, a re-run finalize and reap discovery never mint a duplicate card for that phase or report its cards missing."
+
+[[criteria]]
+  id = "c-8"
+  text = "Re-running `phase complete` or `dross issue phase finalize` after a full success (tags collected, chore PR merged) exits 0 and changes nothing on the board or the forge."
+
+[[criteria]]
+  id = "c-9"
+  text = "The arm retry is bounded: once GitHub still answers 'not mergeable' past the bound, `phase complete` fails naming the chore PR and the recovery command; it never hangs and never reports the arm as done."
+
+[[decisions]]
+  key = "card_identity"
+  choice = "For a complete phase, board.json's phase and task links are the card identity: label lookups are skipped for every artefact board.json links, and only an artefact with no link keeps the label fallback; a minted tag is deleted only when board.json links every card carrying it, otherwise it is kept and reported."
+  why = "board.json already links 82 phases and 733 tasks to card keys; catch-up, finalize re-runs and reap discovery find cards by dross/phase: labels, so collecting tags without another identity would blind them and mint duplicates."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:9decb3b0d175d155332d1529068b3d6871dec185eb05ef7ca1b1f8541786c724"
+
+[[decisions]]
+  key = "tag_providers"
+  choice = "Tag collection runs on every board provider: the label or tag object is deleted on YouTrack, GitHub, GitLab, Gitea, Forgejo and Azure DevOps; Jira (free-text labels that vanish unused) is a recorded no-op. Each provider gets a stubbed-API test."
+  why = "Every provider except Jira accumulates standalone label objects the same way; a YouTrack-only fix leaves the same leak on the rest."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "backfill_surface"
+  choice = "The c-6 backfill is a lane of `dross issue reap`: the dry-run plan lists collectable tags with the record that justifies each, and --apply deletes them; no new verb."
+  why = "reap is already the dry-run-by-default, record-justified board cleanup for completed phases, with a reap log; a new verb would duplicate that shape."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "adopt_body"
+  choice = "An adopted PR's title and body are overwritten with ship's generated title and .dross-filtered body, exactly as if ship had opened it; explicit --body / --body-file still win, and ship narrates that it replaced the body."
+  why = "Ship owns the phase PR; the adoption case is a PR opened mid-phase for a side purpose (e.g. #134's CI-timing draft) whose text is a placeholder."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "c1_scope"
+  choice = "c-1's stderr guarantee covers the gh JSON readers on the ship and phase-complete paths; ListOpenPRs keeps its deliberate stderr discard for the silent watch digest."
+  why = "The watch digest is designed to be silent and an existing test pins the discard; the gh 2.105 banner bug lives in the CombinedOutput readers, not in ListOpenPRs, which already decodes stdout only."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-5", "c-6", "c-7"]
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-4", "c-8"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-2", "c-9"]

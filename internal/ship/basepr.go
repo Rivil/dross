@@ -63,13 +63,9 @@ func gitHubOpenPRsTargeting(base string) ([]BasePR, error) {
 	// base rides the value slot of its own flag — see openGitHubPR. A base of
 	// "--state" is then a base, not a second --state flag silently overriding
 	// the "open" filter and returning closed PRs as live dependents.
-	cmd, err := screenedGH("pr", "list", "--base", base, "--state", "open", "--json", "number,title,url,headRefName")
+	out, err := ghOutput("gh pr list --base "+base, "pr", "list", "--base", base, "--state", "open", "--json", "number,title,url,headRefName")
 	if err != nil {
 		return nil, err
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, ghFailed("gh pr list --base "+base, err, out)
 	}
 	var prs []BasePR
 	if err := json.Unmarshal(out, &prs); err != nil {

@@ -140,7 +140,9 @@ var errHermeticGH = errors.New("hermetic test stub: no gh, no network")
 // existed keeps its direct push; writes and auto-merge fail loudly. A test
 // that needs a protected base, a successful write or an armed PR installs its
 // own stub and restores this one. OpenPRFunc is left on OpenPR: the ship
-// tests here already drive it through a stub gh on PATH.
+// tests here already drive it through a stub gh on PATH. AdoptPRFunc answers
+// ErrAdoptUnsupported, which ship narrates as a skip: a ship test whose lookup
+// finds an open PR records it as before, and never edits a real PR.
 func stubBranchProtection() {
 	ship.BranchRulesFunc = func(ship.OpenOpts, string) ship.BranchRulesResult {
 		return ship.BranchRulesResult{Known: true}
@@ -161,6 +163,9 @@ func stubBranchProtection() {
 	ship.ADOBranchProtectionFunc = func(ship.OpenOpts, string) ship.ADOProtection {
 		return ship.ADOProtection{Known: true}
 	}
+	ship.AdoptPRFunc = func(ship.OpenOpts, int) (ship.AdoptResult, error) {
+		return ship.AdoptResult{}, ship.ErrAdoptUnsupported
+	}
 }
 
 // TestHermeticBranchProtection_NeverDials pins stubBranchProtection, so
@@ -179,6 +184,7 @@ func TestHermeticBranchProtection_NeverDials(t *testing.T) {
 		{"SetAllowAutoMergeFunc", ship.SetAllowAutoMergeFunc, ship.SetAllowAutoMerge},
 		{"AutoMergePRFunc", ship.AutoMergePRFunc, ship.AutoMergePR},
 		{"ADOBranchProtectionFunc", ship.ADOBranchProtectionFunc, ship.ADOBranchProtection},
+		{"AdoptPRFunc", ship.AdoptPRFunc, ship.AdoptPR},
 	} {
 		if reflect.ValueOf(tc.seam).Pointer() == reflect.ValueOf(tc.real).Pointer() {
 			t.Errorf("%s is still its gh implementation — TestMain must stub it", tc.name)
@@ -204,6 +210,9 @@ func TestHermeticBranchProtection_NeverDials(t *testing.T) {
 	}
 	if err := ship.SetAllowAutoMergeFunc(opts, true); err == nil {
 		t.Error("stubbed SetAllowAutoMerge succeeded")
+	}
+	if _, err := ship.AdoptPRFunc(opts, 1); !errors.Is(err, ship.ErrAdoptUnsupported) {
+		t.Errorf("stubbed AdoptPR err = %v, want ErrAdoptUnsupported (narrated as a skip)", err)
 	}
 }
 

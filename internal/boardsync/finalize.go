@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Rivil/dross/internal/board"
 	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/forge"
 	"github.com/Rivil/dross/internal/phase"
@@ -56,11 +57,20 @@ func FinalizePhase(ctx *Ctx, phaseID string) error {
 	// the task cards need it only for their body text, so they still finalize.
 	title := fmt.Sprintf("%s — %s", phaseID, spec.Phase.Title)
 	phaseLabels := []string{LabelMarker, PhaseLabel(phaseID), StatusLabel(StatusComplete)}
+	// Taken before anything resolves or links a card: whether board.json
+	// already held the phase's links decides where strays come from below.
+	strayFromLinks := linkTracked(ctx, phaseID, plan)
+	phaseLink, _ := ctx.Board.PhaseIssue(phaseID)
 	phaseKey, created := "", false
 	if key, err := ResolvePhaseIssue(ctx, phaseID, title); err != nil {
 		failed = append(failed, fmt.Sprintf("phase card: %v", err))
 	} else if key != "" {
 		phaseKey = key
+		if key == phaseLink {
+			// Resolved through its link: the link is its identity (locked
+			// card_identity), so finalize re-adds no collected tag.
+			phaseLabels = linkedCardLabels(StatusComplete)
+		}
 	} else if iss, err := ctx.Client.CreateIssue(forge.IssueInput{
 		Title:     title,
 		Body:      RenderPhaseBody(phaseID, spec, plan),
@@ -91,8 +101,13 @@ func FinalizePhase(ctx *Ctx, phaseID string) error {
 			}
 		}
 	}
-	strays, err := labelledTaskCards(ctx, phaseID)
-	if err != nil {
+	var strays []strayTask
+	if strayFromLinks {
+		// board.json links every card of this phase, so the cards the plan
+		// no longer lists are its other task links — no dross/phase: lookup,
+		// which would find nothing once the phase's tags are collected.
+		strays = linkedTaskCards(ctx, phaseID)
+	} else if strays, err = labelledTaskCards(ctx, phaseID); err != nil {
 		failed = append(failed, fmt.Sprintf("list task cards: %v", err))
 	}
 	for _, sc := range strays {
@@ -101,6 +116,21 @@ func FinalizePhase(ctx *Ctx, phaseID string) error {
 		}
 		seen[sc.taskID] = true
 		labels := []string{LabelMarker, PhaseLabel(phaseID), TaskLabel(phaseID, sc.taskID), StatusLabel(StatusTaskComplete)}
+		if strayFromLinks {
+			// A linked stray is resolved like a plan task's link: a card
+			// the tracker no longer has drops its link rather than failing
+			// every re-run; one it cannot answer for is a failure.
+			key, err := resolveLinkedCard(ctx, sc.key, board.TaskKey(phaseID, sc.taskID))
+			if err != nil {
+				failed = append(failed, fmt.Sprintf("task %s: %v", sc.taskID, err))
+				continue
+			}
+			if key == "" {
+				delete(ctx.Board.Tasks, board.TaskKey(phaseID, sc.taskID))
+				continue
+			}
+			labels = linkedCardLabels(StatusTaskComplete)
+		}
 		wrote, err := finalizeCard(ctx, sc.key, labels, StatusTaskComplete, warn)
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("task %s: %v", sc.taskID, err))
@@ -155,6 +185,7 @@ func FinalizePhase(ctx *Ctx, phaseID string) error {
 // task-complete, closed. It reports whether it wrote anything.
 func finalizePlanTask(ctx *Ctx, phaseID, parent string, t phase.Task, warn *runWarnings) (bool, error) {
 	labels := []string{LabelMarker, PhaseLabel(phaseID), TaskLabel(phaseID, t.ID), StatusLabel(StatusTaskComplete)}
+	link, _ := ctx.Board.TaskIssue(phaseID, t.ID)
 	key, err := resolveTaskIssue(ctx, phaseID, t.ID)
 	if err != nil {
 		return false, err
@@ -185,6 +216,10 @@ func finalizePlanTask(ctx *Ctx, phaseID, parent string, t phase.Task, warn *runW
 		}
 		ctx.Board.SetTaskSynced(phaseID, t.ID, iss.Key, t.Status, StatusTaskComplete)
 		return true, nil
+	}
+	if key == link {
+		// Resolved through its link: see linkedCardLabels.
+		labels = linkedCardLabels(StatusTaskComplete)
 	}
 	ctx.Board.SetTask(phaseID, t.ID, key)
 	wrote, err := finalizeCard(ctx, key, labels, StatusTaskComplete, warn)
@@ -243,6 +278,52 @@ func mergeLabels(have, want []string) []string {
 			out = append(out, l)
 		}
 	}
+	return out
+}
+
+// linkedCardLabels is what finalize asks of a card it resolved through its
+// board.json link: the dross marker and the terminal status, and no identity
+// label. mergeLabels keeps any dross/phase: or dross/task: label the card
+// still carries, so a first finalize leaves the tags in place, while a card
+// whose tags were collected is never re-tagged — re-adding one would re-mint
+// the tag object the collector just deleted (c-7). A card finalize creates
+// still gets the full set: it has no link to be known by yet.
+func linkedCardLabels(status string) []string {
+	return []string{LabelMarker, StatusLabel(status)}
+}
+
+// linkTracked reports whether board.json is the full record of phaseID's
+// cards: the phase card linked, every plan task linked, and — with no plan to
+// say which tasks exist — at least one task link. Only then are the strays
+// read from links; otherwise an unlinked card keeps the label fallback
+// (locked card_identity).
+func linkTracked(ctx *Ctx, phaseID string, plan *phase.Plan) bool {
+	if _, ok := ctx.Board.PhaseIssue(phaseID); !ok {
+		return false
+	}
+	if plan != nil {
+		for _, t := range plan.Task {
+			if _, ok := ctx.Board.TaskIssue(phaseID, t.ID); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	return len(linkedTaskCards(ctx, phaseID)) > 0
+}
+
+// linkedTaskCards is every task card board.json links under phaseID, sorted by
+// task id.
+func linkedTaskCards(ctx *Ctx, phaseID string) []strayTask {
+	var out []strayTask
+	for k, l := range ctx.Board.Tasks {
+		id, ok := strings.CutPrefix(k, phaseID+"/")
+		if !ok || id == "" || strings.Contains(id, "/") || l.Issue == "" {
+			continue
+		}
+		out = append(out, strayTask{taskID: id, key: l.Issue})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].taskID < out[j].taskID })
 	return out
 }
 

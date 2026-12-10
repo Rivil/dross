@@ -38,7 +38,14 @@ explains is named as unattributable and left open.
 
 A completed phase whose own card or task cards no tracker lookup finds is listed
 as missing; --apply creates those cards at their terminal state, closed,
-through the same finalizer ` + "`dross phase complete`" + ` runs.`,
+through the same finalizer ` + "`dross phase complete`" + ` runs.
+
+The tag lane lists collectable tags: the dross/phase: and dross/task: identity
+tags of completed phases that only their board.json-linked cards carry. Once a
+phase is complete its links are its cards' identity, so those tags are
+redundant; --apply deletes exactly the tags the plan listed. A tag any other
+card carries, or whose phase record is gone, is listed as kept and never
+deleted. Runs with no --namespace, or with Phases or Tasks.`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			ctx, enabled, err := openBoard()
@@ -69,6 +76,11 @@ through the same finalizer ` + "`dross phase complete`" + ` runs.`,
 			// Catch-up is reap's own: watch and doctor share Inventory and
 			// must not pay a tracker lookup per completed phase on every tick.
 			if plan.Missing, err = boardsync.FindMissing(ctx, namespaces); err != nil {
+				return err
+			}
+			// The tag lane is reap's own for the same reason: a label-index
+			// walk per completed phase is no cost for a tick to pay.
+			if plan.Tags, plan.KeptTags, err = boardsync.FindCollectableTags(ctx, namespaces); err != nil {
 				return err
 			}
 			printReapPlan(plan, unclassifiable)
@@ -130,12 +142,34 @@ func printReapPlan(plan *boardsync.ReapPlan, unclassifiable []boardsync.ReapCard
 	}
 
 	printMissing(plan.Missing)
-	if len(plan.Cards) == 0 && len(plan.Unattributable) == 0 && len(unclassifiable) == 0 && len(plan.Missing) == 0 {
+	printReapTags(plan.Tags, plan.KeptTags)
+	if len(plan.Cards) == 0 && len(plan.Unattributable) == 0 && len(unclassifiable) == 0 && len(plan.Missing) == 0 &&
+		len(plan.Tags) == 0 && len(plan.KeptTags) == 0 {
 		Print("no stranded mirrors — every card matches its record")
 		return
 	}
-	Printf("\n%d stranded across %d %s, %d unattributable (named, never closed)\n",
+	Printf("\n%d stranded across %d %s, %d unattributable (named, never closed)",
 		len(plan.Cards), lanes, plural(lanes, "lane", "lanes"), len(plan.Unattributable))
+	if n := len(plan.Tags); n > 0 {
+		Printf(", %d collectable %s", n, plural(n, "tag", "tags"))
+	}
+	Printf("\n")
+}
+
+// printReapTags lists the tag lane: each collectable tag beside the record
+// that makes it redundant — the phase's completion and the link that now
+// names its card — and each kept tag with the reason it stays.
+func printReapTags(collectable, kept []boardsync.ReapTag) {
+	if len(collectable) == 0 && len(kept) == 0 {
+		return
+	}
+	Printf("Tags (%d collectable, %d kept) -> deleted from the board\n", len(collectable), len(kept))
+	for _, t := range collectable {
+		Printf("  %-32s phases/%s/changes.json status=complete; %s\n", t.Tag, t.Phase, t.Why)
+	}
+	for _, t := range kept {
+		Printf("  %-32s [kept] %s\n", t.Tag, t.Why)
+	}
 }
 
 // printMissing lists the completed phases the board has no cards for — the

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/Rivil/dross/internal/boardsync"
 	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/ship"
 	"github.com/Rivil/dross/internal/state"
@@ -35,13 +37,18 @@ func allowBoardHost(t *testing.T, dir string, f *taskCloseFake) {
 	}
 }
 
+// pointBoardAt makes [board] f, in the dialect f.provider names — forgejo when
+// the test set none.
 func pointBoardAt(t *testing.T, f *taskCloseFake, on bool, authEnv string) {
 	t.Helper()
 	f.mu.Lock()
-	f.provider = "forgejo"
+	if f.provider == "" {
+		f.provider = "forgejo"
+	}
+	provider := f.provider
 	f.mu.Unlock()
 	for _, kv := range [][2]string{
-		{"board.provider", "forgejo"},
+		{"board.provider", provider},
 		{"board.base_url", f.srv.URL},
 		{"board.auth_env", authEnv},
 		{"board.project", "me/proj"},
@@ -75,14 +82,15 @@ func boardCompleteFixture(t *testing.T, f *taskCloseFake, on bool, authEnv strin
 }
 
 // phaseCards splits the fake's cards for phase id into the phase card and the
-// task cards.
+// task cards. A card whose identity labels were collected still counts as
+// what it was minted as.
 func phaseCards(t *testing.T, f *taskCloseFake, id string) (phaseCard string, tasks []string) {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for key, labels := range f.issues {
 		isPhase, isTask := false, false
-		for _, l := range labels {
+		for _, l := range append(append([]string(nil), labels...), f.stripped[key]...) {
 			isPhase = isPhase || l == "dross/phase:"+id
 			isTask = isTask || strings.HasPrefix(l, "dross/task:"+id+"/")
 		}
@@ -229,17 +237,43 @@ func TestCompleteRerunIsReadOnly(t *testing.T) {
 	boardPath := filepath.Join(dir, ".dross", "board.json")
 	before := mustRead(t, boardPath)
 
-	if err := runCmd(t, Phase(), "complete", "x"); err != nil {
-		t.Fatalf("re-running complete: %v", err)
+	if len(f.deletedLabels()) == 0 {
+		t.Fatal("the first complete collected no tag — the re-run below would prove nothing")
 	}
-	if writes != 0 {
-		t.Errorf("a re-run sent %d write request(s) to the board", writes)
+	// The forge seams a re-run must never reach: a chore PR opened or armed
+	// means it found something to publish.
+	prevOpen, prevAuto := ship.OpenPRFunc, ship.AutoMergePRFunc
+	t.Cleanup(func() { ship.OpenPRFunc, ship.AutoMergePRFunc = prevOpen, prevAuto })
+	opened, armed := 0, 0
+	ship.OpenPRFunc = func(o ship.OpenOpts) (*ship.OpenResult, error) {
+		opened++
+		return prevOpen(o)
 	}
-	if got := mustGit(t, dir, "rev-parse", "HEAD"); got != head {
-		t.Errorf("a re-run committed: HEAD %s → %s", head, got)
+	ship.AutoMergePRFunc = func(o ship.OpenOpts, n int, method string) (ship.AutoMergeResult, error) {
+		armed++
+		return prevAuto(o, n, method)
 	}
-	if mustRead(t, boardPath) != before {
-		t.Error("a re-run changed board.json")
+
+	for _, rerun := range [][]string{{"phase", "complete", "x"}, {"issue", "phase", "finalize", "x"}} {
+		cmd := Phase()
+		if rerun[0] == "issue" {
+			cmd = Issue()
+		}
+		if err := runCmd(t, cmd, rerun[1:]...); err != nil {
+			t.Fatalf("re-running %v: %v", rerun, err)
+		}
+		if writes != 0 {
+			t.Errorf("re-running %v sent %d write request(s) to the board", rerun, writes)
+		}
+		if got := mustGit(t, dir, "rev-parse", "HEAD"); got != head {
+			t.Errorf("re-running %v committed: HEAD %s → %s", rerun, head, got)
+		}
+		if mustRead(t, boardPath) != before {
+			t.Errorf("re-running %v changed board.json", rerun)
+		}
+	}
+	if opened != 0 || armed != 0 {
+		t.Errorf("a re-run opened %d chore PR(s) and armed %d", opened, armed)
 	}
 }
 
@@ -389,4 +423,313 @@ func phaseCompleteEvents(t *testing.T) int {
 		}
 	}
 	return n
+}
+
+// finalizeStepFixture is TestFinalizeBoardRoutesThroughChorePR's protected
+// base — phase p complete, main refusing direct pushes, board on f — with no
+// open chore PR, so publishing board.json opens one. publishFails makes that
+// open fail.
+func finalizeStepFixture(t *testing.T, f *taskCloseFake, publishFails bool) string {
+	t.Helper()
+	dir, origin := setupMilestoneRepo(t)
+	setProtectRemote(t, dir, "github", "")
+	t.Setenv("MOCK_TOKEN", "secret")
+	allowBoardHost(t, dir, f)
+	pointBoardAt(t, f, true, "MOCK_TOKEN")
+	writeSpec(t, dir, "p", "[phase]\n  id = \"p\"\n  title = \"P\"\n")
+	mustWrite(t, filepath.Join(dir, ".dross", "phases", "p", "changes.json"), `{"phase":"p","status":"complete","tasks":{}}`)
+	mustGit(t, dir, "add", ".dross")
+	mustGit(t, dir, "commit", "-q", "-m", "phase p complete")
+	mustGit(t, dir, "push", "-q", "-u", "origin", "main")
+
+	protectedOrigin(t, origin, false)
+	stubBranchRules(t, protectedRules(t))
+	stubChoreSeams(t, &choreSeams{autoRes: ship.AutoMergeResult{AutoEnabled: true}})
+	if publishFails {
+		ship.OpenPRFunc = func(ship.OpenOpts) (*ship.OpenResult, error) {
+			return nil, errors.New("forge said no")
+		}
+	}
+	return dir
+}
+
+// TestCompletePublishOnlyFailureNamesThePublishStep (c-3): every card closed,
+// only board.json's chore publish failed — the error names the publish step
+// and its retry, and never says the board was not finalized.
+func TestCompletePublishOnlyFailureNamesThePublishStep(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, true)
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	for _, want := range []string{"publish board.json", "dross issue phase finalize p", "every board card is closed"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "was not finalized") {
+		t.Errorf("err = %q says the board was not finalized, yet every card closed", err)
+	}
+	phaseCard, _ := phaseCards(t, f, "p")
+	if phaseCard == "" {
+		t.Fatal("no phase card was created")
+	}
+	wantCardTerminal(t, f, phaseCard, "complete")
+}
+
+// TestCompleteCardFailureStillNotFinalized: a refused card with the publish
+// fine is still "board was not finalized" — not every failure is a publish.
+func TestCompleteCardFailureStillNotFinalized(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, false)
+	f.mu.Lock()
+	f.refuse["1"] = true // the phase card is created first
+	f.mu.Unlock()
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	if !strings.Contains(err.Error(), "board was not finalized") || !strings.Contains(err.Error(), "dross issue phase finalize p") {
+		t.Errorf("err = %q, want the not-finalized text and its retry", err)
+	}
+	if strings.Contains(err.Error(), "every board card is closed") || strings.Contains(err.Error(), "publish board.json") {
+		t.Errorf("err = %q blames the publish for a refused card", err)
+	}
+}
+
+// TestCompleteCardAndPublishFailureNamesBoth: a refused card AND a failed
+// publish — the message names the card and the publish step.
+func TestCompleteCardAndPublishFailureNamesBoth(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, true)
+	f.mu.Lock()
+	f.refuse["1"] = true
+	f.mu.Unlock()
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	for _, want := range []string{"board was not finalized", "publish board.json", "phase 1", "dross issue phase finalize p"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+}
+
+// TestBoardNotFinalizedClassifiesSteps pins the classifier over each shape
+// finalizeBoard returns.
+func TestBoardNotFinalizedClassifiesSteps(t *testing.T) {
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name         string
+		err          error
+		notFinalized bool
+		names        string
+	}{
+		{"board unreachable", errors.New("YOUTRACK_TOKEN is unset"), true, ""},
+		{"cards", &finalizeStepError{Step: stepCloseCards, Err: boom}, true, ""},
+		{"commit only", errors.Join(nil, &finalizeStepError{Step: stepCommitBoard, Err: boom}), false, "commit board.json failed"},
+		{"publish only", errors.Join(nil, &finalizeStepError{Step: stepPublishBoard, Err: boom}), false, "publish board.json failed"},
+		{"cards and publish", errors.Join(&finalizeStepError{Step: stepCloseCards, Err: boom}, &finalizeStepError{Step: stepPublishBoard, Err: boom}), true, "publish board.json failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := boardNotFinalized("x", tc.err).Error()
+			if got := strings.Contains(msg, "was not finalized"); got != tc.notFinalized {
+				t.Errorf("msg = %q, not-finalized = %v, want %v", msg, got, tc.notFinalized)
+			}
+			if tc.names != "" && !strings.Contains(msg, tc.names) {
+				t.Errorf("msg = %q, want %q", msg, tc.names)
+			}
+			if !strings.Contains(msg, "dross issue phase finalize x") {
+				t.Errorf("msg = %q, want the retry named", msg)
+			}
+		})
+	}
+}
+
+// finalizeTagsLeft is every identity tag of phase id still on f: in its label
+// index or on any card.
+func finalizeTagsLeft(f *taskCloseFake, id string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	isIdentity := func(l string) bool {
+		return l == boardsync.PhaseLabel(id) || strings.HasPrefix(l, boardsync.TaskLabel(id, ""))
+	}
+	var left []string
+	for name := range f.labelIDs {
+		if isIdentity(name) {
+			left = append(left, "index: "+name)
+		}
+	}
+	for key, labels := range f.issues {
+		for _, l := range labels {
+			if isIdentity(l) {
+				left = append(left, "card "+key+": "+l)
+			}
+		}
+	}
+	return left
+}
+
+// finalizeTagsIdentity is phase x's three identity tags: the phase's and its
+// two tasks'.
+var finalizeTagsIdentity = []string{"dross/phase:x", "dross/task:x/t-1", "dross/task:x/t-2"}
+
+// TestCompleteCollectsPhaseTags (c-5, c-7): on the forgejo and gitlab
+// dialects, complete closes every card and then deletes the phase's identity
+// tags — none is left in the index or on a card — and a reap run afterwards
+// finds every card through board.json: nothing missing, nothing unclassifiable.
+func TestCompleteCollectsPhaseTags(t *testing.T) {
+	for _, provider := range []string{"forgejo", "gitlab"} {
+		t.Run(provider, func(t *testing.T) {
+			f := newTaskCloseFake(t)
+			f.mu.Lock()
+			f.provider = provider
+			f.mu.Unlock()
+			boardCompleteFixture(t, f, true, "MOCK_TOKEN")
+			var err error
+			out := captureStdout(t, func() { err = runCmd(t, Phase(), "complete", "x") })
+			if err != nil {
+				t.Fatalf("complete: %v", err)
+			}
+			wantBoardFinalized(t, f)
+			if left := finalizeTagsLeft(f, "x"); len(left) != 0 {
+				t.Errorf("identity tags left on the board after complete: %v", left)
+			}
+			deleted := f.deletedLabels()
+			for _, tag := range finalizeTagsIdentity {
+				if !slicesHas(deleted, tag) {
+					t.Errorf("deleted labels %v lack %s", deleted, tag)
+				}
+			}
+			if !strings.Contains(out, "board tags: collected 3, kept 0") {
+				t.Errorf("stdout lacks the collect narration:\n%s", out)
+			}
+
+			var reapErr error
+			reap := captureStdout(t, func() { reapErr = runCmd(t, Issue(), "reap") })
+			if reapErr != nil {
+				t.Fatalf("reap: %v", reapErr)
+			}
+			if strings.Contains(reap, "Missing") || strings.Contains(reap, "Unclassifiable") {
+				t.Errorf("reap after the collecting complete found cards missing or unclassifiable:\n%s", reap)
+			}
+		})
+	}
+}
+
+// TestCompletePublishFailureLeavesTagsForTheRetry: a board.json publish that
+// fails collects nothing — the links that would replace the tags are not out
+// — and the finalize retry, with the publish working, collects them.
+func TestCompletePublishFailureLeavesTagsForTheRetry(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := finalizeStepFixture(t, f, true)
+	err := boardNotFinalized("p", finalizeBoard(dir, "p", "main"))
+	if err == nil || !strings.Contains(err.Error(), "publish board.json") {
+		t.Fatalf("err = %v, want the publish step named", err)
+	}
+	if got := f.deletedLabels(); len(got) != 0 {
+		t.Errorf("a failed publish still deleted %v", got)
+	}
+	if left := finalizeTagsLeft(f, "p"); len(left) == 0 {
+		t.Fatal("the fixture minted no identity tag — the retry below would prove nothing")
+	}
+
+	stubChoreSeams(t, &choreSeams{autoRes: ship.AutoMergeResult{AutoEnabled: true}})
+	if err := runCmd(t, Issue(), "phase", "finalize", "p", "--base", "main"); err != nil {
+		t.Fatalf("the finalize retry: %v", err)
+	}
+	if got := f.deletedLabels(); !slicesHas(got, "dross/phase:p") {
+		t.Errorf("the retry deleted %v, want dross/phase:p", got)
+	}
+	if left := finalizeTagsLeft(f, "p"); len(left) != 0 {
+		t.Errorf("identity tags left after the retry: %v", left)
+	}
+}
+
+// TestCompleteTagDeleteFailureNamesCollectStep: a tracker answering 500 to the
+// label DELETE fails complete naming the collect step and its retry, never
+// "was not finalized" — every card is closed.
+func TestCompleteTagDeleteFailureNamesCollectStep(t *testing.T) {
+	f := newTaskCloseFake(t)
+	boardCompleteFixture(t, f, true, "MOCK_TOKEN")
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/labels/") {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		f.handle(w, r)
+	})
+	err := runCmd(t, Phase(), "complete", "x")
+	if err == nil {
+		t.Fatal("complete succeeded with every label DELETE refused")
+	}
+	for _, want := range []string{"collect tags", "dross issue phase finalize x"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "was not finalized") {
+		t.Errorf("err = %q says the board was not finalized, yet every card closed", err)
+	}
+	wantBoardFinalized(t, f)
+}
+
+// TestCompleteKeepsATagAForeignCardCarries: a card board.json does not link —
+// filed by hand, carrying dross/phase:x — keeps that tag; complete still exits
+// 0, collects the task tags, and names the kept tag and the card.
+func TestCompleteKeepsATagAForeignCardCarries(t *testing.T) {
+	f := newTaskCloseFake(t)
+	dir := boardCompleteFixture(t, f, true, "MOCK_TOKEN")
+	// The cards exist and are linked before complete, as after any phase
+	// that synced its board; only then does the foreign card appear.
+	for _, sync := range [][]string{{"phase", "sync", "x"}, {"task", "sync", "x"}} {
+		if err := runCmd(t, Issue(), sync...); err != nil {
+			t.Fatalf("issue %v: %v", sync, err)
+		}
+	}
+	gitCommit(t, dir, "test: the board synced")
+	f.mu.Lock()
+	f.issues["900"] = []string{"dross/phase:x"}
+	f.mu.Unlock()
+
+	var err error
+	out := captureStdout(t, func() { err = runCmd(t, Phase(), "complete", "x") })
+	if err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	var line string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "board tags:") {
+			line = l
+		}
+	}
+	if !strings.Contains(line, "kept 1") || !strings.Contains(line, "dross/phase:x") || !strings.Contains(line, "900") {
+		t.Errorf("board tags line = %q, want the kept dross/phase:x and card 900 named\n%s", line, out)
+	}
+	if got := f.labelsOf("900"); !slicesHas(got, "dross/phase:x") {
+		t.Errorf("the foreign card's labels = %v, want dross/phase:x kept", got)
+	}
+	if deleted := f.deletedLabels(); slicesHas(deleted, "dross/phase:x") || !slicesHas(deleted, "dross/task:x/t-1") || !slicesHas(deleted, "dross/task:x/t-2") {
+		t.Errorf("deleted %v, want both task tags and not the phase tag", deleted)
+	}
+}
+
+// TestCompleteCollectsADOTags (c-5): on Azure Boards the tags go through
+// _apis/wit/tags — the fake fails the run on a DELETE it does not route — and
+// no work item or tag definition keeps one of phase x's.
+func TestCompleteCollectsADOTags(t *testing.T) {
+	f := newADOFake(t)
+	adoCompleteFixture(t, f)
+	if err := runCmd(t, Phase(), "complete", "x"); err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	deleted := f.deletedTags()
+	for _, tag := range finalizeTagsIdentity {
+		if !slicesHas(deleted, tag) {
+			t.Errorf("deleted tags %v lack %s", deleted, tag)
+		}
+	}
+	for _, def := range f.definedTags() {
+		if def == "dross/phase:x" || strings.HasPrefix(def, "dross/task:x/") {
+			t.Errorf("tag definition %s survived complete", def)
+		}
+	}
+	for _, id := range append(f.idsOf(adoFakeRequirement), f.idsOf("Task")...) {
+		if tags := f.tagsOf(id); strings.Contains(tags, "dross/phase:x") || strings.Contains(tags, "dross/task:x/") {
+			t.Errorf("work item %d still carries %q", id, tags)
+		}
+	}
 }

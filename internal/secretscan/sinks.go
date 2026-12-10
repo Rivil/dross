@@ -141,6 +141,7 @@ var transports = []Transport{
 	{Package: "ship", Func: "bbRequest", Screened: &Screened{Call: "ScanPayload"}},
 	{Package: "ship", Func: "gitlabReq", Screened: &Screened{Call: "ScanPayload"}},
 	{Package: "ship", Func: "adoRequest", Screened: &Screened{Call: "ScanPayload"}},
+	{Package: "ship", Func: "forgejoReq", Screened: &Screened{Call: "ScanPayload"}},
 	{Package: "ship", Func: "jsonGet", ReadOnly: &ReadOnly{
 		Why: "Forgejo/Gitea list-pulls lookup: method is the literal \"GET\" and the body is nil, so no composed text can travel in it",
 	}},

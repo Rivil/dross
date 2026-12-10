@@ -45,6 +45,7 @@
   id = "bd1e72da1a5f0812"
   text = "dross mints a board tag per phase and per task and never collects them — the DRO instance is at 1243 and only climbs"
   why = "ytMaxPages (100 x 1000) is the next hard ceiling after the 1.7.1.1 pagination fix, and every board read gets slower on the way there; nothing in dross ever deletes a dross/phase: or dross/task: tag"
+  target = "ship-loop-hygiene"
 
 [[deferred]]
   id = "4841efdde12bd371"
@@ -72,6 +73,7 @@
   id = "4c0e87a37bf9ac1e"
   text = "phase complete: when only the board.json chore publish fails, the error says the board was not finalized and to retry once the board is reachable, although every card closed; and arming auto-merge on the shared chore PR right after the board commit pushes races GitHub's mergeability recompute ('Pull Request is not mergeable')"
   why = "dogfooded on board-finalize-on-complete's own ship 2026-10-05: DRO-853 + 18 task cards closed, chore PR #150 left unarmed, complete exited 1; dross issue phase finalize recovered it. Fix: name the publish step in boardNotFinalized, and push both chore commits before one arm (or retry the arm on 'not mergeable')"
+  target = "ship-loop-hygiene"
 
 [[deferred]]
   id = "85321d5a24e7736c"

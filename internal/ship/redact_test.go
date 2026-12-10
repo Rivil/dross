@@ -187,6 +187,7 @@ var scrubbingHelpers = map[string]bool{
 	"bbRequest":  true,
 	"gitlabReq":  true,
 	"adoRequest": true,
+	"forgejoReq": true,
 }
 
 // TestEveryShipBodyInterpolationRedacts enumerates rather than samples.

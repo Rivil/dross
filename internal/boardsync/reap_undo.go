@@ -3,7 +3,9 @@ package boardsync
 import (
 	"fmt"
 	"os"
+	"strings"
 
+	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/forge"
 	"github.com/Rivil/dross/internal/reaplog"
 )
@@ -59,7 +61,7 @@ func Undo(ctx *Ctx) error {
 		// way out, a failure here warns rather than failing the card: the
 		// column is the load-bearing restore and it has already succeeded.
 		if len(card.PriorLabels) > 0 {
-			labels := card.PriorLabels
+			labels := withoutCollectedIdentity(ctx, card.Issue, card.PriorLabels)
 			if _, err := ctx.Client.UpdateIssue(card.Issue, forge.IssuePatch{Labels: &labels}); err != nil {
 				fmt.Fprintf(os.Stderr, "warning: restored %s but could not put its labels back: %v\n", card.Issue, Wrap(err))
 			}
@@ -84,6 +86,57 @@ func Undo(ctx *Ctx) error {
 		fmt.Fprintf(os.Stderr, "  %s\n", f.Error())
 	}
 	return fmt.Errorf("%d of %d card(s) could not be restored", len(failures), len(closed))
+}
+
+// withoutCollectedIdentity drops from issue's labels every dross/phase: and
+// dross/task: label that board.json links to issue itself under a complete
+// phase. Those tags are what the collector deletes once a phase completes
+// (c-5); writing one back would re-mint the tag object it deleted, and the
+// link already identifies the card (locked card_identity). A duplicate or
+// unlinked card keeps its labels — the tag is its only identity — and so do
+// cards of phases still in flight.
+func withoutCollectedIdentity(ctx *Ctx, issue string, labels []string) []string {
+	out := make([]string, 0, len(labels))
+	for _, l := range labels {
+		if collectedIdentity(ctx, issue, l) {
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// collectedIdentity reports whether l is an identity label of a complete
+// phase that board.json links issue under: a dross/phase:<id> label when issue
+// is that phase's card or one of its task cards (both carry it), a
+// dross/task:<id>/<t> label when issue is task t's card.
+func collectedIdentity(ctx *Ctx, issue, l string) bool {
+	if id, ok := strings.CutPrefix(l, forge.IdentityPhasePrefix); ok && id != "" {
+		return linkedUnderPhase(ctx, id, issue) && changes.Complete(ctx.Root, id)
+	}
+	if rest, ok := strings.CutPrefix(l, forge.IdentityTaskPrefix); ok {
+		id, task, ok := strings.Cut(rest, "/")
+		if !ok || id == "" || task == "" {
+			return false
+		}
+		key, linked := ctx.Board.TaskIssue(id, task)
+		return linked && key == issue && changes.Complete(ctx.Root, id)
+	}
+	return false
+}
+
+// linkedUnderPhase reports whether board.json links issue as phase id's card
+// or as one of its task cards.
+func linkedUnderPhase(ctx *Ctx, id, issue string) bool {
+	if key, ok := ctx.Board.PhaseIssue(id); ok && key == issue {
+		return true
+	}
+	for _, tc := range linkedTaskCards(ctx, id) {
+		if tc.key == issue {
+			return true
+		}
+	}
+	return false
 }
 
 // restoreDroppedLink puts back the board.json entry the sweep deleted. Only the

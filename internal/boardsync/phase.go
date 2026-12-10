@@ -1,13 +1,16 @@
 package boardsync
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/forge"
 	"github.com/Rivil/dross/internal/phase"
 )
@@ -28,6 +31,14 @@ import (
 // adopt an arbitrary dross issue; and State must be "all", because an
 // already-closed phase issue is exactly the one a re-ship must find.
 func ResolvePhaseIssue(ctx *Ctx, phaseID, title string) (string, error) {
+	if key, ok := ctx.Board.PhaseIssue(phaseID); ok && changes.Complete(ctx.Root, phaseID) {
+		found, err := resolveLinkedCard(ctx, key, phaseID)
+		if err != nil || found != "" {
+			return found, err
+		}
+		ctx.Board.DeletePhase(phaseID)
+		return "", nil
+	}
 	if key, ok := ctx.Board.PhaseIssue(phaseID); ok {
 		if iss, err := ctx.Client.GetIssue(key); err == nil && iss != nil && HasMarker(*iss) {
 			return key, nil
@@ -72,6 +83,37 @@ func ResolvePhaseIssue(ctx *Ctx, phaseID, title string) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// resolveLinkedCard reads the card board.json links to `what` of a complete
+// phase. For a complete phase the link IS the card's identity (locked
+// card_identity): its dross/phase: and dross/task: tags may already be
+// collected, so a label lookup would find nothing and mint a duplicate. So:
+//
+//   - the card reads back → its key, marker or not;
+//   - the tracker says it is gone (404) → "" with no error, and the caller
+//     drops the link — with no label or title fallback;
+//   - anything else (a 503, a timeout) → an error, and the link stays: a
+//     tracker that could not answer is not a tracker that said "gone".
+func resolveLinkedCard(ctx *Ctx, key, what string) (string, error) {
+	iss, err := ctx.Client.GetIssue(key)
+	switch {
+	case err == nil && iss != nil:
+		return key, nil
+	case err == nil || cardNotFound(err):
+		fmt.Fprintf(os.Stderr, "warning: board.json points %s at %s, which the tracker no longer has — dropping the link\n", what, key)
+		return "", nil
+	}
+	return "", Wrap(fmt.Errorf("read %s, which board.json links to %s: %w", key, what, err))
+}
+
+// cardNotFound reports whether a GetIssue error is the tracker saying the
+// card does not exist: 404, or GitHub's 410 Gone for a deleted issue. Every
+// backend renders its status as "HTTP <code>" (forge's do); the in-memory
+// doubles answer fs.ErrNotExist.
+func cardNotFound(err error) bool {
+	msg := err.Error()
+	return errors.Is(err, fs.ErrNotExist) || strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 410")
 }
 
 // hasTaskLabel reports whether a card carries any dross/task: identity label.

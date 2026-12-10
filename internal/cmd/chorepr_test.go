@@ -409,3 +409,70 @@ func TestChorePRNarration(t *testing.T) {
 		t.Errorf("pullURL = %q", got)
 	}
 }
+
+// An arm retry that ran out on "not mergeable" is an error naming the chore PR
+// by number, wrapping ship.ErrArmNotMergeable and never marking the PR armed or
+// manual. It carries no recovery command: ship, quick, milestone close and
+// complete share this publisher, and each re-runs something different.
+func TestChorePRArmExhaustedIsAnError(t *testing.T) {
+	dir, _ := choreRepo(t, "1.7.19.0")
+	choreCommit(t, dir, "a.md")
+	mustGit(t, dir, "fetch", "-q", "origin")
+	s := &choreSeams{autoErr: &ship.ArmNotMergeableError{PR: 41, Attempts: 6}}
+	stubChoreSeams(t, s)
+
+	c, err := publishChorePR(dir, choreOpts, "main", "main")
+	if err == nil {
+		t.Fatal("an exhausted arm retry was reported as success")
+	}
+	if !errors.Is(err, ship.ErrArmNotMergeable) {
+		t.Errorf("err = %v, want it to wrap ship.ErrArmNotMergeable", err)
+	}
+	for _, want := range []string{"chore PR #41", "still not mergeable after 6 tries"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want %q", err, want)
+		}
+	}
+	for _, never := range []string{"dross phase complete", "dross issue phase finalize", "https://github.com/o/r/pull/41"} {
+		if strings.Contains(err.Error(), never) {
+			t.Errorf("err = %q carries %q", err, never)
+		}
+	}
+	if c.AutoMerge || c.Manual || c.Merged {
+		t.Errorf("result %+v claims an outcome the arm never reached", c)
+	}
+}
+
+// Exhaustion and unavailability stay apart: auto-merge switched off is still
+// "merge it by hand" and succeeds, while a retry that ran out still fails.
+func TestChorePRExhaustionIsNotManual(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		autoErr error
+		wantErr bool
+	}{
+		{"unavailable", fmt.Errorf("%w: off", ship.ErrAutoMergeUnavailable), false},
+		{"exhausted", &ship.ArmNotMergeableError{PR: 41, Attempts: 6}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, _ := choreRepo(t, "1.7.19.0")
+			choreCommit(t, dir, "a.md")
+			mustGit(t, dir, "fetch", "-q", "origin")
+			stubChoreSeams(t, &choreSeams{autoErr: tc.autoErr})
+
+			c, err := publishChorePR(dir, choreOpts, "main", "main")
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want error: %v", err, tc.wantErr)
+			}
+			if tc.wantErr {
+				if c.Manual {
+					t.Error("an exhausted arm was folded into Manual")
+				}
+				return
+			}
+			if !c.Manual || !strings.Contains(c.narrate(), "merge it by hand") {
+				t.Errorf("result %+v narrates %q, want Manual and \"merge it by hand\"", c, c.narrate())
+			}
+		})
+	}
+}

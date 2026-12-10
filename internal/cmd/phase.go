@@ -521,12 +521,12 @@ destructive reset of the local base branch; read the abort first.`,
 			// answer or a failed push is a hard refusal.
 			baseRoute, err := routeBaseChores(repoDir, reconcileBranch)
 			if err != nil {
-				return err
+				return withCompleteRerun(phaseID, err)
 			}
 			narrateBaseChores(Printf, reconcileBranch, "", baseRoute)
 			quickRoute, quickBase, err := routeQuickBaseChores(repoDir, root, reconcileBranch)
 			if err != nil {
-				return err
+				return withCompleteRerun(phaseID, err)
 			}
 			narrateBaseChores(Printf, quickBase, " (recorded quick_base)", quickRoute)
 			if c := baseRoute.ChorePR; c != nil {
@@ -735,7 +735,7 @@ destructive reset of the local base branch; read the abort first.`,
 			// reconcile path exists to prevent.
 			recordRoute, err := routeBaseChores(repoDir, reconcileBranch)
 			if err != nil {
-				return fmt.Errorf("publish completion record: %w", err)
+				return fmt.Errorf("publish completion record: %w", withCompleteRerun(phaseID, err))
 			}
 			if c := recordRoute.ChorePR; c != nil {
 				Printf("completion record: %s\n", c.narrate())
@@ -810,6 +810,20 @@ destructive reset of the local base branch; read the abort first.`,
 	c.Flags().StringVar(&baseFlag, "base", "",
 		"the branch this phase was forked from, when no base is recorded (a pre-check phase, or one created with --no-branch)")
 	return c
+}
+
+// withCompleteRerun adds complete's own recovery to a chore PR left unarmed
+// because the arm retry ran out (ship.ErrArmNotMergeable): re-running complete
+// routes the base's chores again, which joins that still-open PR and arms it
+// again; the completion record it already wrote is idempotent. publishChorePR
+// leaves the command out because its other callers recover differently. Any
+// other error is returned as is — each already says what to fix.
+func withCompleteRerun(phaseID string, err error) error {
+	if !errors.Is(err, ship.ErrArmNotMergeable) {
+		return err
+	}
+	return fmt.Errorf("%w — re-run `dross phase complete %s` once GitHub has settled whether the PR can merge: "+
+		"the re-run joins it and arms auto-merge again", err, phaseID)
 }
 
 // describeTeardown states what completion actually removed, per side. Claiming
