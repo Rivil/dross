@@ -159,13 +159,14 @@ Get dross's `.dross` bookkeeping commits onto a protected base without a direct 
 - `readBaseProtection` (the one protection dispatch — GitHub rulesets or ADO branch policies — that base and milestone chore routing read) — `internal/cmd/baseprotect.go:36`
 - `adoArmAutoComplete` (merge-commit-only auto-complete on an ADO chore PR: merge-strategy policy pre-check, `connectionData` identity, `noFastForward`, read back; never `bypassPolicy`) — `internal/ship/azuredevops_automerge.go:63`
 - `publishChorePR` (`.dross`-only commits → `dross-chores/<base>` PR armed for merge-commit auto-merge; joins an open one; refuses a release-tag change on main) — `internal/cmd/chorepr.go:89`
-- `AutoMergePR` (arms `gh` auto-merge, or ADO auto-complete; merges directly only when already mergeable; never `--admin`) — `internal/ship/automerge.go:52`
+- `AutoMergePR` (arms `gh` auto-merge, or ADO auto-complete; merges directly only when already mergeable; never `--admin`; retries GitHub's "not mergeable" answer with backoff, bounded, ending in `ErrArmNotMergeable`) — `internal/ship/automerge.go:52`
+- `withCompleteRerun` (an arm that ran out of retries: `phase complete` names the chore PR and its own re-run; the board route names `dross issue phase finalize`) — `internal/cmd/phase.go:821`
 - `narrateBaseChores` (ship, complete and recover narrate the chore PR; complete waits on a pending one) — `internal/cmd/ship.go:815`
 - `routeMilestoneHead` (milestone-branch commits: chore PR for `.dross`, refusal for code; integration PR held until chore PRs merge) — `internal/cmd/milestone.go:1089`
 - `waitForMilestoneChores` / `TestADOMilestoneCompleteWaitsForOpenChorePR` (milestone complete holds the integration PR while a chore PR into the milestone branch is open, reading only that branch's own protection) — `internal/cmd/milestone.go:1183`, `internal/cmd/milestone_protected_ado_test.go:171`
 - quick PR route (protected/unknown base → `quick/<version>` branch and PR) — `assets/prompts/quick.md:23`
 
-_introduced main-branch-protection · 5a574b4 · extended azure-boards-backend · 8136b95_
+_introduced main-branch-protection · 5a574b4 · extended azure-boards-backend · 8136b95 · extended ship-loop-hygiene · 57bc7318_
 
 ### CI pipeline
 
@@ -674,6 +675,9 @@ Mirror milestones, phases, quick tasks, and the milestone backlog onto an issue 
 - `boardsync.FindCollectableTags` (reap's tag lane: a dry collect over every complete phase, plus each tag whose phase record is gone, kept) — `internal/boardsync/reap_tags.go:34`
 - `resolveLinkedCard` (a complete phase's card found by its board.json link alone; 404/410 drops the link, any other error keeps it) — `internal/boardsync/phase.go:98`
 - `forge.LabelDeleter` (label-object deletion on every board; Jira answers `ErrLabelsVanish`) — `internal/forge/labels.go:23`
+- `finalizeBoard` / `boardNotFinalized` (complete's board step collects tags last on a fresh client; a failure after every card closed names its step and the finalize retry) — `internal/cmd/phase_finalize.go:28`, `internal/cmd/phase_finalize.go:148`
+- `linkedCardLabels` (finalize asks a link-resolved card for marker and status only, so a collected identity tag is never re-minted) — `internal/boardsync/finalize.go:291`
+- `printReapTags` (reap's tag lane in the plan: each collectable tag with its record and link, each kept one with its reason) — `internal/cmd/issue_reap_cmd.go:162`
 - `boardsync.FindMissing` / `ApplyMissing` (reap catch-up: completed phases the board has no cards for, one per-phase identity lookup; `--apply` creates them closed through `FinalizePhase`) — `internal/boardsync/reap_catchup.go:44`
 - `finalizerCloses` (the Phases and Tasks terminal emissions, parsed from every close call `FinalizePhase` reaches) — `internal/boardsync/board_lifecycle_divergence_test.go:236`
 - `TestBoardCallingPromptsSurfaceFailure` (every board-calling prompt names `[board].enabled` and treats a non-zero exit as a failure, never the disabled no-op) — `internal/cmd/board_switch_prompt_test.go:61`
@@ -693,7 +697,7 @@ Mirror milestones, phases, quick tasks, and the milestone backlog onto an issue 
 - `startsGatedTask` (`issue task pull` reports but never applies a card move into in_progress for a task with [preconditions](#task-preconditions); it names `dross task status` as the route and exits non-zero under `--apply`) — `internal/boardsync/task_pull.go:231`
 
 _a073ab7 · extended gitlab-ship-provider · 27e1a4f · extended youtrack-board-integration · extended prove-or-demote-board-sync · 50290f0_
-_extended additional-board-backends (GitHub Projects + Jira) · 9d60ea2 · extended board-state-map-truth · 3272339 · extended survivor-drain · 975870f · extended deferred-add-command · bcc8d5a · extended board-sync-truth · a587471 · extended board-task-mirror · c4b8b84 · extended mirror-terminal-state · dd76964 · extended board-mirror-reaper · 597cae4 · extended extracted-package-test-parity · 974edf0 · extended board-finalize-on-complete · 49291a6 · extended prompt-budgets-rest · extended azure-boards-backend · 6e88787b · extended task-preconditions · 016fd1b5_
+_extended additional-board-backends (GitHub Projects + Jira) · 9d60ea2 · extended board-state-map-truth · 3272339 · extended survivor-drain · 975870f · extended deferred-add-command · bcc8d5a · extended board-sync-truth · a587471 · extended board-task-mirror · c4b8b84 · extended mirror-terminal-state · dd76964 · extended board-mirror-reaper · 597cae4 · extended extracted-package-test-parity · 974edf0 · extended board-finalize-on-complete · 49291a6 · extended prompt-budgets-rest · extended azure-boards-backend · 6e88787b · extended task-preconditions · 016fd1b5 · extended ship-loop-hygiene · 4e0b1e12_
 
 ### Legacy phase backfill
 
@@ -1497,6 +1501,8 @@ Ship is an **ordered ladder gated on origin**, and the shipped flip is its last 
 - `compareWithOrigin` (one fetch-then-compare reading shared by the base safety net and the phase-branch push) — `internal/cmd/originpush.go:29`
 - `ship.AdoptPR` / `AdoptPRFunc` (an open PR ship has no record of brought to the state of one ship opened: generated title and filtered body, a draft marked ready unless `--draft`, reviewers requested; per-provider arms) — `internal/ship/adopt.go:42`
 - `ghOutput` (gh JSON readers take stdout alone; a failure keeps both streams and surfaces stderr) — `internal/ship/ghrun.go:34`
+- `adoptOpenPR` (ship's adoption step: narrates the body replacement, explicit `--body`/`--body-file` win, no reviewers under `--auto`; an unsupported provider is a narrated skip) — `internal/cmd/ship.go:756`
+- `adoptForgejoPR` / `adoptGitLabMR` / `adoptBitbucketPR` / `adoptAzureDevOpsPR` (the REST adoption arms: read draft state, overwrite title and body, never re-draft, reviewers only when configured) — `internal/ship/adopt_rest.go:92`, `internal/ship/adopt_rest.go:138`, `internal/ship/adopt_rest.go:197`, `internal/ship/adopt_rest.go:252`
 - `ship.FindOpenPRByHead` / `FindOpenPRByHeadFunc` (provider-dispatched open-PR-by-head lookup with an exported seam; nil-nil only for not-found) — `internal/ship/headpr.go:27`
 - `gitlabOpenMRBySource` / `bbOpenPRBySource` / `forgejoOpenPRByHead` / `adoOpenPRBySource` (the per-provider arms; the Azure DevOps arm re-checks source, status and fork client-side) — `internal/ship/gitlab.go:179`, `internal/ship/bitbucket.go:152`, `internal/ship/forgejo.go:186`, `internal/ship/azuredevops_pr.go:60`
 - `TestShipFailedRecordPushIsNotShipped` (c-4: record push refused after the PR opens → not shipped anywhere; second run pushes the record, one PR total) — `internal/cmd/ship_test.go:1645`
@@ -1506,7 +1512,7 @@ Ship is an **ordered ladder gated on origin**, and the shipped flip is its last 
 - `TestShipPromptReRunIsTheRetry` (ship.md names the re-run, never a second PR; §4 ladder order pinned) — `internal/cmd/ship_prompt_test.go:539`
 - ship auto partial (a failed or dirty `dross ship --auto` routes to the `ship_result=failed` recovery fetch, still without merging) — `assets/prompts/_ship.auto.md:16`
 
-_introduced d392501 · extended 01-architecture-comprehension-layer · extended 02-harden-ship-merge-complete-flow · extended 03-fix-completion-chore-divergence · extended gitlab-ship-provider · extended ship-auto-noninteractive · extended verify-merge-before-completion · extended ship-architecture-autogen · extended pr-record-reaches-base · extended verify-auto-finalize · extended validator-truth · extended completion-state-truth · extended provider-merge-parity · extended push-gates-on-origin · d136ae3 · extended review-comment-ingest · d60ff57 · extended prompt-budgets-rest · extended azure-devops-provider · extended azure-devops-ship-loop · extended azure-boards-backend · 6417300a_
+_introduced d392501 · extended 01-architecture-comprehension-layer · extended 02-harden-ship-merge-complete-flow · extended 03-fix-completion-chore-divergence · extended gitlab-ship-provider · extended ship-auto-noninteractive · extended verify-merge-before-completion · extended ship-architecture-autogen · extended pr-record-reaches-base · extended verify-auto-finalize · extended validator-truth · extended completion-state-truth · extended provider-merge-parity · extended push-gates-on-origin · d136ae3 · extended review-comment-ingest · d60ff57 · extended prompt-budgets-rest · extended azure-devops-provider · extended azure-devops-ship-loop · extended azure-boards-backend · 6417300a · extended ship-loop-hygiene · 26202207_
 
 ### Solo task review
 
@@ -1802,8 +1808,9 @@ The machine leaks in through the repo's own `.dross` as well as through the home
 - `TestNoTestReadsGitignoredDross` (walks every `*_test.go` in the module) — `internal/cmd/hermetic_dross_read_test.go:274`
 - `ignoredDrossNames` (ignored set derived from `.gitignore`, never hardcoded) — `internal/cmd/hermetic_dross_read_test.go:59`
 - `liveRecordRoot` (copies a tracked record into a throwaway root, so a live-data assertion never hands a loader the real tree) — `internal/cmd/cmd_test.go:545`
+- `TestTrackedTestFilesAreBuilt` (fails naming any tracked `*_test.go` whose GOOS/GOARCH filename suffix keeps it out of both the linux/amd64 and darwin/arm64 builds) — `internal/cmd/test_files_built_test.go:52`
 
-_introduced board-state-map-truth · extended state-json-branch-safety · extended test-hermeticity-guard · 47f383b_
+_introduced board-state-map-truth · extended state-json-branch-safety · extended test-hermeticity-guard · 47f383b · extended ship-loop-hygiene · c1708c38_
 
 ### Test lane preview
 
