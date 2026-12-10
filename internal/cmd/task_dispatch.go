@@ -65,6 +65,16 @@ func taskDispatch() *cobra.Command {
 			if task == nil {
 				return fmt.Errorf("task not found: %s", args[1])
 			}
+			// A writer may not edit .dross/, so handing it such a task can only
+			// come back red.
+			own, err := drossFile(repoDir, task.Files)
+			if err != nil {
+				return err
+			}
+			if own != "" {
+				Printf("dispatch: inline (%s is dross's own file, which a writer may not edit)\n", own)
+				return nil
+			}
 			surface, err := taskSurface(repoDir, task.Files)
 			if err != nil {
 				return err
@@ -90,6 +100,20 @@ func dispatchDecision(surface int64, enabled bool) (writer bool, why string) {
 		return false, fmt.Sprintf("surface %d bytes is under the %d-byte gate", surface, writerSurfaceBytes)
 	}
 	return true, ""
+}
+
+// drossFile returns the first of a task's files under the repo's .dross/, or "".
+func drossFile(repoDir string, files []string) (string, error) {
+	for _, f := range files {
+		c, err := pathfence.Contain(repoDir, "plan.toml task files", f)
+		if err != nil {
+			return "", err
+		}
+		if strings.HasPrefix(c.Rel(), RootDirName+"/") {
+			return c.Rel(), nil
+		}
+	}
+	return "", nil
 }
 
 // taskSurface sums the committed size of a task's files at HEAD. A file HEAD

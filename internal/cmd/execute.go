@@ -25,7 +25,7 @@ func Execute() *cobra.Command {
 		Use:   "execute",
 		Short: "Bookkeeping /dross-execute keeps through the CLI",
 	}
-	c.AddCommand(executeBegin())
+	c.AddCommand(executeBegin(), executeCheck())
 	return c
 }
 
@@ -37,10 +37,11 @@ func Execute() *cobra.Command {
 //
 // After the mode record it absorbs the mechanical start-of-run steps the
 // prompt used to spell out, each reported on one labelled line: the version
-// patch (version:), the board's in-progress sync (board:) and a report-only
-// inbound task pull (pull:). Of state.json it writes only version, and the
-// plan never: applying board moves stays the user's call. Every refusal runs
-// before any of it, so a refused begin writes nothing and calls no board.
+// patch (version:), what would stop the run before it finishes (stops:), the
+// board's in-progress sync (board:) and a report-only inbound task pull
+// (pull:). Of state.json it writes only version, and the plan never: applying
+// board moves stays the user's call. Every refusal runs before any of it, so a
+// refused begin writes nothing and calls no board.
 func executeBegin() *cobra.Command {
 	var solo bool
 	c := &cobra.Command{
@@ -56,8 +57,13 @@ func executeBegin() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !isFile(filepath.Join(phase.Dir(root, id), "plan.toml")) {
+			planPath := filepath.Join(phase.Dir(root, id), "plan.toml")
+			if !isFile(planPath) {
 				return fmt.Errorf("phase %q has no plan.toml — plan it with /dross-plan before executing it", id)
+			}
+			plan, err := phase.LoadPlan(planPath)
+			if err != nil {
+				return err
 			}
 			repoDir := filepath.Dir(root)
 			mode := "pair"
@@ -91,6 +97,7 @@ func executeBegin() *cobra.Command {
 				return err
 			}
 			Printf("version: %s\n", line)
+			printPitfalls(executePitfalls(root, id, plan, solo))
 			return beginBoard(id)
 		},
 	}
