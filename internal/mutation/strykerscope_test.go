@@ -105,7 +105,7 @@ func TestStrykerScopeErrorCodesAreDrossAuthored(t *testing.T) {
 	const canary = "CANARY-7f3a"
 	files := []string{"src/a.ts"}
 	responses := map[string]string{}
-	for _, code := range []string{"no-core", "no-config-reader", "no-file-matcher", "config-load", "bad-mutate", "no-default-mutate"} {
+	for _, code := range []string{"no-core", "no-config-reader", "no-file-matcher", "no-config", "no-config-package-key", "config-load", "bad-mutate", "no-default-mutate"} {
 		responses[code] = canary + " noise\n" + scopeAnswer(t, map[string]any{"error": code, "detail": canary})
 	}
 	responses["unknown code"] = scopeAnswer(t, map[string]any{"error": canary})
@@ -133,13 +133,51 @@ func TestStrykerScopeErrorCodesAreDrossAuthored(t *testing.T) {
 		}
 		causes[cause] = true
 	}
-	// Each of the six codes has its own cause, so a reader can act on it.
+	// Each of the eight codes has its own cause, so a reader can act on it.
 	for code, cause := range strykerScopeErrorCauses {
 		if !causes[cause] {
 			t.Errorf("code %s never produced its cause %q", code, cause)
 		}
 	}
-	if len(strykerScopeErrorCauses) != 6 {
-		t.Errorf("%d error codes are mapped, want the helper's six", len(strykerScopeErrorCauses))
+	if len(strykerScopeErrorCauses) != 8 {
+		t.Errorf("%d error codes are mapped, want the helper's eight", len(strykerScopeErrorCauses))
+	}
+}
+
+// wantNoConfigMessage holds a no-config refusal to what the reader needs: what
+// is missing, how to add it, and — only when package.json carries the key —
+// that Stryker never reads that key.
+func wantNoConfigMessage(t *testing.T, err error, packageKey bool) {
+	t.Helper()
+	if err == nil || !errors.Is(err, ErrStrykerScope) {
+		t.Fatalf("err = %v, want a stryker scope error", err)
+	}
+	msg := err.Error()
+	for _, want := range []string{"no Stryker config file was found", "`npx stryker init`", "stryker.config.json"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message does not say %q: %s", want, msg)
+		}
+	}
+	if !packageKey {
+		if strings.Contains(msg, "package.json") {
+			t.Errorf("message blames a package.json key that is not there: %s", msg)
+		}
+		return
+	}
+	for _, want := range []string{"Stryker does not read the `stryker` key in package.json", "move it into a stryker.config.json"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message does not say %q: %s", want, msg)
+		}
+	}
+}
+
+// TestStrykerScopeNoConfigCausesSayWhatToDo: both no-config refusals say what
+// was missing and how to add it, and they are not the same refusal.
+func TestStrykerScopeNoConfigCausesSayWhatToDo(t *testing.T) {
+	for code, packageKey := range map[string]bool{"no-config": false, "no-config-package-key": true} {
+		t.Run(code, func(t *testing.T) {
+			_, _, err := parseStrykerScope([]byte(scopeAnswer(t, map[string]any{"error": code})), []string{"src/a.ts"})
+			wantNoConfigMessage(t, err, packageKey)
+		})
 	}
 }
