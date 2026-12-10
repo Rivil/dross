@@ -21,7 +21,7 @@ CountSites' token rules.
 """
 covers = ["c-4", "c-9"]
 test_contract = ["if toReport drops `column`, a report with two CONDITIONALS_NEGATION rows at 20:9 and 20:21 no longer yields Surviving columns 9 and 21, and the test fails", "if the Stryker decoder drops location.start.column, a Survived and a NoCoverage mutant on one line lose their distinct columns and the test fails (one subtest each for Stryker and Stryker.NET)", "mergeInto, RePrefixGremlinsFiles, DropInapplicable and rePrefixFiles each keep the column (one subtest each)", "a tests.json row with no Column loads as 0 and is labelled file:line; a label ending in a `:0` column fails, and so does writing a Column key for a 0", "SitesOnLine on `a < b && c < d` returns two CONDITIONALS_BOUNDARY columns; an unparseable file or a ../ path is an error, never an empty \"no sites\""]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -50,7 +50,7 @@ test_contract = [
   "the remote error still satisfies errors.Is(remote.ErrRemoteCommand) and now names the package; the local error satisfies neither ErrRemoteCommand nor ErrTransport",
   "a canary string on the tool's stdout reaches stderr and never the error text",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-3"
@@ -66,7 +66,7 @@ files = [
 description = "Add MutationFailed = \"failed\". Skeleton sets it when a leg errored and no leg has an\nin-scope mutant: measured > failed > out-of-scope > unmeasurable > skipped.\nprintVerifySummary gets a `failed` line naming each failed tool, without the\n\"criterion coverage alone\" advice.\nAttached runs only (user decision): a detached run whose leg failed is still refused at collect and writes nothing.\n"
 covers = ["c-5"]
 test_contract = ["one errored stryker leg and nothing else: mutation_status = \"failed\"; \"skipped\" fails the test", "errored leg beside a 0-mutant leg, and beside an all-out-of-scope leg: \"failed\", not \"unmeasurable\" or \"out-of-scope\"", "errored leg beside a leg with in-scope mutants: still \"measured\", and the errored leg keeps its Error in [[summary.leg]]", "no leg at all (--skip-mutation, docs-only, every file excluded): still \"skipped\"", "the printed summary for the crashed-only run names `stryker` on the mutation status line and contains neither \"skipped\" nor \"no adapter ran\", and prints no score line", "the verified history line for a failed run reads \"mutation failed\"", "collecting a detached run that measured nothing still exits with its own failed code and leaves an earlier verify.toml byte-identical"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -93,7 +93,7 @@ test_contract = [
   "a pass already finalized before this change stays a no-op, not a refusal",
   "`dross ship` auto-heal over a pass with a failed leg exits non-zero and pushes nothing",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -110,7 +110,7 @@ files = [
 description = "The scope helper, running where stryker will run, answers `no-config` when its cwd holds\nno name in the installed Stryker's SUPPORTED_CONFIG_FILE_NAMES (a fixed list when core does not export it).\nA `stryker` key in package.json does not count as a config, since Stryker never reads it; when the key is\npresent the helper answers a second code, `no-config-package-key`, whose fixed cause says so and to move it into a Stryker config file, named by Stryker's default JSON name (a constant in dross, never text from the helper). The cause is dross-authored and says to\nrun `npx stryker init` or add that file. scopePartition asks the helper even when every file lies\noutside the Workdir (an empty list, marshalled [] not null).\nNote: TestStrykerScopeHelperFallsBackToStrykerDefaults, …DefaultsComeFromStryker and\n…EmptyDefaultIsAnError run with no config today: give them a config without `mutate`.\nstrykerscope_test.go pins the number of error codes at six; it becomes eight.\n"
 covers = ["c-13"]
 test_contract = ["helper answers {\"error\":\"no-config\"}: RunRanges errors, and the fake command seam records zero `stryker run` spawns; launching the tool fails the test", "that error says no Stryker config was found and how to add one; dropping either half fails the test", "e2e, no config file and no `stryker` key: exit 2 with code no-config, and the message does not mention a package.json key; falling back to default globs fails the test", "e2e, one subtest per supported name (all 16, dotted ones included): each still yields verdicts; dropping a name from the check fails its subtest", "e2e, no config file but a package.json with a `stryker` key: refused with code no-config-package-key, and the message says Stryker does not read that key; counting the key as a config, or omitting that sentence, fails the test", "e2e, config {\"testRunner\":\"command\"} and an empty {} config both still yield verdicts", "config at the repo root while Workdir is web/: refused, since Stryker reads only its cwd", "a leg whose every file is outside the Workdir, with no config: refused, not passed unasked; TestOutsideWorkdirPassesThrough stays green", "a malformed config is still \"config-load\", never \"no-config\""]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
@@ -121,7 +121,7 @@ files = ["internal/survivor/evidence.go", "internal/survivor/evidence_test.go", 
 description = "Keep block columns in ParseProfile. Add DeriveAt with a column: the block holding that\nposition decides, by gremlins' own containment rule (end column inclusive). Without a\ncolumn the line decides, and is never uncoverable or ceiling-eligible if a block\ntouches it. A column where the current source has no such operator (SitesOnLine) is\nstale and falls back to the line rule. Only a mutant the tool called NOT COVERED can be\nuncoverable. The no-block Why names case conditions too. Line-only Derive stays until\nt-11.\nThe fixture sources carry a .txt suffix, because gofmt splits a one-line arm: the live test copies them into a\ntemp module under their .go names. If SitesOnLine errors, the line rule decides.\n"
 covers = ["c-1", "c-2", "c-3", "c-9"]
 test_contract = ["live `go test -coverprofile` over the fixture: the condition of a one-line arm with a body, whose test runs it, is \"no coverage block\"; placing it by line (covered) fails", "same live run: the condition of an empty `case X:` arm is \"no coverage block\"; letting the zero-width block at the colon claim the line fails the test", "same live run: an operator inside a one-line closure whose body never ran is \"not covered\", not killable, not ceiling-eligible, and its Why says cover it, although the enclosing call on that line has count 1; taking the line's best count fails", "same live run: an operator after that closure on the same line is \"no coverage block\"; merging the line's blocks into one span fails the test", "the fixture asserts its premise after the copy: the one-line arm is still on one line, and a block touches the one-line and empty arms' lines, so a later layout change fails loudly instead of passing vacuously", "the same placements hold for a profile built with -run=^$, the one verify uses", "table over recorded 1.26-style (arm block from the colon) and 1.27-style (from the body) profiles: both place the multi-line arm's condition in no block", "containment edges, one row each: StartCol-1 out, StartCol in, EndCol in, EndCol+1 out; first line of a multi-line block past StartCol in; last line past EndCol out", "column 0 on a line any block touches (count 0, count 1 or zero-width): not uncoverable, not ceiling-eligible; column 0 on a line no block touches stays \"no coverage block\"", "a recorded column holding no such operator, on a line a block touches: reachable, not uncoverable; an operator outside siteOps keeps its recorded column", "a LIVED mutant positioned outside every block is never called uncoverable", "a nil profile is unknown at any column; a profile row with unparseable columns is skipped, never read as column 0", "same live run: the condition of a multi-line arm is \"no coverage block\"", "a recorded column in a file SitesOnLine cannot read or parse, on a line a block touches: the line rule applies, so reachable and not uncoverable; keeping the column fails the test"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-7"
@@ -139,7 +139,7 @@ file/line/op. identity.go is not touched.
 """
 covers = ["c-4", "c-8", "c-9"]
 test_contract = ["same file, line and operator at columns 9 and 21: LegLines prints two entries and `survivors (2):`; one collapsed file:line entry fails the test", "the same pair gives two BLOCKING findings with different text, and two distinguishable FLAGs when out of scope", "one NOT COVERED and one LIVED survivor on one line: only the first entry says NOT COVERED", "one accepted key covers both columns: both Accepted, unclassified_in_scope 0; keying the lookup by column fails the test; one routed key marks both routed", "column 0 prints file:line (OP) with no column part, and duplicate column-0 rows still collapse in Classify (TestClassifyDedupsIdenticalRows)", "two Stryker mutants at one line:column:operator print one entry marked ×2", "columns 9 and 21 sort as numbers; a string sort puts 21 first and fails", "frozen hex literals minted at fc9a2400 (one unscoped key, one scoped key with ordinal 2) still equal ResolveSource's output; adding the column to the hashed payload fails", "verify.toml's [[survivor]] keeps one record per file/line/op, not one per column, so a keyless record's recorded close-out ack still clears it"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-8"
@@ -166,7 +166,7 @@ test_contract = [
   "verify and DeriveAt agree on every row of TestNotCoveredSplitAgreesWithDrainDerive, extended by column",
   "TestFinishVerifyBuildsNoProfileWithoutGoNotCovered still holds",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-9"
@@ -196,7 +196,7 @@ test_contract = [
   "a synthetic store whose only site is a closure body fails, so the ratchet can fail",
   "every key other than the two retired ones is still in the store, and TestRepoAcceptanceReasonsCiteRealTests stays green",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-10"
@@ -210,7 +210,7 @@ files = [
 description = "Pure Rescore(tests, verify, accepted, routed, identifier): re-runs ApplyLifecycle over\nthe recorded survivors, replaces dross's own survivor findings, the [[survivor]] records\nand unclassified_in_scope, and reports whether a survivor count moved, reading the old\ncounts from verify.toml as well as tests.json. A count is unclassified_in_scope or the\ntotal of undisposed out-of-scope survivors; either one moving counts. Moved → verdict pending, finalized\ncleared. dross's own findings are the exact texts Skeleton derives from the recorded\nrun.\n"
 covers = ["c-11"]
 test_contract = ["two unclassified in-scope survivors, then one accepted and one routed: unclassified_in_scope goes 2 → 0, the accepted BLOCKING is gone, the routed one is a NOTE naming its target", "an acceptance retired since the run: the count goes back up and its BLOCKING returns", "criterion status, tests and notes, and a hand-written finding (one that mentions \"survived\" included) survive unchanged; rebuilding from Skeleton alone fails the test", "score, killed, survived, no-block and test-gap counts and every leg are unchanged; a failed leg keeps its error, its finding and mutation_status", "counts moved on a finalized pass: verdict pending, finalized false, finalized_at zero", "counts not moved: reports no change and leaves both values deep-equal to input, verdict and finalized included", "findings written by an older dross (file:line (OP), no column) are replaced, not duplicated", "verify.toml already rescored and tests.json not yet (a crash between the two writes): a second call converges on the same pair of files", "one out-of-scope survivor accepted, nothing in scope changed: reports moved, its FLAG and [[survivor]] record are gone and the filtered-survivors NOTE matches; counting only unclassified_in_scope fails the test"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-11"
@@ -233,7 +233,7 @@ test_contract = [
   "outstanding entries on one line sort by column, so output is deterministic",
   "TestDrainCeilingIsPerMutantNotPerFile and TestCeilingEligibilityRequiresCoverage keep their names (tests_before.txt pins them) and assert the new rule",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-12"
@@ -255,7 +255,7 @@ format is unchanged.
 """
 covers = ["c-8", "c-9"]
 test_contract = ["recorded run with the key at columns 14 (no-block) and 85 (test-gap): both columns print, and 85 is described as reachable by a test, not uncoverable; one [[accepted]] entry is written; printing only the first column fails", "a recorded LIVED mutant prints as reached by tests, not killed", "accept with file:line:column and accept with file:line write byte-identical survivors.toml entries (red today: the first parses file:line as the file and the column as the line)", "route with file:line:column finds the entry route with file:line made and adds no second one", "a non-numeric column and a column of 0: usage error, nothing written", "no tests.json, or no row with that key: the source's columns are listed as placement unknown, never uncoverable; for a file SitesOnLine cannot read it says every same-operator mutant on the line is covered; silence fails the test", "a recorded row with no column prints \"column not recorded\"", "survivors.toml after the accept has exactly today's fields, so no column is stored", "the exec-consent audit stays green: accept reaches no spawn"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-13"
@@ -272,7 +272,7 @@ files = [
 description = "Load tests.json and verify.toml, check freshness with verdictFreshness, call Rescore,\nrefresh the stale-acceptance findings, and write only when a count moved: verify.toml\nfirst, then tests.json, each by temp file and rename. Print the before and after counts.\nRefuse, writing nothing, when the record cannot be trusted. markVerified leaves\ncurrent_phase_status alone only when state names a different current phase; with no current phase it is set as today.\n"
 covers = ["c-11", "c-12"]
 test_contract = ["accept, then rescore: verify.toml and tests.json both carry the new count, and a following finalize with verdict=pass records", "the profile, drain, detach and adapter seams all fail the test if called", "a source file edited since the run: refuses naming that file; both artefacts are byte-identical after", "only .dross/survivors.toml or a spec.toml route changed: not stale, rescore runs", "refuses, naming the reason and writing nothing, for each of: no tests.json; no verify.toml; a tests.json with no measured leg (--skip-mutation, or every leg failed); no recorded tree; a measured tree pruned from the clone; tests.json and verify.toml from different runs", "no count moved: exit 0, both files byte-identical, verdict and finalized kept; if a disposition moved anyway (one accepted, one retired) the output says so", "the tests.json rename fails after verify.toml landed: non-zero exit, and a re-run converges", "a pass rescored to pending is refused by `dross ship` until finalized again", "rescore and finalize shipped phase A while B is current and executing: B's current_phase_status is unchanged (red today: markVerified sets it unconditionally)", "a stale cmd/dross/testdata/cli_tree.txt or internal/cmd/testdata/cli_surface/verify.txt fails its golden test", "with no current phase in state, finalize still sets current_phase_status to verified (TestVerifyFinalizeOwnsTheVerifiedStatus stays green unedited); skipping it fails that test", "accept one out-of-scope survivor on a finalized pass, then rescore: both files are rewritten, verdict is pending, and the printed before/after counts include the out-of-scope total", "a rescore that moves a count leaves every recorded Placement in tests.json unchanged; dropping it on rewrite fails the test"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-14"
@@ -291,4 +291,4 @@ files = [
 description = "Drain partial: accept or route, then `dross verify rescore`, not a re-run.\nMutation-error partial: `failed` is never a pass. README: a rescore row, `failed` among\nthe statuses, survivors shown as file:line:column. Man page: the rescore synopsis.\nverify.md has 11 bytes spare, so detail goes in the partials and anything added to it\nis paid for by a trim.\nVerdict for a run with a failed leg, alone or beside a measured one: partial at best, fail when a criterion is not met.\n"
 covers = ["c-5", "c-6", "c-11"]
 test_contract = ["the status list in verify.md includes `failed` as a mutation_status value; the existing check matches the word in `mutation=failed` and passes without it, so the new test anchors on the list itself", "the branch that bases a verdict on criterion coverage alone does not include `failed`; adding it there fails the test", "the drain partial names `dross verify rescore <phase>` and no longer tells the reader to re-run `dross verify` after a drain", "README has a `dross verify rescore <phase>` row saying it runs no mutation tool and refuses when code changed", "TestPromptByteBudget and the instruction-conservation test stay green", "the verdict rules say a `failed` run is partial at best, and the `measured` branch's pass rule excludes a run where any leg carries an error; removing either sentence fails its own assertion"]
-status = "pending"
+status = "done"
