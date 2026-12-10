@@ -57,7 +57,7 @@
 
 [[criteria]]
   id = "c-13"
-  text = "In a repo with no Stryker config file and no `stryker` key in package.json, the TypeScript leg is recorded as failed before any mutant runs, with a message saying no config was found and how to add one; a repo whose config explicitly chooses the command runner still runs."
+  text = "In a repo with no Stryker config file, the TypeScript leg is recorded as failed before any mutant runs, with a message saying no config was found and how to add one; a `stryker` key in package.json, which Stryker never reads, does not count as a config, and the message says so when the key is present; a repo whose config file explicitly chooses the command runner still runs."
   deferred = ["10b5dfad63d2c39d"]
 
 [[decisions]]

@@ -151,6 +151,7 @@
     "supply-chain-currency": "DRO-423",
     "survivor-drain": "DRO-12",
     "survivor-lifecycle": "DRO-10",
+    "survivor-truth": "DRO-1971",
     "task-lifecycle-commands": "DRO-1910",
     "task-preconditions": "DRO-1176",
     "task-reordering": "DRO-1918",
