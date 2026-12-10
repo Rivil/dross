@@ -51,6 +51,7 @@
   id = "285dca82787c2b6a"
   text = "dross verify rescore <phase>: re-skeleton verify.toml from recorded reports (reports/gremlins/*.json) through the verify results pipeline after a post-collection survivor accept"
   why = "verify results consumes the run record, so an accept made after collection leaves verify.toml's summary stale with no verb to recompute it; recorded as a NOTE in project-toml-lossless-writes/verify.toml"
+  target = "survivor-truth"
 
 [[deferred]]
   id = "4afa980fa3ed4b57"
