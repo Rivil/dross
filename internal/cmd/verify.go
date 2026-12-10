@@ -1157,7 +1157,12 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 	lc := verify.ApplyLifecycle(t, accepted, routed, workTreeIdentifier{repoRoot: repoRoot})
 
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
-	if err := t.Save(testsPath); err != nil {
+	// The one place tests.json is written, called twice and only ever after the
+	// survivors are classified: here, because building a profile runs the Go
+	// toolchain and a run that took hours has to be on disk before anything that
+	// can die; and again once the split has stamped each placement.
+	saveTests := func() error { return t.Save(testsPath) }
+	if err := saveTests(); err != nil {
 		return err
 	}
 
@@ -1171,6 +1176,9 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		prof = notCoveredProfileFn(repoRoot, pkgs)
 	}
 	verify.SplitNotCovered(v, t, profileClassifier{repoRoot: repoRoot, prof: prof})
+	if err := saveTests(); err != nil {
+		return err
+	}
 	appendStalenessNotes(v, repoRoot, store)
 	if err := v.Save(verifyPath); err != nil {
 		return err
@@ -1908,7 +1916,7 @@ func printOverallScore(v *verify.Verify) {
 	// reachable denominator; the rest of NOT COVERED is named and stays in it.
 	s := v.Summary
 	if s.MutantsNoBlock > 0 {
-		Printf("    of which %d uncoverable by construction (no go-cover block holds their line) — "+
+		Printf("    of which %d uncoverable by construction (no go-cover block holds them) — "+
 			"efficacy over the %d reachable = %.2f\n",
 			s.MutantsNoBlock, s.MutantsInScope-s.MutantsNoBlock,
 			mutation.PooledScore(s.MutantsKilled, s.MutantsSurvived-s.MutantsNoBlock, 0))
@@ -1932,22 +1940,32 @@ var notCoveredProfileFn = func(repoRoot string, pkgs []string) *survivor.Profile
 	return survivor.RunCoverageProfile(repoRoot, append([]string{"-run=^$"}, pkgs...))
 }
 
-// profileClassifier places a NOT COVERED survivor with the drain's own
-// classifier, survivor.Derive, so verify and `dross survivor drain` cannot
-// disagree about which lines are uncoverable.
+// profileClassifier places a NOT COVERED survivor with survivor.DeriveAt, the
+// one rule for which positions are uncoverable, rather than a copy of it.
 type profileClassifier struct {
 	repoRoot string
 	prof     *survivor.Profile
 }
 
-func (c profileClassifier) ClassifyNotCovered(file string, line int, op string) verify.NotCoveredKind {
-	switch survivor.Derive(c.repoRoot, file, line, op, c.prof, true).Coverage {
-	case survivor.CoverageNoBlock:
-		return verify.NotCoveredNoBlock
-	case survivor.CoverageNotCovered:
-		return verify.NotCoveredTestGap
+func (c profileClassifier) ClassifyNotCovered(file string, line, column int, op string) mutation.Placement {
+	if filepath.Ext(file) != ".go" {
+		// A Go profile says nothing about another language's file. Asking it
+		// would find the file absent and call that a test gap.
+		return mutation.Unplaced
 	}
-	return verify.NotCoveredUnplaced
+	switch survivor.DeriveAt(c.repoRoot, file, line, column, op, c.prof, true).Coverage {
+	case survivor.CoverageNoBlock:
+		return mutation.PlacementNoBlock
+	case survivor.CoverageNotCovered:
+		return mutation.PlacementTestGap
+	}
+	return mutation.Unplaced
+}
+
+// Holds asks about line 0, which no block can touch: a file the profile has
+// answers "no block" there, and one it lacks answers "not covered".
+func (c profileClassifier) Holds(file string) bool {
+	return survivor.DeriveAt(c.repoRoot, file, 0, 0, "", c.prof, true).Coverage == survivor.CoverageNoBlock
 }
 
 // scopeFileListCap bounds how many scoped files are named before the line

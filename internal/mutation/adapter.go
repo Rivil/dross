@@ -170,6 +170,22 @@ const (
 	OriginInherited = "inherited"
 )
 
+// Placement is where a go-cover profile puts a NOT COVERED survivor. It is a
+// closed set of dross-authored labels; the zero value means unplaced and is
+// left out of tests.json, so "nobody looked" is never written down as a place.
+type Placement string
+
+const (
+	// Unplaced: no profile placed the survivor, or the profile shows its code
+	// running. It counts as reachable: an unexamined mutant proves nothing.
+	Unplaced Placement = ""
+	// PlacementNoBlock: no coverage block holds the survivor. Uncoverable by
+	// construction, because gremlins never builds the mutant.
+	PlacementNoBlock Placement = "no-block"
+	// PlacementTestGap: the survivor is reachable code no test ran.
+	PlacementTestGap Placement = "test-gap"
+)
+
 // Mutant is one specific change that survived.
 type Mutant struct {
 	File string
@@ -188,6 +204,11 @@ type Mutant struct {
 	// rides into tests.json's surviving rows so a reader can split the two
 	// without going back to the tool's own report.
 	NotCovered bool `json:",omitempty"`
+
+	// Placement says which kind of NOT COVERED this survivor is. Stamped by
+	// verify against a go-cover profile, never by an adapter; Unplaced for a
+	// survivor the tests did run.
+	Placement Placement `json:"Placement,omitempty"`
 
 	// Origin is OriginInHunk or OriginInherited once diff scoping has
 	// classified the mutant; empty as the adapter produces it. It lives on

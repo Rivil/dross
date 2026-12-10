@@ -57,10 +57,11 @@ func survivorLabel(file string, line, column int, op string) string {
 }
 
 // survivorLines lists the survivors sorted by file, line, column and operator,
-// marking each one no test ever executed. Rows equal in all four are mutants
-// the reader cannot tell apart (Stryker tries several replacements at one
-// position), so they share an entry marked ×N. The header counts mutants, not
-// entries, so it agrees with the leg's own survived count.
+// marking each one no test ever executed, and saying why where no test could.
+// Rows equal in all four are mutants the reader cannot tell apart (Stryker
+// tries several replacements at one position), so they share an entry marked
+// ×N. The header counts mutants, not entries, so it agrees with the leg's own
+// survived count.
 func survivorLines(ms []mutation.Mutant) []string {
 	type site struct {
 		file   string
@@ -72,9 +73,12 @@ func survivorLines(ms []mutation.Mutant) []string {
 	// An entry is NOT COVERED only when every mutant folded into it is: one
 	// that a test ran and missed makes it a test gap, not a blind spot.
 	notCovered := map[site]bool{}
+	// Likewise uncoverable only when every one of them is.
+	noBlock := map[site]bool{}
 	for _, m := range ms {
 		s := site{filepath.ToSlash(m.File), m.Line, m.Column, m.Op}
 		notCovered[s] = m.NotCovered && (count[s] == 0 || notCovered[s])
+		noBlock[s] = m.Placement == mutation.PlacementNoBlock && (count[s] == 0 || noBlock[s])
 		count[s]++
 	}
 	sites := make([]site, 0, len(count))
@@ -100,6 +104,9 @@ func survivorLines(ms []mutation.Mutant) []string {
 		}
 		if notCovered[s] {
 			l += " NOT COVERED"
+		}
+		if noBlock[s] {
+			l += " — no coverage block, so no test can kill it"
 		}
 		out = append(out, l)
 	}
