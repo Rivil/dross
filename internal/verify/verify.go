@@ -55,6 +55,12 @@ const (
 	// Collapsing it into either of those is what makes a vacuous pass look
 	// like a clean one.
 	MutationOutOfScope = "out-of-scope"
+	// MutationFailed — a leg was attempted and errored, and no leg has an
+	// in-scope mutant. It wins over out-of-scope and unmeasurable: a leg that
+	// measured nothing of this phase does not answer for the one that died.
+	// Unlike the other unmeasured statuses it is not a settled result — the
+	// failed leg, named with its Error in Legs, may hold survivors nobody saw.
+	MutationFailed = "failed"
 )
 
 // Tests is the machine-written aggregation of mutation/coverage results.
@@ -516,10 +522,11 @@ func legProvenance(lr LanguageRun) (ranges, whole []string) {
 }
 
 type VerifySummary struct {
-	// MutationStatus is measured | unmeasurable | skipped. Read this
-	// before the score: when status != measured the score is a 0/0
-	// artifact, not a signal, and the verdict must be derived from
-	// criterion coverage alone.
+	// MutationStatus is measured | failed | out-of-scope | unmeasurable |
+	// skipped. Read this before the score: when status != measured the
+	// score is a 0/0 artifact, not a signal. The verdict is then derived
+	// from criterion coverage alone, except for failed: there a leg died
+	// before it could answer, and coverage does not stand in for it.
 	MutationStatus string `toml:"mutation_status"`
 	// MeasuredOn names the machine that produced these numbers — a host for a
 	// remote run, "local" for one that ran here, and both when a run meant for
@@ -1021,7 +1028,11 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 	// smaller leg the louder vote: 1/1 beside 0/9 is a suite that killed one
 	// mutant in ten, and the mean called it 0.50.
 	var timeouts int
+	legFailed := false
 	for _, lr := range t.Languages {
+		if lr.Error != "" {
+			legFailed = true
+		}
 		// Stated for the error leg too: what the tool was told is known
 		// whether or not it answered.
 		ranges, whole := legProvenance(lr)
@@ -1072,14 +1083,22 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			WholeFile:  whole,
 		})
 	}
-	// Every mutant the tools produced landed outside this phase's files. The
-	// adapters worked and found plenty; none of it is this phase's to answer
-	// for. Reporting that as unmeasurable would claim there was nothing to
-	// measure, and as measured-0.00 would fail the phase for a neighbour's
-	// debt — both read as a settled result where the honest answer is that
-	// this run measured nothing about these changes.
 	v.Summary.MutationScore = mutation.PooledScore(v.Summary.MutantsKilled, v.Summary.MutantsSurvived, timeouts)
-	if v.Summary.MutantsInScope == 0 && len(t.OutOfScope) > 0 {
+	switch {
+	case v.Summary.MutantsInScope > 0:
+		// Measured: one in-scope mutant from any leg is a score. A leg that
+		// failed beside it keeps its Error in Legs.
+	case legFailed:
+		// Checked before out-of-scope: a neighbour's mutants from a leg that
+		// worked say nothing about the files the failed leg never measured.
+		v.Summary.MutationStatus = MutationFailed
+	case len(t.OutOfScope) > 0:
+		// Every mutant the tools produced landed outside this phase's files.
+		// The adapters worked and found plenty; none of it is this phase's to
+		// answer for. Reporting that as unmeasurable would claim there was
+		// nothing to measure, and as measured-0.00 would fail the phase for a
+		// neighbour's debt — both read as a settled result where the honest
+		// answer is that this run measured nothing about these changes.
 		v.Summary.MutationStatus = MutationOutOfScope
 	}
 	for _, id := range criteriaIDs {

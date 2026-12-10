@@ -152,7 +152,7 @@ func TestNoUncoverableLineWhenThereAreNone(t *testing.T) {
 // explaining the score is 0/0 and why. Giving a meaningless number a
 // denominator dresses it up as a measurement.
 func TestUnmeasuredRunsGetNoScoreLine(t *testing.T) {
-	for _, status := range []string{verify.MutationOutOfScope, verify.MutationUnmeasurable, verify.MutationSkipped} {
+	for _, status := range []string{verify.MutationOutOfScope, verify.MutationUnmeasurable, verify.MutationSkipped, verify.MutationFailed} {
 		v := &verify.Verify{}
 		v.Summary.MutationStatus = status
 		out := captureSummary(t, v)

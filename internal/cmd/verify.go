@@ -1817,6 +1817,12 @@ func printVerifySummary(t *verify.Tests, v *verify.Verify) {
 	printScopeSummary(t, v)
 	printOverallScore(v)
 	switch v.Summary.MutationStatus {
+	case verify.MutationFailed:
+		// No "criterion coverage alone" here: that advice is for a run with
+		// nothing to measure, and this one had files it never got to.
+		Printf("  mutation status: failed — %s failed and no leg measured these changes. "+
+			"Fix the failure named above and re-run `dross verify %s`.\n",
+			strings.Join(failedTools(t), ", "), t.Phase)
 	case verify.MutationOutOfScope:
 		Print("  mutation status: out-of-scope — the adapters found mutants, but every one of them " +
 			"landed in a file this phase never touched. Nothing here measures these changes; " +
@@ -1839,6 +1845,17 @@ func printVerifySummary(t *verify.Tests, v *verify.Verify) {
 			"Score is 0/0 — /dross-verify will base the verdict on criterion coverage alone.")
 	}
 	Printf("\nWrote tests.json + verify.toml (verdict=%s — /dross-verify will fill criterion mappings).\n", v.Verify.Verdict)
+}
+
+// failedTools names the tool of every leg that errored, in the run's order.
+func failedTools(t *verify.Tests) []string {
+	var tools []string
+	for _, lr := range t.Languages {
+		if lr.Error != "" {
+			tools = append(tools, lr.Tool)
+		}
+	}
+	return tools
 }
 
 // everyFileExcluded reports whether the run recorded no leg and at least one
@@ -1956,7 +1973,13 @@ func printScopeSummary(t *verify.Tests, v *verify.Verify) {
 	}
 	Printf("  scope: %d file(s) from %s, %s — %s%s\n",
 		len(t.Scope.Files), t.Scope.Source, base, strings.Join(names, ", "), suffix)
-	Printf("  in-scope mutants: %d (score %.2f)\n", v.Summary.MutantsInScope, v.Summary.MutationScore)
+	if v.Summary.MutationStatus == verify.MutationFailed {
+		// 0.00 is the score of a suite that killed nothing. No leg got as far
+		// as a mutant of this phase's, so there is no score to state.
+		Print("  in-scope mutants: none measured")
+	} else {
+		Printf("  in-scope mutants: %d (score %.2f)\n", v.Summary.MutantsInScope, v.Summary.MutationScore)
+	}
 	if n := len(t.OutOfScope); n > 0 {
 		Printf("  filtered %d out-of-scope survivor(s) — see `out_of_scope` in tests.json\n", n)
 	}
