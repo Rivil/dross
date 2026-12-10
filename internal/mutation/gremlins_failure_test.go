@@ -73,6 +73,11 @@ func TestGremlinsReportlessExitIsRecorded(t *testing.T) {
 	if !errors.Is(err, remote.ErrRemoteCommand) {
 		t.Errorf("the reportless refusal no longer satisfies errors.Is(remote.ErrRemoteCommand): %v", err)
 	}
+	// The whole prefix, not the bare path: a real invocation, echoed below the
+	// refusal, carries the path too and would satisfy a looser match.
+	if want := "package ./internal/cmd: remote gremlins on helicon exited 7"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the refusal does not say %q:\n%v", want, err)
+	}
 	if !strings.Contains(err.Error(), "unmeasured rather than clean") {
 		t.Errorf("dross's own refusal prose was swallowed by the record:\n%v", err)
 	}
@@ -87,6 +92,145 @@ func TestGremlinsReportlessExitIsRecorded(t *testing.T) {
 	// nothing observed while the tool plainly printed.
 	if strings.Contains(err.Error(), " 0 bytes") {
 		t.Errorf("the record observed 0 bytes of a run that printed — the attached output is not being teed:\n%v", err)
+	}
+}
+
+// scriptedGremlins swaps the local process seam for a real shell script, so the
+// exit code and the signal under test come from a process that actually ended
+// that way. The script sees $pkg, the package under test, and $out, the report
+// path gremlins was told to write; it runs in the project root.
+//
+// The body lives in a FILE for the reason noisyRemoteTool's payload does: the
+// invocation is echoed into the error, and a canary in argv would read as a leak.
+func scriptedGremlins(t *testing.T, body string) *Gremlins {
+	t.Helper()
+	script := filepath.Join(t.TempDir(), "gremlins.sh")
+	parse := `out=; prev=; pkg=; for a in "$@"; do [ "$prev" = --output ] && out=$a; prev=$a; pkg=$a; done` + "\n"
+	if err := os.WriteFile(script, []byte(parse+body+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orig := gremlinsBuildCmd
+	gremlinsBuildCmd = func(g *Gremlins, args []string) *exec.Cmd {
+		cmd := exec.Command("sh", append([]string{script}, args...)...)
+		cmd.Dir = g.ProjectRoot
+		return cmd
+	}
+	t.Cleanup(func() { gremlinsBuildCmd = orig })
+	return &Gremlins{ProjectRoot: t.TempDir()}
+}
+
+// writeGremlinsPayload parks the fixture report where a script can copy it from.
+func writeGremlinsPayload(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "payload.json")
+	if err := os.WriteFile(p, []byte(fixtureGremlins), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestLocalReportlessExitFailsTheRun is the local half of the reportless rule.
+// It used to be a skip, so a package whose tests did not even pass read as one
+// with no covered mutants.
+func TestLocalReportlessExitFailsTheRun(t *testing.T) {
+	g := scriptedGremlins(t, "echo 'gremlins: gathering "+canaryG+"'; exit 1")
+	out, rep, err := captureStderr(t, func() (*Report, error) { return g.Run([]string{"internal/x/y.go"}) })
+	if err == nil {
+		t.Fatalf("a local gremlins that exited 1 and wrote nothing was skipped: %+v", g.Unmeasured)
+	}
+	if rep != nil {
+		t.Errorf("a fatal reportless exit still produced a Report: %+v", rep)
+	}
+	if len(g.Unmeasured) != 0 {
+		t.Errorf("a fatal reportless exit was also filed as Unmeasured: %+v", g.Unmeasured)
+	}
+	if want := "package ./internal/x: gremlins exited 1 and wrote no report"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the error does not say %q:\n%v", want, err)
+	}
+	// No host took part, so neither remote identity may classify this.
+	if errors.Is(err, remote.ErrRemoteCommand) || errors.Is(err, remote.ErrTransport) {
+		t.Errorf("a local failure carries a remote identity: %v", err)
+	}
+	var rec *toolFailure
+	if !errors.As(err, &rec) {
+		t.Errorf("the local reportless path returned a bare error, not a record: %v", err)
+	}
+	if strings.Contains(err.Error(), canaryG) {
+		t.Errorf("tool output reached the error, which is what gets persisted:\n%v", err)
+	}
+	if !strings.Contains(out, canaryG) {
+		t.Errorf("the tool's output never reached the terminal:\n%s", out)
+	}
+}
+
+// TestLocalReportlessExitOutweighsAMeasuredPackage: one package scoring cleanly
+// must not stand in for one that failed before it was measured.
+func TestLocalReportlessExitOutweighsAMeasuredPackage(t *testing.T) {
+	g := scriptedGremlins(t, `[ "$pkg" = ./a ] && cp '`+writeGremlinsPayload(t)+`' "$out" && exit 0; exit 2`)
+	_, rep, err := captureStderr(t, func() (*Report, error) { return g.Run([]string{"a/x.go", "b/y.go"}) })
+	if err == nil {
+		t.Fatalf("./a's score was returned as the run's, with ./b unmeasured: %+v", rep)
+	}
+	if rep != nil {
+		t.Errorf("a failed run still returned ./a's report: %+v", rep)
+	}
+	if want := "package ./b: gremlins exited 2"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the error does not say %q:\n%v", want, err)
+	}
+	// The premise: ./a really was measured before ./b failed.
+	if _, serr := os.Stat(GremlinsReportPath(g.ProjectRoot, "./a")); serr != nil {
+		t.Errorf("./a wrote no report, so this proves nothing about a mixed run: %v", serr)
+	}
+}
+
+// TestLocalReportlessRuleSparesTheBenignCases holds the two states the rule must
+// not touch: a clean exit with no report, and a bad exit with one.
+func TestLocalReportlessRuleSparesTheBenignCases(t *testing.T) {
+	t.Run("exit 0 with no report is one missing package", func(t *testing.T) {
+		g := scriptedGremlins(t, "exit 0")
+		_, rep, err := captureStderr(t, func() (*Report, error) { return g.Run([]string{"internal/x/y.go"}) })
+		if err != nil {
+			t.Fatalf("a package with no covered mutants was made fatal: %v", err)
+		}
+		if rep == nil {
+			t.Error("a skip must still produce an (empty) Report")
+		}
+		if len(g.Unmeasured) != 1 || g.Unmeasured[0].Kind != UnmeasuredMissing || g.Unmeasured[0].Package != "./internal/x" {
+			t.Errorf("want one UnmeasuredMissing entry for ./internal/x, got %+v", g.Unmeasured)
+		}
+	})
+
+	t.Run("exit 1 with a report is a bad result", func(t *testing.T) {
+		g := scriptedGremlins(t, `cp '`+writeGremlinsPayload(t)+`' "$out"; exit 1`)
+		_, rep, err := captureStderr(t, func() (*Report, error) { return g.Run([]string{"internal/x/y.go"}) })
+		if err != nil {
+			t.Fatalf("surviving mutants (exit 1) were escalated to a failure: %v", err)
+		}
+		if rep == nil || rep.Killed == 0 || rep.Survived == 0 {
+			t.Errorf("the report was not parsed after a tolerated exit 1: %+v", rep)
+		}
+		if len(g.Unmeasured) != 0 {
+			t.Errorf("a measured package was filed as Unmeasured: %+v", g.Unmeasured)
+		}
+	})
+}
+
+// TestLocalKilledGremlinsSaysKilled: a signal death (the OOM killer, usually)
+// has no exit code. Go answers -1 for it, which the message must not repeat as a
+// status gremlins chose, nor the record as a tool that never started.
+func TestLocalKilledGremlinsSaysKilled(t *testing.T) {
+	g := scriptedGremlins(t, "kill -9 $$")
+	_, _, err := captureStderr(t, func() (*Report, error) { return g.Run([]string{"internal/x/y.go"}) })
+	if err == nil {
+		t.Fatal("a gremlins killed before writing a report was skipped")
+	}
+	if want := "package ./internal/x: gremlins was killed by signal 9"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the error does not say %q:\n%v", want, err)
+	}
+	for _, wrong := range []string{"exited -1", "exit status -1", "did not start"} {
+		if strings.Contains(err.Error(), wrong) {
+			t.Errorf("a signal death is reported as %q:\n%v", wrong, err)
+		}
 	}
 }
 
