@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Rivil/dross/internal/mutation"
 )
 
 // evidenceFixture writes a Go file whose lines cover every shape the deriver
@@ -299,5 +301,215 @@ func TestNoCoverageBlockIsNotACoverageGap(t *testing.T) {
 	// package simply was not tested, and a test would fix that.
 	if cov, _ := prof.CoverageAt("other/pkg/z.go", 1); cov != CoverageNotCovered {
 		t.Errorf("unmentioned file = %q, want %q", cov, CoverageNotCovered)
+	}
+}
+
+// profileOf parses a profile given as text.
+func profileOf(t *testing.T, body string) *Profile {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cover.out")
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return mustProfile(t, path)
+}
+
+// unlistedOp is an operator the source check knows nothing about, so its
+// recorded column is taken as it stands.
+const unlistedOp = "INVERT_LOGICAL"
+
+// TestDeriveAtContainmentIsGremlins pins the edges of gremlins' own rule, end
+// column included. A half-open block would call the last column uncoverable
+// while gremlins builds a mutant there.
+func TestDeriveAtContainmentIsGremlins(t *testing.T) {
+	root, rel := evidenceFixture(t)
+	prof := profileOf(t, "mode: set\nexample.com/m/"+rel+":10.5,10.9 1 0\nexample.com/m/"+rel+":14.8,16.3 1 0\n")
+
+	for _, tc := range []struct {
+		name         string
+		line, column int
+		in           bool
+	}{
+		{"one column before the start", 10, 4, false},
+		{"the start column", 10, 5, true},
+		{"the end column", 10, 9, true},
+		{"one column after the end", 10, 10, false},
+		{"multi-line: first line before the start", 14, 7, false},
+		{"multi-line: first line past the start", 14, 40, true},
+		{"multi-line: a middle line", 15, 1, true},
+		{"multi-line: last line at the end", 16, 3, true},
+		{"multi-line: last line past the end", 16, 4, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := CoverageNoBlock
+			if tc.in {
+				want = CoverageNotCovered
+			}
+			if e := DeriveAt(root, rel, tc.line, tc.column, unlistedOp, prof, true); e.Coverage != want {
+				t.Errorf("%d:%d = %q, want %q", tc.line, tc.column, e.Coverage, want)
+			}
+		})
+	}
+}
+
+// TestDeriveAtWithoutUsableColumn: when only the line is known, a line any
+// block touches is reachable. Calling it uncoverable or a ceiling would excuse
+// a mutant nobody placed.
+func TestDeriveAtWithoutUsableColumn(t *testing.T) {
+	root, rel := evidenceFixture(t)
+	line := lineOfText(t, root, rel, `return p + q`)
+	const op = "ARITHMETIC_BASE"
+	plus := len("\treturn p ") + 1
+
+	if err := os.WriteFile(filepath.Join(root, "pkg", "broken.go"), []byte("package pkg\n\nfunc {\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	span := func(file string, line int, cols string, count int) string {
+		n := strconv.Itoa(line)
+		from, to, _ := strings.Cut(cols, "-")
+		return "mode: set\nexample.com/m/" + file + ":" + n + "." + from + "," + n + "." + to + " 1 " + strconv.Itoa(count) + "\n"
+	}
+
+	for _, tc := range []struct {
+		name         string
+		file         string
+		line, column int
+		op           string
+		profile      string
+		want         Coverage
+	}{
+		{"no column, unrun block on the line", rel, line, 0, op, span(rel, line, "2-5", 0), CoverageNotCovered},
+		{"no column, run block on the line", rel, line, 0, op, span(rel, line, "2-5", 1), CoverageCovered},
+		{"no column, zero-width block on the line", rel, line, 0, op, span(rel, line, "5-5", 0), CoverageNotCovered},
+		{"no column, no block on the line", rel, line, 0, op, span(rel, 1, "1-5", 1), CoverageNoBlock},
+		{"stale column, block elsewhere on the line", rel, line, plus + 1, op, span(rel, line, "2-5", 0), CoverageNotCovered},
+		{"column of another operator", rel, line, plus, "CONDITIONALS_NEGATION", span(rel, line, "2-5", 1), CoverageCovered},
+		{"file that does not parse", "pkg/broken.go", 3, 9, op, span("pkg/broken.go", 3, "2-5", 0), CoverageNotCovered},
+		{"file that does not parse, unlisted operator", "pkg/broken.go", 3, 9, unlistedOp, span("pkg/broken.go", 3, "2-5", 0), CoverageNotCovered},
+		{"file that is gone", "pkg/gone.go", 3, 9, op, span("pkg/gone.go", 3, "2-5", 1), CoverageCovered},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := DeriveAt(root, tc.file, tc.line, tc.column, tc.op, profileOf(t, tc.profile), true)
+			if e.Coverage != tc.want {
+				t.Errorf("Coverage = %q, want %q", e.Coverage, tc.want)
+			}
+			if e.CeilingEligible {
+				t.Error("a mutant placed only by its line was reported ceiling-eligible")
+			}
+			if e.Column != tc.column {
+				t.Errorf("Column = %d, want the recorded %d", e.Column, tc.column)
+			}
+			if byLine := strings.Contains(e.Why, "placed by line only"); byLine != (tc.want != CoverageNoBlock) {
+				t.Errorf("Why = %q, says by-line = %v", e.Why, byLine)
+			}
+		})
+	}
+
+	// The controls: the same line and block with a column the source confirms,
+	// and one it has no opinion on, are placed by the column.
+	prof := profileOf(t, span(rel, line, "2-5", 0))
+	for _, op := range []string{op, unlistedOp} {
+		if e := DeriveAt(root, rel, line, plus, op, prof, true); e.Coverage != CoverageNoBlock {
+			t.Errorf("%s at its real column = %q, want %q", op, e.Coverage, CoverageNoBlock)
+		}
+	}
+}
+
+// TestDeriveAtCeilingNeedsThePosition: the ceiling stays available to a mutant
+// whose own position ran, and Killable to one the tool built.
+func TestDeriveAtCeilingNeedsThePosition(t *testing.T) {
+	root, rel := evidenceFixture(t)
+	line := lineOfText(t, root, rel, `return a + b + 1`)
+	column := len("\treturn a ") + 1
+	prof := profileOf(t, "mode: set\nexample.com/m/"+rel+":"+strconv.Itoa(line)+".2,"+strconv.Itoa(line)+".18 1 3\n")
+
+	e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", prof, true)
+	if !e.CeilingEligible || e.Killable || e.Count != 3 {
+		t.Errorf("reported NOT COVERED at a position that ran 3 times: %+v", e)
+	}
+	e = DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", prof, false)
+	if e.CeilingEligible || !e.Killable {
+		t.Errorf("LIVED at a position that ran: %+v", e)
+	}
+}
+
+// TestLivedMutantIsNeverUncoverable: LIVED means the tool built the mutant and
+// ran tests against it. A profile with no block there contradicts the report;
+// it does not make the mutant unkillable.
+func TestLivedMutantIsNeverUncoverable(t *testing.T) {
+	root, rel := evidenceFixture(t)
+	line := lineOfText(t, root, rel, `return a + b + 1`)
+	column := len("\treturn a ") + 1
+	n := strconv.Itoa(line)
+
+	elsewhere := profileOf(t, "mode: set\nexample.com/m/"+rel+":1.1,1.5 1 1\n")
+	beside := profileOf(t, "mode: set\nexample.com/m/"+rel+":"+n+".2,"+n+".4 1 1\n")
+
+	for _, column := range []int{0, column} {
+		e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", elsewhere, false)
+		if e.Coverage != CoverageUnknown || !strings.Contains(e.Why, "not uncoverable") {
+			t.Errorf("column %d, no block on the line: %q — %s", column, e.Coverage, e.Why)
+		}
+	}
+	if e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", beside, false); e.Coverage != CoverageCovered || !e.Killable {
+		t.Errorf("a run block beside it on the line: %+v, want killable", e)
+	}
+	// The control: reported NOT COVERED at the same place, it is uncoverable.
+	if e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", beside, true); e.Coverage != CoverageNoBlock {
+		t.Errorf("NOT COVERED outside every block = %q, want %q", e.Coverage, CoverageNoBlock)
+	}
+}
+
+// TestDeriveAtWithoutProfileIsUnknown: no profile is no evidence, with or
+// without a column.
+func TestDeriveAtWithoutProfileIsUnknown(t *testing.T) {
+	root, rel := evidenceFixture(t)
+	line := lineOfText(t, root, rel, `return a + b + 1`)
+	for _, column := range []int{0, len("\treturn a ") + 1, 99} {
+		for _, reported := range []bool{true, false} {
+			e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", nil, reported)
+			if e.Coverage != CoverageUnknown || e.Killable || e.CeilingEligible {
+				t.Errorf("column %d, reported %v: %+v, want unknown and nothing else", column, reported, e)
+			}
+		}
+	}
+}
+
+// TestProfileRowWithBadColumnsIsSkipped: a row whose columns cannot be read is
+// not a block starting at column 0, which would swallow the whole line.
+func TestProfileRowWithBadColumnsIsSkipped(t *testing.T) {
+	for _, span := range []string{"3.x,3.9", "3.1,3.y", "3,3.9", "3.1,3", "3.,3.9"} {
+		prof := profileOf(t, "mode: set\nexample.com/m/pkg/a.go:"+span+" 1 1\nexample.com/m/pkg/a.go:9.1,9.5 1 1\n")
+		if cov, _ := prof.CoverageAt("pkg/a.go", 3); cov != CoverageNoBlock {
+			t.Errorf("row %q was read as a block: line 3 = %q", span, cov)
+		}
+		if cov, _ := prof.CoverageAt("pkg/a.go", 9); cov != CoverageCovered {
+			t.Errorf("the good row beside %q was lost: line 9 = %q", span, cov)
+		}
+	}
+}
+
+// TestSourceCheckedOpsMatchTheSiteFinder: an operator the site finder reports
+// but this list omits would never have its column checked; one it cannot
+// report but this list names would have every column called stale.
+func TestSourceCheckedOpsMatchTheSiteFinder(t *testing.T) {
+	root := t.TempDir()
+	src := "package p\n\nfunc f(a, b int) bool {\n\ta++\n\tb--\n\ta = a + b - a*b/a%b\n\treturn a < b && a <= b || a > b || a >= b || a == b || a != b\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "p.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := mutation.CountSites(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for op := range got.PerOp {
+		if !sourceCheckedOps[op] {
+			t.Errorf("the site finder reports %s, which sourceCheckedOps omits", op)
+		}
+	}
+	for op := range sourceCheckedOps {
+		if got.PerOp[op] == 0 {
+			t.Errorf("sourceCheckedOps names %s, which the site finder never reports", op)
+		}
 	}
 }
