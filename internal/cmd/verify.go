@@ -233,6 +233,7 @@ func Verify() *cobra.Command {
 		"diff from this commit instead of the resolved fork point (a merged phase falls back to changes.json's base_commit automatically; use this when it has none)")
 	c.AddCommand(verifyFinalize())
 	c.AddCommand(verifyResults())
+	c.AddCommand(verifyRescore())
 	c.AddCommand(verifyStatus())
 	c.AddCommand(verifyScope())
 	return c
@@ -1141,15 +1142,7 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 	// persisted record carries each survivor's key and state. The store is read
 	// from the repo root, never from the phase dir: an acceptance recorded
 	// during one phase has to keep suppressing in the next one.
-	store, err := survivor.Load(survivor.Path(root))
-	if err != nil {
-		return err
-	}
-	accepted, err := acceptedReasons(store)
-	if err != nil {
-		return err
-	}
-	routed, err := routedSurvivors(root)
+	store, accepted, routed, err := currentDispositions(root)
 	if err != nil {
 		return err
 	}
@@ -1348,6 +1341,8 @@ func verifyFinalize() *cobra.Command {
 
 // markVerified sets current_phase_status=verified and appends the verified
 // history entry: "verified <id>: <verdict> (<covered>/<total>, mutation <score>)".
+// The status belongs to the current phase, so it is left alone when that is a
+// different one: a rescored phase is often finalized after the work moved on.
 func markVerified(root, phaseID, verdict string) error {
 	_, verifyPath := verify.FilePaths(root, phaseID)
 	v, err := verify.LoadVerify(verifyPath)
@@ -1375,7 +1370,9 @@ func markVerified(root, phaseID, verdict string) error {
 	if err != nil {
 		return err
 	}
-	s.CurrentPhaseStatus = "verified"
+	if s.CurrentPhase == "" || s.CurrentPhase == phaseID {
+		s.CurrentPhaseStatus = "verified"
+	}
 	s.Touch(fmt.Sprintf("verified %s: %s (%d/%d, mutation %s)", phaseID, verdict, covered, total, score))
 	return s.Save(path)
 }
@@ -2084,6 +2081,21 @@ func (w workTreeIdentifier) Identify(file string, line int, op string) (string, 
 		return "", false, err
 	}
 	return res.Key, res.Ambiguous, nil
+}
+
+// currentDispositions reads what has been decided about survivors so far: the
+// acceptance store, its key→reason map, and the key→target map of every route.
+func currentDispositions(root string) (store *survivor.Store, accepted, routed map[string]string, err error) {
+	if store, err = survivor.Load(survivor.Path(root)); err != nil {
+		return nil, nil, nil, err
+	}
+	if accepted, err = acceptedReasons(store); err != nil {
+		return nil, nil, nil, err
+	}
+	if routed, err = routedSurvivors(root); err != nil {
+		return nil, nil, nil, err
+	}
+	return store, accepted, routed, nil
 }
 
 // acceptedReasons flattens the store into the key→reason map the classifier

@@ -10,6 +10,9 @@ command: verify
 command: verify finalize
   use: finalize <phase-id>
   short: Record the resolved verdict from verify.toml as a telemetry outcome event
+command: verify rescore
+  use: rescore <phase-id>
+  short: Re-apply current accepts and routes to the recorded run, without running a mutation tool
 command: verify results
   use: results <phase-id>
   short: Collect a detached mutation run and write tests.json + verify.toml

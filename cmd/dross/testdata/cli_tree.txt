@@ -438,6 +438,7 @@ dross verify flag --no-wait (bool) default="false" noopt="true" usage="refuse (e
 dross verify flag --reuse-report (bool) default="false" noopt="true" usage="stryker only: parse the report already on disk instead of launching a run (path + mtime are printed; other legs still run)"
 dross verify flag --skip-mutation (bool) default="false" noopt="true" usage="do not run mutation tests (record what would have been mutated, skip execution)"
 dross verify finalize | use="finalize <phase-id>" short="Record the resolved verdict from verify.toml as a telemetry outcome event"
+dross verify rescore | use="rescore <phase-id>" short="Re-apply current accepts and routes to the recorded run, without running a mutation tool"
 dross verify results | use="results <phase-id>" short="Collect a detached mutation run and write tests.json + verify.toml"
 dross verify results flag --base (string) default="" usage="diff from this commit instead of the resolved fork point; pass the same value the run was dispatched with"
 dross verify scope | use="scope <phase-id>" short="Print the last verify run's range provenance: in-scope files, raw hunks, and per leg the effective ranges or whole-file fallback"
