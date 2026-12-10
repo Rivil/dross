@@ -67,13 +67,38 @@ func lineOfText(t *testing.T, root, rel, substr string) int {
 	return line
 }
 
-// writeProfile renders a go-cover profile covering the given line ranges.
+// siteOf finds the mutant site on the one line holding text: the column of
+// token, which text must contain.
+func siteOf(t *testing.T, root, rel, text, token string) (line, column int) {
+	t.Helper()
+	line = lineOfText(t, root, rel, text)
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := strings.Split(string(b), "\n")[line-1]
+	at := strings.Index(text, token)
+	if at < 0 {
+		t.Fatalf("%q does not contain %q", text, token)
+	}
+	return line, strings.Index(row, text) + at + 1
+}
+
+// CoverageAt is the line rule DeriveAt falls back to without a column, kept
+// callable for the tests only: placement_live_test.go uses it to show that a
+// line rule would place its fixture wrongly.
+func (p *Profile) CoverageAt(file string, line int) (Coverage, int) {
+	return p.coverageOnLine(file, line)
+}
+
+// writeProfile renders a go-cover profile covering the given line ranges, each
+// to the end of its last line.
 func writeProfile(t *testing.T, dir, rel string, blocks [][3]int) string {
 	t.Helper()
 	body := "mode: set\n"
 	for _, b := range blocks {
 		body += "example.com/m/" + rel + ":" +
-			strconv.Itoa(b[0]) + ".1," + strconv.Itoa(b[1]) + ".2 1 " + strconv.Itoa(b[2]) + "\n"
+			strconv.Itoa(b[0]) + ".1," + strconv.Itoa(b[1]) + ".99 1 " + strconv.Itoa(b[2]) + "\n"
 	}
 	path := filepath.Join(dir, "cover.out")
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
@@ -135,16 +160,15 @@ func TestMissingProfileIsUnknownNotUncovered(t *testing.T) {
 		t.Fatalf("a missing profile must yield a nil Profile, got %+v", prof)
 	}
 
-	cov, count := prof.CoverageAt("internal/cmd/doctor.go", 10)
-	if cov != CoverageUnknown {
-		t.Errorf("Coverage = %q, want %q — \"I did not look\" is not \"it never ran\"", cov, CoverageUnknown)
-	}
-	if count != 0 {
-		t.Errorf("count = %d, want 0", count)
-	}
-
 	root, rel := evidenceFixture(t)
-	e := Derive(root, rel, lineOfText(t, root, rel, `return a + b + 1`), "ARITHMETIC_BASE", prof, false)
+	line, column := siteOf(t, root, rel, `return a + b + 1`, "+")
+	e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", prof, false)
+	if e.Coverage != CoverageUnknown {
+		t.Errorf("Coverage = %q, want %q — \"I did not look\" is not \"it never ran\"", e.Coverage, CoverageUnknown)
+	}
+	if e.Count != 0 {
+		t.Errorf("Count = %d, want 0", e.Count)
+	}
 	if e.Killable {
 		t.Error("an unknown-coverage line was reported killable")
 	}
@@ -154,28 +178,39 @@ func TestMissingProfileIsUnknownNotUncovered(t *testing.T) {
 }
 
 // TestCeilingEligibilityRequiresCoverage: the attribution ceiling is the
-// DISAGREEMENT between go-cover (ran) and the mutation tool (NOT COVERED). A
-// line nothing executes is a plain coverage gap, and letting it claim the
-// ceiling would turn the category into a blanket excuse for untested code.
+// DISAGREEMENT between go-cover (ran) and the mutation tool (NOT COVERED), at
+// the mutant's own position. A position nothing executes is a plain coverage
+// gap, whatever else ran on its line, and letting it claim the ceiling would
+// turn the category into a blanket excuse for untested code.
 func TestCeilingEligibilityRequiresCoverage(t *testing.T) {
 	root, rel := evidenceFixture(t)
-	line := lineOfText(t, root, rel, `return a + b + 1`)
+	line, column := siteOf(t, root, rel, `return a + b + 1`, "+")
 
 	uncovered := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{{line, line, 0}}))
-	e := Derive(root, rel, line, "ARITHMETIC_BASE", uncovered, true)
+	e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", uncovered, true)
 	if e.Coverage != CoverageNotCovered {
 		t.Fatalf("premise broken: Coverage = %q", e.Coverage)
 	}
 	if e.CeilingEligible {
-		t.Error("a line with count 0 claimed the attribution ceiling — that is a coverage gap, not a ceiling")
+		t.Error("a position with count 0 claimed the attribution ceiling — that is a coverage gap, not a ceiling")
+	}
+
+	// The same unrun block beside one that ran: the line has coverage, the
+	// mutant has none.
+	n := strconv.Itoa(line)
+	beside := profileOf(t, "mode: set\nexample.com/m/"+rel+":"+n+".2,"+n+".8 1 3\n"+
+		"example.com/m/"+rel+":"+n+".9,"+n+".18 1 0\n")
+	e = DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", beside, true)
+	if e.Coverage != CoverageNotCovered || e.CeilingEligible {
+		t.Errorf("an unrun position borrowed its line's coverage: %+v", e)
 	}
 
 	covered := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{{line, line, 3}}))
-	e = Derive(root, rel, line, "ARITHMETIC_BASE", covered, true)
+	e = DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", covered, true)
 	if !e.CeilingEligible {
-		t.Error("a covered line the tool reported NOT COVERED is exactly the ceiling shape")
+		t.Error("a covered position the tool reported NOT COVERED is exactly the ceiling shape")
 	}
-	// The ceiling DOMINATES killability. This line is covered and its operator
+	// The ceiling DOMINATES killability. This position is covered and its operator
 	// applies, so it looks killable — but the tool believes it never ran and so
 	// never builds the mutant. Calling it killable would send someone to write
 	// tests that cannot possibly move it.
@@ -186,9 +221,14 @@ func TestCeilingEligibilityRequiresCoverage(t *testing.T) {
 		t.Errorf("Why = %q, must route a ceiling survivor to the category rather than to more tests", e.Why)
 	}
 	// And with no disagreement there is no ceiling.
-	e = Derive(root, rel, line, "ARITHMETIC_BASE", covered, false)
+	e = DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", covered, false)
 	if e.CeilingEligible {
 		t.Error("ceiling claimed with no disagreement between the two tools")
+	}
+	// Nor is there one without a position to disagree about.
+	e = DeriveAt(root, rel, line, 0, "ARITHMETIC_BASE", covered, true)
+	if e.CeilingEligible {
+		t.Error("ceiling claimed by a mutant known only by its line")
 	}
 }
 
@@ -198,14 +238,14 @@ func TestCeilingEligibilityRequiresCoverage(t *testing.T) {
 func TestCoveredAndApplicableIsKillable(t *testing.T) {
 	root, rel := evidenceFixture(t)
 
-	arith := lineOfText(t, root, rel, `return a + b + 1`)
-	concat := lineOfText(t, root, rel, `return "name: " + name`)
+	arith, arithCol := siteOf(t, root, rel, `return a + b + 1`, "+")
+	concat, concatCol := siteOf(t, root, rel, `return "name: " + name`, "+")
 	prof := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{
 		{arith, arith, 5},
 		{concat, concat, 5},
 	}))
 
-	killable := Derive(root, rel, arith, "ARITHMETIC_BASE", prof, false)
+	killable := DeriveAt(root, rel, arith, arithCol, "ARITHMETIC_BASE", prof, false)
 	if !killable.Killable {
 		t.Errorf("covered + applicable must be killable: %+v", killable)
 	}
@@ -217,7 +257,7 @@ func TestCoveredAndApplicableIsKillable(t *testing.T) {
 	}
 
 	// Covered but inapplicable is NOT killable — same coverage, opposite verdict.
-	inapplicable := Derive(root, rel, concat, "ARITHMETIC_BASE", prof, false)
+	inapplicable := DeriveAt(root, rel, concat, concatCol, "ARITHMETIC_BASE", prof, false)
 	if inapplicable.Killable {
 		t.Errorf("a string-concatenation line was reported killable: %+v", inapplicable)
 	}
@@ -232,16 +272,18 @@ func TestCoveredAndApplicableIsKillable(t *testing.T) {
 // whole analysis.
 func TestProfileMatchesRepoRelativePath(t *testing.T) {
 	root, rel := evidenceFixture(t)
-	line := lineOfText(t, root, rel, `return a + b + 1`)
+	line, column := siteOf(t, root, rel, `return a + b + 1`, "+")
 	prof := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{{line, line, 2}}))
 
-	if cov, count := prof.CoverageAt(rel, line); cov != CoverageCovered || count != 2 {
-		t.Errorf("CoverageAt(%q) = %q/%d, want covered/2", rel, cov, count)
+	for _, column := range []int{column, 0} {
+		if e := DeriveAt(root, rel, line, column, "ARITHMETIC_BASE", prof, true); e.Coverage != CoverageCovered || e.Count != 2 {
+			t.Errorf("%s column %d = %q/%d, want covered/2", rel, column, e.Coverage, e.Count)
+		}
 	}
 	// A file the profile does not mention at all is not covered — nothing ran
 	// it — which is distinct from the nil-profile unknown above.
-	if cov, _ := prof.CoverageAt("other/pkg/z.go", 1); cov != CoverageNotCovered {
-		t.Errorf("unmentioned file = %q, want %q", cov, CoverageNotCovered)
+	if e := DeriveAt(root, "other/pkg/z.go", 1, 0, "ARITHMETIC_BASE", prof, true); e.Coverage != CoverageNotCovered {
+		t.Errorf("unmentioned file = %q, want %q", e.Coverage, CoverageNotCovered)
 	}
 }
 
@@ -268,17 +310,17 @@ func mustProfile(t *testing.T, path string) *Profile {
 // stack/detect.go:260 and telemetry/telemetry.go:46 before this existed.
 func TestNoCoverageBlockIsNotACoverageGap(t *testing.T) {
 	root, rel := evidenceFixture(t)
-	constLine := lineOfText(t, root, rel, `const Deadline =`)
-	stmtLine := lineOfText(t, root, rel, `return a + b + 1`)
+	constLine, constCol := siteOf(t, root, rel, `const Deadline = 3 * time.Second`, "*")
+	stmtLine, stmtCol := siteOf(t, root, rel, `return a + b + 1`, "+")
 
 	// The file IS instrumented — a statement block exists — but the const line
 	// falls in no block.
 	prof := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{{stmtLine, stmtLine, 4}}))
 
-	if cov, _ := prof.CoverageAt(rel, constLine); cov != CoverageNoBlock {
-		t.Errorf("const initializer coverage = %q, want %q", cov, CoverageNoBlock)
+	e := DeriveAt(root, rel, constLine, constCol, "ARITHMETIC_BASE", prof, true)
+	if e.Coverage != CoverageNoBlock {
+		t.Errorf("const initializer coverage = %q, want %q", e.Coverage, CoverageNoBlock)
 	}
-	e := Derive(root, rel, constLine, "ARITHMETIC_BASE", prof, true)
 	if e.Killable {
 		t.Error("a const initializer was reported killable")
 	}
@@ -289,7 +331,7 @@ func TestNoCoverageBlockIsNotACoverageGap(t *testing.T) {
 	// A statement block that simply never ran is the OPPOSITE verdict: a real
 	// coverage gap, and the advice must be to cover it.
 	unrun := mustProfile(t, writeProfile(t, t.TempDir(), rel, [][3]int{{stmtLine, stmtLine, 0}}))
-	gap := Derive(root, rel, stmtLine, "ARITHMETIC_BASE", unrun, false)
+	gap := DeriveAt(root, rel, stmtLine, stmtCol, "ARITHMETIC_BASE", unrun, true)
 	if gap.Coverage != CoverageNotCovered {
 		t.Errorf("an unrun statement block = %q, want %q", gap.Coverage, CoverageNotCovered)
 	}
@@ -299,8 +341,8 @@ func TestNoCoverageBlockIsNotACoverageGap(t *testing.T) {
 
 	// A file the profile never mentions is not-covered, never no-block: its
 	// package simply was not tested, and a test would fix that.
-	if cov, _ := prof.CoverageAt("other/pkg/z.go", 1); cov != CoverageNotCovered {
-		t.Errorf("unmentioned file = %q, want %q", cov, CoverageNotCovered)
+	if e := DeriveAt(root, "other/pkg/z.go", 1, 0, "ARITHMETIC_BASE", prof, true); e.Coverage != CoverageNotCovered {
+		t.Errorf("unmentioned file = %q, want %q", e.Coverage, CoverageNotCovered)
 	}
 }
 
@@ -478,13 +520,14 @@ func TestDeriveAtWithoutProfileIsUnknown(t *testing.T) {
 // TestProfileRowWithBadColumnsIsSkipped: a row whose columns cannot be read is
 // not a block starting at column 0, which would swallow the whole line.
 func TestProfileRowWithBadColumnsIsSkipped(t *testing.T) {
+	root := t.TempDir()
 	for _, span := range []string{"3.x,3.9", "3.1,3.y", "3,3.9", "3.1,3", "3.,3.9"} {
 		prof := profileOf(t, "mode: set\nexample.com/m/pkg/a.go:"+span+" 1 1\nexample.com/m/pkg/a.go:9.1,9.5 1 1\n")
-		if cov, _ := prof.CoverageAt("pkg/a.go", 3); cov != CoverageNoBlock {
-			t.Errorf("row %q was read as a block: line 3 = %q", span, cov)
+		if e := DeriveAt(root, "pkg/a.go", 3, 0, unlistedOp, prof, true); e.Coverage != CoverageNoBlock {
+			t.Errorf("row %q was read as a block: line 3 = %q", span, e.Coverage)
 		}
-		if cov, _ := prof.CoverageAt("pkg/a.go", 9); cov != CoverageCovered {
-			t.Errorf("the good row beside %q was lost: line 9 = %q", span, cov)
+		if e := DeriveAt(root, "pkg/a.go", 9, 0, unlistedOp, prof, true); e.Coverage != CoverageCovered {
+			t.Errorf("the good row beside %q was lost: line 9 = %q", span, e.Coverage)
 		}
 	}
 }

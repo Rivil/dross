@@ -17,7 +17,7 @@ import (
 // Evidence answers the only two questions that decide a survivor's fate, and
 // answers them from the code rather than from judgement:
 //
-//  1. Does a go-cover profile show this line executing?
+//  1. Does a go-cover profile show the mutant's position executing?
 //  2. Can this mutation operator alter this line's source at all?
 //
 // The cross product is the whole decision table, and it is worth stating
@@ -32,9 +32,10 @@ import (
 //	not covered + inapplicable → nothing to kill and nothing to cover.
 //
 // Ceiling eligibility is a fifth answer layered on top: gremlins reported the
-// line NOT COVERED while go-cover shows it executing. That contradiction — not
-// the absence of coverage — is what the attribution-ceiling category rests on,
-// so it REQUIRES coverage rather than being an excuse for the lack of it.
+// mutant NOT COVERED while go-cover shows its position executing. That
+// contradiction — not the absence of coverage — is what the attribution-ceiling
+// category rests on, so it REQUIRES coverage rather than being an excuse for the
+// lack of it.
 type Evidence struct {
 	File string
 	Line int
@@ -57,9 +58,9 @@ type Evidence struct {
 	// Killable is covered AND applicable: a test could tell the mutant apart.
 	Killable bool
 
-	// CeilingEligible marks the attribution-ceiling shape — the line runs, yet
-	// the mutation tool reported it NOT COVERED. Only ever true for a line with
-	// real coverage.
+	// CeilingEligible marks the attribution-ceiling shape — the mutant's
+	// position runs, yet the mutation tool reported it NOT COVERED. Only ever
+	// true for a known position with real coverage.
 	CeilingEligible bool
 
 	// Why is a one-line human summary, so a drain's output is readable without
@@ -67,7 +68,7 @@ type Evidence struct {
 	Why string
 }
 
-// Coverage is a go-cover verdict for one line.
+// Coverage is a go-cover verdict for one mutant.
 type Coverage string
 
 const (
@@ -196,22 +197,23 @@ func lineCol(s string) (line, column int, ok bool) {
 	return line, column, err1 == nil && err2 == nil
 }
 
-// CoverageAt reports the profile's verdict for a repo-relative file and line.
-//
-// Profile keys are import paths ("github.com/x/y/internal/cmd/doctor.go") while
-// survivors are repo-relative ("internal/cmd/doctor.go"), so the match is on
-// path suffix. A nil Profile is unknown, never uncovered.
-func (p *Profile) CoverageAt(file string, line int) (Coverage, int) {
+// coverageOnLine is the verdict for a whole line, the best of every block that
+// touches it. It is only for a mutant with no usable column.
+func (p *Profile) coverageOnLine(file string, line int) (Coverage, int) {
 	return p.lookup(file, func(b block) bool { return b.touches(line) })
 }
 
-// coverageAtPos is CoverageAt for one column: only a block holding that
-// position counts, however many others share its line.
+// coverageAtPos is the verdict for one position: only a block holding it
+// counts, however many others share its line.
 func (p *Profile) coverageAtPos(file string, line, column int) (Coverage, int) {
 	return p.lookup(file, func(b block) bool { return b.holds(line, column) })
 }
 
 // lookup reduces the file's blocks that match to one verdict.
+//
+// Profile keys are import paths ("github.com/x/y/internal/cmd/doctor.go") while
+// survivors are repo-relative ("internal/cmd/doctor.go"), so the file matches on
+// path suffix. A nil Profile is unknown, never uncovered.
 func (p *Profile) lookup(file string, match func(block) bool) (Coverage, int) {
 	if p == nil {
 		return CoverageUnknown, 0
@@ -332,24 +334,16 @@ func hasNumericOperand(n ast.Node) bool {
 	return found
 }
 
-// Derive attaches both facts to one survivor and reduces them to the two
-// booleans a drain acts on.
+// DeriveAt attaches both facts to one survivor and reduces them to the two
+// booleans a drain acts on. The block holding the mutant's exact position
+// decides, not the best block on its line. One line can hold a case condition
+// no block covers beside an arm that ran, or a closure body that never ran
+// inside a call that did, and each pair asks for opposite actions.
 //
-// reportedNotCovered is what the MUTATION tool said about the line — gremlins'
-// NOT COVERED status. It is deliberately a separate input from the go-cover
-// profile: the attribution ceiling IS the disagreement between the two, and a
-// deriver that only saw one of them could not detect it.
-func Derive(repoRoot, file string, line int, op string, prof *Profile, reportedNotCovered bool) Evidence {
-	e := Evidence{File: file, Line: line, Op: op}
-	e.Coverage, e.Count = prof.CoverageAt(file, line)
-	e.weigh(repoRoot, reportedNotCovered)
-	return e
-}
-
-// DeriveAt is Derive for a mutant whose column is known: the block holding that
-// exact position decides, not the best block on its line. One line can hold a
-// case condition no block covers beside an arm that ran, or a closure body that
-// never ran inside a call that did, and each pair asks for opposite actions.
+// reportedNotCovered is what the MUTATION tool said about this mutant —
+// gremlins' NOT COVERED status. It is deliberately a separate input from the
+// go-cover profile: the attribution ceiling IS the disagreement between the
+// two, and a deriver that only saw one of them could not detect it.
 //
 // Without a usable column — none recorded, or one the current source does not
 // confirm — only the line is known. A line any block touches is then reachable:
@@ -366,7 +360,7 @@ func DeriveAt(repoRoot, file string, line, column int, op string, prof *Profile,
 		placed = reportedNotCovered || e.Coverage != CoverageNoBlock
 	}
 	if !placed {
-		e.Coverage, e.Count = prof.CoverageAt(file, line)
+		e.Coverage, e.Count = prof.coverageOnLine(file, line)
 	}
 
 	if e.Coverage == CoverageNoBlock && !reportedNotCovered {
