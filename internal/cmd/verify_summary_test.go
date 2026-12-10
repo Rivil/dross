@@ -14,7 +14,8 @@ import (
 
 // TestVerifySummaryPrintsPackagesAndSurvivors: the summary finishVerify prints
 // — the one attached and collected runs share — carries each package's counts
-// beneath the leg line and every in-scope survivor's file:line.
+// beneath the leg line and every in-scope survivor by position and operator, two
+// on one line included.
 func TestVerifySummaryPrintsPackagesAndSurvivors(t *testing.T) {
 	const id = "leg-summary"
 	root := finishFixture(t, id)
@@ -23,13 +24,14 @@ func TestVerifySummaryPrintsPackagesAndSurvivors(t *testing.T) {
 	stubNotCoveredProfile(t, notCoveredFixtureProfile(t))
 	ts := finishTests(id)
 	m := ts.Languages[0].Mutation
-	m.Killed, m.Survived, m.NotCovered = 9, 3, 1
+	m.Killed, m.Survived, m.NotCovered = 9, 4, 1
 	m.Files = map[string]mutation.FileStat{
-		"internal/cmd/verify.go":   {Killed: 6, Survived: 2, NotCovered: 1},
+		"internal/cmd/verify.go":   {Killed: 6, Survived: 3, NotCovered: 1},
 		"internal/verify/score.go": {Killed: 3, Survived: 1},
 	}
 	m.Surviving = []mutation.Mutant{
-		{File: "internal/cmd/verify.go", Line: 42, Op: "CONDITIONALS_NEGATION"},
+		{File: "internal/cmd/verify.go", Line: 42, Column: 9, Op: "CONDITIONALS_NEGATION"},
+		{File: "internal/cmd/verify.go", Line: 42, Column: 21, Op: "CONDITIONALS_NEGATION"},
 		{File: "internal/cmd/verify.go", Line: 77, Op: "ARITHMETIC_BASE", NotCovered: true},
 		{File: "internal/verify/score.go", Line: 9, Op: "INCREMENT_DECREMENT"},
 	}
@@ -41,11 +43,13 @@ func TestVerifySummaryPrintsPackagesAndSurvivors(t *testing.T) {
 		}
 	})
 	for _, want := range []string{
-		"    internal/cmd: killed=6 survived=2 (not_covered=1) timeout=0",
+		"    internal/cmd: killed=6 survived=3 (not_covered=1) timeout=0",
 		"    internal/verify: killed=3 survived=1 (not_covered=0) timeout=0",
-		"      internal/cmd/verify.go:42",
-		"      internal/cmd/verify.go:77 NOT COVERED",
-		"      internal/verify/score.go:9",
+		"    survivors (4):",
+		"      internal/cmd/verify.go:42:9 (CONDITIONALS_NEGATION)",
+		"      internal/cmd/verify.go:42:21 (CONDITIONALS_NEGATION)",
+		"      internal/cmd/verify.go:77 (ARITHMETIC_BASE) NOT COVERED",
+		"      internal/verify/score.go:9 (INCREMENT_DECREMENT)",
 	} {
 		if !strings.Contains(out, want+"\n") {
 			t.Errorf("summary is missing %q:\n%s", want, out)
@@ -55,6 +59,36 @@ func TestVerifySummaryPrintsPackagesAndSurvivors(t *testing.T) {
 	row := strings.Index(out, "    internal/cmd: killed=")
 	if leg < 0 || row < leg {
 		t.Errorf("the package rows do not follow the leg's counts line:\n%s", out)
+	}
+}
+
+// TestKeylessAckClearsEveryColumn (c-8): a keyless survivor is acked by its
+// file:line:op, so an ack recorded before columns existed must still clear the
+// record a run with two columns on that line leaves behind.
+func TestKeylessAckClearsEveryColumn(t *testing.T) {
+	v := verify.Skeleton(&verify.Tests{
+		Phase: "p1",
+		OutOfScope: []verify.OutOfScopeMutant{
+			{File: "f.go", Line: 12, Column: 9, Op: "op", Lifecycle: verify.LifecycleUnclassified},
+			{File: "f.go", Line: 12, Column: 21, Op: "op", Lifecycle: verify.LifecycleUnclassified},
+		},
+	}, nil)
+	if len(v.Survivors) != 1 {
+		t.Fatalf("recorded %+v, want one record for the line and operator", v.Survivors)
+	}
+	root := ackRepo(t, v.Survivors...)
+	if err := runCmd(t, Milestone(), "ack", "survivor:f.go:12:op", "v9.9", "--reason", "r"); err != nil {
+		t.Fatalf("ack: %v", err)
+	}
+	j, err := loadCloseout(root, "v9.9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if open := ckKind(j.Open, closeoutSurvivor); len(open) != 0 {
+		t.Errorf("the ack left a survivor open: %+v", open)
+	}
+	if len(j.Applied) != 1 || j.Applied[0].Item.ID != "survivor:f.go:12:op" {
+		t.Errorf("applied acks = %+v, want survivor:f.go:12:op alone", j.Applied)
 	}
 }
 

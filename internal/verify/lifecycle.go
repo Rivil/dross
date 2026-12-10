@@ -36,8 +36,12 @@ type Identifier interface {
 // Survivor is the classifier's input: one surviving mutant, in or out of the
 // phase's scope.
 type Survivor struct {
-	File       string
-	Line       int
+	File string
+	Line int
+	// Column tells two survivors on one line apart; 0 when none is recorded.
+	// It is not part of the identity: Identify takes no column, so one
+	// acceptance or route covers every same-operator survivor on the line.
+	Column     int
 	Op         string
 	Language   string
 	OutOfScope bool
@@ -109,8 +113,8 @@ func (l *Lifecycle) All() []Classified {
 //   - an unresolvable subject is unclassified with the error in its note, never
 //     assumed to be in-diff and never dropped.
 //
-// Duplicate rows for one file/line/op collapse to a single record, so one
-// acceptance suppresses the survivor rather than one of its copies.
+// Duplicate rows for one file/line/column/op collapse to a single record, so
+// one acceptance suppresses the survivor rather than one of its copies.
 func Classify(survivors []Survivor, accepted, routed map[string]string, id Identifier) *Lifecycle {
 	l := &Lifecycle{}
 	seen := make(map[Survivor]bool, len(survivors))
@@ -202,18 +206,18 @@ func ApplyLifecycle(t *Tests, accepted, routed map[string]string, id Identifier)
 			continue
 		}
 		for _, m := range lr.Mutation.Surviving {
-			in = append(in, Survivor{File: m.File, Line: m.Line, Op: m.Op, Language: lr.Name})
+			in = append(in, Survivor{File: m.File, Line: m.Line, Column: m.Column, Op: m.Op, Language: lr.Name})
 		}
 	}
 	for _, o := range t.OutOfScope {
-		in = append(in, Survivor{File: o.File, Line: o.Line, Op: o.Op, Language: o.Language, OutOfScope: true})
+		in = append(in, Survivor{File: o.File, Line: o.Line, Column: o.Column, Op: o.Op, Language: o.Language, OutOfScope: true})
 	}
 
 	l := Classify(in, accepted, routed, id)
 
 	byPos := make(map[string]Classified, l.Total())
 	for _, c := range l.All() {
-		byPos[posKey(c.File, c.Line, c.Op)] = c
+		byPos[posKey(c.File, c.Line, c.Column, c.Op)] = c
 	}
 	for _, lr := range t.Languages {
 		if lr.Mutation == nil {
@@ -221,22 +225,22 @@ func ApplyLifecycle(t *Tests, accepted, routed map[string]string, id Identifier)
 		}
 		for i := range lr.Mutation.Surviving {
 			m := &lr.Mutation.Surviving[i]
-			if c, ok := byPos[posKey(m.File, m.Line, m.Op)]; ok {
+			if c, ok := byPos[posKey(m.File, m.Line, m.Column, m.Op)]; ok {
 				m.Key, m.Lifecycle, m.Note = c.Key, c.State, c.Note
 			}
 		}
 	}
 	for i := range t.OutOfScope {
 		o := &t.OutOfScope[i]
-		if c, ok := byPos[posKey(o.File, o.Line, o.Op)]; ok {
+		if c, ok := byPos[posKey(o.File, o.Line, o.Column, o.Op)]; ok {
 			o.Key, o.Lifecycle, o.Note, o.Ambiguous = c.Key, c.State, c.Note, c.Ambiguous
 		}
 	}
 	return l
 }
 
-func posKey(file string, line int, op string) string {
-	return fmt.Sprintf("%s\x00%d\x00%s", file, line, op)
+func posKey(file string, line, column int, op string) string {
+	return fmt.Sprintf("%s\x00%d\x00%d\x00%s", file, line, column, op)
 }
 
 // staticIdentifier is the no-op resolver: it hands back an empty key with no

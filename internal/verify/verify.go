@@ -283,10 +283,14 @@ type SkippedFile struct {
 // is pre-existing on these two types and is pinned by tests at both ends rather
 // than left to drift.
 type OutOfScopeMutant struct {
-	File     string `json:"file"`
-	Line     int    `json:"line"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+	// Column is the mutant's column, 0 and left out when none is recorded.
+	Column   int    `json:"column,omitempty"`
 	Op       string `json:"op,omitempty"`
 	Language string `json:"language,omitempty"`
+	// NotCovered is the tool's own verdict that no test executed this mutant.
+	NotCovered bool `json:"not_covered,omitempty"`
 
 	// Key is the survivor's cross-run identity (internal/survivor).
 	Key string `json:"key,omitempty"`
@@ -364,10 +368,12 @@ func FilterReport(r *mutation.Report, s *Scope, language string) (*mutation.Repo
 		}
 		if !s.Contains(m.File) {
 			dropped = append(dropped, OutOfScopeMutant{
-				File:     m.File,
-				Line:     m.Line,
-				Op:       m.Op,
-				Language: language,
+				File:       m.File,
+				Line:       m.Line,
+				Column:     m.Column,
+				Op:         m.Op,
+				Language:   language,
+				NotCovered: m.NotCovered,
 			})
 			continue
 		}
@@ -1149,14 +1155,14 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			case LifecycleRouted:
 				v.Findings = append(v.Findings, Finding{
 					Severity: "NOTE",
-					Text: fmt.Sprintf("%s mutant survived: %s:%d (%s) — %s",
-						lr.Tool, m.File, m.Line, m.Op, m.Note),
+					Text: fmt.Sprintf("%s mutant survived: %s — %s",
+						lr.Tool, survivorLabel(m.File, m.Line, m.Column, m.Op), m.Note),
 				})
 				continue
 			}
 			v.Summary.UnclassifiedInScope++
-			text := fmt.Sprintf("%s mutant survived: %s:%d (%s)",
-				lr.Tool, m.File, m.Line, m.Op)
+			text := fmt.Sprintf("%s mutant survived: %s",
+				lr.Tool, survivorLabel(m.File, m.Line, m.Column, m.Op))
 			if m.Note != "" {
 				text += " — " + m.Note
 			}
@@ -1183,17 +1189,17 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			remainder++
 			v.Findings = append(v.Findings, Finding{
 				Severity: "NOTE",
-				Text: fmt.Sprintf("out-of-scope mutant survived: %s:%d (%s) — %s",
-					o.File, o.Line, o.Op, o.Note),
+				Text: fmt.Sprintf("out-of-scope mutant survived: %s — %s",
+					survivorLabel(o.File, o.Line, o.Column, o.Op), o.Note),
 			})
 			continue
 		case LifecycleUnclassified:
 			remainder++
 			v.Findings = append(v.Findings, Finding{
 				Severity: "FLAG",
-				Text: fmt.Sprintf("unclassified out-of-scope survivor: %s:%d (%s) — accept it with "+
+				Text: fmt.Sprintf("unclassified out-of-scope survivor: %s — accept it with "+
 					"`dross survivor accept` or route it with `dross survivor route --target`",
-					o.File, o.Line, o.Op),
+					survivorLabel(o.File, o.Line, o.Column, o.Op)),
 			})
 			continue
 		default:
@@ -1235,6 +1241,10 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 // state but accepted and routed — unclassified, and also a row no
 // classification ever stamped: a run that could not classify has not disposed
 // of anything.
+//
+// Columns are folded on purpose. An accept, a route and a close-out ack each
+// answer for the whole file/line/op, and a keyless record is acked by exactly
+// that, so a record per column would ask for one decision several times over.
 func undisposedSurvivors(rows []OutOfScopeMutant) []SurvivorRecord {
 	var out []SurvivorRecord
 	seen := map[string]bool{}
@@ -1242,7 +1252,7 @@ func undisposedSurvivors(rows []OutOfScopeMutant) []SurvivorRecord {
 		if o.Lifecycle == LifecycleAccepted || o.Lifecycle == LifecycleRouted {
 			continue
 		}
-		pos := posKey(o.File, o.Line, o.Op)
+		pos := posKey(o.File, o.Line, 0, o.Op)
 		if seen[pos] {
 			continue
 		}

@@ -3,6 +3,8 @@ package verify
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -360,6 +362,7 @@ func TestOutOfScopeMutantWireForm(t *testing.T) {
 	in := OutOfScopeMutant{
 		File: "internal/x.go", Line: 42, Op: "OP", Language: "go",
 		Key: "deadbeef", Lifecycle: LifecycleRouted, Note: "routed to board-sync-truth", Ambiguous: true,
+		Column: 9, NotCovered: true,
 	}
 	raw, err := json.Marshal(in)
 	if err != nil {
@@ -369,7 +372,7 @@ func TestOutOfScopeMutantWireForm(t *testing.T) {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		t.Fatalf("unmarshal into map: %v", err)
 	}
-	for _, want := range []string{"key", "lifecycle", "note", "ambiguous"} {
+	for _, want := range []string{"key", "lifecycle", "note", "ambiguous", "column", "not_covered"} {
 		if _, ok := fields[want]; !ok {
 			t.Errorf("OutOfScopeMutant did not serialise %q; raw = %s", want, raw)
 		}
@@ -439,5 +442,138 @@ func TestClassifyMarksOnlyWithheldAcceptancesAmbiguous(t *testing.T) {
 	accepted := map[string]string{keyOf(t, ti, "dup.go", 50, "OP"): "ceiling"}
 	if l := Classify(survivors, accepted, nil, ti); !l.Unclassified[0].Ambiguous {
 		t.Errorf("withheld acceptance not flagged: %+v", l.Unclassified[0])
+	}
+}
+
+// sameLineRun is a run with two same-operator survivors on one line, columns 9
+// and 21, the first of them NOT COVERED: both in the phase's diff, or both in
+// a file it never touched. It goes through FilterReport, so the columns reach
+// the classifier the way a real run's do.
+func sameLineRun(inScope bool) *Tests {
+	scoped := "elsewhere.go"
+	if inScope {
+		scoped = "in.go"
+	}
+	rep := &mutation.Report{
+		Tool: "gremlins", Survived: 2, NotCovered: 1,
+		Files: map[string]mutation.FileStat{"in.go": {Survived: 2, NotCovered: 1}},
+		Surviving: []mutation.Mutant{
+			{File: "in.go", Line: 10, Column: 9, Op: "OP", NotCovered: true},
+			{File: "in.go", Line: 10, Column: 21, Op: "OP"},
+		},
+	}
+	kept, dropped := FilterReport(rep, NewScope(ScopeInput{Git: []string{scoped}}), "go")
+	return &Tests{
+		Phase:      "p",
+		Languages:  []LanguageRun{{Name: "go", Tool: "gremlins", Mutation: kept}},
+		OutOfScope: dropped,
+	}
+}
+
+// survivorStates lists the lifecycle state of every survivor in the run.
+func survivorStates(ts *Tests) []string {
+	var out []string
+	for _, lr := range ts.Languages {
+		for _, m := range lr.Mutation.Surviving {
+			out = append(out, m.Lifecycle)
+		}
+	}
+	for _, o := range ts.OutOfScope {
+		out = append(out, o.Lifecycle)
+	}
+	return out
+}
+
+// TestSameLineSurvivorsAreSeparateFindings (c-4): two survivors that differ
+// only by column are two findings, and each one's text says which it is. One
+// text printed twice reads as a duplicate, and the second mutant is never
+// looked at.
+func TestSameLineSurvivorsAreSeparateFindings(t *testing.T) {
+	for _, tc := range []struct {
+		severity string
+		inScope  bool
+	}{{"BLOCKING", true}, {"FLAG", false}} {
+		t.Run(tc.severity, func(t *testing.T) {
+			ts := sameLineRun(tc.inScope)
+			if l := ApplyLifecycle(ts, nil, nil, fixtureIdentifier()); l.Total() != 2 {
+				t.Errorf("classified %d survivors, want 2", l.Total())
+			}
+			got := findingsBySeverity(Skeleton(ts, nil), tc.severity)
+			if len(got) != 2 {
+				t.Fatalf("%s findings = %+v, want 2", tc.severity, got)
+			}
+			for i, want := range []string{"in.go:10:9 (OP)", "in.go:10:21 (OP)"} {
+				if !strings.Contains(got[i].Text, want) {
+					t.Errorf("%s finding %d = %q, want it to name %s", tc.severity, i, got[i].Text, want)
+				}
+			}
+		})
+	}
+}
+
+// TestOutOfScopeSurvivorKeepsColumnAndCoverage: filtering a survivor out of the
+// phase must not cost it its position or the tool's coverage verdict.
+func TestOutOfScopeSurvivorKeepsColumnAndCoverage(t *testing.T) {
+	want := []OutOfScopeMutant{
+		{File: "in.go", Line: 10, Column: 9, Op: "OP", Language: "go", NotCovered: true},
+		{File: "in.go", Line: 10, Column: 21, Op: "OP", Language: "go"},
+	}
+	if got := sameLineRun(false).OutOfScope; !slices.Equal(got, want) {
+		t.Errorf("out of scope = %+v, want %+v", got, want)
+	}
+}
+
+// TestOneDispositionCoversEveryColumn (c-8, locked acceptance_granularity): the
+// key an acceptance or route was recorded under holds no column, so it settles
+// every same-operator survivor on its line, as it did before columns existed.
+func TestOneDispositionCoversEveryColumn(t *testing.T) {
+	ti := fixtureIdentifier()
+	key := map[string]string{keyOf(t, ti, "in.go", 10, "OP"): "recorded earlier"}
+	for _, inScope := range []bool{true, false} {
+		for _, tc := range []struct {
+			want             string
+			accepted, routed map[string]string
+		}{
+			{LifecycleAccepted, key, nil},
+			{LifecycleRouted, nil, key},
+		} {
+			t.Run(fmt.Sprintf("%s/in scope %t", tc.want, inScope), func(t *testing.T) {
+				ts := sameLineRun(inScope)
+				ApplyLifecycle(ts, tc.accepted, tc.routed, ti)
+				if got := survivorStates(ts); !slices.Equal(got, []string{tc.want, tc.want}) {
+					t.Errorf("states = %q, want both %s", got, tc.want)
+				}
+				v := Skeleton(ts, nil)
+				if v.Summary.UnclassifiedInScope != 0 {
+					t.Errorf("unclassified_in_scope = %d, want 0", v.Summary.UnclassifiedInScope)
+				}
+				if len(v.Survivors) != 0 {
+					t.Errorf("settled survivors recorded for close-out: %+v", v.Survivors)
+				}
+			})
+		}
+	}
+}
+
+// TestSameLineSurvivorsShareOneRecord: close-out asks for one decision per
+// file/line/op, so verify.toml keeps one [[survivor]] for the pair, keyed or
+// not, while two operators on the line stay two.
+func TestSameLineSurvivorsShareOneRecord(t *testing.T) {
+	keyed := sameLineRun(false)
+	ApplyLifecycle(keyed, nil, nil, fixtureIdentifier())
+	keyed.OutOfScope = append(keyed.OutOfScope, OutOfScopeMutant{File: "in.go", Line: 10, Column: 9, Op: "OTHER"})
+	want := []SurvivorRecord{
+		{Key: keyOf(t, fixtureIdentifier(), "in.go", 10, "OP"), File: "in.go", Line: 10, Op: "OP"},
+		{File: "in.go", Line: 10, Op: "OTHER"},
+	}
+	if got := Skeleton(keyed, nil).Survivors; !slices.Equal(got, want) {
+		t.Errorf("keyed records = %+v, want %+v", got, want)
+	}
+
+	keyless := sameLineRun(false)
+	ApplyLifecycle(keyless, nil, nil, textIdentifier{})
+	want = []SurvivorRecord{{File: "in.go", Line: 10, Op: "OP"}}
+	if got := Skeleton(keyless, nil).Survivors; !slices.Equal(got, want) {
+		t.Errorf("keyless records = %+v, want %+v", got, want)
 	}
 }

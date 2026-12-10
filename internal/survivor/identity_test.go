@@ -213,6 +213,54 @@ func TestUniqueTextKeepsItsUnscopedKey(t *testing.T) {
 	}
 }
 
+// TestRecordedKeysAreUnchanged (c-8): the literals are keys as the repo at
+// fc9a2400, before survivors carried a column, derived them. Every acceptance
+// and route in a user's repo is stored under keys minted that way, so anything
+// new in the hashed payload — a column, say — orphans them all at once.
+func TestRecordedKeysAreUnchanged(t *testing.T) {
+	src := []byte(strings.Join([]string{
+		"package cmd",
+		"",
+		"func idle(a, b int) bool {",
+		"\tif a == 0 && b == 0 {",
+		"\t\treturn true",
+		"\t}",
+		"\treturn false",
+		"}",
+		"",
+		"func load(n int) error {",
+		"\tif err != nil && n == 0 {",
+		"\t\treturn err",
+		"\t}",
+		"\tif err != nil && n == 0 {",
+		"\t\treturn nil",
+		"\t}",
+		"}",
+	}, "\n"))
+	for _, tc := range []struct {
+		name    string
+		line    int
+		ordinal int
+		want    string
+	}{
+		{"unscoped", 4, 0, "478ab381215360f6"},
+		{"scoped, second occurrence", 14, 2, "ab9f023a65cae7d8"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ResolveSource(src, "internal/cmd/status.go", tc.line, "CONDITIONALS_NEGATION")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ordinal != tc.ordinal {
+				t.Errorf("Ordinal = %d, want %d", got.Ordinal, tc.ordinal)
+			}
+			if got.Key != tc.want {
+				t.Errorf("Key = %s, want the recorded %s", got.Key, tc.want)
+			}
+		})
+	}
+}
+
 // TestSubjectGoneGuards pins that no key is ever constructed for a subject that
 // isn't there — a deleted file, a line index past EOF, or a blank line. A
 // constructible key for a vanished subject is how a stale acceptance would

@@ -2,6 +2,7 @@ package verify
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -77,33 +78,25 @@ func TestSurvivorLines(t *testing.T) {
 			"internal/b/z.go": {Survived: 2},
 		},
 		Surviving: []mutation.Mutant{
-			{File: "internal/b/z.go", Line: 7},
-			{File: "internal/a/x.go", Line: 40, NotCovered: true},
-			{File: "internal/a/x.go", Line: 12},
-			{File: "internal/b/z.go", Line: 3},
+			{File: "internal/b/z.go", Line: 7, Op: "OP"},
+			{File: "internal/a/x.go", Line: 40, Op: "OP", NotCovered: true},
+			{File: "internal/a/x.go", Line: 12, Op: "OP"},
+			{File: "internal/b/z.go", Line: 3, Op: "OP"},
 			{File: "internal/a/x.go", Line: 12, Op: "ARITHMETIC_BASE", NotCovered: true},
 		},
 	}
 	lines := LegLines(LanguageRun{Mutation: rep})
-	joined := strings.Join(lines, "\n")
+	// x.go:12 holds one covered and one NOT COVERED survivor: each entry says
+	// its own.
 	want := []string{
-		"      internal/a/x.go:12",
-		"      internal/a/x.go:40 NOT COVERED",
-		"      internal/b/z.go:3",
-		"      internal/b/z.go:7",
+		"      internal/a/x.go:12 (ARITHMETIC_BASE) NOT COVERED",
+		"      internal/a/x.go:12 (OP)",
+		"      internal/a/x.go:40 (OP) NOT COVERED",
+		"      internal/b/z.go:3 (OP)",
+		"      internal/b/z.go:7 (OP)",
 	}
-	var got []string
-	for _, l := range lines {
-		if strings.HasPrefix(l, "      ") {
-			got = append(got, l)
-		}
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("survivor lines:\n%s\nwant (grouped by file, each site once):\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	// x.go:12 holds one covered and one NOT COVERED survivor: a test gap.
-	if strings.Count(joined, "NOT COVERED") != 1 {
-		t.Errorf("NOT COVERED marked %d times, want once:\n%s", strings.Count(joined, "NOT COVERED"), joined)
+	if got := entries(lines); !slices.Equal(got, want) {
+		t.Fatalf("survivor lines:\n%s\nwant (grouped by file, one per survivor):\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// An out-of-scope survivor never reaches Mutation.Surviving: FilterReport
 	// drops it, so a scoped report lists only in-scope sites.
@@ -113,6 +106,94 @@ func TestSurvivorLines(t *testing.T) {
 		if strings.Contains(l, "internal/b/") {
 			t.Errorf("an out-of-scope survivor is listed: %q", l)
 		}
+	}
+}
+
+// entries are LegLines' survivor entries, without the package rows and header.
+func entries(lines []string) []string {
+	var out []string
+	for _, l := range lines {
+		if strings.HasPrefix(l, "      ") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// TestSurvivorEntriesByColumn (c-4, c-9): survivors sharing a line are listed
+// one by one, each with its own column and its own NOT COVERED. Only mutants
+// the reader could not tell apart share an entry, and the header still counts
+// every one of them.
+func TestSurvivorEntriesByColumn(t *testing.T) {
+	const op = "CONDITIONALS_NEGATION"
+	at := func(column int, notCovered bool) mutation.Mutant {
+		return mutation.Mutant{File: "a/x.go", Line: 20, Column: column, Op: op, NotCovered: notCovered}
+	}
+	for _, tc := range []struct {
+		name   string
+		ms     []mutation.Mutant
+		header string
+		want   []string
+	}{
+		{
+			// 21 is handed over first: the order printed is the columns' own,
+			// as numbers, where "21" sorts before "9" as text.
+			name:   "two columns",
+			ms:     []mutation.Mutant{at(21, false), at(9, false)},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.go:20:9 (" + op + ")", "      a/x.go:20:21 (" + op + ")"},
+		},
+		{
+			name:   "NOT COVERED beside LIVED",
+			ms:     []mutation.Mutant{at(9, true), at(21, false)},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.go:20:9 (" + op + ") NOT COVERED", "      a/x.go:20:21 (" + op + ")"},
+		},
+		{
+			name:   "no column recorded",
+			ms:     []mutation.Mutant{at(0, false)},
+			header: "    survivors (1):",
+			want:   []string{"      a/x.go:20 (" + op + ")"},
+		},
+		{
+			name: "two Stryker replacements at one position",
+			ms: []mutation.Mutant{
+				{File: "a/x.ts", Line: 7, Column: 5, Op: "ConditionalExpression", Snippet: "true"},
+				{File: "a/x.ts", Line: 7, Column: 5, Op: "ConditionalExpression", Snippet: "false"},
+			},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.ts:7:5 (ConditionalExpression) ×2"},
+		},
+		{
+			name:   "folded and never executed",
+			ms:     []mutation.Mutant{at(9, true), at(9, true)},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.go:20:9 (" + op + ") ×2 NOT COVERED"},
+		},
+		{
+			// A test ran one of the two, so the entry is a test gap whichever
+			// order the tool listed them in.
+			name:   "folded, the covered one last",
+			ms:     []mutation.Mutant{at(0, true), at(0, false)},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.go:20 (" + op + ") ×2"},
+		},
+		{
+			name:   "folded, the covered one first",
+			ms:     []mutation.Mutant{at(0, false), at(0, true)},
+			header: "    survivors (2):",
+			want:   []string{"      a/x.go:20 (" + op + ") ×2"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := LegLines(LanguageRun{Mutation: &mutation.Report{Surviving: tc.ms}})
+			if len(lines) == 0 || lines[0] != tc.header {
+				t.Errorf("lines = %q, want them to open with %q", lines, tc.header)
+			}
+			if got := entries(lines); !slices.Equal(got, tc.want) {
+				t.Errorf("entries:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+			}
+		})
 	}
 }
 
