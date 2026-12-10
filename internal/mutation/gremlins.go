@@ -888,6 +888,7 @@ func (raw *gremlinsReport) toReport() *Report {
 				r.Surviving = append(r.Surviving, Mutant{
 					File:       f.Filename,
 					Line:       m.Line,
+					Column:     m.Column,
 					Op:         m.Type,
 					NotCovered: m.Status == "NOT COVERED",
 					// gremlins doesn't surface the source replacement, only the

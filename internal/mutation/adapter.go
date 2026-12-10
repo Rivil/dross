@@ -14,6 +14,7 @@ package mutation
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/Rivil/dross/internal/runlog"
 )
@@ -171,8 +172,14 @@ const (
 
 // Mutant is one specific change that survived.
 type Mutant struct {
-	File    string
-	Line    int
+	File string
+	Line int
+	// Column is where on Line the mutated token or expression starts, counted
+	// from 1 as both gremlins and the Stryker schema count it. 0 means no
+	// column is recorded — an older tests.json, or a tool that reports none —
+	// and is left out of the JSON, so "unknown" is never written down as a
+	// position.
+	Column  int    `json:",omitempty"`
 	Op      string // operator (e.g. "ConditionalNegation")
 	Snippet string // the surviving mutated source slice
 
@@ -206,6 +213,15 @@ type Mutant struct {
 	// acceptance from suppressing it, or the resolution error that left it
 	// unclassified.
 	Note string
+}
+
+// PosLabel is how a mutant's position is printed: file:line:column, or
+// file:line when no column is recorded. A `:0` would read as a real position.
+func PosLabel(file string, line, column int) string {
+	if column <= 0 {
+		return fmt.Sprintf("%s:%d", file, line)
+	}
+	return fmt.Sprintf("%s:%d:%d", file, line, column)
 }
 
 // Adapter runs mutation tests for one language family.

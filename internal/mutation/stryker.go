@@ -1314,6 +1314,7 @@ func (raw *strykerReport) report() *Report {
 				r.Surviving = append(r.Surviving, Mutant{
 					File:       path,
 					Line:       m.Location.Start.Line,
+					Column:     m.Location.Start.Column,
 					Op:         m.MutatorName,
 					Snippet:    m.Replacement,
 					NotCovered: notCovered,
