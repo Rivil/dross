@@ -1,15 +1,18 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Rivil/dross/internal/deferred"
+	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/phase"
 	"github.com/Rivil/dross/internal/state"
 	"github.com/Rivil/dross/internal/survivor"
@@ -32,28 +35,47 @@ func Survivor() *cobra.Command {
 	return c
 }
 
-// survivorLocation is a resolved <file>:<line> argument: the path as the caller
-// typed it, the repo-relative path the store records, and the line.
+// locationForm is the argument accept and route take: a survivor's position as
+// verify prints it. Their Use lines spell it out rather than build on this: the
+// exec-consent audit finds a command only when its Use is a plain literal.
+const locationForm = "<file>:<line>[:<column>]"
+
+// survivorLocation is a resolved <file>:<line>[:<column>] argument: the repo
+// root, the repo-relative path the store records, and the line. The column is
+// not kept: identity is per line, so nothing after parsing could use it.
 type survivorLocation struct {
 	repoRoot string
 	rel      string
 	line     int
 }
 
-// parseLocation splits "<file>:<line>" and resolves the file against the
-// working directory, returning it repo-relative so a record made from a nested
-// subdirectory reads the same as one made from the root.
+// parseLocation splits "<file>:<line>[:<column>]" and resolves the file against
+// the working directory, returning it repo-relative so a record made from a
+// nested subdirectory reads the same as one made from the root.
+//
+// The column is checked and then dropped. It is accepted so a position can be
+// pasted straight from verify's output, not to narrow what is recorded.
 func parseLocation(root, arg string) (survivorLocation, error) {
-	idx := strings.LastIndex(arg, ":")
-	if idx < 0 {
-		return survivorLocation{}, fmt.Errorf("expected <file>:<line>, got %q", arg)
+	file, last, ok := cutLast(arg)
+	if !ok {
+		return survivorLocation{}, fmt.Errorf("expected %s, got %q", locationForm, arg)
 	}
-	line, err := strconv.Atoi(arg[idx+1:])
+	n, err := strconv.Atoi(last)
 	if err != nil {
-		return survivorLocation{}, fmt.Errorf("expected <file>:<line>, got %q: %w", arg, err)
+		return survivorLocation{}, fmt.Errorf("expected %s, got %q: %w", locationForm, arg, err)
+	}
+	line := n
+	// Two trailing numbers are a line and a column.
+	if rest, prev, ok := cutLast(file); ok {
+		if l, err := strconv.Atoi(prev); err == nil {
+			if n < 1 {
+				return survivorLocation{}, fmt.Errorf("expected %s, got %q: columns count from 1", locationForm, arg)
+			}
+			file, line = rest, l
+		}
 	}
 	repoRoot := filepath.Dir(root)
-	abs, err := filepath.Abs(arg[:idx])
+	abs, err := filepath.Abs(file)
 	if err != nil {
 		return survivorLocation{}, err
 	}
@@ -68,14 +90,25 @@ func parseLocation(root, arg string) (survivorLocation, error) {
 	}, nil
 }
 
+// cutLast splits s around its last colon.
+func cutLast(s string) (before, after string, found bool) {
+	i := strings.LastIndex(s, ":")
+	if i < 0 {
+		return s, "", false
+	}
+	return s[:i], s[i+1:], true
+}
+
 func survivorAccept() *cobra.Command {
 	var op, reason, category string
 	c := &cobra.Command{
-		Use:   "accept <file>:<line>",
+		Use:   "accept <file>:<line>[:<column>]",
 		Short: "Record a survivor as permanently accepted, with the reason why",
 		Long: "Accept a surviving mutant into <repo>/.dross/survivors.toml. An acceptance is " +
 			"the only lifecycle state that silences a survivor, so a reason is mandatory — " +
-			"give --reason, or --category to reference shared prose (with --reason once to define it).",
+			"give --reason, or --category to reference shared prose (with --reason once to define it).\n\n" +
+			"One acceptance covers every mutant of that operator on the line, whichever column is " +
+			"named, so accept prints each one it covers and whether a test can reach it.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if op == "" {
@@ -125,6 +158,7 @@ func survivorAccept() *cobra.Command {
 				return err
 			}
 			Printf("accepted %s:%d (%s) → %s\n", loc.rel, loc.line, op, res.Key)
+			printCovered(root, s.CurrentPhase, loc, op, res.Key)
 			return nil
 		},
 	}
@@ -134,10 +168,132 @@ func survivorAccept() *cobra.Command {
 	return c
 }
 
+// printCovered lists the mutants an acceptance covers and how each is placed.
+// One acceptance covers every same-operator mutant on its line, so one written
+// for a mutant no test can reach may also silence a neighbour a test could
+// kill. That has to be seen when it is written.
+//
+// It reads only what is on disk: the current phase's recorded run or, when that
+// has no such survivor, the source, which shows where the mutants are but not
+// whether a test reaches them. The acceptance already stands, so nothing here
+// is an error.
+func printCovered(root, phaseID string, loc survivorLocation, op, key string) {
+	recorded, why := recordedCovered(root, phaseID, key)
+	if len(recorded) > 0 {
+		Printf("  covers every %s mutant on that line; %s's recorded run left these alive:\n", op, phaseID)
+		for _, l := range recorded {
+			Printf("    %s\n", l)
+		}
+		return
+	}
+
+	// An error is not shown: for a file that is not Go it would be the Go
+	// parser's complaint about another language's source.
+	sites, _ := mutation.SitesOnLine(loc.repoRoot, loc.rel, loc.line)
+	sites = slices.DeleteFunc(sites, func(s mutation.Site) bool { return s.Op != op })
+	if len(sites) == 0 {
+		Printf("  covers every %s mutant on that line; the source does not show their columns (placement unknown — %s)\n", op, why)
+		return
+	}
+	Printf("  covers every %s mutant on that line:\n", op)
+	for _, s := range sites {
+		Printf("    %s: placement unknown — %s\n", mutation.PosLabel(s.File, s.Line, s.Column), why)
+	}
+}
+
+// recordedCovered describes each survivor the phase's recorded run holds under
+// key, one line each in position order. With none, why says what is missing.
+func recordedCovered(root, phaseID, key string) (lines []string, why string) {
+	const noRun = "no recorded run"
+	if phaseID == "" {
+		return nil, noRun
+	}
+	testsPath, _ := verify.FilePaths(root, phaseID)
+	t, err := verify.LoadTests(testsPath)
+	if err != nil {
+		return nil, fmt.Sprintf("the recorded run cannot be read: %v", err)
+	}
+	if t == nil {
+		return nil, noRun
+	}
+
+	type row struct {
+		line, column int
+		text         string
+	}
+	var rows []row
+	add := func(file string, line, column int, placed string) {
+		pos := mutation.PosLabel(file, line, column)
+		if column <= 0 {
+			pos += " (column not recorded)"
+		}
+		rows = append(rows, row{line, column, pos + ": " + placed})
+	}
+	for _, lr := range t.Languages {
+		if lr.Mutation == nil {
+			continue
+		}
+		for _, m := range lr.Mutation.Surviving {
+			if m.Key == key {
+				add(m.File, m.Line, m.Column, placedAs(m.NotCovered, m.Placement))
+			}
+		}
+	}
+	for _, m := range t.OutOfScope {
+		if m.Key != key {
+			continue
+		}
+		placed := placedAs(m.NotCovered, m.Placement)
+		if m.Column <= 0 && !m.NotCovered {
+			// An out-of-scope row gained its column and its NOT COVERED mark
+			// together, so a row with neither may predate both.
+			placed = "not recorded whether a test reaches it"
+		}
+		add(m.File, m.Line, m.Column, placed)
+	}
+	if len(rows) == 0 {
+		return nil, "no recorded run holds this survivor"
+	}
+
+	slices.SortFunc(rows, func(a, b row) int {
+		return cmp.Or(cmp.Compare(a.line, b.line), cmp.Compare(a.column, b.column), cmp.Compare(a.text, b.text))
+	})
+	// Equal rows are mutants the reader cannot tell apart (Stryker tries
+	// several replacements at one position), so they share a line, as in verify.
+	count := map[string]int{}
+	for _, r := range rows {
+		count[r.text]++
+	}
+	for _, r := range slices.Compact(rows) {
+		l := r.text
+		if n := count[r.text]; n > 1 {
+			l += fmt.Sprintf(" ×%d", n)
+		}
+		lines = append(lines, l)
+	}
+	return lines, ""
+}
+
+// placedAs says in words whether a test can reach a recorded survivor. Only a
+// mutant in no coverage block is out of reach; one nobody placed counts as
+// reachable.
+func placedAs(notCovered bool, p mutation.Placement) string {
+	switch {
+	case !notCovered:
+		return "reached by tests, not killed"
+	case p == mutation.PlacementNoBlock:
+		return "NOT COVERED — no coverage block, so no test can kill it"
+	case p == mutation.PlacementTestGap:
+		return "NOT COVERED — a coverage gap, reachable by a test"
+	default:
+		return "NOT COVERED — placement not recorded, so it counts as reachable by a test"
+	}
+}
+
 func survivorRoute() *cobra.Command {
 	var op, target string
 	c := &cobra.Command{
-		Use:   "route <file>:<line>",
+		Use:   "route <file>:<line>[:<column>]",
 		Short: "Route a survivor to a destination phase as a deferred item",
 		Long: "Route a surviving mutant to a destination phase. The first route appends a " +
 			"[[deferred]] entry carrying its identity key and the target to the CURRENT phase's " +
