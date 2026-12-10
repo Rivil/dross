@@ -1,6 +1,6 @@
 [[category]]
   name = "gremlins-attribution-ceiling"
-  reason = "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count>=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions and closure bodies. Adding tests cannot kill them, because the tests already run them."
+  reason = "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count>=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
 
 [[category]]
   name = "const-initializer-arithmetic"
@@ -428,15 +428,6 @@
   op = "CONDITIONALS_NEGATION"
   text = "case b.BaseURL == \"\":"
   line = 164
-  category = "gremlins-attribution-ceiling"
-  accepted_in = "survivor-drain"
-
-[[accepted]]
-  key = "a3a6f65c557890b7"
-  file = "internal/cmd/doctor.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case err != nil:"
-  line = 248
   category = "gremlins-attribution-ceiling"
   accepted_in = "survivor-drain"
 
@@ -959,15 +950,6 @@
   op = "CONDITIONALS_NEGATION"
   text = "}); err != nil {"
   line = 148
-  category = "gremlins-attribution-ceiling"
-  accepted_in = "survivor-drain"
-
-[[accepted]]
-  key = "c8caaa5f181b2a1d"
-  file = "internal/cmd/hooks.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "if err != nil {"
-  line = 100
   category = "gremlins-attribution-ceiling"
   accepted_in = "survivor-drain"
 
