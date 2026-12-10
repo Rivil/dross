@@ -1381,7 +1381,8 @@ func markVerified(root, phaseID, verdict string) error {
 //
 // Returns recorded=true when this call emitted the event, false when
 // it was already recorded. Errors on a missing verify.toml or an
-// unresolved verdict — healing must never invent a verdict.
+// unresolved verdict — healing must never invent a verdict — and on a
+// pass over an orphaned acceptance or a failed mutation leg.
 func finalizeVerify(root, phaseID string) (recorded bool, verdict string, err error) {
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
 	v, err := verify.LoadVerify(verifyPath)
@@ -1402,12 +1403,17 @@ func finalizeVerify(root, phaseID string) (recorded bool, verdict string, err er
 	if v.Verify.Finalized {
 		return false, v.Verify.Verdict, nil
 	}
+	// Optional: absent (nil, no error) after a manual cleanup. Unreadable only
+	// stops a pass; partial and fail are recorded from verify.toml's summary.
+	t, testsErr := verify.LoadTests(testsPath)
 	if v.Verify.Verdict == "pass" {
 		if err := refuseOrphanedAcceptances(root); err != nil {
 			return false, v.Verify.Verdict, err
 		}
+		if err := refuseFailedLegs(phaseID, v, t, testsPath, testsErr); err != nil {
+			return false, v.Verify.Verdict, err
+		}
 	}
-	t, _ := verify.LoadTests(testsPath) // optional — may be absent under --skip-mutation manual cleanup
 	recordVerifyOutcome(t, v)
 	v.Verify.Finalized = true
 	v.Verify.FinalizedAt = time.Now().UTC()
