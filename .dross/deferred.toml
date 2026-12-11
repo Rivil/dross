@@ -34,6 +34,7 @@
   id = "75415f41886564d8"
   text = "Per-branch roadmap divergence: each phase branch carries its own `.dross/milestones/<v>.toml`, so a phase scaffolded on one branch is absent from the milestone's phases array as seen from another. A squash-merge of an older branch can therefore drop an in-flight phase from its own roadmap. The milestone file is shared bookkeeping being edited on divergent branches with no reconciliation at merge."
   why = "Recurred on remote-run-detach and was patched by hand in e884881 — the second time this shape has cost a manual repair. Not lane work: it is milestone bookkeeping, so it wants its own home rather than being folded into v1.6's last phase."
+  target = "status-truth"
 
 [[deferred]]
   id = "ee3c2f06092c862f"
@@ -79,6 +80,7 @@
   id = "85321d5a24e7736c"
   text = "dross milestone show/progress (and /dross-milestone's resume path) don't flag a recorded [milestone].base whose branch no longer exists. v1.8 carried base=milestone/v1.7 after v1.7 finalize deleted that branch, and the only fix was replace + deleting and re-cutting the milestone branch. v1.9 still has the same stale base."
   why = "Found 2026-10-08 scoping v1.8, and only because a memory note mentioned it; milestone complete would have targeted a deleted branch"
+  target = "status-truth"
 
 [[deferred]]
   id = "1abbd5e4f20c7ef0"
