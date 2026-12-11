@@ -55,6 +55,12 @@ const (
 	// Collapsing it into either of those is what makes a vacuous pass look
 	// like a clean one.
 	MutationOutOfScope = "out-of-scope"
+	// MutationFailed — a leg was attempted and errored, and no leg has an
+	// in-scope mutant. It wins over out-of-scope and unmeasurable: a leg that
+	// measured nothing of this phase does not answer for the one that died.
+	// Unlike the other unmeasured statuses it is not a settled result — the
+	// failed leg, named with its Error in Legs, may hold survivors nobody saw.
+	MutationFailed = "failed"
 )
 
 // Tests is the machine-written aggregation of mutation/coverage results.
@@ -277,10 +283,17 @@ type SkippedFile struct {
 // is pre-existing on these two types and is pinned by tests at both ends rather
 // than left to drift.
 type OutOfScopeMutant struct {
-	File     string `json:"file"`
-	Line     int    `json:"line"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+	// Column is the mutant's column, 0 and left out when none is recorded.
+	Column   int    `json:"column,omitempty"`
 	Op       string `json:"op,omitempty"`
 	Language string `json:"language,omitempty"`
+	// NotCovered is the tool's own verdict that no test executed this mutant.
+	NotCovered bool `json:"not_covered,omitempty"`
+	// Placement is where a go-cover profile puts a NOT COVERED mutant, as on
+	// mutation.Mutant. Empty whenever this run's profile does not hold the file.
+	Placement mutation.Placement `json:"placement,omitempty"`
 
 	// Key is the survivor's cross-run identity (internal/survivor).
 	Key string `json:"key,omitempty"`
@@ -358,10 +371,12 @@ func FilterReport(r *mutation.Report, s *Scope, language string) (*mutation.Repo
 		}
 		if !s.Contains(m.File) {
 			dropped = append(dropped, OutOfScopeMutant{
-				File:     m.File,
-				Line:     m.Line,
-				Op:       m.Op,
-				Language: language,
+				File:       m.File,
+				Line:       m.Line,
+				Column:     m.Column,
+				Op:         m.Op,
+				Language:   language,
+				NotCovered: m.NotCovered,
 			})
 			continue
 		}
@@ -516,10 +531,11 @@ func legProvenance(lr LanguageRun) (ranges, whole []string) {
 }
 
 type VerifySummary struct {
-	// MutationStatus is measured | unmeasurable | skipped. Read this
-	// before the score: when status != measured the score is a 0/0
-	// artifact, not a signal, and the verdict must be derived from
-	// criterion coverage alone.
+	// MutationStatus is measured | failed | out-of-scope | unmeasurable |
+	// skipped. Read this before the score: when status != measured the
+	// score is a 0/0 artifact, not a signal. The verdict is then derived
+	// from criterion coverage alone, except for failed: there a leg died
+	// before it could answer, and coverage does not stand in for it.
 	MutationStatus string `toml:"mutation_status"`
 	// MeasuredOn names the machine that produced these numbers — a host for a
 	// remote run, "local" for one that ran here, and both when a run meant for
@@ -557,13 +573,13 @@ type VerifySummary struct {
 	// zero — only gremlins currently reports this status.
 	MutantsNotCovered int `toml:"mutants_not_covered,omitempty"`
 	// MutantsNoBlock and MutantsTestGap split MutantsNotCovered by where a
-	// go-cover profile puts each survivor's line (SplitNotCovered). Only a
-	// no-block line is uncoverable by construction: go-cover instruments no
-	// statement there, so the mutant is never built and no test can kill it.
-	// A line inside a block is reachable code no test ran — a test gap, which
-	// stays in the reachable denominator. NOT COVERED survivors in neither
-	// count had no profile to place them and are reachable too: "not looked
-	// at" must never read as uncoverable. Omitted when zero.
+	// go-cover profile puts each survivor (SplitNotCovered). Only one in no
+	// block is uncoverable by construction: go-cover instruments no statement
+	// there, so the mutant is never built and no test can kill it. One inside
+	// a block is reachable code no test ran — a test gap, which stays in the
+	// reachable denominator. NOT COVERED survivors in neither count had no
+	// profile to place them and are reachable too: "not looked at" must never
+	// read as uncoverable. Omitted when zero.
 	MutantsNoBlock int `toml:"mutants_no_block,omitempty"`
 	MutantsTestGap int `toml:"mutants_test_gap,omitempty"`
 	// MutantsInScope is the denominator the score was computed over:
@@ -939,15 +955,28 @@ func adapterLanguage(name string) string {
 }
 
 // Save writes Tests as JSON, creating parent dir if needed.
+//
+// By temp file and rename: verify saves a run twice, and a second write that
+// truncated first and then failed would lose the hours the first one kept.
 func (t *Tests) Save(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	b, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o644)
+	tmp, err := os.CreateTemp(dir, ".tests-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }() // nothing left to remove once renamed
+	_, err = tmp.Write(b)
+	if err := errors.Join(err, tmp.Chmod(0o644), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // LoadTests reads tests.json. Missing file = nil, no error (verify
@@ -1021,7 +1050,11 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 	// smaller leg the louder vote: 1/1 beside 0/9 is a suite that killed one
 	// mutant in ten, and the mean called it 0.50.
 	var timeouts int
+	legFailed := false
 	for _, lr := range t.Languages {
+		if lr.Error != "" {
+			legFailed = true
+		}
 		// Stated for the error leg too: what the tool was told is known
 		// whether or not it answered.
 		ranges, whole := legProvenance(lr)
@@ -1072,14 +1105,22 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			WholeFile:  whole,
 		})
 	}
-	// Every mutant the tools produced landed outside this phase's files. The
-	// adapters worked and found plenty; none of it is this phase's to answer
-	// for. Reporting that as unmeasurable would claim there was nothing to
-	// measure, and as measured-0.00 would fail the phase for a neighbour's
-	// debt — both read as a settled result where the honest answer is that
-	// this run measured nothing about these changes.
 	v.Summary.MutationScore = mutation.PooledScore(v.Summary.MutantsKilled, v.Summary.MutantsSurvived, timeouts)
-	if v.Summary.MutantsInScope == 0 && len(t.OutOfScope) > 0 {
+	switch {
+	case v.Summary.MutantsInScope > 0:
+		// Measured: one in-scope mutant from any leg is a score. A leg that
+		// failed beside it keeps its Error in Legs.
+	case legFailed:
+		// Checked before out-of-scope: a neighbour's mutants from a leg that
+		// worked say nothing about the files the failed leg never measured.
+		v.Summary.MutationStatus = MutationFailed
+	case len(t.OutOfScope) > 0:
+		// Every mutant the tools produced landed outside this phase's files.
+		// The adapters worked and found plenty; none of it is this phase's to
+		// answer for. Reporting that as unmeasurable would claim there was
+		// nothing to measure, and as measured-0.00 would fail the phase for a
+		// neighbour's debt — both read as a settled result where the honest
+		// answer is that this run measured nothing about these changes.
 		v.Summary.MutationStatus = MutationOutOfScope
 	}
 	for _, id := range criteriaIDs {
@@ -1130,14 +1171,14 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			case LifecycleRouted:
 				v.Findings = append(v.Findings, Finding{
 					Severity: "NOTE",
-					Text: fmt.Sprintf("%s mutant survived: %s:%d (%s) — %s",
-						lr.Tool, m.File, m.Line, m.Op, m.Note),
+					Text: fmt.Sprintf("%s mutant survived: %s — %s",
+						lr.Tool, survivorLabel(m.File, m.Line, m.Column, m.Op), m.Note),
 				})
 				continue
 			}
 			v.Summary.UnclassifiedInScope++
-			text := fmt.Sprintf("%s mutant survived: %s:%d (%s)",
-				lr.Tool, m.File, m.Line, m.Op)
+			text := fmt.Sprintf("%s mutant survived: %s",
+				lr.Tool, survivorLabel(m.File, m.Line, m.Column, m.Op))
 			if m.Note != "" {
 				text += " — " + m.Note
 			}
@@ -1164,17 +1205,17 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			remainder++
 			v.Findings = append(v.Findings, Finding{
 				Severity: "NOTE",
-				Text: fmt.Sprintf("out-of-scope mutant survived: %s:%d (%s) — %s",
-					o.File, o.Line, o.Op, o.Note),
+				Text: fmt.Sprintf("out-of-scope mutant survived: %s — %s",
+					survivorLabel(o.File, o.Line, o.Column, o.Op), o.Note),
 			})
 			continue
 		case LifecycleUnclassified:
 			remainder++
 			v.Findings = append(v.Findings, Finding{
 				Severity: "FLAG",
-				Text: fmt.Sprintf("unclassified out-of-scope survivor: %s:%d (%s) — accept it with "+
+				Text: fmt.Sprintf("unclassified out-of-scope survivor: %s — accept it with "+
 					"`dross survivor accept` or route it with `dross survivor route --target`",
-					o.File, o.Line, o.Op),
+					survivorLabel(o.File, o.Line, o.Column, o.Op)),
 			})
 			continue
 		default:
@@ -1216,6 +1257,10 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 // state but accepted and routed — unclassified, and also a row no
 // classification ever stamped: a run that could not classify has not disposed
 // of anything.
+//
+// Columns are folded on purpose. An accept, a route and a close-out ack each
+// answer for the whole file/line/op, and a keyless record is acked by exactly
+// that, so a record per column would ask for one decision several times over.
 func undisposedSurvivors(rows []OutOfScopeMutant) []SurvivorRecord {
 	var out []SurvivorRecord
 	seen := map[string]bool{}
@@ -1223,7 +1268,7 @@ func undisposedSurvivors(rows []OutOfScopeMutant) []SurvivorRecord {
 		if o.Lifecycle == LifecycleAccepted || o.Lifecycle == LifecycleRouted {
 			continue
 		}
-		pos := posKey(o.File, o.Line, o.Op)
+		pos := posKey(o.File, o.Line, 0, o.Op)
 		if seen[pos] {
 			continue
 		}
@@ -1233,53 +1278,61 @@ func undisposedSurvivors(rows []OutOfScopeMutant) []SurvivorRecord {
 	return out
 }
 
-// NotCoveredKind is where a go-cover profile puts a NOT COVERED survivor's line.
-type NotCoveredKind int
-
-const (
-	// NotCoveredUnplaced — no profile placed the line, or the profile shows
-	// it running. Counted as reachable: an unexamined line proves nothing.
-	NotCoveredUnplaced NotCoveredKind = iota
-	// NotCoveredNoBlock — no coverage block holds the line. Uncoverable by
-	// construction: the mutant is never built.
-	NotCoveredNoBlock
-	// NotCoveredTestGap — a coverage block holds the line and no test ran
-	// it. Reachable code a test could run.
-	NotCoveredTestGap
-)
-
-// CoverageClassifier places a NOT COVERED survivor's line against a go-cover
-// profile. An interface for the same reason Identifier is one: the real
-// classifier is the survivor drain's, over a profile the caller had to build,
-// and the split itself stays pure and fakeable.
+// CoverageClassifier places a NOT COVERED survivor against a go-cover profile.
+// An interface for the same reason Identifier is one: the real classifier is
+// the survivor drain's, over a profile the caller had to build, and the split
+// itself stays pure and fakeable.
 type CoverageClassifier interface {
-	ClassifyNotCovered(file string, line int, op string) NotCoveredKind
+	// ClassifyNotCovered places the mutant at line and column; a column of 0
+	// is one the report did not record.
+	ClassifyNotCovered(file string, line, column int, op string) mutation.Placement
+	// Holds reports whether the profile has the file at all.
+	Holds(file string) bool
 }
 
-// SplitNotCovered sorts the run's in-scope NOT COVERED survivors into
-// MutantsNoBlock and MutantsTestGap.
+// SplitNotCovered stamps every NOT COVERED survivor with its Placement, and
+// counts the in-scope ones into MutantsNoBlock and MutantsTestGap.
 //
 // NOT COVERED used to be printed whole as "uncoverable by construction" and
-// dropped from the reachable denominator. It also holds lines in a count-0
-// block — code a test could run and none did — so a real test gap read as
+// dropped from the reachable denominator. It also holds code in a count-0
+// block — a test could run it and none did — so a real test gap read as
 // efficacy 1.00 over everything reachable. Only the no-block half is
 // uncoverable; the split is what lets the summary say so.
+//
+// Out-of-scope survivors are stamped for whoever drains them and never
+// counted. The profile is built for the in-scope packages alone, so one
+// elsewhere stays unplaced: a file nobody profiled is not a test gap.
 func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 	v.Summary.MutantsNoBlock, v.Summary.MutantsTestGap = 0, 0
 	for _, lr := range t.Languages {
 		if lr.Mutation == nil {
 			continue
 		}
-		for _, m := range lr.Mutation.Surviving {
+		for i := range lr.Mutation.Surviving {
+			m := &lr.Mutation.Surviving[i]
+			m.Placement = mutation.Unplaced
 			if !m.NotCovered {
 				continue
 			}
-			switch c.ClassifyNotCovered(m.File, m.Line, m.Op) {
-			case NotCoveredNoBlock:
+			m.Placement = c.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op)
+			switch m.Placement {
+			case mutation.PlacementNoBlock:
 				v.Summary.MutantsNoBlock++
-			case NotCoveredTestGap:
+			case mutation.PlacementTestGap:
 				v.Summary.MutantsTestGap++
 			}
+		}
+	}
+
+	// The package is checked as well as the profile: a profile matches files by
+	// path suffix, so one holding internal/fake/f.go would answer for fake/f.go.
+	profiled := NotCoveredPackages(t)
+	for i := range t.OutOfScope {
+		o := &t.OutOfScope[i]
+		o.Placement = mutation.Unplaced
+		pkg, ok := goPackage(o.File)
+		if o.NotCovered && ok && slices.Contains(profiled, pkg) && c.Holds(o.File) {
+			o.Placement = c.ClassifyNotCovered(o.File, o.Line, o.Column, o.Op)
 		}
 	}
 }
@@ -1287,10 +1340,6 @@ func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 // NotCoveredPackages lists the Go packages holding the run's in-scope NOT
 // COVERED survivors, sorted and deduped, for the profile SplitNotCovered is
 // classified against.
-//
-// Each is "./"-rooted so `go test` reads it as a directory and never as a
-// flag, and a survivor path that is not local to the repo — absolute, or
-// climbing out with ".." — is left out rather than handed to the toolchain.
 func NotCoveredPackages(t *Tests) []string {
 	seen := map[string]bool{}
 	var pkgs []string
@@ -1299,10 +1348,10 @@ func NotCoveredPackages(t *Tests) []string {
 			continue
 		}
 		for _, m := range lr.Mutation.Surviving {
-			if !m.NotCovered || filepath.Ext(m.File) != ".go" || !filepath.IsLocal(m.File) {
+			pkg, ok := goPackage(m.File)
+			if !m.NotCovered || !ok {
 				continue
 			}
-			pkg := "./" + filepath.ToSlash(filepath.Dir(m.File))
 			if !seen[pkg] {
 				seen[pkg] = true
 				pkgs = append(pkgs, pkg)
@@ -1311,6 +1360,18 @@ func NotCoveredPackages(t *Tests) []string {
 	}
 	sort.Strings(pkgs)
 	return pkgs
+}
+
+// goPackage is the package argument holding a Go file.
+//
+// It is "./"-rooted so `go test` reads it as a directory and never as a flag,
+// and a path that is not local to the repo — absolute, or climbing out with
+// ".." — has none rather than being handed to the toolchain.
+func goPackage(file string) (string, bool) {
+	if filepath.Ext(file) != ".go" || !filepath.IsLocal(file) {
+		return "", false
+	}
+	return "./" + filepath.ToSlash(filepath.Dir(file)), true
 }
 
 // FilesFromChanges flattens changes.json's per-task file lists into

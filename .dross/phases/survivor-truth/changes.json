@@ -1,0 +1,716 @@
+{
+  "phase": "survivor-truth",
+  "pr": 288,
+  "base": "milestone/v1.10",
+  "base_commit": "a45ba3cd631a14082e97ec3f05ca99e5147586f3",
+  "status": "shipped",
+  "tasks": {
+    "quick-1": {
+      "files": [
+        "README.md",
+        "assets/prompts/execute.md",
+        "assets/prompts/plan-review.md",
+        "assets/prompts/plan.md",
+        "cmd/dross/testdata/cli_tree.txt",
+        "internal/cmd/execute.go",
+        "internal/cmd/execute_pitfalls.go",
+        "internal/cmd/execute_pitfalls_test.go",
+        "internal/cmd/task_dispatch.go",
+        "internal/cmd/trust.go"
+      ],
+      "commit": "d3ecf45",
+      "completed_at": "2026-12-10T17:06:57.133003Z",
+      "notes": "quick: Warn before /dross-execute starts about every task that would stop the run: missing or stale precondition consent, and under --solo a task whose precondition refuses outside pair mode. dross execute begin checks every pending task up front and names each one with the exact fix; /dross-plan shows the precondition commands and the same warnings at the lock question, and never adds a pair-only precondition on its own because a task touches a dev database."
+    },
+    "t-1": {
+      "files": [
+        "internal/mutation/adapter.go",
+        "internal/mutation/gremlins.go",
+        "internal/mutation/stryker.go",
+        "internal/mutation/sitecount.go",
+        "internal/mutation/column_test.go"
+      ],
+      "commit": "652f9edf",
+      "completed_at": "2026-12-10T10:24:11.462453Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "PosLabel",
+          "loc": "internal/mutation/adapter.go:220",
+          "what": "every adapter carries a mutant's column and one helper labels it file:line:column"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/verify/rescore.go",
+        "internal/verify/rescore_test.go"
+      ],
+      "commit": "8072309e",
+      "completed_at": "2026-12-10T12:33:43.390137Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "Rescore",
+          "loc": "internal/verify/rescore.go:50",
+          "what": "re-applies current accepts and routes to a recorded run and returns the verdict to pending only when a survivor count moved"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/survivor/drain.go",
+        "internal/survivor/evidence.go",
+        "internal/survivor/evidence_test.go",
+        "internal/survivor/drain_test.go",
+        "internal/cmd/survivor_drain.go",
+        "internal/cmd/survivor_drain_test.go"
+      ],
+      "commit": "feceb83c",
+      "completed_at": "2026-12-10T12:52:25.084233Z",
+      "landmarks": [
+        {
+          "feature": "survivor disposition",
+          "symbol": "ReadRawReport",
+          "loc": "internal/survivor/drain.go:84",
+          "what": "the drain places and prints each survivor by file:line:column and operator with the same rule as verify"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/survivor.go",
+        "internal/cmd/survivor_accept_columns_test.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "d0b8eff4",
+      "completed_at": "2026-12-10T13:25:58.520536Z",
+      "landmarks": [
+        {
+          "feature": "survivor disposition",
+          "symbol": "printCovered",
+          "loc": "internal/cmd/survivor.go:180",
+          "what": "accept takes file:line:column and prints every same-operator mutant the acceptance covers with its placement"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/verify_rescore.go",
+        "internal/cmd/verify_rescore_test.go",
+        "internal/cmd/verify.go",
+        "cmd/dross/testdata/cli_tree.txt",
+        "internal/cmd/testdata/cli_surface/verify.txt"
+      ],
+      "commit": "90cb11f3",
+      "completed_at": "2026-12-10T13:50:16.570846Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "verifyRescore",
+          "loc": "internal/cmd/verify_rescore.go:25",
+          "what": "dross verify rescore re-applies accepts and routes to a recorded run without a mutation tool and refuses when code changed"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "assets/prompts/verify.md",
+        "assets/prompts/_verify.drain.md",
+        "assets/prompts/_verify.mutation-error.md",
+        "README.md",
+        "docs/dross.1",
+        "assets/testdata/prompt_instructions.txt",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "898e8ba4",
+      "completed_at": "2026-12-10T14:02:04.933775Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "verify.md",
+          "loc": "assets/prompts/verify.md:116",
+          "what": "the verify prompt caps a failed mutation run at partial and sends a drained phase to rescore instead of a re-run"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/mutation/launcher.go",
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_failure_test.go",
+        "internal/mutation/remote_failure_test.go",
+        "internal/cmd/testdata/cli_surface/tests_before.txt"
+      ],
+      "commit": "6b8f508e",
+      "completed_at": "2026-12-10T10:39:59.221535Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "localReportlessExit",
+          "loc": "internal/mutation/launcher.go:1014",
+          "what": "a local gremlins run that exits non-zero with no report fails the Go leg naming the package and exit code"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/verify_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_summary_test.go",
+        "internal/cmd/score_surface_test.go"
+      ],
+      "commit": "099c3bc3",
+      "completed_at": "2026-12-10T10:50:41.057074Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "MutationFailed",
+          "loc": "internal/verify/verify.go:63",
+          "what": "a run whose only legs crashed records mutation_status failed and the summary names the failed tool"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/cmd/verify_finalize_gate.go",
+        "internal/cmd/verify_finalize_gate_test.go",
+        "internal/cmd/verify.go"
+      ],
+      "commit": "b66f697a",
+      "completed_at": "2026-12-10T11:02:32.821997Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "refuseFailedLegs",
+          "loc": "internal/cmd/verify_finalize_gate.go:28",
+          "what": "finalize refuses a pass while any mutation leg of that run failed and names the leg and its error"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/mutation/strykerscope_script.go",
+        "internal/mutation/strykerscope.go",
+        "internal/mutation/stryker.go",
+        "internal/mutation/strykerscope_test.go",
+        "internal/mutation/strykerscope_js_e2e_test.go",
+        "internal/mutation/stryker_partition_test.go"
+      ],
+      "commit": "4ed9a9a8",
+      "completed_at": "2026-12-10T11:26:13.876481Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "strykerDefaultConfigName",
+          "loc": "internal/mutation/strykerscope.go:38",
+          "what": "the TypeScript leg is refused before any mutant runs when Stryker's cwd holds no config file"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/survivor/evidence.go",
+        "internal/survivor/evidence_test.go",
+        "internal/survivor/placement_live_test.go",
+        "internal/survivor/testdata/placement/placement.go.txt",
+        "internal/survivor/testdata/placement/placement_test.go.txt"
+      ],
+      "commit": "f878422d",
+      "completed_at": "2026-12-10T11:33:55.205956Z",
+      "landmarks": [
+        {
+          "feature": "survivor disposition",
+          "symbol": "DeriveAt",
+          "loc": "internal/survivor/evidence.go:361",
+          "what": "places a mutant against go-cover by its column under gremlins' containment rule and falls back to the line without calling it uncoverable"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/verify/lifecycle.go",
+        "internal/verify/verify.go",
+        "internal/verify/legsummary.go",
+        "internal/verify/lifecycle_test.go",
+        "internal/verify/legsummary_test.go",
+        "internal/survivor/identity_test.go",
+        "internal/cmd/verify_summary_test.go"
+      ],
+      "commit": "0a72944f",
+      "completed_at": "2026-12-10T11:44:46.522251Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "survivorLines",
+          "loc": "internal/verify/legsummary.go:64",
+          "what": "verify prints one file:line:column entry per survivor so two on one line stay distinguishable while keys stay per line"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/legsummary.go",
+        "internal/mutation/adapter.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_notcovered_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/verify/notcovered_test.go"
+      ],
+      "commit": "4417c0b4",
+      "completed_at": "2026-12-10T12:02:05.699837Z",
+      "landmarks": [
+        {
+          "feature": "phase verification",
+          "symbol": "SplitNotCovered",
+          "loc": "internal/verify/verify.go:1305",
+          "what": "verify places each NOT COVERED survivor by its column and records the placement in tests.json"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        ".dross/survivors.toml",
+        "internal/survivor/ceiling_repo_test.go"
+      ],
+      "commit": "ef81671d",
+      "completed_at": "2026-12-10T16:43:55.011425Z",
+      "landmarks": [
+        {
+          "feature": "survivor disposition",
+          "symbol": "TestRepoCeilingAcceptancesHoldByColumn",
+          "loc": "internal/survivor/ceiling_repo_test.go:290",
+          "what": "a repo ratchet holds every attribution-ceiling acceptance to a mutant that column placement still calls uncoverable"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "SitesOnLine (/Users/rivil/Development/dross/internal/mutation/sitecount.go:124) returns sites for a _test.go file, while CountSites skips those because gremlins never mutates them. This is harmless for survivor rows, but the doc comment does not mention the difference.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "internal/verify/rescore.go derivedTexts: its comment says it covers a survivor whose disposition changed again after a crash between the two writes, but only the recorded, current and no-disposition texts are generated. Texts specific to the crashed state are missed: 'filtered N out-of-scope survivor(s)' with that state's N, 'routed to \u003cold target\u003e', or a note such as 'identity unresolved: ...'. Example: tests.json records 2 undisposed out-of-scope survivors, a crashed rescore wrote 'filtered 1' to verify.toml, then both are accepted. The stale 'filtered 1' NOTE stays, and a later rescore never removes it. The existing third-state test only covers an in-scope survivor with no note.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "internal/verify/rescore.go Rescore takes the old out-of-scope count from len(v.Survivors). A verify.toml written before the [[survivor]] field has none (verify.go documents this as 'nothing to answer for'), so rescoring such a phase with undisposed out-of-scope survivors reports Moved and returns a finalized verdict to pending even if no disposition changed. That sits awkwardly with the rescore_verdict decision. Consider handling it or stating it as intended; no test covers it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The lifecycle switches Rescore relies on are in Skeleton and unchanged by this diff. Unstamped survivors are counted as undisposed there, so the diff adds no partial value handling and no swallowed errors.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "CoverageAt is deleted from production, but internal/survivor/evidence_test.go re-adds it as a test-only Profile method because placement_live_test.go (not in this task's file list) still calls it for its line-rule premise checks. The reason is commented; calling coverageOnLine directly there would remove the old name entirely.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "When a LIVED and a NOT COVERED row are identical in file, line, column and operator, the drain prints one entry and LIVED wins. This is documented at internal/cmd/survivor_drain.go:346-349 and tested in both row orders.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "spec",
+          "severity": "BLOCKING",
+          "criterion": "c-9",
+          "text": "test_contract line 'the exec-consent audit stays green: accept reaches no spawn' has no test that could fail on it. internal/cmd/survivor.go:104 and :295 now build Use as \"accept \" + locationForm and \"route \" + locationForm, but the audit's execCobraUse (internal/cmd/execconsent_audit_test.go:913-935) reads Use through stringLit (internal/cmd/subprocargs_audit_test.go:450), which accepts only an *ast.BasicLit. Both commands therefore drop out of g.cmds, and a spawn added to accept that verify also reaches would still be classed gated and reported green. Use plain string literals, or make execCobraUse resolve constant expressions, and assert that 'survivor accept' is in the graph and reaches no spawn site.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/rule.go:158 already has the same non-literal Use shape (name + \" \u003cid\u003e\"), so rule enable/disable are also missing from the exec-consent audit; resolving constants in execCobraUse would not cover that one, because name is a parameter",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "printCovered drops the SitesOnLine error for every file. The adjacent comment justifies this for non-Go sources, but a .go file that fails to parse also gets only 'the source does not show their columns', so the parse failure is never shown.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "Recorded rows print the file:line:column stored in tests.json with no hint that the run may predate later edits. If the source has shifted since, the printed line can differ from the one in the 'accepted' message just above it, because the key matches on text rather than line.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The help text in internal/cmd/verify.go:2196-2197 and assets/prompts/_verify.drain.md:12 still show \u003cfile\u003e:\u003cline\u003e only. That form remains valid, so nothing breaks, but the new optional column is not mentioned there.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The task lists internal/cmd/survivor_test.go, but the diff does not touch it; all new tests are in survivor_accept_columns_test.go.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-11",
+          "text": "Uncommented discarded error at internal/cmd/verify_rescore.go:164: `defer func() { _ = os.RemoveAll(tmp) }()` in replaceVerify drops the cleanup error with no adjacent comment saying why. A failure leaves a .rescore-* directory inside the phase dir and nobody is told. State the reason in a comment, as Tests.Save does for its own temp-file removal, or surface the error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-11",
+          "text": "Uncommented discarded error at internal/cmd/verify_rescore_test.go:417: `left, _ := filepath.Glob(...)` drops the error, and a failed glob returns no matches, so the 'temp files left behind' assertion would pass without checking anything. Check the error, or comment why it cannot occur. `defer prev.Close()` at line 441 also drops its error without a comment.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "replaceVerify promises that a write failing part-way leaves the old verify.toml whole, but Verify.Save (internal/verify/verify.go:1000-1012, not changed here) uses `defer f.Close()` and drops the close error. A write error reported only at close would let an incomplete file be renamed over the good one. Tests.Save joins its Close error before renaming; Verify.Save should do the same now that a rename depends on it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-12",
+          "text": "rescoreRecorded also refuses when currentDispositions fails (unreadable survivors.toml or a spec.toml that does not decode), but no test drives that refusal or checks that both files stay unchanged.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "README.md and docs/dross.1 list `dross verify finalize` but have no entry for `dross verify rescore`. The task record does not claim docs, so this is only a reminder.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "internal/cmd/verify_rescore.go printUnmoved: when only the stale-acceptance findings changed, nothing is written (as the locked rescore_verdict requires), so a BLOCKING 'stale acceptance' finding for an entry retired since the run stays in verify.toml. The output says the recorded findings show the old state but gives no next step for clearing them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "internal/cmd/verify_rescore.go stalenessFinding: the 'acceptance could not be checked' alternative is matched by prefix only, with no end anchor, so a finding of that kind with judgement text appended by hand is treated as dross's own and replaced. The 'stale acceptance' alternative is anchored at both ends and does not have this problem.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-12",
+          "text": "internal/cmd/verify_rescore.go loadRescorable: any ListErr is reported as the measured tree being 'gone from this clone', but treefp.Diff can also fail for other reasons such as a timeout. The underlying error is wrapped into the message, so the real cause is still visible.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "The mutation-error fetch line in /Users/rivil/Development/dross/assets/prompts/verify.md now depends on the literal `adapter FAILED` printed at /Users/rivil/Development/dross/internal/cmd/verify.go:1808, but no test ties the two together. The scope partial has such a test (TestVerifyScopeTriggerIsTheDegradedLine). Rewording the print would silently orphan the trigger.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "The man page's `dross verify finalize` entry was not updated to mention the refusal of a pass over a failed leg. The README row was. The task only claims the rescore synopsis for the man page, so this is not a gap in the task.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "internal/mutation/gremlins.go:611-612 (Collect's doc) still says Run applies the reportless rule 'through the same constructor'. That now holds only for remote runs that exited by themselves; local runs use localReportlessExit, and a signalled ssh session has its own message in reportlessExitFatal.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "localReportlessExit repeats ReportlessExit's code-0 rule and most of its prose (internal/mutation/launcher.go:1014 and 1056), while the comment above ReportlessExit warns against keeping two copies of the rule. The tests pin exit 0 and non-zero on both sides, so drift would be caught.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A gremlins process killed partway through writing its report leaves a truncated file, which is still filed as a non-fatal UnmeasuredUnreadable skip. This predates the diff and is outside the task's 'wrote no report' scope.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "assets/prompts/verify.md (lines 36, 95, 109-116) lists mutation_status as measured | unmeasurable | skipped | out-of-scope and has no verdict branch for \"failed\". After this change a crashed-only run reaches /dross-verify with a status the prompt never mentions. TestVerifyPromptNamesEveryMutationStatus (internal/cmd/verify_prompt_test.go:55), which describes itself as the only gate keeping the prompt in step with the Go constants, hard-codes the four old values, so it stays green. Neither file is in this task's list; confirm a sibling task covers both.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "printScopeSummary still prints \"in-scope mutants: 0 (score 0.00)\" for out-of-scope, unmeasurable and skipped runs; only failed gets \"none measured\". This predates the diff, but the reasoning in the new comment applies equally to those statuses.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "With partial or fail and an unreadable tests.json, finalizeVerify (internal/cmd/verify.go:1406-1417) records the outcome from verify.toml's summary and prints nothing about the unreadable file. The adjacent comment states this is intended, so it is not a swallowed error, but a one-line notice would help the operator.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "The help text for `dross verify finalize` (internal/cmd/verify.go:1301-1305) still lists only a pending or unknown verdict as grounds for rejection. It does not mention that pass is refused over a failed leg or an unreadable tests.json.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/mutation/strykerscope_script.go: an unreadable or malformed package.json is treated as having no stryker key, so the user gets the plain no-config message. The leg is refused either way, and the adjacent comment states the reason.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The config-name tests cover both the installed core's exported list and the fallback list, and a separate test proves the installed list takes precedence, so dropping a name from the fallback list fails its subtest.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "internal/survivor/evidence.go:383: the by-line suffix says the report's column \"is missing or does not match the source\", but the same path is taken when SitesOnLine cannot read or parse the file. In that case the column was never checked, so the message is slightly inaccurate.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "DeriveAt has no production caller yet, so verify and drain output is still line-only after this commit. The task record says line-only Derive stays until t-11, so this is expected.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "/Users/rivil/Development/dross/assets/prompts/verify.md:121 still says each in-scope survivor's BLOCKING finding names `file:line (op)`; findings now read file:line:column (op) when a column is recorded. The prompt is outside this task's file list.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The survivors (N) header now counts mutants, not printed entries, so N can exceed the number of rows when entries fold to ×N. This is documented in the survivorLines comment and pinned by the header checks in TestSurvivorEntriesByColumn.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:1956 and internal/verify/verify.go SplitNotCovered have no explicit arm for the values that become Unplaced (survivor.CoverageUnknown and CoverageCovered, defined in internal/survivor/evidence.go:73-95; mutation.Unplaced in internal/mutation/adapter.go). The outcome is documented on the constant, tested, and printed by printOverallScore as 'NOT COVERED unplaced', so it is not silent. Naming the cases would make a future Coverage value easier to notice.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "SplitNotCovered uses Holds only for out-of-scope survivors. An in-scope survivor whose file is missing from a non-nil profile (for example, its package did not build) is still recorded as test-gap. This is existing behaviour and stays in the reachable denominator, but tests.json now persists the label per mutant.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Tests.Save now writes a temp file and renames it, which the task record does not mention. It is justified by the second save, the uncommented-discard rule is met on the deferred os.Remove, and TestSaveReplacesTheRecordInsteadOfRewritingIt covers it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-10",
+          "text": "Swallowed error at internal/survivor/ceiling_repo_test.go:37: `reason, _ := s.ReasonFor(a)` in claimsCeiling discards the error with no comment stating why. If the reason cannot be resolved (missing category, or no reason and no category), reason is \"\" and an entry whose category name lacks \"ceiling\" is quietly treated as not claiming the ceiling, so it skips the check. Load's validate() (internal/survivor/store.go:249) makes this unreachable for the real store, but stores built in tests bypass it. Surface the error (report a problem or t.Fatal) or add an adjacent comment giving that reason.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "lostKeys is looser than the test_contract wording 'every key other than the two retired ones is still in the store': a recorded key that is missing passes when no line in assets, cmd or internal still produces it. The exemption is documented in the code and is needed for later edits, but an already-stale acceptance dropped in this change would not be caught.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "toolCoverBlocks uses cmd.Output and prints only err on failure, so go tool cover's stderr (the actual parse or toolchain message) is not shown.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "The .dross/survivors.toml edits (two retirements and the corrected gremlins-attribution-ceiling prose) are left out of the review diff, so they were not inspected. The ratchet fails if either retired entry is still present and claims the ceiling; no test checks the corrected prose.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "The reworded gremlins-attribution-ceiling prose lives in .dross/survivors.toml, which the review context leaves out and no test checks, so this review could not confirm that correction. The two retirements are enforced by the ratchet over the real store.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "lostKeys in internal/survivor/ceiling_repo_test.go excuses any missing key whose source line no longer exists, so TestNoAcceptanceLostInRetirement is slightly looser than 'every other key is still in the store'. The comment states this, and it keeps later legitimate retirements from failing the test.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestKilledSitesAreKilled runs three nested `go test` builds, including ./internal/cmd, with no testing.Short() guard or timeout. This adds to every internal/survivor test run, including each mutant in a gremlins leg over that package.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

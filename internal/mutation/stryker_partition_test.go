@@ -350,6 +350,91 @@ func TestOutsideWorkdirPassesThrough(t *testing.T) {
 	}
 }
 
+// answerScope puts the real scope on the leg and fakes both of its spawns:
+// `node` prints frame and exits exit, its stdin kept in the returned file, and
+// the tool is partTool's.
+func answerScope(t *testing.T, s *Stryker, report []byte, frame string, exit int) (runs *[][]string, stdin string) {
+	t.Helper()
+	useRealScope(t)
+	stdin = filepath.Join(t.TempDir(), "stdin")
+	if err := os.MkdirAll(s.workDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runs = partTool(t, s, report)
+	tool := strykerBuildCmd
+	strykerBuildCmd = func(s *Stryker, args []string) *exec.Cmd {
+		if args[0] == "node" {
+			return exec.Command("sh", "-c", fmt.Sprintf("cat > %q; printf '%%s\\n' '%s'; exit %d", stdin, frame, exit))
+		}
+		return tool(s, args)
+	}
+	return runs, stdin
+}
+
+// TestStrykerNoConfigFailsBeforeTheTool is c-13 at the adapter: a helper that
+// finds no config fails the leg, says how to add one, and no stryker run is
+// ever built.
+func TestStrykerNoConfigFailsBeforeTheTool(t *testing.T) {
+	for code, packageKey := range map[string]bool{"no-config": false, "no-config-package-key": true} {
+		t.Run(code, func(t *testing.T) {
+			s := &Stryker{ProjectRoot: t.TempDir()}
+			runs, _ := answerScope(t, s, partReport(t, "src/a.ts"), `{"dross_scope":{"error":"`+code+`"}}`, 2)
+			rep, err := s.RunRanges([]string{"src/a.ts"}, map[string][]Range{"src/a.ts": {{Start: 1, End: 2}}})
+			wantNoConfigMessage(t, err, packageKey)
+			if rep != nil {
+				t.Errorf("a leg with no config returned a report: %+v", rep)
+			}
+			if len(*runs) != 0 {
+				t.Errorf("stryker was launched without a config: %v", *runs)
+			}
+		})
+	}
+}
+
+// TestEveryFileOutsideWorkdirStillAsks: a leg whose files all lie outside the
+// Workdir puts none of them to the helper, but still asks it — over an empty
+// list, not null — because the leg needs a config either way.
+func TestEveryFileOutsideWorkdirStillAsks(t *testing.T) {
+	files := []string{"lib/x.ts", "lib/y.ts"}
+	wantAsked := func(t *testing.T, stdin string) {
+		t.Helper()
+		b, err := os.ReadFile(stdin)
+		if err != nil {
+			t.Fatalf("the helper was never run: %v", err)
+		}
+		if want := `const __dross = {"files":[]};` + "\n"; !strings.HasPrefix(string(b), want) {
+			t.Errorf("the helper's request is %.60q, want %q", b, want)
+		}
+	}
+
+	t.Run("no config: refused", func(t *testing.T) {
+		s := &Stryker{ProjectRoot: t.TempDir(), Workdir: "web"}
+		runs, stdin := answerScope(t, s, partReport(t, files...), `{"dross_scope":{"error":"no-config"}}`, 2)
+		rep, err := s.Run(files)
+		wantNoConfigMessage(t, err, false)
+		wantAsked(t, stdin)
+		if rep != nil || len(*runs) != 0 {
+			t.Errorf("reported %+v and launched stryker %d times without a config", rep, len(*runs))
+		}
+	})
+
+	t.Run("config present: every file kept", func(t *testing.T) {
+		s := &Stryker{ProjectRoot: t.TempDir(), Workdir: "web"}
+		runs, stdin := answerScope(t, s, partReport(t, files...), `{"dross_scope":{"files":[],"verdicts":[]}}`, 0)
+		rep, err := s.Run(files)
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		wantAsked(t, stdin)
+		if got := mutateArg(t, onlyRun(t, *runs)); got != "lib/x.ts,lib/y.ts" {
+			t.Errorf("--mutate = %q, want both outside files", got)
+		}
+		if len(rep.Excluded) != 0 {
+			t.Errorf("Excluded = %v, want none", rep.Excluded)
+		}
+	})
+}
+
 // TestPartitionKeepsFilesAndRequestedAligned: once a file is excluded, the
 // kept list and the request runArgs derives from it must still pair index
 // for index — emptyDryRun asks Constructs about files[i] for the ranges of

@@ -233,6 +233,7 @@ func Verify() *cobra.Command {
 		"diff from this commit instead of the resolved fork point (a merged phase falls back to changes.json's base_commit automatically; use this when it has none)")
 	c.AddCommand(verifyFinalize())
 	c.AddCommand(verifyResults())
+	c.AddCommand(verifyRescore())
 	c.AddCommand(verifyStatus())
 	c.AddCommand(verifyScope())
 	return c
@@ -1141,15 +1142,7 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 	// persisted record carries each survivor's key and state. The store is read
 	// from the repo root, never from the phase dir: an acceptance recorded
 	// during one phase has to keep suppressing in the next one.
-	store, err := survivor.Load(survivor.Path(root))
-	if err != nil {
-		return err
-	}
-	accepted, err := acceptedReasons(store)
-	if err != nil {
-		return err
-	}
-	routed, err := routedSurvivors(root)
+	store, accepted, routed, err := currentDispositions(root)
 	if err != nil {
 		return err
 	}
@@ -1157,7 +1150,12 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 	lc := verify.ApplyLifecycle(t, accepted, routed, workTreeIdentifier{repoRoot: repoRoot})
 
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
-	if err := t.Save(testsPath); err != nil {
+	// The one place tests.json is written, called twice and only ever after the
+	// survivors are classified: here, because building a profile runs the Go
+	// toolchain and a run that took hours has to be on disk before anything that
+	// can die; and again once the split has stamped each placement.
+	saveTests := func() error { return t.Save(testsPath) }
+	if err := saveTests(); err != nil {
 		return err
 	}
 
@@ -1171,6 +1169,9 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		prof = notCoveredProfileFn(repoRoot, pkgs)
 	}
 	verify.SplitNotCovered(v, t, profileClassifier{repoRoot: repoRoot, prof: prof})
+	if err := saveTests(); err != nil {
+		return err
+	}
 	appendStalenessNotes(v, repoRoot, store)
 	if err := v.Save(verifyPath); err != nil {
 		return err
@@ -1340,6 +1341,8 @@ func verifyFinalize() *cobra.Command {
 
 // markVerified sets current_phase_status=verified and appends the verified
 // history entry: "verified <id>: <verdict> (<covered>/<total>, mutation <score>)".
+// The status belongs to the current phase, so it is left alone when that is a
+// different one: a rescored phase is often finalized after the work moved on.
 func markVerified(root, phaseID, verdict string) error {
 	_, verifyPath := verify.FilePaths(root, phaseID)
 	v, err := verify.LoadVerify(verifyPath)
@@ -1367,7 +1370,9 @@ func markVerified(root, phaseID, verdict string) error {
 	if err != nil {
 		return err
 	}
-	s.CurrentPhaseStatus = "verified"
+	if s.CurrentPhase == "" || s.CurrentPhase == phaseID {
+		s.CurrentPhaseStatus = "verified"
+	}
 	s.Touch(fmt.Sprintf("verified %s: %s (%d/%d, mutation %s)", phaseID, verdict, covered, total, score))
 	return s.Save(path)
 }
@@ -1381,7 +1386,8 @@ func markVerified(root, phaseID, verdict string) error {
 //
 // Returns recorded=true when this call emitted the event, false when
 // it was already recorded. Errors on a missing verify.toml or an
-// unresolved verdict — healing must never invent a verdict.
+// unresolved verdict — healing must never invent a verdict — and on a
+// pass over an orphaned acceptance or a failed mutation leg.
 func finalizeVerify(root, phaseID string) (recorded bool, verdict string, err error) {
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
 	v, err := verify.LoadVerify(verifyPath)
@@ -1402,12 +1408,17 @@ func finalizeVerify(root, phaseID string) (recorded bool, verdict string, err er
 	if v.Verify.Finalized {
 		return false, v.Verify.Verdict, nil
 	}
+	// Optional: absent (nil, no error) after a manual cleanup. Unreadable only
+	// stops a pass; partial and fail are recorded from verify.toml's summary.
+	t, testsErr := verify.LoadTests(testsPath)
 	if v.Verify.Verdict == "pass" {
 		if err := refuseOrphanedAcceptances(root); err != nil {
 			return false, v.Verify.Verdict, err
 		}
+		if err := refuseFailedLegs(phaseID, v, t, testsPath, testsErr); err != nil {
+			return false, v.Verify.Verdict, err
+		}
 	}
-	t, _ := verify.LoadTests(testsPath) // optional — may be absent under --skip-mutation manual cleanup
 	recordVerifyOutcome(t, v)
 	v.Verify.Finalized = true
 	v.Verify.FinalizedAt = time.Now().UTC()
@@ -1817,6 +1828,12 @@ func printVerifySummary(t *verify.Tests, v *verify.Verify) {
 	printScopeSummary(t, v)
 	printOverallScore(v)
 	switch v.Summary.MutationStatus {
+	case verify.MutationFailed:
+		// No "criterion coverage alone" here: that advice is for a run with
+		// nothing to measure, and this one had files it never got to.
+		Printf("  mutation status: failed — %s failed and no leg measured these changes. "+
+			"Fix the failure named above and re-run `dross verify %s`.\n",
+			strings.Join(failedTools(t), ", "), t.Phase)
 	case verify.MutationOutOfScope:
 		Print("  mutation status: out-of-scope — the adapters found mutants, but every one of them " +
 			"landed in a file this phase never touched. Nothing here measures these changes; " +
@@ -1839,6 +1856,17 @@ func printVerifySummary(t *verify.Tests, v *verify.Verify) {
 			"Score is 0/0 — /dross-verify will base the verdict on criterion coverage alone.")
 	}
 	Printf("\nWrote tests.json + verify.toml (verdict=%s — /dross-verify will fill criterion mappings).\n", v.Verify.Verdict)
+}
+
+// failedTools names the tool of every leg that errored, in the run's order.
+func failedTools(t *verify.Tests) []string {
+	var tools []string
+	for _, lr := range t.Languages {
+		if lr.Error != "" {
+			tools = append(tools, lr.Tool)
+		}
+	}
+	return tools
 }
 
 // everyFileExcluded reports whether the run recorded no leg and at least one
@@ -1885,7 +1913,7 @@ func printOverallScore(v *verify.Verify) {
 	// reachable denominator; the rest of NOT COVERED is named and stays in it.
 	s := v.Summary
 	if s.MutantsNoBlock > 0 {
-		Printf("    of which %d uncoverable by construction (no go-cover block holds their line) — "+
+		Printf("    of which %d uncoverable by construction (no go-cover block holds them) — "+
 			"efficacy over the %d reachable = %.2f\n",
 			s.MutantsNoBlock, s.MutantsInScope-s.MutantsNoBlock,
 			mutation.PooledScore(s.MutantsKilled, s.MutantsSurvived-s.MutantsNoBlock, 0))
@@ -1909,22 +1937,32 @@ var notCoveredProfileFn = func(repoRoot string, pkgs []string) *survivor.Profile
 	return survivor.RunCoverageProfile(repoRoot, append([]string{"-run=^$"}, pkgs...))
 }
 
-// profileClassifier places a NOT COVERED survivor with the drain's own
-// classifier, survivor.Derive, so verify and `dross survivor drain` cannot
-// disagree about which lines are uncoverable.
+// profileClassifier places a NOT COVERED survivor with survivor.DeriveAt, the
+// one rule for which positions are uncoverable, rather than a copy of it.
 type profileClassifier struct {
 	repoRoot string
 	prof     *survivor.Profile
 }
 
-func (c profileClassifier) ClassifyNotCovered(file string, line int, op string) verify.NotCoveredKind {
-	switch survivor.Derive(c.repoRoot, file, line, op, c.prof, true).Coverage {
-	case survivor.CoverageNoBlock:
-		return verify.NotCoveredNoBlock
-	case survivor.CoverageNotCovered:
-		return verify.NotCoveredTestGap
+func (c profileClassifier) ClassifyNotCovered(file string, line, column int, op string) mutation.Placement {
+	if filepath.Ext(file) != ".go" {
+		// A Go profile says nothing about another language's file. Asking it
+		// would find the file absent and call that a test gap.
+		return mutation.Unplaced
 	}
-	return verify.NotCoveredUnplaced
+	switch survivor.DeriveAt(c.repoRoot, file, line, column, op, c.prof, true).Coverage {
+	case survivor.CoverageNoBlock:
+		return mutation.PlacementNoBlock
+	case survivor.CoverageNotCovered:
+		return mutation.PlacementTestGap
+	}
+	return mutation.Unplaced
+}
+
+// Holds asks about line 0, which no block can touch: a file the profile has
+// answers "no block" there, and one it lacks answers "not covered".
+func (c profileClassifier) Holds(file string) bool {
+	return survivor.DeriveAt(c.repoRoot, file, 0, 0, "", c.prof, true).Coverage == survivor.CoverageNoBlock
 }
 
 // scopeFileListCap bounds how many scoped files are named before the line
@@ -1956,7 +1994,13 @@ func printScopeSummary(t *verify.Tests, v *verify.Verify) {
 	}
 	Printf("  scope: %d file(s) from %s, %s — %s%s\n",
 		len(t.Scope.Files), t.Scope.Source, base, strings.Join(names, ", "), suffix)
-	Printf("  in-scope mutants: %d (score %.2f)\n", v.Summary.MutantsInScope, v.Summary.MutationScore)
+	if v.Summary.MutationStatus == verify.MutationFailed {
+		// 0.00 is the score of a suite that killed nothing. No leg got as far
+		// as a mutant of this phase's, so there is no score to state.
+		Print("  in-scope mutants: none measured")
+	} else {
+		Printf("  in-scope mutants: %d (score %.2f)\n", v.Summary.MutantsInScope, v.Summary.MutationScore)
+	}
 	if n := len(t.OutOfScope); n > 0 {
 		Printf("  filtered %d out-of-scope survivor(s) — see `out_of_scope` in tests.json\n", n)
 	}
@@ -2037,6 +2081,21 @@ func (w workTreeIdentifier) Identify(file string, line int, op string) (string, 
 		return "", false, err
 	}
 	return res.Key, res.Ambiguous, nil
+}
+
+// currentDispositions reads what has been decided about survivors so far: the
+// acceptance store, its key→reason map, and the key→target map of every route.
+func currentDispositions(root string) (store *survivor.Store, accepted, routed map[string]string, err error) {
+	if store, err = survivor.Load(survivor.Path(root)); err != nil {
+		return nil, nil, nil, err
+	}
+	if accepted, err = acceptedReasons(store); err != nil {
+		return nil, nil, nil, err
+	}
+	if routed, err = routedSurvivors(root); err != nil {
+		return nil, nil, nil, err
+	}
+	return store, accepted, routed, nil
 }
 
 // acceptedReasons flattens the store into the key→reason map the classifier

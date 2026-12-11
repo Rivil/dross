@@ -61,6 +61,7 @@ verify.md	dross verify results <phase>              # collect it; writes tests.j
 verify.md	dross issue phase sync <phase> --status uat
 verify.md	dross survivor accept <file>:<line> --op <OP> --reason "<why it is permanently acceptable>"
 verify.md	dross survivor route  <file>:<line> --op <OP> --target <phase-slug>
+verify.md	dross verify rescore <phase>
 verify.md	- **`pass`**
 verify.md	- **`partial`**
 verify.md	- **`fail`**

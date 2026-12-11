@@ -1,12 +1,10 @@
 package survivor
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/Rivil/dross/internal/mutation"
@@ -70,7 +68,9 @@ func RunCoverageProfile(repoRoot string, pkgs []string) *Profile {
 type RawMutant struct {
 	File string
 	Line int
-	Op   string
+	// Column is the mutant's column, 0 when the report has none.
+	Column int
+	Op     string
 	// NotCovered is the tool's own NOT COVERED status. Kept because the
 	// attribution ceiling is the DISAGREEMENT between this and go-cover, and a
 	// deriver that only saw one of the two could not detect it.
@@ -93,65 +93,14 @@ func ReadRawReport(path, pkg string) ([]RawMutant, error) {
 	if pkg != "" {
 		mutation.RePrefixGremlinsFiles(rep, pkg)
 	}
-	// Ceiling eligibility turns on whether the TOOL called this exact mutant
-	// NOT COVERED, so the status is read per mutant from the raw payload.
-	// mutation.Report folds LIVED and NOT COVERED into one Surviving list, and
-	// a file-granular approximation would let one uncovered mutant grant the
-	// ceiling to every other survivor in its file — accepting killable code.
-	notCovered, err := notCoveredPositions(b, pkg)
-	if err != nil {
-		return nil, err
-	}
-
+	// Each row keeps its own column and NOT COVERED status: the attribution
+	// ceiling turns on what the tool said about this exact mutant, and one line
+	// can hold a LIVED and a NOT COVERED one.
 	out := make([]RawMutant, 0, len(rep.Surviving))
 	for _, m := range rep.Surviving {
 		out = append(out, RawMutant{
-			File: m.File, Line: m.Line, Op: m.Op,
-			NotCovered: notCovered[mutantPos(m.File, m.Line, m.Op)],
+			File: m.File, Line: m.Line, Column: m.Column, Op: m.Op, NotCovered: m.NotCovered,
 		})
-	}
-	return out, nil
-}
-
-// mutantPos keys a mutant by the triple that identifies it within a report.
-func mutantPos(file string, line int, op string) string {
-	return file + ":" + strconv.Itoa(line) + ":" + op
-}
-
-// rawGremlinsPayload is the minimal view of the report needed to recover each
-// mutant's STATUS, which mutation.Report deliberately does not carry (it folds
-// LIVED and NOT COVERED into one Surviving list, because for scoring they are
-// the same thing). For deciding accept-vs-kill they are opposites.
-type rawGremlinsPayload struct {
-	Files []struct {
-		Filename  string `json:"file_name"`
-		Mutations []struct {
-			Type   string `json:"type"`
-			Status string `json:"status"`
-			Line   int    `json:"line"`
-		} `json:"mutations"`
-	} `json:"files"`
-}
-
-// notCoveredPositions returns the set of mutants the tool reported NOT COVERED,
-// keyed the same way the survivor list is, with pkg applied so the paths match.
-func notCoveredPositions(payload []byte, pkg string) (map[string]bool, error) {
-	var raw rawGremlinsPayload
-	if err := json.Unmarshal(payload, &raw); err != nil {
-		return nil, fmt.Errorf("read mutant statuses: %w", err)
-	}
-	prefix := strings.TrimPrefix(filepath.ToSlash(pkg), "./")
-	out := map[string]bool{}
-	for _, f := range raw.Files {
-		name := filepath.ToSlash(f.Filename)
-		if prefix != "" && prefix != "." && !strings.HasPrefix(name, prefix+"/") {
-			name = prefix + "/" + name
-		}
-		for _, m := range f.Mutations {
-			if m.Status == "NOT COVERED" {
-				out[mutantPos(name, m.Line, m.Type)] = true
-			}
-		}
 	}
 	return out, nil
 }

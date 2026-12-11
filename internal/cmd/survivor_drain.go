@@ -203,7 +203,7 @@ func readRawReport(path, pkg string) ([]drainSurvivor, error) {
 			continue
 		}
 		out = append(out, drainSurvivor{
-			Survivor:           verify.Survivor{File: m.File, Line: m.Line, Op: m.Op, Language: "go"},
+			Survivor:           verify.Survivor{File: m.File, Line: m.Line, Column: m.Column, Op: m.Op, Language: "go"},
 			Package:            pkg,
 			ReportedNotCovered: m.NotCovered,
 		})
@@ -321,6 +321,9 @@ func survivorDrain() *cobra.Command {
 				if outstanding[i].Line != outstanding[j].Line {
 					return outstanding[i].Line < outstanding[j].Line
 				}
+				if outstanding[i].Column != outstanding[j].Column {
+					return outstanding[i].Column < outstanding[j].Column
+				}
 				return outstanding[i].Op < outstanding[j].Op
 			})
 
@@ -340,19 +343,25 @@ func survivorDrain() *cobra.Command {
 			// entries. This is the whole reason the drain is worth running
 			// before the acceptance work rather than after it.
 			prof := coverageProfileFn(repoRoot, drainedPackages)
-			reported := map[string]bool{}
+			// Keyed by the whole survivor — file, line, column and operator —
+			// the same identity Classify folds duplicates on. A LIVED row wins
+			// such a fold: the tool did build and run one of them, so the entry
+			// must not read as one no test can reach.
+			lived := map[verify.Survivor]bool{}
 			for _, s := range survivors {
-				reported[fmt.Sprintf("%s:%d", s.File, s.Line)] = s.ReportedNotCovered
+				if !s.ReportedNotCovered {
+					lived[s.Survivor] = true
+				}
 			}
 			killable := 0
 			for _, o := range outstanding {
-				line := fmt.Sprintf("  %s:%d (%s)", o.File, o.Line, o.Op)
+				line := fmt.Sprintf("  %s (%s)", mutation.PosLabel(o.File, o.Line, o.Column), o.Op)
 				if o.Note != "" {
 					line += " — " + o.Note
 				}
 				Print(line)
-				e := survivor.Derive(repoRoot, o.File, o.Line, o.Op, prof,
-					reported[fmt.Sprintf("%s:%d", o.File, o.Line)])
+				e := survivor.DeriveAt(repoRoot, o.File, o.Line, o.Column, o.Op, prof,
+					!lived[o.Survivor])
 				if e.Killable {
 					killable++
 				}

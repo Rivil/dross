@@ -71,6 +71,9 @@ func jsonConfig(t *testing.T, mutate ...string) map[string]string {
 	return map[string]string{"stryker.conf.json": string(b)}
 }
 
+// emptyConfig is a config file that sets nothing: Stryker runs on its defaults.
+var emptyConfig = map[string]string{"stryker.conf.json": `{}`}
+
 type scopeRun struct {
 	stdout, stderr string
 	exit           int
@@ -213,14 +216,16 @@ func TestStrykerScopeHelperReadsEveryConfigFormat(t *testing.T) {
 	}
 }
 
-// TestStrykerScopeHelperFallsBackToStrykerDefaults: no config, or a config
-// without `mutate`, means Stryker's default globs (src/ and lib/).
+// TestStrykerScopeHelperFallsBackToStrykerDefaults: a config without `mutate`
+// — an empty one, or one that chooses the command runner — still runs, over
+// Stryker's default globs (src/ and lib/).
 func TestStrykerScopeHelperFallsBackToStrykerDefaults(t *testing.T) {
 	fixture := requireScopeHelper(t)
 	want := map[string]string{"src/x.ts": "mutate", "scripts/x.ts": "default"}
 	for name, cfg := range map[string]map[string]string{
-		"no config":          nil,
+		"empty config":       emptyConfig,
 		"config sans mutate": {"stryker.conf.json": `{"testRunner": "vitest"}`},
+		"command runner":     {"stryker.conf.json": `{"testRunner": "command"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := scopeProject(t, fixture, cfg)
@@ -253,8 +258,8 @@ func strykerSchemaDefaults(t *testing.T, fixture string) []string {
 	return schema.Properties.Mutate.Default
 }
 
-// TestStrykerScopeHelperDefaultsComeFromStryker: with no config, the helper
-// selects exactly what a config spelling out the installed Stryker's own
+// TestStrykerScopeHelperDefaultsComeFromStryker: with an empty config, the
+// helper selects exactly what a config spelling out the installed Stryker's own
 // defaults selects, over probes each default glob decides. Hardcoded defaults
 // that drift from the installed Stryker fail it.
 func TestStrykerScopeHelperDefaultsComeFromStryker(t *testing.T) {
@@ -266,15 +271,15 @@ func TestStrykerScopeHelperDefaultsComeFromStryker(t *testing.T) {
 		"scripts/a.ts", "a.ts", "src/a.json", "src/.hidden/a.ts", "src/a.test.svelte.ts",
 	}
 
-	none := verdicts(t, scopeProject(t, fixture, nil), probes)
+	none := verdicts(t, scopeProject(t, fixture, emptyConfig), probes)
 	spelled := verdicts(t, scopeProject(t, fixture, jsonConfig(t, defaults...)), probes)
 	selected := 0
 	for _, p := range probes {
 		if (none[p] == "mutate") != (spelled[p] == "mutate") {
-			t.Errorf("%s: no-config verdict %q, but the installed defaults %q spelled out give %q", p, none[p], defaults, spelled[p])
+			t.Errorf("%s: empty-config verdict %q, but the installed defaults %q spelled out give %q", p, none[p], defaults, spelled[p])
 		}
 		if none[p] != "mutate" && none[p] != "default" {
-			t.Errorf("%s: no-config verdict %q; outside the defaults is \"default\"", p, none[p])
+			t.Errorf("%s: empty-config verdict %q; outside the defaults is \"default\"", p, none[p])
 		}
 		if none[p] == "mutate" {
 			selected++
@@ -305,6 +310,7 @@ func TestStrykerScopeHelperEmptyDefaultIsAnError(t *testing.T) {
 		t.Run(empty, func(t *testing.T) {
 			dir := t.TempDir()
 			fakeCore(t, dir, empty)
+			writeScopeFiles(t, dir, emptyConfig)
 			run := runScopeHelper(t, dir, []string{"src/a.ts"})
 			if f := run.frame(t); f.Error != "no-default-mutate" || run.exit == 0 {
 				t.Errorf("defaults %s: exit %d, frame %+v — want error no-default-mutate, never all-\"default\" verdicts", empty, run.exit, f)
@@ -346,7 +352,7 @@ func TestStrykerScopeHelperMatchesLikeStryker(t *testing.T) {
 	}
 	for name, patterns := range cases {
 		t.Run(name, func(t *testing.T) {
-			var cfg map[string]string
+			cfg := emptyConfig
 			if patterns != nil {
 				cfg = jsonConfig(t, patterns...)
 			}
@@ -385,13 +391,14 @@ func TestStrykerScopeHelperStdoutIsOneFramedLine(t *testing.T) {
 	fixture := requireScopeHelper(t)
 	files := []string{"src/a.ts"}
 
-	t.Run("no config logs", func(t *testing.T) {
-		run := runScopeHelper(t, scopeProject(t, fixture, nil), files)
+	// ConfigReader warns about a config module that exports no options.
+	t.Run("stryker logs", func(t *testing.T) {
+		run := runScopeHelper(t, scopeProject(t, fixture, map[string]string{"stryker.config.mjs": `export default {};`}), files)
 		if f := run.frame(t); !reflect.DeepEqual(f.Files, files) {
 			t.Errorf("frame echoes %q, want %q", f.Files, files)
 		}
-		if !strings.Contains(run.stderr, "No config file specified") {
-			t.Errorf("Stryker's no-config log line did not reach stderr:\n%s", run.stderr)
+		if !strings.Contains(run.stderr, "Stryker options were empty") {
+			t.Errorf("Stryker's empty-options warning did not reach stderr:\n%s", run.stderr)
 		}
 	})
 
@@ -423,6 +430,21 @@ func TestStrykerScopeHelperNamesItsFailures(t *testing.T) {
 		{"invalid json config", func(t *testing.T) string {
 			return scopeProject(t, fixture, map[string]string{"stryker.conf.json": `{"mutate": [`})
 		}, "config-load"},
+		// A config that does not load is still a config: the package.json key
+		// beside it changes nothing.
+		{"invalid json config beside a package.json stryker key", func(t *testing.T) string {
+			return scopeProject(t, fixture, map[string]string{
+				"stryker.config.json": `{"mutate": [`,
+				"package.json":        `{"stryker": {}}`,
+			})
+		}, "config-load"},
+		{"config symlinked to itself", func(t *testing.T) string {
+			dir := scopeProject(t, fixture, nil)
+			if err := os.Symlink("stryker.conf.json", filepath.Join(dir, "stryker.conf.json")); err != nil {
+				t.Fatal(err)
+			}
+			return dir
+		}, "config-load"},
 		{"throwing config", func(t *testing.T) string {
 			return scopeProject(t, fixture, map[string]string{"stryker.config.mjs": `throw new Error('boom');`})
 		}, "config-load"},
@@ -449,4 +471,150 @@ func TestStrykerScopeHelperNamesItsFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// strykerConfigNames is every name Stryker 9.6.1 accepts for its config file,
+// spelled out so that a name missing from the helper's check fails its row.
+var strykerConfigNames = []string{
+	"stryker.conf.json", "stryker.conf.js", "stryker.conf.mjs", "stryker.conf.cjs",
+	"stryker.config.json", "stryker.config.js", "stryker.config.mjs", "stryker.config.cjs",
+	".stryker.conf.json", ".stryker.conf.js", ".stryker.conf.mjs", ".stryker.conf.cjs",
+	".stryker.config.json", ".stryker.config.js", ".stryker.config.mjs", ".stryker.config.cjs",
+}
+
+// TestStrykerScopeHelperAcceptsEveryConfigName: a config under any name
+// Stryker supports is a config, whether the installed core exports its list of
+// names or the helper has to stand in its own.
+func TestStrykerScopeHelperAcceptsEveryConfigName(t *testing.T) {
+	fixture := requireScopeHelper(t)
+	for _, name := range strykerConfigNames {
+		body := `module.exports = { mutate: ["only/**"] };`
+		switch filepath.Ext(name) {
+		case ".json":
+			body = `{"mutate": ["only/**"]}`
+		case ".mjs":
+			body = `export default { mutate: ["only/**"] };`
+		}
+		t.Run("installed core/"+name, func(t *testing.T) {
+			// only/ is outside Stryker's defaults, so "mutate" for it proves the
+			// file was read and not merely found.
+			want := map[string]string{"only/a.ts": "mutate", "src/a.ts": "config"}
+			dir := scopeProject(t, fixture, map[string]string{name: body})
+			wantVerdicts(t, verdicts(t, dir, keysOf(want)), want)
+		})
+		t.Run("core without the list/"+name, func(t *testing.T) {
+			dir := t.TempDir()
+			fakeCore(t, dir, `["src/**"]`)
+			writeScopeFiles(t, dir, map[string]string{name: body})
+			want := map[string]string{"src/a.ts": "mutate"}
+			wantVerdicts(t, verdicts(t, dir, keysOf(want)), want)
+		})
+	}
+}
+
+// TestStrykerScopeHelperAsksStrykerForItsConfigNames: the installed core's own
+// list decides, so a name a later Stryker adds is a config without a dross
+// release.
+func TestStrykerScopeHelperAsksStrykerForItsConfigNames(t *testing.T) {
+	requireScopeHelper(t)
+	dir := t.TempDir()
+	fakeCore(t, dir, `["src/**"]`)
+	writeScopeFiles(t, dir, map[string]string{
+		"node_modules/@stryker-mutator/core/dist/src/config/config-file-formats.js": `export const SUPPORTED_CONFIG_FILE_NAMES = ['stryker.later.ts'];`,
+		"stryker.later.ts": ``,
+	})
+	want := map[string]string{"src/a.ts": "mutate"}
+	wantVerdicts(t, verdicts(t, dir, keysOf(want)), want)
+}
+
+// TestStrykerDefaultConfigNameIsStrykers: the file the refusals tell the user
+// to add is the one the installed Stryker calls its JSON default.
+func TestStrykerDefaultConfigNameIsStrykers(t *testing.T) {
+	fixture := requireE2E(t)
+	b, err := os.ReadFile(filepath.Join(fixture, "node_modules", "@stryker-mutator", "core", "dist", "src", "config", "config-file-formats.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "JSON: '" + strykerDefaultConfigName + "'"; !strings.Contains(string(b), want) {
+		t.Errorf("the installed Stryker's default JSON config name is not %q", strykerDefaultConfigName)
+	}
+}
+
+// TestStrykerScopeHelperRefusesWithoutConfig: no config file is a refusal,
+// never Stryker's defaults, and a `stryker` key in package.json is not a
+// config but changes what the user is told.
+func TestStrykerScopeHelperRefusesWithoutConfig(t *testing.T) {
+	fixture := requireScopeHelper(t)
+	files := []string{"src/a.ts"}
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		code  string
+	}{
+		{"no package.json", nil, "no-config"},
+		{"package.json without the key", map[string]string{"package.json": `{"devDependencies": {"@stryker-mutator/core": "9.6.1"}, "scripts": {"stryker": "stryker run"}}`}, "no-config"},
+		{"config in a subdirectory", map[string]string{"config/stryker.config.json": `{}`}, "no-config"},
+		{"package.json with the key", map[string]string{"package.json": `{"stryker": {"mutate": ["src/**/*.ts"]}}`}, "no-config-package-key"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			run := runScopeHelper(t, scopeProject(t, fixture, c.files), files)
+			f := run.frame(t)
+			if run.exit != 2 || f.Error != c.code || f.Verdicts != nil {
+				t.Fatalf("exit %d, frame %+v — want exit 2 with error %q and no verdicts\nstderr:\n%s", run.exit, f, c.code, run.stderr)
+			}
+			_, _, err := parseStrykerScope([]byte(run.stdout), files)
+			wantNoConfigMessage(t, err, c.code == "no-config-package-key")
+		})
+	}
+}
+
+// TestStrykerLegReadsConfigOnlyFromItsWorkdir runs the real helper through
+// RunRanges: Stryker looks for its config in its cwd alone, so a config at the
+// repo root does not serve a leg whose Workdir is web/, and a leg whose every
+// file lies outside that Workdir is held to the same question.
+func TestStrykerLegReadsConfigOnlyFromItsWorkdir(t *testing.T) {
+	fixture := requireScopeHelper(t)
+	for _, c := range []struct {
+		name, config, file string
+		refused            bool
+	}{
+		{"config at the repo root", "stryker.config.json", "web/src/a.ts", true},
+		{"config at the repo root, file outside the workdir", "stryker.config.json", "lib/x.ts", true},
+		{"config in the workdir", "web/stryker.config.json", "web/src/a.ts", false},
+		{"config in the workdir, file outside it", "web/stryker.config.json", "lib/x.ts", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			useRealScope(t)
+			root := scopeProject(t, fixture, map[string]string{c.config: `{}`, "web/package.json": `{}`})
+			s := &Stryker{ProjectRoot: root, Workdir: "web"}
+			runs := realNodeTool(t, s, partReport(t, strings.TrimPrefix(c.file, "web/")))
+			rep, err := s.RunRanges([]string{c.file}, nil)
+			if !c.refused {
+				if err != nil {
+					t.Fatalf("RunRanges: %v", err)
+				}
+				onlyRun(t, *runs)
+				return
+			}
+			wantNoConfigMessage(t, err, false)
+			if rep != nil || len(*runs) != 0 {
+				t.Errorf("a leg with no config reported %+v and launched stryker %d times", rep, len(*runs))
+			}
+		})
+	}
+}
+
+// realNodeTool is partTool with the helper left real: a `node` spawn goes
+// through the adapter's own command, and every other is the faked tool.
+func realNodeTool(t *testing.T, s *Stryker, report []byte) *[][]string {
+	t.Helper()
+	runs := partTool(t, s, report)
+	tool := strykerBuildCmd
+	strykerBuildCmd = func(s *Stryker, args []string) *exec.Cmd {
+		if args[0] == "node" {
+			return s.buildCmd(args)
+		}
+		return tool(s, args)
+	}
+	return runs
 }

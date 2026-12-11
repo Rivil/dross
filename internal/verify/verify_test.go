@@ -287,12 +287,100 @@ func TestSkeletonMutationStatus(t *testing.T) {
 			},
 			want: MutationMeasured,
 		},
+		{
+			name: "every file excluded, so no leg → skipped",
+			in: &Tests{
+				Phase:   "01-x",
+				Skipped: []SkippedFile{{File: "src/a.test.ts", Reason: string(mutation.ExcludedTestFile)}},
+			},
+			want: MutationSkipped,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			v := Skeleton(c.in, []string{"c-1"})
 			if v.Summary.MutationStatus != c.want {
 				t.Errorf("status: got %q want %q", v.Summary.MutationStatus, c.want)
+			}
+		})
+	}
+}
+
+// TestSkeletonFailedStatus: a crashed leg with no in-scope mutant beside it is
+// its own status. Each of the others would hide the crash: "skipped" says no
+// leg was attempted, "unmeasurable" and "out-of-scope" say the tools worked.
+// The runs go through RunScoped, so the errored leg is the one a real adapter
+// failure records, and the precedence holds whichever leg comes first.
+func TestSkeletonFailedStatus(t *testing.T) {
+	crash := func(tool, ext string) mutation.Adapter {
+		return &fakeAdapter{name: tool, supportsExt: []string{ext}, err: errExample{}}
+	}
+	reports := func(tool, ext string, rep *mutation.Report) mutation.Adapter {
+		return &fakeAdapter{name: tool, supportsExt: []string{ext}, report: rep}
+	}
+	elsewhere := func(tool, file string) *mutation.Report {
+		return reportOf(tool, map[string]mutation.FileStat{file: {Killed: 3, Survived: 1}},
+			mutation.Mutant{File: file, Line: 2})
+	}
+
+	for _, c := range []struct {
+		name     string
+		files    []string
+		adapters []mutation.Adapter
+		want     string
+		failed   string // the tool whose leg must carry an Error, "" for none
+	}{
+		{"crashed leg alone", []string{"a.ts"},
+			[]mutation.Adapter{crash("stryker", ".ts")}, "failed", "stryker"},
+		{"crashed leg after a 0-mutant leg", []string{"a.go", "a.ts"},
+			[]mutation.Adapter{reports("gremlins", ".go", reportOf("gremlins", nil)), crash("stryker", ".ts")},
+			"failed", "stryker"},
+		{"crashed leg before a 0-mutant leg", []string{"a.go", "a.ts"},
+			[]mutation.Adapter{crash("gremlins", ".go"), reports("stryker", ".ts", reportOf("stryker", nil))},
+			"failed", "gremlins"},
+		{"crashed leg after an all-out-of-scope leg", []string{"a.go", "a.ts"},
+			[]mutation.Adapter{reports("gremlins", ".go", elsewhere("gremlins", "untouched.go")), crash("stryker", ".ts")},
+			"failed", "stryker"},
+		{"crashed leg before an all-out-of-scope leg", []string{"a.go", "a.ts"},
+			[]mutation.Adapter{crash("gremlins", ".go"), reports("stryker", ".ts", elsewhere("stryker", "untouched.ts"))},
+			"failed", "gremlins"},
+		{"crashed leg beside a measured leg", []string{"a.go", "a.ts"},
+			[]mutation.Adapter{reports("gremlins", ".go",
+				reportOf("gremlins", map[string]mutation.FileStat{"a.go": {Killed: 1}})), crash("stryker", ".ts")},
+			"measured", "stryker"},
+		{"no adapter configured (--skip-mutation)", []string{"a.ts"}, nil, "skipped", ""},
+		{"docs only", []string{"README.md"},
+			[]mutation.Adapter{crash("stryker", ".ts")}, "skipped", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tests, err := RunScoped("p", c.files, c.adapters, scopeOf(c.files...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), VerifyFile)
+			if err := Skeleton(tests, []string{"c-1"}).Save(path); err != nil {
+				t.Fatal(err)
+			}
+			// Read back from disk: verify.toml is where the next reader looks.
+			v, err := LoadVerify(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.Summary.MutationStatus != c.want {
+				t.Errorf("mutation_status = %q, want %q", v.Summary.MutationStatus, c.want)
+			}
+			var failed []string
+			for _, leg := range v.Summary.Legs {
+				if leg.Error != "" {
+					failed = append(failed, leg.Tool+": "+leg.Error)
+				}
+			}
+			var want []string
+			if c.failed != "" {
+				want = []string{c.failed + ": boom"}
+			}
+			if !reflect.DeepEqual(failed, want) {
+				t.Errorf("legs carrying an error = %q, want %q", failed, want)
 			}
 		})
 	}

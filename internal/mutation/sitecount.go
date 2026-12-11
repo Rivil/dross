@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Rivil/dross/internal/pathfence"
 )
 
 // The site counter predicts, before a gremlins leg dispatches, how many
@@ -53,8 +55,9 @@ var siteOps = map[token.Token][]string{
 	token.DEC: {"INCREMENT_DECREMENT"},
 }
 
-// Site is one predicted mutant: File is slash-relative to the package
-// directory, as gremlins reports it.
+// Site is one predicted mutant. From CountSites, File is slash-relative to the
+// package directory, as gremlins reports it; from SitesOnLine it is relative to
+// the root that was passed in.
 type Site struct {
 	File   string
 	Line   int
@@ -78,7 +81,6 @@ func CountSites(projectRoot, pkg string) (SiteCount, error) {
 	}
 	dir := filepath.Join(projectRoot, rel)
 	out := SiteCount{PerOp: map[string]int{}}
-	fset := token.NewFileSet()
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -94,30 +96,82 @@ func CountSites(projectRoot, pkg string) (SiteCount, error) {
 		if err != nil {
 			return err
 		}
-		f, err := parser.ParseFile(fset, filepath.ToSlash(filepath.Join(rel, fileRel)), src, parser.SkipObjectResolution)
+		sites, err := fileSites(filepath.ToSlash(filepath.Join(rel, fileRel)), src)
 		if err != nil {
-			return parseErr(err)
+			return err
 		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			tok, pos, ok := operatorToken(n)
-			if !ok {
-				return true
-			}
-			at := fset.Position(pos)
-			for _, op := range siteOps[tok] {
-				out.Positions = append(out.Positions, Site{File: filepath.ToSlash(fileRel), Line: at.Line, Column: at.Column, Op: op})
-				out.PerOp[op]++
-				out.Sites++
-			}
-			return true
-		})
+		for _, s := range sites {
+			s.File = filepath.ToSlash(fileRel)
+			out.Positions = append(out.Positions, s)
+			out.PerOp[s.Op]++
+			out.Sites++
+		}
 		return nil
 	})
 	if err != nil {
 		return SiteCount{}, fmt.Errorf("count sites in %s: %w", pkg, err)
 	}
-	sort.Slice(out.Positions, func(i, j int) bool {
-		a, b := out.Positions[i], out.Positions[j]
+	sortSites(out.Positions)
+	return out, nil
+}
+
+// SitesOnLine lists the mutant sites gremlins' default operators find on one
+// line of file, relative to projectRoot, ordered by column and then operator.
+//
+// A file that escapes the root, cannot be read or does not parse is an error:
+// an empty list means the line was looked at and holds no operator, never that
+// nobody could look.
+func SitesOnLine(projectRoot, file string, line int) ([]Site, error) {
+	p, err := pathfence.Contain(projectRoot, "mutant file", file)
+	if err != nil {
+		return nil, fmt.Errorf("sites on %s: %w", PosLabel(file, line, 0), err)
+	}
+	src, err := pathfence.ReadFile(p)
+	if err != nil {
+		return nil, fmt.Errorf("sites on %s: %w", PosLabel(file, line, 0), err)
+	}
+	all, err := fileSites(p.Rel(), src)
+	if err != nil {
+		return nil, fmt.Errorf("sites on %s: %w", PosLabel(file, line, 0), err)
+	}
+	var out []Site
+	for _, s := range all {
+		if s.Line == line {
+			out = append(out, s)
+		}
+	}
+	sortSites(out)
+	return out, nil
+}
+
+// fileSites is the token rule CountSites and SitesOnLine share: every site in
+// one file's source, in no promised order. name is the file's name in each Site
+// and in a parse error.
+func fileSites(name string, src []byte) ([]Site, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, parseErr(err)
+	}
+	var out []Site
+	ast.Inspect(f, func(n ast.Node) bool {
+		tok, pos, ok := operatorToken(n)
+		if !ok {
+			return true
+		}
+		at := fset.Position(pos)
+		for _, op := range siteOps[tok] {
+			out = append(out, Site{File: name, Line: at.Line, Column: at.Column, Op: op})
+		}
+		return true
+	})
+	return out, nil
+}
+
+// sortSites orders sites by file, line, column and operator.
+func sortSites(sites []Site) {
+	sort.Slice(sites, func(i, j int) bool {
+		a, b := sites[i], sites[j]
 		if a.File != b.File {
 			return a.File < b.File
 		}
@@ -129,7 +183,6 @@ func CountSites(projectRoot, pkg string) (SiteCount, error) {
 		}
 		return a.Op < b.Op
 	})
-	return out, nil
 }
 
 // operatorToken is the operator token of the node kinds gremlins inspects.

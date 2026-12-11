@@ -119,7 +119,9 @@ func (s *Stryker) Run(files []string) (*Report, error) {
 // put to the installed Stryker's own config through the scope helper before
 // the tool (scopePartition). Each excluded file comes back in Report.Excluded
 // with its reason, repo-relative; a leg left with nothing to mutate launches
-// no tool and returns an empty Report that says only what it excluded.
+// no tool and returns an empty Report that says only what it excluded. A leg
+// whose directory holds no Stryker config file fails there too, before any
+// mutant runs: stryker would otherwise fall back to its command runner.
 //
 // The leg is timed from here to the return, past the launcher's Close, so the
 // scratch wipe and the lock release count as part of it.
@@ -406,19 +408,19 @@ func (s *Stryker) trimWorkdir(file string) string {
 // caller's repo-relative form, so the kept list stays index-aligned with the
 // request runArgs derives from it.
 //
-// A file OUTSIDE the Workdir passes through unasked: the helper matches
-// relative to the directory stryker runs in, and a path it would have to
-// reach with "../" is not one its globs can speak for. Such a file goes to
-// --mutate exactly as it always did.
+// A file OUTSIDE the Workdir is not put to it: the helper matches relative to
+// the directory stryker runs in, and a path it would have to reach with "../"
+// is not one its globs can speak for. Such a file goes to --mutate exactly as
+// it always did. The helper still runs when every file is one of those, over
+// an empty list: whether stryker has a config to run on at all is a question
+// about the leg, not about any file.
 func (s *Stryker) scopePartition(lr *Launcher, files []string) ([]string, []Exclusion, error) {
-	var ask []string
+	// Never nil: the helper reads the list as an array, and nil marshals to null.
+	ask := []string{}
 	for _, f := range files {
 		if s.inWorkdir(f) {
 			ask = append(ask, s.trimWorkdir(f))
 		}
-	}
-	if len(ask) == 0 {
-		return files, nil, nil
 	}
 	_, out, err := strykerScope(s, lr, ask)
 	if err != nil {
@@ -1314,6 +1316,7 @@ func (raw *strykerReport) report() *Report {
 				r.Surviving = append(r.Surviving, Mutant{
 					File:       path,
 					Line:       m.Location.Start.Line,
+					Column:     m.Location.Start.Column,
 					Op:         m.MutatorName,
 					Snippet:    m.Replacement,
 					NotCovered: notCovered,

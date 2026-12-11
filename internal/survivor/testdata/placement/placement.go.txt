@@ -1,0 +1,23 @@
+// Package placement holds one mutant site per shape go-cover places
+// differently. It is stored as .go.txt because gofmt would split the one-line
+// arm, which is the shape the fixture exists for.
+package placement
+
+// Arms has a one-line arm, an empty arm and a multi-line arm.
+func Arms(n int) string {
+	switch {
+	case n == 1: return "one"
+	case n < 0:
+	case n > 10:
+		return "big"
+	}
+	return "other"
+}
+
+// skip never calls f, so a closure passed to it never runs.
+func skip(f func() bool) int { return 1 }
+
+// Closure runs the call and the addition, never the closure's body.
+func Closure(a, b, c int) int {
+	return skip(func() bool { return a <= b }) + c
+}

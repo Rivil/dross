@@ -92,6 +92,7 @@
   id = "e8b96a051d3c0129"
   text = "A crashed mutation adapter is summarised as mutation_status = \"skipped\" (\"no adapter ran\"), the same as --skip-mutation; give a failed tool its own status (e.g. error) so the verify prompt surfaces it instead of reading a deliberate skip."
   why = "Reported 2026-10-06 by the BarkTime session (dross 0.1.0.0 c0e3c11, phase auth-hardening, remote helicon); log at /private/tmp/claude-501/-Users-rivil-Development-barktime/47fb500d-7134-4a47-a8dc-d3f109bd2072/scratchpad/verify-auth-hardening.log"
+  target = "survivor-truth"
 
 [[deferred]]
   id = "826defc4a0caa1aa"
@@ -107,11 +108,13 @@
   id = "10b5dfad63d2c39d"
   text = "With no Stryker config in the repo (no stryker.conf.{json,js,mjs,cjs}, stryker.config.*, or package.json \"stryker\" key), the TS leg silently runs Stryker's default command runner over `npm test` — no coverage analysis, and possibly the wrong suite (BarkTime: npm test = vitest unit project, criteria covered by tests/integration + e2e), so mutants read as surviving. Refuse or degrade loudly: mark the leg unmeasurable with a reason (\"no stryker config — default command runner over npm test would measure the wrong suite\") or require an explicit opt-in."
   why = "Reported 2026-10-06 by the BarkTime session as item 7 of its Stryker adapter report (DRO-908..912)"
+  target = "survivor-truth"
 
 [[deferred]]
   id = "3350d782d7d1b710"
   text = "survivor.Derive labels a NOT COVERED mutant inside a one-line closure (e.g. reply.go:33's sort.Slice less func) as 'attribution ceiling: go-cover shows count 1' when the count belongs to the enclosing call statement's block on the same line and the closure body's own block never ran. That steers a real coverage gap toward accept. Classify by the block that holds the mutant's column, not by any block on its line."
   why = "Found verifying review-comment-ingest (run r-20261006-170242, 2026-10-07): the t-11 reviewer had flagged the multi-reject ordering as untested; the drain said 'ceiling'. Caught by reading TestMarkPosted, not by the tool."
+  target = "survivor-truth"
 
 [[deferred]]
   id = "034f42b8cd2144b1"

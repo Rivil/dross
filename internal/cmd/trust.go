@@ -336,28 +336,7 @@ func trustPreconditions(root, phaseID string, check bool) error {
 	// them would be consenting to whatever a clone happened to carry — and one
 	// grant covers the whole set.
 	Printf("trusting phase %s's task preconditions on this machine — every command this grant covers:\n\n", phaseID)
-	for _, t := range plan.Task {
-		for i, p := range t.Preconditions {
-			Printf("    %s precondition %d\n", t.ID, i+1)
-			Printf("        run:     %s\n", listingText(p.Run))
-			if p.Min != nil {
-				Printf("        min:     %s\n", strconv.FormatFloat(*p.Min, 'g', -1, 64))
-			}
-			if p.Max != nil {
-				Printf("        max:     %s\n", strconv.FormatFloat(*p.Max, 'g', -1, 64))
-			}
-			// PreconditionProblems passed above, so the timeout parses.
-			d, _ := p.EffectiveTimeout()
-			if p.Timeout == "" {
-				Printf("        timeout: %s (default)\n", d)
-			} else {
-				Printf("        timeout: %s\n", d)
-			}
-			if p.Why != "" {
-				Printf("        why:     %s\n", listingText(p.Why))
-			}
-		}
-	}
+	printPreconditions(plan)
 	Print()
 	if err := consent.GrantPreconditionsConsent(store, phaseID, line); err != nil {
 		return err

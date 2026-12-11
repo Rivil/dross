@@ -34,6 +34,7 @@ Run a phase plan to completion. **Pair-mode by default**: propose, pause, steer,
 Begin also does the mechanical start — the version patch from the phase ordinal (`dross phase number`), the board issue to in-progress, a report-only pull of board task moves — one labelled line each:
 
 - `version:` — a bump, `unchanged`, or `skipped (<why>)`. **No `version:` line means a stale binary**: stop and ask the user to run `make install` (`dross update` outside a dross checkout), then re-run begin.
+- `stops:` — `none`, or a task that would stop this run, with its `fix:`. Any → one `AskUserQuestion` before the loop listing them all: `fix first` (lead; never run `dross trust` on their behalf), `run up to <task>`, `switch to pair` when solo, `stop`. Re-run begin after a fix or a switch.
 - `board:` — `off` when `[board].enabled` is false; `FAILED` (non-zero exit) is a board failure to surface.
 - **No moves** — `pull:` says no task moves, `off` or `n/a`: carry on.
 

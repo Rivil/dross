@@ -384,18 +384,64 @@ func TestReportlessExitZeroStaysASkip(t *testing.T) {
 	}
 }
 
-// TestLocalReportlessFailureIsUnchanged: the narrowing is a REMOTE rule. A local
-// gremlins exiting non-zero with no report keeps behaving as it always has —
-// this phase has no evidence about the local case and no business changing it.
-func TestLocalReportlessFailureIsUnchanged(t *testing.T) {
+// TestLocalReportlessFailureIsFatal: the rule holds on both transports. A local
+// gremlins that exits non-zero with no report measured nothing either, and the
+// refusal must not borrow a remote identity to say so. Exit 0 stays benign on
+// both.
+func TestLocalReportlessFailureIsFatal(t *testing.T) {
 	var local Launcher
 	for _, code := range []int{1, 2, 126, 127, 255} {
-		if err := local.reportlessExitFatal("gremlins", code); err != nil {
-			t.Errorf("a LOCAL reportless exit %d was escalated: %v", code, err)
+		err := local.reportlessExitFatal("gremlins", code, 0)
+		if err == nil {
+			t.Errorf("a LOCAL reportless exit %d was tolerated", code)
+			continue
+		}
+		if want := "gremlins exited " + strconv.Itoa(code) + " and wrote no report"; !strings.Contains(err.Error(), want) {
+			t.Errorf("the local refusal does not say %q: %v", want, err)
+		}
+		if errors.Is(err, remote.ErrRemoteCommand) || errors.Is(err, remote.ErrTransport) {
+			t.Errorf("a LOCAL reportless exit %d carries a remote identity: %v", code, err)
 		}
 	}
+	if err := local.reportlessExitFatal("gremlins", 0, 0); err != nil {
+		t.Errorf("a clean local exit with no report was escalated: %v", err)
+	}
 	rl := &Launcher{Target: helicon("/srv/dross")}
-	if err := rl.reportlessExitFatal("gremlins", 0); err != nil {
+	if err := rl.reportlessExitFatal("gremlins", 0, 0); err != nil {
 		t.Errorf("a clean remote exit with no report was escalated: %v", err)
+	}
+}
+
+// TestRemoteKilledSSHSaysKilled: over ssh the process a signal ends is the local
+// client. The error says so, rather than reporting an exit code of -1 the host
+// never sent, and keeps the identity every other reportless remote exit has.
+func TestRemoteKilledSSHSaysKilled(t *testing.T) {
+	failLocalSpawns(t)
+	orig := launcherCommand
+	launcherCommand = func(argv []string, stdin string) *exec.Cmd {
+		if matchesLeg(append(append([]string(nil), argv...), stdin), "tool") {
+			return exec.Command("sh", "-c", "kill -9 $$")
+		}
+		return exitingCmd(0)
+	}
+	t.Cleanup(func() { launcherCommand = orig })
+
+	g := remoteGremlins(t.TempDir())
+	_, err := g.Run([]string{"internal/cmd/verify.go"})
+	if err == nil {
+		t.Fatal("a killed ssh that delivered no report was filed as a skip")
+	}
+	for _, want := range []string{"package ./internal/cmd: ", "ssh session running gremlins on helicon was killed by signal 9"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the error does not say %q: %v", want, err)
+		}
+	}
+	for _, wrong := range []string{"exited -1", "did not start"} {
+		if strings.Contains(err.Error(), wrong) {
+			t.Errorf("a signal death is reported as %q: %v", wrong, err)
+		}
+	}
+	if !errors.Is(err, remote.ErrRemoteCommand) {
+		t.Errorf("the refusal no longer satisfies errors.Is(remote.ErrRemoteCommand): %v", err)
 	}
 }

@@ -32,12 +32,21 @@ var strykerScopeVerdicts = map[string]struct {
 	"default": {reason: ExcludedOutsideStrykerDefaults},
 }
 
+// strykerDefaultConfigName is the name Stryker gives a JSON config file by
+// default. It is written here, not taken from the helper, because it is what
+// the no-config refusals tell the user to create.
+const strykerDefaultConfigName = "stryker.config.json"
+
 // strykerScopeErrorCauses names, in dross's words, each failure the helper can
 // report. The helper's code selects a cause; its text is never used.
 var strykerScopeErrorCauses = map[string]string{
-	"no-core":           "@stryker-mutator/core is not installed where stryker runs",
-	"no-config-reader":  "the installed stryker has no config reader dross can load",
-	"no-file-matcher":   "the installed stryker has no file matcher dross can load",
+	"no-core":          "@stryker-mutator/core is not installed where stryker runs",
+	"no-config-reader": "the installed stryker has no config reader dross can load",
+	"no-file-matcher":  "the installed stryker has no file matcher dross can load",
+	"no-config": "no Stryker config file was found in the directory stryker runs in — run `npx stryker init` there, or add a " +
+		strykerDefaultConfigName,
+	"no-config-package-key": "no Stryker config file was found in the directory stryker runs in, and Stryker does not read the `stryker` key in package.json — move it into a " +
+		strykerDefaultConfigName + " there, or run `npx stryker init`",
 	"config-load":       "the project's stryker config could not be loaded",
 	"bad-mutate":        "the stryker config's mutate option is not a list of glob strings",
 	"no-default-mutate": "the installed stryker reports no default mutate globs",

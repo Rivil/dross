@@ -1,9 +1,11 @@
 package verify
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/Rivil/dross/internal/mutation"
@@ -11,7 +13,7 @@ import (
 
 // LegLines are the lines printed beneath a mutation leg's counts line: one row
 // per package (the directory of each file in Mutation.Files) and then each
-// in-scope survivor as file:line, grouped by file. They replace the tool's own
+// in-scope survivor as file:line:column (OP), grouped by file. They replace the tool's own
 // per-mutant stream, which goes to the run log, so the conversation still sees
 // where the score came from and what is left to answer for.
 //
@@ -48,39 +50,63 @@ func LegLines(lr LanguageRun) []string {
 	return append(out, survivorLines(m.Surviving)...)
 }
 
-// survivorLines lists each survivor's file:line once, sorted by file then
-// line, marking a line whose survivors no test ever executed.
+// survivorLabel names one survivor the way every list of them prints it:
+// file:line:column (OP), or file:line (OP) when no column is recorded.
+func survivorLabel(file string, line, column int, op string) string {
+	return fmt.Sprintf("%s (%s)", mutation.PosLabel(file, line, column), op)
+}
+
+// survivorLines lists the survivors sorted by file, line, column and operator,
+// marking each one no test ever executed, and saying why where no test could.
+// Rows equal in all four are mutants the reader cannot tell apart (Stryker
+// tries several replacements at one position), so they share an entry marked
+// ×N. The header counts mutants, not entries, so it agrees with the leg's own
+// survived count.
 func survivorLines(ms []mutation.Mutant) []string {
 	type site struct {
-		file string
-		line int
+		file   string
+		line   int
+		column int
+		op     string
 	}
-	// A line is NOT COVERED only when every survivor on it is: one that a
-	// test ran and missed makes the line a test gap, not a coverage blind spot.
+	count := map[site]int{}
+	// An entry is NOT COVERED only when every mutant folded into it is: one
+	// that a test ran and missed makes it a test gap, not a blind spot.
 	notCovered := map[site]bool{}
+	// Likewise uncoverable only when every one of them is.
+	noBlock := map[site]bool{}
 	for _, m := range ms {
-		s := site{filepath.ToSlash(m.File), m.Line}
-		prev, seen := notCovered[s]
-		notCovered[s] = m.NotCovered && (!seen || prev)
+		s := site{filepath.ToSlash(m.File), m.Line, m.Column, m.Op}
+		notCovered[s] = m.NotCovered && (count[s] == 0 || notCovered[s])
+		noBlock[s] = m.Placement == mutation.PlacementNoBlock && (count[s] == 0 || noBlock[s])
+		count[s]++
 	}
-	sites := make([]site, 0, len(notCovered))
-	for s := range notCovered {
+	sites := make([]site, 0, len(count))
+	for s := range count {
 		sites = append(sites, s)
 	}
-	sort.Slice(sites, func(i, j int) bool {
-		if sites[i].file != sites[j].file {
-			return sites[i].file < sites[j].file
-		}
-		return sites[i].line < sites[j].line
+	slices.SortFunc(sites, func(a, b site) int {
+		return cmp.Or(
+			cmp.Compare(a.file, b.file),
+			cmp.Compare(a.line, b.line),
+			cmp.Compare(a.column, b.column),
+			cmp.Compare(a.op, b.op),
+		)
 	})
 	out := make([]string, 0, len(sites)+1)
-	if len(sites) > 0 {
-		out = append(out, fmt.Sprintf("    survivors (%d):", len(sites)))
+	if len(ms) > 0 {
+		out = append(out, fmt.Sprintf("    survivors (%d):", len(ms)))
 	}
 	for _, s := range sites {
-		l := fmt.Sprintf("      %s:%d", s.file, s.line)
+		l := "      " + survivorLabel(s.file, s.line, s.column, s.op)
+		if n := count[s]; n > 1 {
+			l += fmt.Sprintf(" ×%d", n)
+		}
 		if notCovered[s] {
 			l += " NOT COVERED"
+		}
+		if noBlock[s] {
+			l += " — no coverage block, so no test can kill it"
 		}
 		out = append(out, l)
 	}

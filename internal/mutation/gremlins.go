@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/Rivil/dross/internal/argfence"
 	"github.com/Rivil/dross/internal/remote"
@@ -173,9 +174,11 @@ func (g *Gremlins) Supports(file string) bool {
 // gremlins gather empty coverage and exit with "No results to report",
 // writing no file. That previously hard-failed the entire verify. Per
 // package, the packages gremlins CAN cover yield real results; the ones
-// it can't — no report written, or a report with zero covered mutants —
-// are excluded from the score and noted, never fatal. Only a failure to
-// execute gremlins at all (e.g. not installed) is fatal.
+// it can't — no report written on a clean exit, or a report with zero covered
+// mutants — are excluded from the score and noted, never fatal. What is fatal,
+// locally and remotely alike, is gremlins not executing at all (e.g. not
+// installed) or exiting non-zero without writing a report: that package failed
+// before it was measured, and the others' scores must not speak for it.
 func (g *Gremlins) Run(files []string) (*Report, error) {
 	if len(files) == 0 {
 		return &Report{Tool: g.Name()}, nil
@@ -272,6 +275,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		// nothing to cover" (exit 0) from "gremlins failed before writing"
 		// (non-zero) — indistinguishable once the report is merely missing.
 		toolExit := 0
+		var killedBy syscall.Signal
 		if err := cmd.Run(); err != nil {
 			// Gremlins exits non-zero when threshold flags fail or surviving
 			// mutants exist — both are "ran, bad results"; read the report
@@ -298,7 +302,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 			if fatal := lr.remoteExitFatal("gremlins", exitErr.ExitCode()); fatal != nil {
 				return nil, fmt.Errorf("%w\n  invocation: %s", fatal, invocation)
 			}
-			toolExit = exitErr.ExitCode()
+			toolExit, killedBy = exitStatus(exitErr)
 		}
 
 		// Fetched per package, immediately after its own run (the locked
@@ -321,14 +325,15 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 			// Absent report plus a non-zero exit is not a skip — the tool fell
 			// over before measuring, and calling that "no covered mutants"
 			// reports the package as fine to ignore.
-			if fatal := lr.reportlessExitFatal("gremlins", toolExit); fatal != nil {
-				// Two %w: the refusal keeps its identity (remote.ErrRemoteCommand,
-				// which verify grades on) AND the record is reachable by
-				// errors.As. The head goes to the terminal, never into either.
+			if fatal := lr.reportlessExitFatal("gremlins", toolExit, killedBy); fatal != nil {
+				// Two %w: the refusal keeps its identity (for a remote run,
+				// remote.ErrRemoteCommand, which verify grades on) AND the record
+				// is reachable by errors.As. The head goes to the terminal, never
+				// into either. The package leads, as it does in Collect.
 				head.printHead(os.Stderr, "gremlins", strykerHeadLines)
 				fmt.Fprintln(os.Stderr)
-				return nil, fmt.Errorf("%w: %w\n  invocation: %s",
-					fatal, RecordToolFailure("gremlins", toolExit, Observed(head.observed())).toLog(g.stream != nil), invocation)
+				return nil, fmt.Errorf("package %s: %w: %w\n  invocation: %s",
+					pkg, fatal, RecordToolFailure("gremlins", toolExit, Observed(head.observed())).toLog(g.stream != nil), invocation)
 			}
 			// No report — gremlins gathered no covered mutants for this
 			// package and exited without writing. Exclude, don't fail: only
@@ -888,6 +893,7 @@ func (raw *gremlinsReport) toReport() *Report {
 				r.Surviving = append(r.Surviving, Mutant{
 					File:       f.Filename,
 					Line:       m.Line,
+					Column:     m.Column,
 					Op:         m.Type,
 					NotCovered: m.Status == "NOT COVERED",
 					// gremlins doesn't surface the source replacement, only the

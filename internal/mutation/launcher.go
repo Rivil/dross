@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Rivil/dross/internal/remote"
@@ -952,7 +953,8 @@ func (l *Launcher) fetchReport(key, localDest string) error {
 //     mutants survive, and that is a successful measurement with bad results —
 //     tolerated exactly as it is locally.
 //
-// Local runs keep today's behaviour unchanged: nil for every ExitError.
+// A local run gets nil for every ExitError: whether its code is fatal turns on
+// whether a report was written, which is reportlessExitFatal's question.
 func (l *Launcher) remoteExitFatal(bin string, code int) error {
 	if !l.remoteRun() || code == 0 {
 		return nil
@@ -987,17 +989,56 @@ func (l *Launcher) remoteExitFatal(bin string, code int) error {
 //
 // The two states that already read correctly are preserved: exit 0 with no
 // report stays a benign skip (gremlins found no covered mutants), and any exit
-// WITH a report stays tolerated. Local runs are untouched.
-func (l *Launcher) reportlessExitFatal(bin string, code int) error {
+// WITH a report stays tolerated.
+//
+// The rule holds on both transports — a tool that fell over here measured as
+// little as one that fell over there — and only the wording and the identity
+// differ. A local failure names no host and wraps no remote sentinel, so a
+// caller never blames a machine that took no part in the run.
+//
+// sig is the signal that ended the process, 0 when it exited by itself; see
+// exitStatus. Over ssh the process that died is the local ssh client, so the
+// message says that rather than claiming the host's tool was killed.
+func (l *Launcher) reportlessExitFatal(bin string, code int, sig syscall.Signal) error {
 	if !l.remoteRun() {
-		return nil
+		return localReportlessExit(bin, code, sig)
+	}
+	if sig != 0 {
+		return fmt.Errorf("the ssh session running %s on %s was killed by signal %d (%s) and no report came back, so this package is unmeasured rather than clean: %w",
+			bin, l.Target.Host, int(sig), sig, remote.ErrRemoteCommand)
 	}
 	return ReportlessExit(bin, l.Target.Host, code)
 }
 
-// ReportlessExit is the rule itself, split out from reportlessExitFatal so the
-// attached loop and a detached collect apply ONE rule rather than two copies of
-// it.
+// localReportlessExit is ReportlessExit for a tool this machine ran.
+func localReportlessExit(bin string, code int, sig syscall.Signal) error {
+	if code == 0 {
+		return nil
+	}
+	how := fmt.Sprintf("exited %d", code)
+	if sig != 0 {
+		how = fmt.Sprintf("was killed by signal %d (%s)", int(sig), sig)
+	}
+	return fmt.Errorf("%s %s and wrote no report — it failed before measuring anything, so this package is unmeasured rather than clean; run it again to see why",
+		bin, how)
+}
+
+// exitStatus reads how a process that started came to end.
+//
+// A process killed by a signal has no exit code and ExitCode() answers -1,
+// which reads as a status the tool chose and is also what a toolFailure records
+// for a tool that never started (exitDidNotStart). The shell's 128+n stands in
+// for it, with the signal alongside so a message can say "killed".
+func exitStatus(e *exec.ExitError) (code int, sig syscall.Signal) {
+	if ws, ok := e.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return 128 + int(ws.Signal()), ws.Signal()
+	}
+	return e.ExitCode(), 0
+}
+
+// ReportlessExit is the remote rule itself, split out from reportlessExitFatal
+// so the attached loop and a detached collect apply ONE rule rather than two
+// copies of it.
 //
 // Two copies is not a hypothetical concern here — it is the bug's own history.
 // The attached loop grew this guard after a false clean 0.95; the detached path

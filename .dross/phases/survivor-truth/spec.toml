@@ -1,0 +1,101 @@
+[phase]
+  id = "survivor-truth"
+  title = "survivor-truth"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "A NOT COVERED mutant on a switch-case condition whose arm has a body is reported as uncoverable (no coverage block), never as a test gap or killable, by both `dross verify` and `dross survivor drain`, proven by a fixture run through live go-cover."
+
+[[criteria]]
+  id = "c-2"
+  text = "A NOT COVERED mutant on the condition of an empty `case X:` arm is reported as uncoverable (no coverage block) and counted in mutants_no_block, never in mutants_test_gap, proven by a fixture."
+  deferred = ["366fb4244e1b525a"]
+
+[[criteria]]
+  id = "c-3"
+  text = "A NOT COVERED mutant inside a one-line closure whose body never ran is reported as a test gap, never as an attribution ceiling or uncoverable, even when the enclosing call on the same line ran, proven by a fixture."
+  deferred = ["3350d782d7d1b710"]
+
+[[criteria]]
+  id = "c-4"
+  text = "Every survivor `dross verify` and `dross survivor drain` print for a tool that reports columns is shown as file:line:column with its operator, so two survivors on one line appear as two distinguishable entries."
+
+[[criteria]]
+  id = "c-5"
+  text = "When a mutation leg's adapter crashes and no other leg measured anything, verify.toml records mutation_status = \"failed\" and the printed summary names the failed tool; it never reads \"skipped\" or \"no adapter ran\", which stay reserved for runs where no leg was attempted."
+  deferred = ["e8b96a051d3c0129"]
+
+[[criteria]]
+  id = "c-6"
+  text = "`dross verify finalize` refuses a pass verdict while any mutation leg in that run failed, naming the leg and its error, including when another leg measured cleanly."
+
+[[criteria]]
+  id = "c-7"
+  text = "A local gremlins run that exits non-zero and writes no report for a package fails the Go leg, naming the package and exit code, the same as a remote run does; exit 0 with no report stays a benign 'no covered mutants' skip."
+
+[[criteria]]
+  id = "c-8"
+  text = "An acceptance or route recorded before this phase still matches the same survivor: no existing survivor key changes."
+
+[[criteria]]
+  id = "c-9"
+  text = "A survivor with no recorded column prints as file:line and is never classified uncoverable from its line alone when a coverage block touches that line; it counts as reachable."
+
+[[criteria]]
+  id = "c-10"
+  text = "Every acceptance already in survivors.toml on a closure line is re-checked under the new placement: a mutant that is really a test gap is killed by a test, and an acceptance stays under an attribution-ceiling category only if a mutant the new placement calls uncoverable remains on that line."
+
+[[criteria]]
+  id = "c-11"
+  text = "`dross verify rescore <phase>` re-applies current accepts and routes to the phase's recorded results and updates the survivor counts and findings in tests.json and verify.toml, running no mutation tool and leaving criterion mappings and notes as written."
+  deferred = ["07eb18769ce8106e", "285dca82787c2b6a", "87d98c3c945fa02c"]
+
+[[criteria]]
+  id = "c-12"
+  text = "`dross verify rescore` refuses, writing nothing, when code has changed since the recorded results were measured or when no results are recorded, and names the reason."
+
+[[criteria]]
+  id = "c-13"
+  text = "In a repo with no Stryker config file, the TypeScript leg is recorded as failed before any mutant runs, with a message saying no config was found and how to add one; a `stryker` key in package.json, which Stryker never reads, does not count as a config, and the message says so when the key is present; a repo whose config file explicitly chooses the command runner still runs."
+  deferred = ["10b5dfad63d2c39d"]
+
+[[decisions]]
+  key = "acceptance_granularity"
+  choice = "One acceptance covers every same-operator mutant on its line, as today; `survivor accept` prints each column it covers and how each is placed."
+  why = "Existing acceptances must keep matching (c-8), and stating the coverage means nothing is silenced unseen. No survivors.toml change."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "rescore_verdict"
+  choice = "Rescore returns the verdict to pending, and lets it be finalized again, only when the survivor counts changed; otherwise the verdict stands and the rescore is a no-op."
+  why = "finalize records once, so a moved count needs re-judging, but a no-op rescore must not un-verify a finished phase."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-9"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-1", "c-2", "c-3"]
+
+[[deferred]]
+  text = "`dross test --red-proof` can report \"proven\" when the base run went red from a vitest worker crash or OOM (SIGABRT/SIGKILL), not an assertion. Classify crash-shaped base failures as inconclusive and name the file."
+  why = "Lives in dross test, not verify; v1.10 non-goals send held workflow bugs to /dross-quick. Capture real vitest crash output as a fixture first."
+
+[[deferred]]
+  id = "13472582a31b3b6e"
+  text = "survivor internal/survivor/stale.go:50 (CONDITIONALS_NEGATION)"
+  why = "surviving mutant routed out of a verify run"
+  target = "reverify-changed-files"
+  survivor = "8290a1cca37c0534"

@@ -1,6 +1,6 @@
 # /dross-verify
 
-Decide whether a phase delivered what its `spec.toml` promised — not by counting tasks, but by checking that **tests catch breakage** and **every acceptance criterion has a real test that would fail when it broke**. Three checks, in order: mutation efficacy (mechanical), criterion-to-test mapping (LLM judgement), final verdict.
+Decide whether a phase delivered what its `spec.toml` promised — not by counting tasks, but by checking that **tests catch breakage** and **every acceptance criterion has a real test that would fail when it broke**.
 
 **Surface results as a report, not a raw artifact.** Follow the interaction playbook (`_interaction.md`, printed by `dross interaction show` below): §4 emits the verdict plus a compact criterion→test/status mapping and never pastes the raw `verify.toml` back.
 
@@ -33,7 +33,7 @@ dross verify <phase> [--skip-mutation]
 It runs the mutation tools (other languages skip with a reason) and writes:
 
 - `.dross/phases/<id>/tests.json` — raw output, killed/survived per language, the `scope` block and the `out_of_scope` list (survivors in files this phase never touched)
-- `.dross/phases/<id>/verify.toml` — a skeleton with `verdict = "pending"`, per-criterion `status = "unknown"`, `[summary].mutation_status` (`measured | unmeasurable | skipped | out-of-scope` — this, not the raw score, decides whether the mutation leg gates in §3) and `[summary].unclassified_in_scope`, the mutation leg's fail lever
+- `.dross/phases/<id>/verify.toml` — a skeleton with `verdict = "pending"`, per-criterion `status = "unknown"`, `[summary].mutation_status` (`measured | failed | unmeasurable | skipped | out-of-scope` — this, not the raw score, decides whether the mutation leg gates in §3) and `[summary].unclassified_in_scope`
 
 Don't hold the session through a long mutation leg — dispatch it detached.
 
@@ -54,7 +54,7 @@ Never read an ETA off `--skip-mutation`: it runs the whole suite and rewrites `t
 dross issue phase sync <phase> --status uat
 ```
 
-**When** `mutation=failed` — mutation testing failed to run (e.g. Stryker not installed): `dross prompt partial verify mutation-error`
+**When** `mutation=failed` — any leg prints `adapter FAILED` (e.g. Stryker not installed): `dross prompt partial verify mutation-error`
 
 ## 2. Criterion-to-test mapping (the LLM judgement step)
 
@@ -70,7 +70,7 @@ Show 1-3 lines of reasoning per criterion — the user needs the audit trail.
 
 ### Cross-check with mutation results
 
-For each in-scope survivor under `languages[].mutation.surviving` in `tests.json`: if the mutated line is in a criterion's covering test's path, the test misses that breakage — downgrade `covered` → `weak`; if not, FLAG it ("survived mutant in <file>:<line>").
+For each in-scope survivor under `languages[].mutation.surviving` in `tests.json`: if the mutated line is in a criterion's covering test's path, the test misses that breakage — downgrade `covered` → `weak`; if not, FLAG it ("survived mutant in <file>:<line>:<column>").
 
 **Weight each survivor by its `origin` tag.** `in-hunk` — inside a hunk this phase changed: its own logic escaping its tests, strong evidence; downgrade. `inherited` — the file was touched but not that line: still counted, a weaker signal; prefer a FLAG unless the line is part of what a criterion claims.
 
@@ -92,11 +92,11 @@ notes  = ""               # short rationale; required for weak/uncovered
 Update `[summary]`:
 ```toml
 [summary]
-mutation_status    = <from tests.json — preserve: measured | unmeasurable | skipped | out-of-scope>
-mutation_score     = <from tests.json — preserve>
+mutation_status    = <preserve>
+mutation_score     = <preserve>
 mutants_killed     = <preserve>
 mutants_survived   = <preserve>
-mutants_in_scope   = <preserve — the denominator the score was computed over>
+mutants_in_scope   = <preserve>
 criteria_total     = <count of criteria>
 criteria_covered   = <count where status=covered>
 criteria_uncovered = <count where status=uncovered or weak>
@@ -106,19 +106,21 @@ Leave `[verify].measured_commit` and `[verify].measured_tree` exactly as `dross 
 
 Leave every `[[survivor]]` record exactly as written: `dross milestone complete` re-checks them against the accept/route stores, so a later accept or route clears one — never delete it by hand.
 
-Compute `[verify].verdict`. **Read `mutation_status` first** — when it is not `measured`, the score is a 0/0 artifact and the mutation leg has nothing to say. **The mutation leg gates on a count, not a ratio:** `[summary].unclassified_in_scope` (survivors in this phase's diff with no disposition) must be zero. `mutation_score` is reported as evidence, never a verdict lever — a cutoff lets killed mutants bury a live one.
+Compute `[verify].verdict`. **Read `mutation_status` first** — when it is not `measured`, the score is a 0/0 artifact. **The mutation leg gates on a count, not a ratio:** `[summary].unclassified_in_scope` (survivors in this phase's diff with no disposition) must be zero. `mutation_score` is reported as evidence, never a verdict lever — a cutoff lets killed mutants bury a live one.
 
 If `mutation_status == "measured"`:
-- **`pass`** if all criteria are `covered`, `unclassified_in_scope` is 0, and there are no BLOCKING findings.
+- **`pass`** if all criteria are `covered`, `unclassified_in_scope` is 0, no leg carries an `error`, and there are no BLOCKING findings.
 - **`partial`** if at least one criterion is `weak`, OR there are FLAG findings but no BLOCKING.
 - **`fail`** if any criterion is `uncovered`, OR `unclassified_in_scope` > 0, OR any BLOCKING findings exist.
+
+If `mutation_status` is `failed`, a crashed leg left these changes unmeasured: the verdict is `partial` at best, and `fail` if any criterion is `uncovered` OR any BLOCKING findings exist.
 
 If `mutation_status` is `unmeasurable`, `skipped` or `out-of-scope`, base verdict on criterion coverage alone — nothing was measured, so the mutation leg neither passes nor fails the phase:
 - **`pass`** if all criteria are `covered` and no BLOCKING findings; add a NOTE saying why mutation didn't apply (e.g. "mutation out-of-scope: every mutant landed in files this phase did not touch").
 - **`partial`** if at least one criterion is `weak` OR there are FLAG findings but no BLOCKING.
 - **`fail`** if any criterion is `uncovered` OR any BLOCKING findings exist.
 
-Each unclassified in-scope survivor is seeded as its own BLOCKING finding naming `file:line (op)`: clear it by killing it with a test, `dross survivor accept --reason`, or `dross survivor route --target` — never by routing it to the phase you are verifying. Keep the seeded findings and add your own:
+Each unclassified in-scope survivor is seeded as its own BLOCKING finding naming `file:line:column (op)`: clear it by killing it with a test, `dross survivor accept --reason`, or `dross survivor route --target` — never by routing it to the phase you are verifying. After an accept or route, run `dross verify rescore <phase>` and judge again. Keep the seeded findings and add your own:
 ```toml
 [[finding]]
 severity = "BLOCKING"     # BLOCKING | FLAG | NOTE

@@ -14,6 +14,7 @@ package mutation
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/Rivil/dross/internal/runlog"
 )
@@ -169,10 +170,32 @@ const (
 	OriginInherited = "inherited"
 )
 
+// Placement is where a go-cover profile puts a NOT COVERED survivor. It is a
+// closed set of dross-authored labels; the zero value means unplaced and is
+// left out of tests.json, so "nobody looked" is never written down as a place.
+type Placement string
+
+const (
+	// Unplaced: no profile placed the survivor, or the profile shows its code
+	// running. It counts as reachable: an unexamined mutant proves nothing.
+	Unplaced Placement = ""
+	// PlacementNoBlock: no coverage block holds the survivor. Uncoverable by
+	// construction, because gremlins never builds the mutant.
+	PlacementNoBlock Placement = "no-block"
+	// PlacementTestGap: the survivor is reachable code no test ran.
+	PlacementTestGap Placement = "test-gap"
+)
+
 // Mutant is one specific change that survived.
 type Mutant struct {
-	File    string
-	Line    int
+	File string
+	Line int
+	// Column is where on Line the mutated token or expression starts, counted
+	// from 1 as both gremlins and the Stryker schema count it. 0 means no
+	// column is recorded — an older tests.json, or a tool that reports none —
+	// and is left out of the JSON, so "unknown" is never written down as a
+	// position.
+	Column  int    `json:",omitempty"`
 	Op      string // operator (e.g. "ConditionalNegation")
 	Snippet string // the surviving mutated source slice
 
@@ -181,6 +204,11 @@ type Mutant struct {
 	// rides into tests.json's surviving rows so a reader can split the two
 	// without going back to the tool's own report.
 	NotCovered bool `json:",omitempty"`
+
+	// Placement says which kind of NOT COVERED this survivor is. Stamped by
+	// verify against a go-cover profile, never by an adapter; Unplaced for a
+	// survivor the tests did run.
+	Placement Placement `json:"Placement,omitempty"`
 
 	// Origin is OriginInHunk or OriginInherited once diff scoping has
 	// classified the mutant; empty as the adapter produces it. It lives on
@@ -206,6 +234,15 @@ type Mutant struct {
 	// acceptance from suppressing it, or the resolution error that left it
 	// unclassified.
 	Note string
+}
+
+// PosLabel is how a mutant's position is printed: file:line:column, or
+// file:line when no column is recorded. A `:0` would read as a real position.
+func PosLabel(file string, line, column int) string {
+	if column <= 0 {
+		return fmt.Sprintf("%s:%d", file, line)
+	}
+	return fmt.Sprintf("%s:%d:%d", file, line, column)
 }
 
 // Adapter runs mutation tests for one language family.

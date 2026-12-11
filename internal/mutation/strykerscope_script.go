@@ -6,9 +6,15 @@ package mutation
 // Stryker's own FileMatcher (minimatch, hidden files off), applying the
 // `mutate` patterns in order exactly as ProjectReader.resolveFileDescriptions
 // does — a positive pattern selects, a leading `!` unselects, a range suffix
-// is stripped before matching. With no config, or a config with no `mutate`
-// key, it applies Stryker's own default `mutate` globs, read from the
-// installed package rather than restated here (locked no_mutate_default).
+// is stripped before matching. With a config that has no `mutate` key, it
+// applies Stryker's own default `mutate` globs, read from the installed
+// package rather than restated here (locked no_mutate_default).
+//
+// With no config file at all it refuses. Stryker would run anyway, on its
+// command runner — `npm test` once per mutant — which is a choice only a
+// config can make. What counts as a config is the installed Stryker's own list
+// of names, looked for where Stryker looks: its cwd and nowhere else. A
+// `stryker` key in package.json is not one, because Stryker never reads it.
 //
 // It lives in a Go string, never a .js file: a .js file in this repo would
 // make language detection see a JavaScript project (TestDetectLanguages-
@@ -22,10 +28,11 @@ package mutation
 //   - Output: stdout carries exactly ONE framed line, either
 //     {"dross_scope":{"files":[<echo>],"verdicts":["mutate"|"config"|"default",...]}}
 //     with exit 0, or {"dross_scope":{"error":"<code>"}} with exit 2. Codes:
-//     no-core, no-config-reader, no-file-matcher, config-load, bad-mutate,
-//     no-default-mutate. Everything else — Stryker's own logging, a config
-//     that prints — goes to stderr: console.* and process.stdout.write are
-//     rebound before anything is imported.
+//     no-core, no-config-reader, no-file-matcher, no-config,
+//     no-config-package-key, config-load, bad-mutate, no-default-mutate.
+//     Everything else — Stryker's own logging, a config that prints — goes to
+//     stderr: console.* and process.stdout.write are rebound before anything
+//     is imported.
 //   - Verdicts: "mutate" — Stryker would mutate the file; "config" — the
 //     config's `mutate` patterns leave it out; "default" — Stryker's default
 //     globs leave it out.
@@ -49,6 +56,7 @@ const strykerScopeScript = `
   }
   const fail = (code, cause) => { throw new ScopeError(code, cause); };
 
+  const fs = require('node:fs');
   const path = require('node:path');
   const { createRequire } = require('node:module');
   const { pathToFileURL } = require('node:url');
@@ -60,6 +68,25 @@ const strykerScopeScript = `
       ? () => false
       : (...args) => toStderr('[stryker ' + String(name) + ']', ...args),
   });
+
+  // The names Stryker accepts for its config file (core 9.6.1), for an
+  // installed core that does not export its own list.
+  const knownConfigNames = ['', '.'].flatMap((prefix) => ['.conf', '.config'].flatMap((suffix) =>
+    ['json', 'js', 'mjs', 'cjs'].map((ext) => prefix + 'stryker' + suffix + '.' + ext)));
+
+  // Only ENOENT is absence, as in Stryker's own lookup: a config that is there
+  // but out of reach is left for ConfigReader to fail on.
+  const isAbsent = (name) => {
+    try { fs.accessSync(name); return false; } catch (err) { return err.code === 'ENOENT'; }
+  };
+
+  // Advisory only: it picks which refusal the user reads, so a package.json
+  // that is missing or cannot be read simply has no key.
+  const packageHasStrykerKey = () => {
+    try {
+      return Object.prototype.hasOwnProperty.call(JSON.parse(fs.readFileSync('package.json', 'utf8')), 'stryker');
+    } catch { return false; }
+  };
 
   async function main() {
     const files = __dross.files;
@@ -91,6 +118,11 @@ const strykerScopeScript = `
       ({ MUTATION_RANGE_REGEX: rangeRegex, IGNORE_PATTERN_CHARACTER: ignoreChar } = await load('dist/src/fs/project-reader.js'));
     } catch (err) { fail('no-file-matcher', err); }
     if (!(rangeRegex instanceof RegExp) || typeof ignoreChar !== 'string') fail('no-file-matcher');
+
+    let configNames;
+    try { ({ SUPPORTED_CONFIG_FILE_NAMES: configNames } = await load('dist/src/config/config-file-formats.js')); } catch { /* the known names stand in */ }
+    if (!Array.isArray(configNames) || configNames.length === 0 || !configNames.every((n) => typeof n === 'string')) configNames = knownConfigNames;
+    if (configNames.every(isAbsent)) fail(packageHasStrykerKey() ? 'no-config-package-key' : 'no-config');
 
     // The config file exactly as stryker run would find and load it. The
     // validator is not consulted: it would fill and police every OTHER option,

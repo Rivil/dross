@@ -208,6 +208,7 @@ milestone.Scope.NonGoals non_goals
 milestone.Scope.SuccessCriteria success_criteria
 
 # ---- mutation — mutation-tool report fields: statuses, ids, mutator names, source TEXT, languages, module paths
+mutation.Mutant.Placement placement
 mutation.astError.Message message
 mutation.astRequest.Source source
 mutation.gremlinsMutation.Status status
@@ -534,6 +535,7 @@ verify.OutOfScopeMutant.Language language
 verify.OutOfScopeMutant.Lifecycle lifecycle
 verify.OutOfScopeMutant.Note note
 verify.OutOfScopeMutant.Op op
+verify.OutOfScopeMutant.Placement placement
 verify.Provenance.Phase phase
 verify.ProvenanceLeg.Name name
 verify.ProvenanceLeg.Tool tool

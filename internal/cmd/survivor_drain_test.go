@@ -21,8 +21,19 @@ func gremlinsReportWith(file string, mutants ...string) string {
 	return b.String()
 }
 
+// mutantJSON is a report row with no column, for a test that is not about where
+// on the line the mutant sits.
 func mutantJSON(line int, op, status string) string {
-	return `{"line":` + itoa(line) + `,"column":1,"type":"` + op + `","status":"` + status + `"}`
+	return mutantAtJSON(line, 0, op, status)
+}
+
+// mutantAtJSON is a report row at a column; column 0 writes a row that has none.
+func mutantAtJSON(line, column int, op, status string) string {
+	at := `"line":` + itoa(line)
+	if column > 0 {
+		at += `,"column":` + itoa(column)
+	}
+	return `{` + at + `,"type":"` + op + `","status":"` + status + `"}`
 }
 
 func itoa(n int) string {
@@ -555,13 +566,19 @@ func TestDrainDropsTestdataSurvivorsEndToEnd(t *testing.T) {
 }
 
 // fakeCoverage substitutes the coverage seam with a profile built from the
-// given file:line → count table.
+// given file:line → count table, one block over the whole of each line.
 func fakeCoverage(t *testing.T, rel string, lines map[int]int) {
 	t.Helper()
 	body := "mode: set\n"
 	for line, count := range lines {
-		body += "example.com/m/" + rel + ":" + itoa(line) + ".1," + itoa(line) + ".2 1 " + itoa(count) + "\n"
+		body += "example.com/m/" + rel + ":" + itoa(line) + ".1," + itoa(line) + ".99 1 " + itoa(count) + "\n"
 	}
+	fakeProfile(t, body)
+}
+
+// fakeProfile substitutes the coverage seam with the profile written in body.
+func fakeProfile(t *testing.T, body string) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "cover.out")
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
@@ -628,49 +645,292 @@ func TestDrainEvidenceUnknownWithoutProfile(t *testing.T) {
 	}
 }
 
-// TestDrainCeilingIsPerMutantNotPerFile: ceiling eligibility turns on whether
-// the tool called THIS mutant NOT COVERED. A file-granular approximation would
-// let one uncovered mutant grant the ceiling to every other survivor in its
-// file — which is exactly how a killable survivor gets accepted.
-func TestDrainCeilingIsPerMutantNotPerFile(t *testing.T) {
+// columnSource is an internal/y.go with two operators on line 4, `<` at columns
+// 9 and 21, and one on line 5, `>` at column 14. A recorded column only counts
+// where the source has that operator, so the tests that place by column need
+// real ones.
+const columnSource = `package internal
+
+func f(low, size, n int) bool {
+	if low < n || size < n {
+		return low > size
+	}
+	return false
+}
+`
+
+const (
+	boundaryOp = "CONDITIONALS_BOUNDARY"
+	negationOp = "CONDITIONALS_NEGATION"
+)
+
+// drainColumns drains a recorded report of the given mutants over columnSource,
+// against a profile of the given "span statements count" rows, and returns what
+// it printed.
+//
+// --report takes a comma-separated list and t.TempDir keeps a comma from the
+// test's name, so a subtest calling this must have none.
+func drainColumns(t *testing.T, mutants []string, rows ...string) string {
+	t.Helper()
 	dir := drainFixture(t, []string{"./internal"})
-	// Same file, same coverage: one mutant the tool called NOT COVERED (the
-	// ceiling shape) and one it called LIVED (a genuine, killable escape).
-	writeRawReport(t, dir, "./internal", gremlinsReportWith("y.go",
-		mutantJSON(4, "CONDITIONALS_NEGATION", "NOT COVERED"),
-		mutantJSON(6, "CONDITIONALS_NEGATION", "LIVED"),
-	))
-	fakeDrainRunner(t)
-	fakeCoverage(t, "internal/y.go", map[int]int{4: 3, 6: 3})
+	mustWrite(t, filepath.Join(dir, "internal", "y.go"), columnSource)
+	path := mutation.GremlinsReportPath(dir, "./internal")
+	mustWrite(t, path, gremlinsReportWith("y.go", mutants...))
+	profile := "mode: set\n"
+	for _, r := range rows {
+		profile += "example.com/m/internal/y.go:" + r + "\n"
+	}
+	fakeProfile(t, profile)
 
 	var out string
-	if err := runCmdCapturing(t, &out, Survivor(), "drain"); err == nil {
-		t.Fatalf("expected outstanding survivors:\n%s", out)
+	err := runCmdCapturing(t, &out, Survivor(), "drain", "--report", path)
+	if err == nil || !strings.Contains(err.Error(), "have no disposition") {
+		t.Fatalf("err = %v, want outstanding survivors:\n%s", err, out)
 	}
+	return out
+}
 
+// drainEntries is the outstanding list as printed: each survivor's label and
+// the evidence line under it, in order.
+func drainEntries(out string) (labels []string, evidence map[string]string) {
+	evidence = map[string]string{}
 	lines := strings.Split(out, "\n")
-	evidenceFor := func(loc string) string {
-		for i, l := range lines {
-			if strings.Contains(l, loc) && i+1 < len(lines) {
-				return lines[i+1]
-			}
+	for i, l := range lines {
+		if i == 0 || !strings.HasPrefix(l, "      coverage=") {
+			continue
 		}
-		t.Fatalf("no evidence line for %s:\n%s", loc, out)
-		return ""
+		// Drop any note suffix: a survivor whose identity will not resolve
+		// legitimately carries one.
+		label, _, _ := strings.Cut(strings.TrimSpace(lines[i-1]), " — ")
+		labels = append(labels, label)
+		evidence[label] = strings.TrimSpace(l)
 	}
+	return labels, evidence
+}
 
-	if got := evidenceFor("internal/y.go:4"); !strings.Contains(got, "ceiling-eligible=yes") {
-		t.Errorf("the NOT COVERED mutant should be ceiling-eligible: %q", got)
+// TestDrainCeilingIsPerMutantNotPerFile: ceiling eligibility turns on whether
+// the tool called THIS mutant NOT COVERED and go-cover shows THIS position
+// running. A file- or line-granular approximation would let one mutant grant
+// the ceiling to its neighbours — which is exactly how a killable survivor, or
+// one nothing can build, gets accepted into the wrong category.
+func TestDrainCeilingIsPerMutantNotPerFile(t *testing.T) {
+	out := drainColumns(t, []string{
+		mutantAtJSON(4, 9, negationOp, "NOT COVERED"),  // runs: the ceiling shape
+		mutantAtJSON(4, 21, negationOp, "NOT COVERED"), // same line, in no block
+		mutantAtJSON(5, 14, negationOp, "LIVED"),       // a genuine, killable escape
+	}, "4.2,4.12 1 3", "5.3,5.20 1 3")
+	_, evidence := drainEntries(out)
+
+	ceiling := evidence["internal/y.go:4:9 (CONDITIONALS_NEGATION)"]
+	if !strings.Contains(ceiling, "ceiling-eligible=yes") {
+		t.Errorf("the NOT COVERED mutant at a position that ran should be ceiling-eligible: %q\n%s", ceiling, out)
 	}
-	if got := evidenceFor("internal/y.go:6"); strings.Contains(got, "ceiling-eligible=yes") {
-		t.Errorf("the LIVED mutant inherited its neighbour's ceiling: %q", got)
+	noBlock := evidence["internal/y.go:4:21 (CONDITIONALS_NEGATION)"]
+	if strings.Contains(noBlock, "ceiling-eligible=yes") || !strings.HasPrefix(noBlock, "coverage=no coverage block") {
+		t.Errorf("the mutant in no block took its line's coverage: %q\n%s", noBlock, out)
 	}
-	if got := evidenceFor("internal/y.go:6"); !strings.Contains(got, "do not accept it") {
-		t.Errorf("the LIVED mutant is covered and applicable, so it is killable: %q", got)
+	lived := evidence["internal/y.go:5:14 (CONDITIONALS_NEGATION)"]
+	if strings.Contains(lived, "ceiling-eligible=yes") {
+		t.Errorf("the LIVED mutant inherited its neighbour's ceiling: %q", lived)
 	}
-	// And exactly one of the two is counted killable.
+	if !strings.Contains(lived, "do not accept it") {
+		t.Errorf("the LIVED mutant is covered and applicable, so it is killable: %q\n%s", lived, out)
+	}
+	// And exactly one of the three is counted killable.
 	if !strings.Contains(out, "1 of these are covered AND operator-applicable") {
 		t.Errorf("expected exactly one killable survivor:\n%s", out)
+	}
+}
+
+// TestDrainKeepsEachMutantsOwnStatusOnOneLine: two mutants on one line, one
+// LIVED and one NOT COVERED, whether they differ in column or only in operator.
+// The line ran, so the LIVED one is killable and the other is the ceiling. Both
+// report orders are run: a status keyed too coarsely keeps whichever row came
+// last, and so gets one order right by luck.
+func TestDrainKeepsEachMutantsOwnStatusOnOneLine(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		lived, unrun     string // report rows
+		livedAt, unrunAt string // printed labels
+	}{
+		{
+			"two columns",
+			mutantAtJSON(4, 9, boundaryOp, "LIVED"), mutantAtJSON(4, 21, boundaryOp, "NOT COVERED"),
+			"internal/y.go:4:9 (CONDITIONALS_BOUNDARY)", "internal/y.go:4:21 (CONDITIONALS_BOUNDARY)",
+		},
+		{
+			"two operators at one column",
+			mutantAtJSON(4, 9, boundaryOp, "LIVED"), mutantAtJSON(4, 9, negationOp, "NOT COVERED"),
+			"internal/y.go:4:9 (CONDITIONALS_BOUNDARY)", "internal/y.go:4:9 (CONDITIONALS_NEGATION)",
+		},
+	} {
+		for order, mutants := range map[string][]string{
+			"LIVED first":       {tc.lived, tc.unrun},
+			"NOT COVERED first": {tc.unrun, tc.lived},
+		} {
+			t.Run(tc.name+" "+order, func(t *testing.T) {
+				out := drainColumns(t, mutants, "4.2,4.26 1 3")
+				labels, evidence := drainEntries(out)
+				if len(labels) != 2 {
+					t.Fatalf("printed %q, want two entries:\n%s", labels, out)
+				}
+				if got := evidence[tc.livedAt]; !strings.Contains(got, "→ killable") {
+					t.Errorf("%s LIVED at a position that ran, want killable: %q", tc.livedAt, got)
+				}
+				if got := evidence[tc.unrunAt]; !strings.Contains(got, "ceiling-eligible=yes") {
+					t.Errorf("%s is NOT COVERED at a position that ran, want the ceiling: %q", tc.unrunAt, got)
+				}
+			})
+		}
+	}
+}
+
+// TestDrainWithoutAColumnIsReachable: a report row with no column is known only
+// by its line. It prints as file:line, and a line any block touches is
+// reachable — never uncoverable, never a ceiling — even where a mutant at a
+// recorded column on that line is in no block at all.
+func TestDrainWithoutAColumnIsReachable(t *testing.T) {
+	const label = "internal/y.go:4 (CONDITIONALS_BOUNDARY)"
+	for _, tc := range []struct{ name, row, want string }{
+		{"a block that ran touches the line", "4.2,4.5 1 1", "coverage=covered "},
+		{"an unrun block touches the line", "4.2,4.5 1 0", "coverage=not covered "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := drainColumns(t, []string{
+				mutantAtJSON(4, 0, boundaryOp, "NOT COVERED"),
+				mutantAtJSON(4, 9, boundaryOp, "NOT COVERED"),
+			}, tc.row)
+			_, evidence := drainEntries(out)
+			got := evidence[label]
+			if !strings.HasPrefix(got, tc.want) {
+				t.Errorf("%s = %q, want %q:\n%s", label, got, tc.want, out)
+			}
+			if strings.Contains(got, "no coverage block") || strings.Contains(got, "ceiling") {
+				t.Errorf("a mutant nobody placed was excused: %q", got)
+			}
+			// The control: the same line and block, with a column.
+			if got := evidence["internal/y.go:4:9 (CONDITIONALS_BOUNDARY)"]; !strings.HasPrefix(got, "coverage=no coverage block ") {
+				t.Errorf("the mutant at column 9 is in no block: %q\n%s", got, out)
+			}
+		})
+	}
+
+	// Two such rows cannot be told apart and print as one entry. If the tool
+	// ran either of them, that entry is not one no test can reach.
+	t.Run("a LIVED twin is not uncoverable", func(t *testing.T) {
+		lived, unrun := mutantAtJSON(4, 0, boundaryOp, "LIVED"), mutantAtJSON(4, 0, boundaryOp, "NOT COVERED")
+		for _, mutants := range [][]string{{lived, unrun}, {unrun, lived}} {
+			out := drainColumns(t, mutants, "7.2,7.14 1 1") // no block on the line
+			labels, evidence := drainEntries(out)
+			if len(labels) != 1 || !strings.HasPrefix(evidence[label], "coverage=unknown ") {
+				t.Errorf("want one entry with unknown coverage, got %q:\n%s", evidence, out)
+			}
+		}
+	})
+}
+
+// drainedPlacement reads the placement back out of a printed evidence line, in
+// verify's terms.
+func drainedPlacement(t *testing.T, evidence string) mutation.Placement {
+	t.Helper()
+	coverage, _, ok := strings.Cut(strings.TrimPrefix(evidence, "coverage="), " applicable=")
+	if !ok {
+		t.Fatalf("no coverage verdict in %q", evidence)
+	}
+	switch survivor.Coverage(coverage) {
+	case survivor.CoverageNoBlock:
+		return mutation.PlacementNoBlock
+	case survivor.CoverageNotCovered:
+		return mutation.PlacementTestGap
+	}
+	return mutation.Unplaced
+}
+
+// TestDrainPlacesTheFixtureAgainstLiveGoCover drains the module the verify test
+// places, over each command's own real profile function: every mutant lands
+// where its shape belongs, and where verify puts it. The expected placements
+// are spelled out as well, so the two cannot agree by drifting together.
+func TestDrainPlacesTheFixtureAgainstLiveGoCover(t *testing.T) {
+	fixture := filepath.Join(repoRootFromTest(t), "internal", "survivor", "testdata", "placement") // before the chdir below
+	dir := drainFixture(t, []string{"."})
+	// The module is to hold the placement fixture and nothing else.
+	if err := os.RemoveAll(filepath.Join(dir, "internal")); err != nil {
+		t.Fatal(err)
+	}
+	ts := placementFixture(t, fixture, dir, "alpha")
+	// TestMain's throwaway HOME would give the real `go test` a cold build cache.
+	env, err := loaderEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"GOCACHE", "GOMODCACHE", "GOPROXY"} {
+		val, _ := envValue(env, key)
+		t.Setenv(key, val)
+	}
+
+	mutants := ts.Languages[0].Mutation.Surviving
+	rows := make([]string, 0, len(mutants))
+	for _, m := range mutants {
+		rows = append(rows, mutantAtJSON(m.Line, m.Column, m.Op, "NOT COVERED"))
+	}
+	path := mutation.GremlinsReportPath(dir, ".")
+	mustWrite(t, path, gremlinsReportWith("placement.go", rows...))
+
+	var out string
+	err = runCmdCapturing(t, &out, Survivor(), "drain", "--report", path)
+	if err == nil || !strings.Contains(err.Error(), "have no disposition") {
+		t.Fatalf("err = %v, want outstanding survivors:\n%s", err, out)
+	}
+	labels, evidence := drainEntries(out)
+	if len(labels) != len(mutants) {
+		t.Errorf("printed %d entries for %d mutants:\n%s", len(labels), len(mutants), out)
+	}
+
+	src, err := os.ReadFile(filepath.Join(dir, "placement.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(src), "\n")
+	// By the text from the operator on.
+	want := map[string]mutation.Placement{
+		`== 1: return "one"`: mutation.PlacementNoBlock, // a one-line arm's condition
+		`< 0:`:               mutation.PlacementNoBlock, // an empty arm's
+		`> 10:`:              mutation.PlacementNoBlock, // a multi-line arm's
+		`<= b }) + c`:        mutation.PlacementTestGap, // the body of a closure that never ran
+		`+ c`:                mutation.PlacementNoBlock, // after that closure
+	}
+	inVerify := profileClassifier{repoRoot: dir, prof: notCoveredProfileFn(dir, []string{"."})}
+	seen := map[string]bool{}
+	for _, m := range mutants {
+		text := lines[m.Line-1][m.Column-1:]
+		seen[text] = true
+		label := mutation.PosLabel(m.File, m.Line, m.Column) + " (" + m.Op + ")"
+		got := evidence[label]
+		if got == "" {
+			t.Errorf("no entry for %s:\n%s", label, out)
+			continue
+		}
+		placed := drainedPlacement(t, got)
+		if wanted, ok := want[text]; !ok || placed != wanted {
+			t.Errorf("%s at %q: the drain places it %q, want %q", label, text, placed, wanted)
+		}
+		if v := inVerify.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op); v != placed {
+			t.Errorf("%s: the drain places it %q, verify %q", label, placed, v)
+		}
+		if placed == mutation.PlacementTestGap && !strings.Contains(got, "cover it") {
+			t.Errorf("%s: a test gap must say to cover it: %q", label, got)
+		}
+		if strings.Contains(got, "ceiling-eligible=yes") {
+			t.Errorf("%s: tagged a ceiling: %q", label, got)
+		}
+	}
+	for text := range want {
+		if !seen[text] {
+			t.Errorf("the fixture no longer holds a mutant at %q", text)
+		}
+	}
+	if strings.Contains(out, "covered AND operator-applicable") {
+		t.Errorf("a mutant no test can reach, or none ran, was tallied killable:\n%s", out)
 	}
 }
 
@@ -716,13 +976,16 @@ func TestRunGremlinsOverPackagesDispatchesEveryPackage(t *testing.T) {
 // unreadable.
 func TestDrainSortsOutstandingDeterministically(t *testing.T) {
 	dir := drainFixture(t, []string{"./internal"})
-	// Deliberately out of order, and spanning both comparator branches: two
-	// files, and two lines within one of them, plus two ops on one line.
+	// Deliberately out of order, and spanning every comparator branch: two
+	// files, two lines within one of them, then columns and ops on one line.
+	// Columns compare as numbers, and before the operator.
 	mustWrite(t, mutation.GremlinsReportPath(dir, "./internal"),
 		`{"go_module":"example.com/m","files":[`+
 			`{"file_name":"z.go","mutations":[`+mutantJSON(9, "OP", "LIVED")+`]},`+
 			`{"file_name":"y.go","mutations":[`+
 			mutantJSON(20, "OP", "LIVED")+`,`+
+			mutantAtJSON(4, 21, "AOP", "LIVED")+`,`+
+			mutantAtJSON(4, 9, "ZOP", "LIVED")+`,`+
 			mutantJSON(4, "ZOP", "LIVED")+`,`+
 			mutantJSON(4, "AOP", "LIVED")+
 			`]}]}`)
@@ -733,19 +996,12 @@ func TestDrainSortsOutstandingDeterministically(t *testing.T) {
 		t.Fatalf("expected outstanding survivors:\n%s", out)
 	}
 
-	var got []string
-	for _, l := range strings.Split(out, "\n") {
-		if !strings.HasPrefix(l, "  internal/") {
-			continue
-		}
-		// Drop any note suffix: this test is about ORDER, and a fixture line
-		// that does not exist on disk legitimately carries one.
-		head, _, _ := strings.Cut(strings.TrimSpace(l), " — ")
-		got = append(got, head)
-	}
+	got, _ := drainEntries(out)
 	want := []string{
 		"internal/y.go:4 (AOP)",
 		"internal/y.go:4 (ZOP)",
+		"internal/y.go:4:9 (ZOP)",
+		"internal/y.go:4:21 (AOP)",
 		"internal/y.go:20 (OP)",
 		"internal/z.go:9 (OP)",
 	}

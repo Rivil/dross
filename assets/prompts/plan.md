@@ -39,7 +39,7 @@ For each task, decide:
 | `covers` | Criterion ids this task delivers (`["c-1", "c-2"]`) |
 | `test_contract` | One or more **specific** statements: "if X breaks, test Y fails". Generic ("tests pass") is rejected. |
 | `depends_on` | Task ids in lower waves. Empty = pure wave-1. |
-| `preconditions` | Any "before X, check Y" gate is a precondition, never prose: `dross task add/edit --precondition '{run = "…", max = N}'`. `task status … in_progress` runs it. |
+| `preconditions` | Any "before X, check Y" gate is a precondition, never prose: `dross task add/edit --precondition '{run = "…", max = N}'`. `task status … in_progress` runs it. A check that refuses `--solo` (pair-only) goes in only when the user asks, or accepts your concrete reason it must be attended — never just because a task touches a dev database. |
 | `status` | `pending` |
 
 ### Granularity rules
@@ -63,7 +63,7 @@ Reject:
 
 ## 2G. Gray areas — walk every one
 
-Before proposing the decomposition, surface the choices in it you are **genuinely unsure about** and walk the user through **every** one, one at a time. This is spec §3's treatment applied to the planner's own uncertainty: a wave split or a merged task you were 50/50 on is a decision, and presenting it inside a finished plan presents it as settled.
+Before proposing the decomposition, surface the choices in it you are **genuinely unsure about** and walk the user through **every** one, one at a time. A wave split you were 50/50 on is a decision; inside a finished plan it reads as settled.
 
 ### 2G.1 What qualifies
 
@@ -76,14 +76,14 @@ A plan gray area is a **decomposition** choice you cannot confidently resolve on
 
 The discriminator is **your** uncertainty. If you're confident, decide it and move on — say which way you went in the §3 proposal.
 
-**Out of bounds in both directions, and both matter:**
+**Out of bounds in both directions:**
 
-- **Upward — anything `spec.toml` already locked.** A `locked = true` decision is not reopened at plan time; that is re-litigating a settled question, which is the thing `locked` exists to prevent. If the plan genuinely cannot honour one, that is a conflict to surface (see the hard rules), not a gray area to walk.
-- **Downward — anything the executor resolves.** Code patterns, helper placement, which library call to use. The user has no basis to answer those yet, and asking stalls the plan on detail that resolves itself in the act of writing.
+- **Upward — anything `spec.toml` already locked.** A `locked = true` decision is not reopened at plan time; that re-litigates a settled question. If the plan cannot honour one, that is a conflict to surface (see the hard rules), not a gray area.
+- **Downward — anything the executor resolves.** Code patterns, helper placement, which library call to use. The user has no basis to answer those yet; they resolve in the writing.
 
 ### 2G.2 Walk them
 
-There is **no selection step.** Do not ask which areas to discuss, do not present them as a checklist with anything pre-ticked, and do not shorten the list for the user. Walk every identified area yourself, one per turn, in the propose-and-react shape `_interaction.md` defines:
+There is **no selection step.** Do not ask which areas to discuss, do not present them as a checklist with anything pre-ticked, and do not shorten the list for the user. Walk every area yourself, one per turn, in `_interaction.md`'s propose-and-react shape:
 
 - One `AskUserQuestion` per area, leading with the option you'd pick, with 2–4 concrete alternatives. Go freeform where the choice is open-ended.
 - One area per turn: a short "decided: wave split for t-3" before the next, never the whole plan re-printed.
@@ -91,7 +91,7 @@ There is **no selection step.** Do not ask which areas to discuss, do not presen
 
 ### 2G.3 No areas is an answer
 
-If the decomposition is small, pattern-following, or you're confident on every call, **say so in one line and go straight to §3** — "no gray areas: five tasks, each one file, waves fall out of the dependencies". There is no minimum: a prompt that must produce areas invents them, and invented ones teach the user to click through the real ones.
+If the decomposition is small, pattern-following, or you're confident on every call, **say so in one line and go straight to §3** — "no gray areas: five tasks, each one file, waves fall out of the dependencies". There is no minimum: invented areas teach the user to click through the real ones.
 
 Each resolved area feeds the decomposition directly; it is not recorded as a locked decision (those are spec's, and plan does not add to them).
 
@@ -117,7 +117,7 @@ Then, as a single propose-and-react turn, ask via `AskUserQuestion`: **"Steer or
 
 Iterate until the user says proceed. Do not be sycophantic — if the user accepts a poor decomposition, flag the risk once before writing.
 
-**Borderline tasks — include-first.** A task that serves a spec criterion just rides along in the §3 proposal — don't ask a defer question about it. If the decomposition includes a task you're genuinely unsure belongs — an optional/nice-to-have — don't slip it in silently: surface it on its own turn as an either/or that **leads with "add as a task"** and offers **"defer it"**. Only a task that is clearly its own phase leads with "defer it", with the reason in the option. Deferral is not the safe default; if the user adds it, fold it into the plan as a regular task. (This is the plan-side mirror of the playbook's include-first rule.)
+**Borderline tasks — include-first.** A task that serves a spec criterion just rides along in the §3 proposal — don't ask a defer question about it. If the decomposition includes a task you're genuinely unsure belongs — an optional/nice-to-have — don't slip it in silently: surface it on its own turn as an either/or that **leads with "add as a task"** and offers **"defer it"**. Only a task that is clearly its own phase leads with "defer it", with the reason in the option. Deferral is not the safe default; if the user adds it, fold it into the plan as a regular task.
 
 ## 4. Coverage check (before writing)
 
@@ -160,6 +160,8 @@ Use the `Write` tool to save to `.dross/phases/<id>/plan.toml`. **Don't paste th
 Before the lock question, re-run `dross phase facts <id>`: plan-side findings get the same walk, until it exits 0.
 
 **When** `facts=unresolved` — the re-run exited non-zero: `dross prompt partial plan facts`
+
+With any `preconditions`, run `dross execute check <id>` and put in the lock question every command it lists and every `stops:` line with its `fix:`. Never run the `dross trust` it names on their behalf.
 
 Then confirm with a one-line summary, asked as a single `AskUserQuestion` — never as a trailing prose line the user has to type an answer to: **"Plan written: N tasks across W waves — lock it?"** — lead option **lock**, other option **edit \<what>**. Surface a specific task only if the user asks to see or change it.
 

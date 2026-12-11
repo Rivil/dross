@@ -1,0 +1,17 @@
+package placement
+
+import "testing"
+
+func TestArms(t *testing.T) {
+	for n, want := range map[int]string{1: "one", -1: "other", 11: "big", 5: "other"} {
+		if got := Arms(n); got != want {
+			t.Errorf("Arms(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestClosure(t *testing.T) {
+	if got := Closure(1, 2, 3); got != 4 {
+		t.Errorf("Closure = %d, want 4", got)
+	}
+}

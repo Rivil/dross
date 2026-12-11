@@ -1,0 +1,145 @@
+[verify]
+  phase = "survivor-truth"
+  generated_at = 2026-12-11T11:18:53.9777Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-11T12:22:39.007309Z
+  measured_commit = "7c4c7cea42f1ff8db2bfe37e7a9bfe72e2879c73"
+  measured_tree = "ca0b17fbdecf615f9e2cc7fd0820cf585d3949b7"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9476650563607085
+  mutants_killed = 1177
+  mutants_survived = 65
+  mutants_not_covered = 65
+  mutants_no_block = 58
+  mutants_test_gap = 7
+  mutants_in_scope = 1242
+  unclassified_in_scope = 0
+  criteria_total = 13
+  criteria_covered = 13
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1177
+    survived = 65
+    timeout = 0
+    in_scope = 1242
+    score = 0.9476650563607085
+    file_count = 47
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/execute.go — adapter-lacks-range-runner", "internal/cmd/execute_pitfalls.go — adapter-lacks-range-runner", "internal/cmd/execute_pitfalls_test.go — adapter-lacks-range-runner", "internal/cmd/score_surface_test.go — adapter-lacks-range-runner", "internal/cmd/survivor.go — adapter-lacks-range-runner", "internal/cmd/survivor_accept_columns_test.go — adapter-lacks-range-runner", "internal/cmd/survivor_drain.go — adapter-lacks-range-runner", "internal/cmd/survivor_drain_test.go — adapter-lacks-range-runner", "internal/cmd/task_dispatch.go — adapter-lacks-range-runner", "internal/cmd/trust.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_finalize_gate.go — adapter-lacks-range-runner", "internal/cmd/verify_finalize_gate_test.go — adapter-lacks-range-runner", "internal/cmd/verify_notcovered_test.go — adapter-lacks-range-runner", "internal/cmd/verify_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/verify_rescore.go — adapter-lacks-range-runner", "internal/cmd/verify_rescore_test.go — adapter-lacks-range-runner", "internal/cmd/verify_summary_test.go — adapter-lacks-range-runner", "internal/mutation/adapter.go — adapter-lacks-range-runner", "internal/mutation/column_test.go — adapter-lacks-range-runner", "internal/mutation/gremlins.go — adapter-lacks-range-runner", "internal/mutation/gremlins_failure_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/remote_failure_test.go — adapter-lacks-range-runner", "internal/mutation/sitecount.go — adapter-lacks-range-runner", "internal/mutation/stryker.go — adapter-lacks-range-runner", "internal/mutation/stryker_partition_test.go — adapter-lacks-range-runner", "internal/mutation/strykerscope.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_js_e2e_test.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_script.go — adapter-lacks-range-runner", "internal/mutation/strykerscope_test.go — adapter-lacks-range-runner", "internal/survivor/ceiling_repo_test.go — adapter-lacks-range-runner", "internal/survivor/drain.go — adapter-lacks-range-runner", "internal/survivor/drain_test.go — adapter-lacks-range-runner", "internal/survivor/evidence.go — adapter-lacks-range-runner", "internal/survivor/evidence_test.go — adapter-lacks-range-runner", "internal/survivor/identity_test.go — adapter-lacks-range-runner", "internal/survivor/placement_live_test.go — adapter-lacks-range-runner", "internal/verify/legsummary.go — adapter-lacks-range-runner", "internal/verify/legsummary_test.go — adapter-lacks-range-runner", "internal/verify/lifecycle.go — adapter-lacks-range-runner", "internal/verify/lifecycle_test.go — adapter-lacks-range-runner", "internal/verify/notcovered_test.go — adapter-lacks-range-runner", "internal/verify/rescore.go — adapter-lacks-range-runner", "internal/verify/rescore_test.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner", "internal/verify/verify_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/survivor/placement_live_test.go:TestPlacementAgainstLiveGoCover", "internal/cmd/verify_notcovered_test.go:TestFinishVerifyPlacesTheFixtureAgainstLiveGoCover", "internal/cmd/survivor_drain_test.go:TestDrainPlacesTheFixtureAgainstLiveGoCover", "internal/survivor/placement_live_test.go:TestPlacementOverRecordedProfiles"]
+  notes = "one-line and multi-line arm conditions land in no block through live go-cover, in verify's tests.json and printed entry and in the drain, never killable or ceiling-eligible"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/survivor/placement_live_test.go:TestPlacementAgainstLiveGoCover", "internal/cmd/verify_notcovered_test.go:TestFinishVerifyPlacesTheFixtureAgainstLiveGoCover"]
+  notes = "empty arm's two mutants recorded no-block; verify.toml's mutants_no_block and mutants_test_gap asserted exactly"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/survivor/placement_live_test.go:TestPlacementAgainstLiveGoCover", "internal/cmd/verify_notcovered_test.go:TestFinishVerifyPlacesTheFixtureAgainstLiveGoCover", "internal/cmd/survivor_drain_test.go:TestDrainPlacesTheFixtureAgainstLiveGoCover"]
+  notes = "unrun closure body is a test gap although its line's best count is 1 (asserted as a premise, so a line rule fails the test)"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/verify/legsummary_test.go:TestSurvivorEntriesByColumn", "internal/verify/lifecycle_test.go:TestSameLineSurvivorsAreSeparateFindings", "internal/cmd/survivor_drain_test.go:TestDrainKeepsEachMutantsOwnStatusOnOneLine", "internal/mutation/column_test.go:TestGremlinsReportKeepsColumns", "internal/mutation/column_test.go:TestStrykerReportsKeepColumns"]
+  notes = "two same-operator survivors on one line print as two file:line:column (op) entries in verify's list, its findings and the drain, in both report orders"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/verify/verify_test.go:TestSkeletonFailedStatus", "internal/cmd/verify_summary_test.go:TestVerifySummaryCrashedOnlyRunNamesTheTool", "internal/cmd/verify_summary_test.go:TestVerifySummaryFailedLineNamesOnlyFailedTools"]
+  notes = "status read back from verify.toml on disk; failed beside 0-mutant and out-of-scope legs in either order, skipped only when no leg was attempted. A detached run that measured nothing is refused at collect with its own code and writes no verify.toml (TestCollectOfAFailedRunKeepsTheEarlierVerdict)"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/verify_finalize_gate_test.go:TestFinalizeRefusesPassWithFailedLeg", "internal/cmd/verify_finalize_gate_test.go:TestFinalizeFailedLegGateReadsBothRecords", "internal/cmd/verify_finalize_gate_test.go:TestShipRefusesPassWithFailedLeg", "internal/cmd/verify_finalize_gate_test.go:TestPhaseCompleteRefusesPassWithFailedLeg"]
+  notes = "refusal names the stryker leg and its error beside a clean gremlins leg, changes no file, and holds through ship and phase complete"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/mutation/gremlins_failure_test.go:TestLocalReportlessExitFailsTheRun", "internal/mutation/gremlins_failure_test.go:TestLocalReportlessExitOutweighsAMeasuredPackage", "internal/mutation/gremlins_failure_test.go:TestLocalReportlessRuleSparesTheBenignCases"]
+  notes = "real local processes: exit 1 or 2 with no report fails the leg naming package and code; exit 0 with no report stays one UnmeasuredMissing skip"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/survivor/identity_test.go:TestRecordedKeysAreUnchanged", "internal/verify/lifecycle_test.go:TestOneDispositionCoversEveryColumn", "internal/cmd/verify_summary_test.go:TestKeylessAckClearsEveryColumn", "internal/cmd/survivor_accept_columns_test.go:TestRouteByColumnFindsTheEntryRoutedByLine"]
+  notes = "keys pinned to literals minted before columns existed; this run also matched 266 earlier acceptances on the real store"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/survivor/evidence_test.go:TestDeriveAtWithoutUsableColumn", "internal/cmd/survivor_drain_test.go:TestDrainWithoutAColumnIsReachable", "internal/cmd/verify_notcovered_test.go:TestNotCoveredSplitAgreesWithDrainDerive", "internal/verify/legsummary_test.go:TestSurvivorEntriesByColumn"]
+  notes = "columnless row prints file:line and stays reachable, beside a control with a column on the same line that is uncoverable"
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/survivor/ceiling_repo_test.go:TestRepoCeilingAcceptancesHoldByColumn", "internal/survivor/ceiling_repo_test.go:TestCeilingAuditCanFail", "internal/survivor/ceiling_repo_test.go:TestKilledSitesAreKilled", "internal/survivor/ceiling_repo_test.go:TestRetiredCeilingStaysRetired"]
+  notes = "ratchet over the real store, 15 closure-line keys pinned so none is skipped; hidden in-block mutants proven killed by negating them through -overlay. Re-run green with this run's 12 new acceptances in the store"
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/cmd/verify_rescore_test.go:TestRescoreCountsANewAcceptance", "internal/cmd/verify_rescore_test.go:TestRescoreAfterARouteIsNotStale", "internal/cmd/verify_rescore_test.go:TestRescoreCountsAnOutOfScopeAcceptance", "internal/verify/rescore_test.go:TestRescoreAppliesNewDispositions"]
+  notes = "every measuring and host seam fails the test if reached; criteria, notes and hand-written findings kept. Also used for real on this phase: 12 -> 0 in scope, 1 -> 0 out of scope, nothing else changed"
+
+[[criterion]]
+  id = "c-12"
+  status = "covered"
+  tests = ["internal/cmd/verify_rescore_test.go:TestRescoreRefuses", "internal/cmd/verify_rescore_test.go:TestRescoreRefusesWhenTheTreeCannotBeTaken"]
+  notes = "thirteen refusals, changed source and missing records included, each naming its reason with both files byte-identical"
+
+[[criterion]]
+  id = "c-13"
+  status = "covered"
+  tests = ["internal/mutation/stryker_partition_test.go:TestStrykerNoConfigFailsBeforeTheTool", "internal/mutation/strykerscope_js_e2e_test.go:TestStrykerScopeHelperRefusesWithoutConfig", "internal/mutation/strykerscope_js_e2e_test.go:TestStrykerScopeHelperFallsBackToStrykerDefaults", "internal/mutation/strykerscope_js_e2e_test.go:TestStrykerLegReadsConfigOnlyFromItsWorkdir"]
+  notes = "no stryker process built without a config; message says how to add one and that the package.json key is not read; the command-runner config still runs. JS e2e tests run here with node, none of these skipped"
+
+[[finding]]
+  severity = "NOTE"
+  text = "out-of-scope mutant survived: internal/survivor/stale.go:50:16 (CONDITIONALS_NEGATION) — routed to reverify-changed-files"
+
+[[finding]]
+  severity = "NOTE"
+  text = "out-of-scope mutant survived: internal/survivor/stale.go:50:44 (CONDITIONALS_NEGATION) — routed to reverify-changed-files"
+
+[[finding]]
+  severity = "NOTE"
+  text = "filtered 2 out-of-scope survivor(s) in files this phase did not touch — listed under `out_of_scope` in tests.json, not counted in the score"
+
+[[finding]]
+  severity = "NOTE"
+  text = "58 of 65 in-scope survivors are in no go-cover block (switch-case conditions and package-level initializers); efficacy over the 1184 reachable mutants = 0.99. The other 7 sit in blocks no test runs and were accepted before this phase (seam bodies, a defensive branch and a non-viable string concatenation). No mutant lived, none timed out"
+
+[[finding]]
+  severity = "NOTE"
+  text = "12 in-scope survivors accepted after the run with the user's approval (8 gremlins-attribution-ceiling, 4 const-initializer-arithmetic) and applied with `dross verify rescore`; a local profile shows every arm of the affected switches running"
+
+[[finding]]
+  severity = "NOTE"
+  text = "non-blocking, from the t-13 review: Verify.Save drops the file-close error, and rescore renames its output over the good verify.toml"
+
+[[finding]]
+  severity = "NOTE"
+  text = "non-blocking, from the t-10 review: rescore of a verify.toml written before [[survivor]] existed can read as moved and return a finalized verdict to pending; and a rescore that crashed between its two writes, followed by another disposition change, can leave a stale 'filtered N' or 'routed to' NOTE"
+
+[[finding]]
+  severity = "NOTE"
+  text = "JS e2e tests ran locally with node; the mutation leg is gremlins only, so the embedded Stryker scope helper script (strykerscope_script.go) is checked by those tests and not by mutants"
