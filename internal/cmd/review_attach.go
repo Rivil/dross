@@ -40,7 +40,13 @@ func taskReviewFor(repoDir, phaseID, taskID string) (*changes.TaskReview, error)
 	if rec.Kind != review.KindTask || rec.Phase != phaseID || rec.Task != taskID {
 		return nil, nil
 	}
-	return resolvedReview(rec.Rounds), nil
+	tr := resolvedReview(rec.Rounds)
+	// changes.json is tracked and its findings reach the PR body.
+	tr.Cause = stripLocalPaths(repoDir, tr.Cause)
+	for i := range tr.Findings {
+		tr.Findings[i].Text = stripLocalPaths(repoDir, tr.Findings[i].Text)
+	}
+	return tr, nil
 }
 
 // resolvedReview turns ledger rounds into the change record's shape: the

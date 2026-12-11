@@ -267,7 +267,9 @@ func Ship() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("load changes.json: %w", err)
 				}
-				body = ship.BuildPRBody(spec, vrf, rec.Reviews)
+				// Verify notes and findings recorded before the recorder
+				// stripped paths can still carry them.
+				body = stripLocalPaths(repoDir, ship.BuildPRBody(spec, vrf, rec.Reviews))
 			}
 
 			if printBody {

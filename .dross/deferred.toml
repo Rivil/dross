@@ -91,3 +91,33 @@
   text = "README roadmap drift: mark v1.8 (complete) with its criteria ticked, rewrite the v1.9 section as active with its 5 criteria, and drop the Azure DevOps line."
   why = "TestReadmeRoadmapMatchesRecordedMilestones is red since the v1.8 close and v1.9 activation changed the recorded statuses. README is a non-.dross path, so the protected milestone branch only takes it through a phase PR; same shape as context-boundaries' first task."
   target = "scoped-commit-gate"
+
+[[deferred]]
+  id = "3dd3e8e285245725"
+  text = "Verify.Save (internal/verify/verify.go) drops the file-close error, and `dross verify rescore` renames its output over the good verify.toml, so a write error reported only at close could replace it with an incomplete file. Join the Close error before the rename, as Tests.Save does."
+  why = "survivor-truth t-13 review FLAG, left as non-blocking."
+
+[[deferred]]
+  id = "4caacdffcd917b21"
+  text = "The exec-consent audit does not see `dross rule enable` / `dross rule disable`: internal/cmd/rule.go builds Use from a non-literal (name + \" <id>\") and the audit reads only string literals. Use literals, or make the audit fail on a Use it cannot read."
+  why = "survivor-truth t-12 review NOTE; t-12 itself was blocked for the same shape. Predates the phase."
+
+[[deferred]]
+  id = "cc3b1f04724631d6"
+  text = "verify rescore edge cases (internal/verify/rescore.go): (a) a rescore that crashed between its two writes, followed by another disposition change, can leave a stale \"filtered N\" or \"routed to X\" NOTE; (b) a verify.toml written before [[survivor]] existed can read as moved and return a finalized verdict to pending with no disposition changed."
+  why = "survivor-truth t-10 review, two FLAGs left as non-blocking."
+
+[[deferred]]
+  id = "7ce8614a6b9cc6c1"
+  text = "survivor.DeriveAt explains a by-line placement as \"column is missing or does not match the source\" even when the source file could not be read or parsed, so the column was never checked. Give that case its own message."
+  why = "survivor-truth t-6 review NOTE."
+
+[[deferred]]
+  id = "417f174b351cb168"
+  text = "`dross verify finalize` help text and its docs/dross.1 entry do not say that a pass is refused over a failed mutation leg or an unreadable tests.json; only the README row does."
+  why = "survivor-truth t-4 and t-14 review NOTEs."
+
+[[deferred]]
+  id = "ab29b0887f6474b5"
+  text = "TestKilledSitesAreKilled (internal/survivor/ceiling_repo_test.go) runs nested `go test` builds, about 10s, with no testing.Short() guard or timeout, and every mutant in an internal/survivor gremlins leg repeats it. Keep it out of the mutation leg."
+  why = "survivor-truth t-9 review NOTE; lengthens every verify that touches internal/survivor."
