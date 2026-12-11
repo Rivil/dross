@@ -6452,3 +6452,111 @@
   line = 171
   accepted_in = "ship-loop-hygiene"
   category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "1ba0e10fb103b54c"
+  file = "internal/cmd/execute_pitfalls.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 145
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "3f419e619ef29eab"
+  file = "internal/cmd/execute_pitfalls.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Timeout == \"\":"
+  line = 147
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "cb6461e9dd42f406"
+  file = "internal/cmd/survivor.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p == mutation.PlacementNoBlock:"
+  line = 284
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "3c0c4deda681013e"
+  file = "internal/cmd/survivor.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p == mutation.PlacementTestGap:"
+  line = 286
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "01315882665b9f11"
+  file = "internal/verify/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case v.Summary.MutantsInScope > 0:"
+  line = 1110
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "2beeabb882969c35"
+  file = "internal/verify/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(t.OutOfScope) > 0:"
+  line = 1117
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "95f536a47edc62c2"
+  file = "internal/verify/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case v.Summary.MutantsInScope > 0:"
+  line = 1110
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "8c9f63a027059b52"
+  file = "internal/verify/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(t.OutOfScope) > 0:"
+  line = 1117
+  accepted_in = "survivor-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "ca5d4060027979f4"
+  file = "internal/cmd/verify_rescore.go"
+  op = "ARITHMETIC_BASE"
+  text = "`^stale acceptance: .+ \\(\\S+\\) — .+ — it suppresses nothing and no run can revive it; retire it: dross survivor retire \\S+$` +"
+  line = 183
+  accepted_in = "survivor-truth"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "337f83d66ee1808d"
+  file = "internal/mutation/strykerscope.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"no-config\": \"no Stryker config file was found in the directory stryker runs in — run `npx stryker init` there, or add a \" +"
+  line = 46
+  accepted_in = "survivor-truth"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "19cbe5db563a6605"
+  file = "internal/mutation/strykerscope.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"no-config-package-key\": \"no Stryker config file was found in the directory stryker runs in, and Stryker does not read the `stryker` key in package.json — move it into a \" +"
+  line = 48
+  accepted_in = "survivor-truth"
+  category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "0daa4590390c37b4"
+  file = "internal/mutation/strykerscope.go"
+  op = "ARITHMETIC_BASE"
+  text = "strykerDefaultConfigName + \" there, or run `npx stryker init`\","
+  line = 49
+  accepted_in = "survivor-truth"
+  category = "const-initializer-arithmetic"

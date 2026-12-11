@@ -92,3 +92,10 @@
 [[deferred]]
   text = "`dross test --red-proof` can report \"proven\" when the base run went red from a vitest worker crash or OOM (SIGABRT/SIGKILL), not an assertion. Classify crash-shaped base failures as inconclusive and name the file."
   why = "Lives in dross test, not verify; v1.10 non-goals send held workflow bugs to /dross-quick. Capture real vitest crash output as a fixture first."
+
+[[deferred]]
+  id = "13472582a31b3b6e"
+  text = "survivor internal/survivor/stale.go:50 (CONDITIONALS_NEGATION)"
+  why = "surviving mutant routed out of a verify run"
+  target = "reverify-changed-files"
+  survivor = "8290a1cca37c0534"
