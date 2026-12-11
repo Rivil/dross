@@ -6280,72 +6280,72 @@
     "survivor-truth/t-1": {
       "issue": "DRO-1972",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-10": {
       "issue": "DRO-1981",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-11": {
       "issue": "DRO-1982",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-12": {
       "issue": "DRO-1983",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-13": {
       "issue": "DRO-1984",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-14": {
       "issue": "DRO-1985",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-2": {
       "issue": "DRO-1973",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-3": {
       "issue": "DRO-1974",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-4": {
       "issue": "DRO-1975",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-5": {
       "issue": "DRO-1976",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-6": {
       "issue": "DRO-1977",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-7": {
       "issue": "DRO-1978",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-8": {
       "issue": "DRO-1979",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "survivor-truth/t-9": {
       "issue": "DRO-1980",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "task-lifecycle-commands/t-1": {
       "issue": "DRO-1911",
