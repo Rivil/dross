@@ -382,8 +382,10 @@ func milestonePRBase(root, repoDir, mainBranch, version, msBranch string) (strin
 		return "", fmt.Errorf("resolve PR base for %s: %w", version, err)
 	}
 	// A base branch has to exist on the forge. A parent deleted on origin is
-	// not something to target, whatever ancestry says about it.
-	if merged || !gitRefExists(repoDir, "refs/remotes/origin/"+recorded) {
+	// not something to target, whatever ancestry says about it. Only present
+	// is targeted, so a base git cannot classify falls back to main as a
+	// missing ref always has; status warns on gone alone (milestone_base.go).
+	if merged || milestoneBaseState(repoDir, mainBranch, recorded) != basePresent {
 		return mainBranch, nil
 	}
 	return recorded, nil
@@ -834,9 +836,25 @@ func milestoneSet() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			root, err := FindRoot()
+			if err != nil {
+				return err
+			}
+			version, err = resolveMilestoneVersion(root, version)
+			if err != nil {
+				return err
+			}
 			m, path, err := loadMilestone(version)
 			if err != nil {
 				return err
+			}
+			// A base is checked against git before anything is written, so a
+			// refused one leaves the toml byte-identical (locked
+			// milestone_base_settable).
+			if dotted == "milestone.base" {
+				if err := validateMilestoneBase(filepath.Dir(root), version, value); err != nil {
+					return err
+				}
 			}
 			if err := writeMilestoneDotted(m, dotted, value); err != nil {
 				return err
@@ -879,15 +897,9 @@ func loadMilestone(version string) (*milestone.Milestone, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if version == "" {
-		s, err := state.Load(filepath.Join(root, state.File))
-		if err != nil {
-			return nil, "", fmt.Errorf("no version given and load state: %w", err)
-		}
-		version = s.CurrentMilestone
-		if version == "" {
-			return nil, "", errors.New("no version given and state has no current_milestone; run `dross milestone list` to see options")
-		}
+	version, err = resolveMilestoneVersion(root, version)
+	if err != nil {
+		return nil, "", err
 	}
 	path := milestone.FilePath(root, version)
 	m, err := milestone.Load(path)
@@ -895,6 +907,22 @@ func loadMilestone(version string) (*milestone.Milestone, string, error) {
 		return nil, "", err
 	}
 	return m, path, nil
+}
+
+// resolveMilestoneVersion returns version, or state.current_milestone when it
+// is empty — the version whose file loadMilestone reads.
+func resolveMilestoneVersion(root, version string) (string, error) {
+	if version != "" {
+		return version, nil
+	}
+	s, err := state.Load(filepath.Join(root, state.File))
+	if err != nil {
+		return "", fmt.Errorf("no version given and load state: %w", err)
+	}
+	if s.CurrentMilestone == "" {
+		return "", errors.New("no version given and state has no current_milestone; run `dross milestone list` to see options")
+	}
+	return s.CurrentMilestone, nil
 }
 
 // readMilestoneDotted returns either a scalar string (val, true, nil) or a
@@ -925,8 +953,8 @@ func readMilestoneDotted(m *milestone.Milestone, path string) (string, bool, []s
 
 // milestoneReadablePaths is the dotted surface readMilestoneDotted answers —
 // the candidate list the bare-name resolver expands against on the read side.
-// It is deliberately wider than milestoneSettablePaths: `milestone.base` is
-// readable but not settable, because `milestone create` is its sole writer.
+// It is wider than milestoneSettablePaths by the scope lists, which
+// `milestone add` owns.
 var milestoneReadablePaths = []string{
 	"milestone.version",
 	"milestone.title",
@@ -947,6 +975,7 @@ var milestoneSettablePaths = []string{
 	"milestone.status",
 	"milestone.started",
 	"milestone.shipped",
+	"milestone.base",
 }
 
 // resolveBareMilestoneField expands an unambiguous bare field name — `status`
@@ -991,6 +1020,10 @@ func writeMilestoneDotted(m *milestone.Milestone, path, value string) error {
 		m.Milestone.Started = value
 	case "milestone.shipped":
 		m.Milestone.Shipped = value
+	case "milestone.base":
+		// milestoneSet has already checked the branch against git
+		// (validateMilestoneBase); this layer has no repo to check it in.
+		m.Milestone.Base = value
 	case "scope.success_criteria", "scope.non_goals", "phases":
 		return fmt.Errorf("%s is a list — use `dross milestone add`", path)
 	default:
