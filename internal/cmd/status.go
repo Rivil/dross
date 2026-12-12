@@ -69,9 +69,15 @@ func Status() *cobra.Command {
 			}
 
 			// Phase block
-			if st.CurrentPhase != "" {
+			// With no current phase, the milestone's roadmap says what comes
+			// next — the same step the footer names, so the two lines cannot
+			// point different ways.
+			switch {
+			case st.CurrentPhase != "":
 				renderPhase(root, st)
-			} else {
+			case st.CurrentMilestone != "":
+				Printf("phase:     (none — try %s)\n", milestoneNext(root, filepath.Dir(root), st.CurrentMilestone).cmd)
+			default:
 				Print("phase:     (none — try `/dross-spec --new \"<title>\"`)")
 			}
 
@@ -303,8 +309,10 @@ func suggestNext(root string, proj *project.Project, st *state.State, j verdictJ
 		return fmt.Sprintf("%d phase branches are waiting on a completion (%s) — `dross phase reconcile`",
 			len(waiting), strings.Join(waiting, ", "))
 	}
+	// No current phase: the milestone's roadmap names the next one, or the
+	// close-out once every phase is done (c-1, c-8).
 	if st.CurrentPhase == "" {
-		return "/dross-spec --new \"<title>\" — clarify the first phase"
+		return milestoneNext(root, filepath.Dir(root), st.CurrentMilestone).String()
 	}
 	dir := phase.Dir(root, st.CurrentPhase)
 	hasSpec := fileExists(filepath.Join(dir, "spec.toml"))
