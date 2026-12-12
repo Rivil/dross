@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Rivil/dross/internal/boardsync"
@@ -42,6 +44,16 @@ type watchDigest struct {
 	// empty list prints [] (asked, and none is open).
 	BotPRs  *[]watch.BotPR  `json:"bot_prs,omitempty"`
 	ShipPRs *[]watch.ShipPR `json:"ship_prs,omitempty"`
+	// Waiting names each phase whose PR has merged with no completion
+	// recorded — waitingPhases, the same lookup behind `dross status`,
+	// `dross reentry` and `dross phase reconcile`, so the four never name
+	// different phases. A scaffolded, in-progress or open-PR branch is never
+	// in it.
+	//
+	// omitempty because an empty list is the ordinary state of a tidy repo,
+	// and because a git failure is answered with nothing rather than a merge
+	// it could not confirm: either way there is nothing to name.
+	Waiting []string `json:"waiting,omitempty"`
 }
 
 // Watch is the read-only `dross watch` command: it surfaces what changed on the
@@ -100,17 +112,21 @@ func Watch() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if drift == nil {
-				drift = []watch.PhaseDrift{}
-			}
+			// A merged phase is finished work waiting on its completion record,
+			// not drift. Left in, a merged phase with a pass verdict reads
+			// verified_unshipped and the digest sends the user to /dross-ship
+			// for a PR that already landed.
+			waiting := waitingPhases(root, filepath.Dir(root), mainBranchName(root))
+			drift = withoutWaiting(drift, waiting)
 
 			digest := watchDigest{
 				New:       diff.New,
 				Current:   diff.Current,
 				Drift:     drift,
-				Suggested: suggestedCommand(drift, len(diff.New), len(waitingPhases(root, filepath.Dir(root), mainBranchName(root)))),
+				Suggested: suggestedCommand(drift, len(diff.New), waiting),
 				BoardOK:   boardReached,
 				Stranded:  stranded,
+				Waiting:   waiting,
 			}
 			digest.BotPRs, digest.ShipPRs = openPRDigest()
 
@@ -210,12 +226,25 @@ func countUntriaged(opts ship.OpenOpts, repoDir string, prs []ship.OpenPRRecord,
 	}
 }
 
+// withoutWaiting drops every drift entry whose phase is in waiting, keeping the
+// rest in order. Never nil, so the digest's drift prints [] rather than null.
+func withoutWaiting(drift []watch.PhaseDrift, waiting []string) []watch.PhaseDrift {
+	out := []watch.PhaseDrift{}
+	for _, d := range drift {
+		if !slices.Contains(waiting, d.Phase) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // suggestedCommand ranks the single next command per the locked
 // suggestion_precedence decision: advance an in-flight phase (verify a
-// complete-but-unverified phase, then ship a verified-but-unshipped one) before
-// pulling in new board intake, and fall back to status when nothing presses.
-// Returns exactly one command, never empty.
-func suggestedCommand(drift []watch.PhaseDrift, newCount, reconcilable int) string {
+// complete-but-unverified phase, then ship a verified-but-unshipped one), then
+// complete the merged phases in waiting, before pulling in new board intake,
+// and fall back to status when nothing presses. Returns exactly one command,
+// never empty.
+func suggestedCommand(drift []watch.PhaseDrift, newCount int, waiting []string) string {
 	var hasComplete, hasVerified bool
 	for _, d := range drift {
 		switch d.Kind {
@@ -230,10 +259,14 @@ func suggestedCommand(drift []watch.PhaseDrift, newCount, reconcilable int) stri
 		return "/dross-verify"
 	case hasVerified:
 		return "/dross-ship"
-	case reconcilable > 1:
-		// Finished work whose branches are still lying around. It outranks new
-		// board intake — cleanup that is already earned beats work not started
-		// — and it is named as ONE verb rather than leaked as a chore list.
+	case len(waiting) == 1:
+		// Finished work whose branch is still lying around. It outranks new
+		// board intake: cleanup that is already earned beats work not started.
+		// One phase gets its own command, as `dross status` names it; a batch
+		// verb for one item is worse guidance.
+		return "dross phase complete " + waiting[0]
+	case len(waiting) > 1:
+		// Several are named as ONE verb rather than leaked as a chore list.
 		return "dross phase reconcile"
 	case newCount > 0:
 		return "/dross-inbox"
@@ -255,6 +288,9 @@ func renderWatchHuman(d watchDigest) {
 	}
 	for _, dr := range d.Drift {
 		Printf("  drift: %s (%s)\n", dr.Phase, dr.Kind)
+	}
+	if len(d.Waiting) > 0 {
+		Printf("  waiting: %s (PR merged, no completion recorded)\n", strings.Join(d.Waiting, ", "))
 	}
 	// PR titles and authors are never printed: the bot line is a count, and a
 	// ship line names only number, head and checks.

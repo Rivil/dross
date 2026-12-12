@@ -81,6 +81,7 @@ cmd.taskListRow.ID id
 cmd.taskListRow.Status status
 cmd.taskListRow.Title title
 cmd.watchDigest.Suggested suggested_command
+cmd.watchDigest.Waiting waiting
 
 # ---- consent — consented command LINES and their fingerprints, not paths
 consent.Grants.TrustedReplayCommands trusted_replay_commands

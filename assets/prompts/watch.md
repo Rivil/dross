@@ -10,11 +10,12 @@ Run the read-only digest command:
 dross watch --json
 ```
 
-It emits one JSON object: `{ new, current, drift, suggested_command, board_ok, stranded, bot_prs, ship_prs }`.
+It emits one JSON object: `{ new, current, drift, waiting, suggested_command, board_ok, stranded, bot_prs, ship_prs }`.
 
 - `new` — board issues that appeared (or reopened) since the last tick.
 - `current` — board issues already seen, carried over.
-- `drift` — phases still in flight, each with a `kind`: `in_progress`, `complete_unverified`, or `verified_unshipped`.
+- `drift` — phases still in flight, each with a `kind`: `in_progress`, `complete_unverified`, or `verified_unshipped`. A phase in `waiting` is never in `drift`.
+- `waiting` — the ids of phases whose PR has merged but whose completion was never recorded: the same phases `dross status` names and `dross phase reconcile` sweeps. A scaffolded, in-progress or open-PR phase is never in it. **Absent when no phase is waiting**, and absent when git could not confirm a merge — watch never names one it could not confirm.
 - `suggested_command` — the single next command, already ranked for you (see §3).
 - `board_ok` — `false` when board sync is off, misconfigured, or unreachable; the digest is then **drift-only**.
 - `stranded` — how many board mirrors have an artefact that finished and a card that did not. **Absent when it is zero**, and absent when the board was not reached — a zero there would read as "clean" when the honest answer is "unknown".
@@ -32,6 +33,7 @@ watch · <N> new · <M> carried · <K> phase(s) drifting
   stranded: <N> board mirror(s)  (only when the field is present)
   new:   #<id> <title>          (one line per new issue)
   drift: <phase> — <kind>       (one line per drifting phase)
+  waiting: <id>, <id> — PR merged, no completion recorded   (only when waiting is present)
   bot PRs: <n> open (<f> failing), oldest <d>d   (only when bot_prs is non-empty)
   pr: #<n> <head> — <checks> · <u> untriaged — /dross-respond <n>   (one line per ship PR)
   next:  <suggested_command>
@@ -51,8 +53,9 @@ End with **exactly one** suggested command — the digest's `suggested_command` 
 
 1. **/dross-verify** — a phase is complete-but-unverified (finish verifying in-flight work first).
 2. **/dross-ship** — a phase is verified-but-unshipped (ship it).
-3. **/dross-inbox** — new board issues are waiting (triage new intake).
-4. **/dross-status** — nothing pressing; open the full picture.
+3. **dross phase complete `<id>`** — exactly one phase is in `waiting`; **dross phase reconcile** — more than one is (record the completions of merged work).
+4. **/dross-inbox** — new board issues are waiting (triage new intake).
+5. **/dross-status** — nothing pressing; open the full picture.
 
 Advance in-flight phases before pulling in new intake. Print the field exactly as given — the human render and the machine `suggested_command` must agree.
 
