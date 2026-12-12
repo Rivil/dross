@@ -1,0 +1,510 @@
+package cmd
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Rivil/dross/internal/changes"
+	"github.com/Rivil/dross/internal/milestone"
+)
+
+// Fixtures for complete's roadmap reconcile (c-12). Each builds a milestone
+// v0.9 whose toml lists some phases, forks phase/auth off its base with
+// `dross phase create` (which registers auth in the toml and records the fork
+// point), then lets the test move either side before simulating the landing.
+
+const rmVersion = "v0.9"
+
+var rmToml = ".dross/milestones/" + rmVersion + ".toml"
+
+type rmFixture struct {
+	t    *testing.T
+	dir  string
+	base string // the branch phase/auth forked off: milestone/v0.9 or main
+}
+
+// newRoadmapFixture builds the repo with the base cut and phase/auth forked
+// off it, its PR record committed; HEAD is left on phase/auth. onMilestone
+// false forks off main instead, with the milestone toml on main.
+func newRoadmapFixture(t *testing.T, onMilestone bool, initial ...string) *rmFixture {
+	t.Helper()
+	dir := t.TempDir()
+	remoteDir := t.TempDir()
+	mustGit(t, remoteDir, "init", "-q", "--bare", "-b", "main")
+	gitInit(t, dir, remoteDir)
+	chdir(t, dir)
+	if err := runCmd(t, Init()); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	mustWrite(t, filepath.Join(dir, "README.md"), "base\n")
+	mustGit(t, dir, "add", ".")
+	mustGit(t, dir, "commit", "-q", "-m", "chore: baseline")
+
+	if err := runCmd(t, State(), "set", "current_milestone", rmVersion); err != nil {
+		t.Fatalf("state set: %v", err)
+	}
+	m := &milestone.Milestone{Milestone: milestone.Meta{Version: rmVersion, Title: "first title", Status: "active"}, Phases: initial}
+	if err := m.Save(filepath.Join(dir, rmToml)); err != nil {
+		t.Fatal(err)
+	}
+	mustGit(t, dir, "add", ".")
+	mustGit(t, dir, "commit", "-q", "-m", "chore: scope "+rmVersion)
+	mustGit(t, dir, "push", "-q", "-u", "origin", "main")
+	f := &rmFixture{t: t, dir: dir, base: "main"}
+	if onMilestone {
+		f.base = "milestone/" + rmVersion
+		mustGit(t, dir, "branch", f.base)
+		mustGit(t, dir, "push", "-q", "-u", "origin", f.base)
+	}
+
+	if err := runCmd(t, Phase(), "create", "auth"); err != nil {
+		t.Fatalf("phase create: %v", err)
+	}
+	mustWrite(t, filepath.Join(dir, "src/auth.ts"), "x\n")
+	path := changes.FilePath(filepath.Join(dir, ".dross"), "auth")
+	ch, err := changes.Load(path, "auth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ch.Base != f.base || ch.BaseCommit == "" {
+		t.Fatalf("precondition: phase create should record base %s and its fork point, got %+v", f.base, ch)
+	}
+	ch.PR = 42
+	if err := ch.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	mustGit(t, dir, "add", ".")
+	mustGit(t, dir, "commit", "-q", "-m", "feat(auth): scaffold")
+	if got := f.roadmapAt("HEAD"); !slices.Equal(got, append(slices.Clone(initial), "auth")) {
+		t.Fatalf("precondition: phase create should register auth at the tail, got %v", got)
+	}
+	return f
+}
+
+// setRoadmap rewrites the work tree's toml with phases, every other field kept.
+func (f *rmFixture) setRoadmap(phases ...string) {
+	f.t.Helper()
+	f.editToml(func(m *milestone.Milestone) { m.Phases = phases })
+}
+
+func (f *rmFixture) editToml(edit func(*milestone.Milestone)) {
+	f.t.Helper()
+	path := filepath.Join(f.dir, rmToml)
+	m, err := milestone.Load(path)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	edit(m)
+	if err := m.Save(path); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// onBase commits edit on the local base branch and pushes it — milestone work
+// made after the fork, before the phase lands. HEAD returns to phase/auth.
+func (f *rmFixture) onBase(edit func()) {
+	f.t.Helper()
+	mustGit(f.t, f.dir, "checkout", "-q", f.base)
+	edit()
+	mustGit(f.t, f.dir, "add", "-A", ".dross")
+	mustGit(f.t, f.dir, "commit", "-q", "-m", "chore(dross): milestone edit")
+	mustGit(f.t, f.dir, "push", "-q", "origin", f.base)
+	mustGit(f.t, f.dir, "checkout", "-q", "phase/auth")
+}
+
+// onPhase commits edit on phase/auth.
+func (f *rmFixture) onPhase(edit func()) {
+	f.t.Helper()
+	edit()
+	mustGit(f.t, f.dir, "add", "-A", ".dross")
+	mustGit(f.t, f.dir, "commit", "-q", "-m", "chore(dross): phase edit")
+}
+
+// syncPhase merges the base into phase/auth, resolving the toml to resolved
+// (nil keeps the phase's own copy, as `-s ours` resolves every conflict).
+func (f *rmFixture) syncPhase(resolved ...string) {
+	f.t.Helper()
+	mustGit(f.t, f.dir, "merge", "-q", "-s", "ours", "--no-commit", f.base)
+	if resolved != nil {
+		f.setRoadmap(resolved...)
+		mustGit(f.t, f.dir, "add", rmToml)
+	}
+	mustGit(f.t, f.dir, "commit", "-q", "-m", "merge "+f.base+" into phase/auth")
+}
+
+// rmLanding says how the simulated squash resolved the toml conflict.
+type rmLanding struct {
+	toml     string // "phase": the phase tip's copy; "base": the base's own; "markers": a half-resolved conflict
+	noRecord bool   // the squash leaves the phase's .dross/phases/auth/ behind
+}
+
+// land pushes a squash of phase/auth onto origin's base and returns it. The
+// local base is left behind origin, as a real merge on the forge leaves it.
+func (f *rmFixture) land(how rmLanding) string {
+	f.t.Helper()
+	t, dir := f.t, f.dir
+	restoreState := snapshotLiveState(t, dir)
+	mustGit(t, dir, "checkout", "-q", "-b", "squash-sim", "origin/"+f.base)
+	mustGit(t, dir, "checkout", "phase/auth", "--", "src/")
+	if !how.noRecord {
+		mustGit(t, dir, "checkout", "phase/auth", "--", ".dross/phases/auth/")
+	}
+	switch how.toml {
+	case "phase":
+		mustGit(t, dir, "checkout", "phase/auth", "--", rmToml)
+	case "markers":
+		body := mustRead(t, filepath.Join(dir, rmToml))
+		mustWrite(t, filepath.Join(dir, rmToml), "<<<<<<< HEAD\n"+body+"=======\n"+body+">>>>>>> phase/auth\n")
+	}
+	mustGit(t, dir, "add", "-A", ".")
+	markShipped(t, dir, "auth")
+	mustGit(t, dir, "commit", "-q", "-m", "feat(squash): auth")
+	sha := mustGit(t, dir, "rev-parse", "HEAD")
+	mustGit(t, dir, "push", "-q", "origin", "squash-sim:"+f.base)
+	mustGit(t, dir, "checkout", "-q", "phase/auth")
+	restoreState()
+	mustGit(t, dir, "branch", "-D", "squash-sim")
+	mustGit(t, dir, "fetch", "-q", "origin")
+	return sha
+}
+
+// afterLanding commits edit on origin's base on top of the landing, without
+// moving the local base.
+func (f *rmFixture) afterLanding(edit func()) {
+	f.t.Helper()
+	t, dir := f.t, f.dir
+	mustGit(t, dir, "checkout", "-q", "-b", "post-land", "origin/"+f.base)
+	edit()
+	mustGit(t, dir, "add", "-A", ".dross")
+	mustGit(t, dir, "commit", "-q", "-m", "chore(dross): milestone edit after the landing")
+	mustGit(t, dir, "push", "-q", "origin", "post-land:"+f.base)
+	mustGit(t, dir, "checkout", "-q", "phase/auth")
+	mustGit(t, dir, "branch", "-D", "post-land")
+	mustGit(t, dir, "fetch", "-q", "origin")
+}
+
+func (f *rmFixture) complete(args ...string) string {
+	f.t.Helper()
+	var out string
+	if err := runCmdCapturing(f.t, &out, Phase(), append([]string{"complete"}, args...)...); err != nil {
+		f.t.Fatalf("complete %v: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+func (f *rmFixture) roadmapAt(ref string) []string {
+	f.t.Helper()
+	m := f.milestoneAt(ref)
+	return m.Phases
+}
+
+func (f *rmFixture) milestoneAt(ref string) *milestone.Milestone {
+	f.t.Helper()
+	m, err := milestone.Decode([]byte(mustGit(f.t, f.dir, "show", ref+":"+rmToml)))
+	if err != nil {
+		f.t.Fatalf("decode %s's toml: %v", ref, err)
+	}
+	return m
+}
+
+// assertLanded checks HEAD and origin's base both list want, in order, and
+// the tree is clean — the reconcile rode a commit that reached origin.
+func (f *rmFixture) assertLanded(want ...string) {
+	f.t.Helper()
+	for _, ref := range []string{"HEAD", "origin/" + f.base} {
+		if got := f.roadmapAt(ref); !slices.Equal(got, want) {
+			f.t.Errorf("%s lists %v, want %v", ref, got, want)
+		}
+	}
+	if st := mustGit(f.t, f.dir, "status", "--porcelain"); st != "" {
+		f.t.Errorf("tree should be clean after complete, got:\n%s", st)
+	}
+	if cur := mustGit(f.t, f.dir, "symbolic-ref", "--short", "HEAD"); cur != f.base {
+		f.t.Errorf("HEAD on %q, want %s", cur, f.base)
+	}
+	if b := mustGit(f.t, f.dir, "branch", "--list", "phase/auth"); b != "" {
+		f.t.Errorf("complete should still tear phase/auth down, got %q", b)
+	}
+}
+
+// The e884881 shape: the milestone adds m after the fork and the squash lands
+// the phase's copy, which never saw m.
+func TestCompleteRestoresEntryTheLandingLost(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	if got := f.roadmapAt("origin/" + f.base); slices.Contains(got, "m") {
+		t.Fatalf("precondition: the landing should have lost m, got %v", got)
+	}
+
+	out := f.complete()
+	f.assertLanded("a", "m", "auth")
+	if !strings.Contains(out, "roadmap: reconciled milestone/v0.9") || !strings.Contains(out, "added m") {
+		t.Errorf("complete should say it put m back; got:\n%s", out)
+	}
+}
+
+// The same conflict resolved the other way: the squash kept the milestone's
+// copy and lost the phase's own entry.
+func TestCompleteRestoresPhaseTheLandingLost(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "base"})
+
+	f.complete()
+	f.assertLanded("a", "m", "auth")
+}
+
+// The milestone was merged into phase/auth first and the sync dropped m. A
+// merge judging the phase side against the merge-base (the synced milestone)
+// reads that as the phase removing m; against the recorded fork point it is
+// an entry the phase never had.
+func TestCompleteKeepsPhaseDroppedInUpdateMerge(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.syncPhase() // the phase keeps its own [a auth]: m lost in the sync
+	f.land(rmLanding{toml: "phase"})
+
+	f.complete()
+	f.assertLanded("a", "m", "auth")
+}
+
+// m reached phase/auth through a sync, then the milestone removed or renamed
+// it. Judging the milestone side against the fork point would revive it.
+func TestCompleteDoesNotReviveSyncedThenRemoved(t *testing.T) {
+	for name, tc := range map[string]struct {
+		after []string
+		want  []string
+	}{
+		"removed": {after: []string{"a"}, want: []string{"a", "auth"}},
+		"renamed": {after: []string{"a", "m2"}, want: []string{"a", "m2", "auth"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRoadmapFixture(t, true, "a")
+			stubPRMerged(t, true)
+			f.onBase(func() { f.setRoadmap("a", "m") })
+			f.syncPhase("a", "m", "auth")
+			f.onBase(func() { f.setRoadmap(tc.after...) })
+			f.land(rmLanding{toml: "phase"})
+
+			f.complete()
+			f.assertLanded(tc.want...)
+		})
+	}
+}
+
+// b came out on one side after the fork; the other side's stale copy must not
+// bring it back.
+func TestCompleteKeepsOneSidedRemovalOut(t *testing.T) {
+	t.Run("removed on the milestone", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a", "b")
+		stubPRMerged(t, true)
+		f.onBase(func() { f.setRoadmap("a") })
+		f.land(rmLanding{toml: "phase"})
+		f.complete()
+		f.assertLanded("a", "auth")
+	})
+	t.Run("renamed to b2 on the milestone", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a", "b")
+		stubPRMerged(t, true)
+		f.onBase(func() { f.setRoadmap("a", "b2") })
+		f.land(rmLanding{toml: "phase"})
+		f.complete()
+		f.assertLanded("a", "b2", "auth")
+	})
+	t.Run("removed on phase/auth only", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a", "b")
+		stubPRMerged(t, true)
+		f.onPhase(func() { f.setRoadmap("a", "auth") })
+		f.land(rmLanding{toml: "base"}) // lands [a b]: b revived, auth lost
+		f.complete()
+		f.assertLanded("a", "auth")
+	})
+}
+
+// A phase taken off the milestone after auth landed, before complete ran.
+func TestCompleteKeepsRemovalAfterLanding(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a", "b")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "b", "m") })
+	f.land(rmLanding{toml: "phase"}) // [a b auth]: m lost
+	f.afterLanding(func() { f.setRoadmap("a", "auth") })
+
+	f.complete()
+	f.assertLanded("a", "m", "auth")
+}
+
+// --recover restores .dross/ from the phase tip, whose toml predates the
+// milestone's own edits. The base's copy must come back with its title, base,
+// scope and acks, plus every phase either side added — the diverged local
+// base's own addition included.
+func TestCompleteRecoverKeepsMilestoneRoadmap(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	f.afterLanding(func() {
+		f.editToml(func(m *milestone.Milestone) {
+			m.Milestone.Title = "renamed on the milestone"
+			m.Milestone.Base = "main"
+			m.Scope.SuccessCriteria = []string{"ship it"}
+			m.Closeout = append(m.Closeout, milestone.CloseoutAck{Item: "c-1", Reason: "measured elsewhere", At: at})
+		})
+	})
+	// Diverge the local base: one local-only commit adding l, never pushed.
+	mustGit(t, f.dir, "checkout", "-q", f.base)
+	f.setRoadmap("a", "m", "l")
+	mustGit(t, f.dir, "add", rmToml)
+	mustGit(t, f.dir, "commit", "-q", "-m", "chore(dross): local-only roadmap edit")
+	mustGit(t, f.dir, "checkout", "-q", "phase/auth")
+
+	f.complete("--recover")
+	f.assertLanded("a", "m", "auth", "l")
+	for _, ref := range []string{"HEAD", "origin/" + f.base} {
+		m := f.milestoneAt(ref)
+		if m.Milestone.Title != "renamed on the milestone" || m.Milestone.Base != "main" {
+			t.Errorf("%s lost the milestone's title or base: %+v", ref, m.Milestone)
+		}
+		if !slices.Equal(m.Scope.SuccessCriteria, []string{"ship it"}) {
+			t.Errorf("%s lost the milestone's scope: %+v", ref, m.Scope)
+		}
+		if len(m.Closeout) != 1 || m.Closeout[0].Item != "c-1" || !m.Closeout[0].At.Equal(at) {
+			t.Errorf("%s lost the milestone's close-out ack: %+v", ref, m.Closeout)
+		}
+	}
+}
+
+// An insert keeps its slot rather than landing at the tail.
+func TestCompleteKeepsInsertSlot(t *testing.T) {
+	t.Run("inserted before b on the milestone", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a", "b")
+		stubPRMerged(t, true)
+		f.onBase(func() { f.setRoadmap("a", "m", "b") })
+		f.land(rmLanding{toml: "phase"})
+		f.complete()
+		f.assertLanded("a", "m", "b", "auth")
+	})
+	t.Run("inserted before b on phase/auth", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a", "b")
+		stubPRMerged(t, true)
+		f.onPhase(func() { f.setRoadmap("a", "auth", "b") })
+		f.onBase(func() { f.setRoadmap("a", "b", "m") })
+		f.land(rmLanding{toml: "base"})
+		f.complete()
+		f.assertLanded("a", "auth", "b", "m")
+	})
+}
+
+// Nothing diverged: the toml is not rewritten, so its blob is the squash's.
+func TestCompleteLeavesUndivergedRoadmapBlob(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	squash := f.land(rmLanding{toml: "phase"})
+
+	out := f.complete()
+	if got, want := mustGit(t, f.dir, "rev-parse", "HEAD:"+rmToml), mustGit(t, f.dir, "rev-parse", squash+":"+rmToml); got != want {
+		t.Errorf("toml blob %s, want the squash's %s", got, want)
+	}
+	if strings.Contains(out, "roadmap:") {
+		t.Errorf("an undiverged roadmap needs no line; got:\n%s", out)
+	}
+	f.assertLanded("a", "auth")
+}
+
+// A second complete over an already-reconciled base, with the phase branch
+// back so the reconcile really runs again, finds nothing to do.
+func TestCompleteRoadmapReconcileIsIdempotent(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	tip := mustGit(t, f.dir, "rev-parse", "refs/heads/phase/auth")
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	f.complete()
+	head := mustGit(t, f.dir, "rev-parse", "HEAD")
+
+	mustGit(t, f.dir, "branch", "phase/auth", tip)
+	out := f.complete("auth")
+	if again := mustGit(t, f.dir, "rev-parse", "HEAD"); again != head {
+		t.Errorf("the re-run added a commit: %s -> %s\n%s", head, again, mustGit(t, f.dir, "log", "--oneline", "-3"))
+	}
+	if strings.Contains(out, "roadmap:") {
+		t.Errorf("the re-run should find the roadmap already reconciled; got:\n%s", out)
+	}
+	f.assertLanded("a", "m", "auth")
+}
+
+// A phase forked off main never has a milestone toml written for it, even
+// when a toml on main lost its entry.
+func TestCompleteOnMainWritesNoMilestoneToml(t *testing.T) {
+	f := newRoadmapFixture(t, false, "a")
+	stubPRMerged(t, true)
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	squash := f.land(rmLanding{toml: "base"}) // [a m]: auth lost
+
+	out := f.complete()
+	if got, want := mustGit(t, f.dir, "rev-parse", "HEAD:"+rmToml), mustGit(t, f.dir, "rev-parse", squash+":"+rmToml); got != want {
+		t.Errorf("complete rewrote main's milestone toml: blob %s, want the squash's %s", got, want)
+	}
+	if strings.Contains(out, "roadmap:") {
+		t.Errorf("a main-based phase has no roadmap to reconcile; got:\n%s", out)
+	}
+}
+
+// When the fork point, the landing commit or a roadmap can't be read,
+// complete still finishes, leaves the toml as it landed, and says so.
+func TestCompleteRoadmapUnreadableNotChecked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		setup   func(f *rmFixture)
+		landing rmLanding
+	}{
+		"fork point": {
+			setup: func(f *rmFixture) {
+				f.onPhase(func() {
+					path := changes.FilePath(filepath.Join(f.dir, ".dross"), "auth")
+					ch, err := changes.Load(path, "auth")
+					if err != nil {
+						f.t.Fatal(err)
+					}
+					ch.BaseCommit = strings.Repeat("0", 40)
+					if err := ch.Save(path); err != nil {
+						f.t.Fatal(err)
+					}
+				})
+			},
+			landing: rmLanding{toml: "phase"},
+		},
+		"landing commit": {landing: rmLanding{toml: "phase", noRecord: true}},
+		"roadmap":        {landing: rmLanding{toml: "markers"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRoadmapFixture(t, true, "a")
+			stubPRMerged(t, true)
+			if tc.setup != nil {
+				tc.setup(f)
+			}
+			f.onBase(func() { f.setRoadmap("a", "m") })
+			squash := f.land(tc.landing)
+
+			out := f.complete()
+			if !strings.Contains(out, "roadmap: not checked") {
+				t.Errorf("complete should say the roadmap was not checked; got:\n%s", out)
+			}
+			if got, want := mustGit(t, f.dir, "rev-parse", "HEAD:"+rmToml), mustGit(t, f.dir, "rev-parse", squash+":"+rmToml); got != want {
+				t.Errorf("an unchecked roadmap must be left as it landed: blob %s, want %s", got, want)
+			}
+			if b := mustGit(t, f.dir, "branch", "--list", "phase/auth"); b != "" {
+				t.Errorf("complete should still finish, got phase/auth %q", b)
+			}
+			if st := mustGit(t, f.dir, "status", "--porcelain"); st != "" {
+				t.Errorf("tree should be clean, got:\n%s", st)
+			}
+		})
+	}
+}
