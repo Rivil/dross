@@ -29,7 +29,7 @@ test_contract = [
   "DiffRoadmap reports both directions separately; an order-only difference reports nothing",
   "a ref that exists without the file reads absent; a missing ref, garbled toml or conflict markers read unknown; neither ever returns an empty roadmap",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -48,7 +48,7 @@ test_contract = [
   "a phase id with a path separator is refused, never written outside gate/",
   "GOOS=windows go build ./... succeeds (goreleaser ships windows; no PR CI job builds it)",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-3"
@@ -75,7 +75,7 @@ test_contract = [
   "every test in milestone_pr_base_test.go stays green unedited",
   "a prompt assertion fails if milestone.md still says create is base's only writer",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -101,7 +101,7 @@ test_contract = [
   "origin/<base> missing, more than 40 commits past the fork, an unreadable record, or a corrupt phase ref: the phase is not named and status exits 0",
   "state.json bytes, the branch list and HEAD are unchanged by status",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -135,7 +135,7 @@ test_contract = [
   "a pending, fail or partial verdict never prints the verified line",
   "the status footer stays byte-equal to the reentry line in every row",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
@@ -152,7 +152,7 @@ files = [
 description = "refuseVerifyInFlight runs before any write in phase insert and phase create: detached records\nfor any phase (no host probe), live markers, and the current phase's verify.toml without\n`finalized`, even when that phase is complete (locked verify_in_flight); it names every run\nfound. `dross verify` holds the marker from before its dispatch or tree capture until it\nreturns, attached and detached. No --force."
 covers = ["c-6", "c-9"]
 test_contract = ["2026-09-22 replay: current phase x with untracked tests.json and an unfinalized verify.toml, then insert errors naming x and `dross verify finalize x`; HEAD, branch list, porcelain status, milestone toml, state.json and the phases listing are all unchanged", "the same snapshot holds for create, create --adopt and create --no-branch; insert's and create's error texts are equal strings", "a detached run for a phase that is not current refuses, naming it plus `dross verify results <id>` and `dross verify status --cancel <id>`; after the cancel, insert succeeds", "a live foreground marker refuses, naming the phase and \"wait or interrupt\"; after `dross verify` returns, success or error, VerifyHolders is empty", "the marker is already held when a detached dispatch pushes the tree and when an attached run calls its adapter (TestVerifyHoldsMarkerDuringRun)", "two runs in flight are both named in one refusal", "a pass, partial or fail verdict that is not finalized refuses; finalizing it lets the same insert pass", "an unfinalized verify.toml on a phase that is not current does not refuse; on the current phase it refuses even when that phase is complete", "an unreadable or git-tracked local.toml, or an unreadable verify.toml, refuses naming the file", "a marker that cannot be created warns on stderr and the verify still runs", "--force is an unknown flag on both commands"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-7"
@@ -179,7 +179,7 @@ test_contract = [
   "a milestone toml that does not parse: names the file, no `--new`, no close-out, exit 0",
   "everything done but one phase only shipped with its PR open: says merge its PR, not close out",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-8"
@@ -212,7 +212,8 @@ test_contract = [
   "`waiting` is named in watch.md (TestWatchPromptNamesEveryDigestField)",
   "watch changes no branch, phase file or state.json",
 ]
-status = "pending"
+status = "failed"
+reason = "writer: TestRepoCeilingAcceptancesHoldByColumn red — .dross/survivors.toml accepts 08ec1d7666c48b32 and 5c88045d72401675 for the removed watch.go 'case reconcilable > 1:' line; writers cannot edit .dross/ (code in stash@{0})"
 
 [[task]]
 id = "t-10"
@@ -242,7 +243,7 @@ test_contract = [
   "a phase based on main: no milestone toml write",
   "fork point, landing commit or roadmap unreadable: complete still finishes, leaves the file alone and says the roadmap was not checked",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-9"
@@ -278,4 +279,4 @@ test_contract = [
   "outage control: one fixture where waiting, dead-base and divergence all print; then git off PATH, .git removed, refs/remotes/origin gone, and the base's and another branch's object unreadable: status, reentry and show exit 0, none prints a claim that depends on the missing answer, and the milestone bar, phase line and `next:` still print",
   "with only origin's refs gone, the local phase-branch divergence still prints",
 ]
-status = "pending"
+status = "done"

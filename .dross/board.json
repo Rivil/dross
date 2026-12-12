@@ -6019,6 +6019,56 @@
       "plan_status": "done",
       "board_state": "task-complete"
     },
+    "status-truth/t-1": {
+      "issue": "DRO-1997",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-10": {
+      "issue": "DRO-2005",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-2": {
+      "issue": "DRO-1998",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-3": {
+      "issue": "DRO-1999",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-4": {
+      "issue": "DRO-2000",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-5": {
+      "issue": "DRO-2001",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-6": {
+      "issue": "DRO-2002",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-7": {
+      "issue": "DRO-2003",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-8": {
+      "issue": "DRO-2004",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
+    },
+    "status-truth/t-9": {
+      "issue": "DRO-2006",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "stryker-sveltekit-paths/t-1": {
       "issue": "DRO-1271",
       "plan_status": "done",

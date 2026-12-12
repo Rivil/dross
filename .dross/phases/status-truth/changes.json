@@ -2,5 +2,541 @@
   "phase": "status-truth",
   "base": "milestone/v1.10",
   "base_commit": "f572c9b5d669fd98c686125d7c640b661a74750d",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/milestone/roadmap.go",
+        "internal/milestone/roadmap_test.go",
+        "internal/cmd/milestone_roadmap.go",
+        "internal/cmd/milestone_roadmap_test.go"
+      ],
+      "commit": "81ab7b66",
+      "completed_at": "2026-12-12T09:17:42.97217Z",
+      "landmarks": [
+        {
+          "feature": "milestone roadmap reconciliation",
+          "symbol": "MergeRoadmap",
+          "loc": "internal/milestone/roadmap.go:137",
+          "what": "hybrid two-base roadmap merge plus set diff and a present/absent/unknown branch reader (roadmapAt)"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/cmd/phase_roadmap.go",
+        "internal/cmd/phase_roadmap_test.go",
+        "internal/cmd/phase.go",
+        "README.md"
+      ],
+      "commit": "17d1d303",
+      "completed_at": "2026-12-12T11:59:23.080928Z",
+      "landmarks": [
+        {
+          "feature": "milestone roadmap reconciliation",
+          "symbol": "reconcileLandedRoadmap",
+          "loc": "internal/cmd/phase_roadmap.go:142",
+          "what": "phase complete re-merges the milestone roadmap a squash landing dropped entries from, riding the completion commit; reports not checked when an input is unreadable"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/gatestate/verifymark.go",
+        "internal/gatestate/flock_unix.go",
+        "internal/gatestate/flock_windows.go",
+        "internal/gatestate/verifymark_test.go",
+        "internal/secretscan/writers.go",
+        "go.mod"
+      ],
+      "commit": "9bea8a2b",
+      "completed_at": "2026-12-12T09:35:35.744871Z",
+      "landmarks": [
+        {
+          "feature": "verify in-flight detection",
+          "symbol": "HoldVerify",
+          "loc": "internal/gatestate/verifymark.go:52",
+          "what": "per-phase shared OS file lock under .dross/gate/verify that the kernel drops when the verify process dies; VerifyHolders probes it"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/cmd/milestone_base.go",
+        "internal/cmd/milestone_base_test.go",
+        "internal/cmd/milestone.go",
+        "internal/cmd/milestone_test.go",
+        "assets/prompts/milestone.md"
+      ],
+      "commit": "2cb6b828",
+      "completed_at": "2026-12-12T09:52:49.929192Z",
+      "landmarks": [
+        {
+          "feature": "milestone base branch",
+          "symbol": "milestoneBaseState",
+          "loc": "internal/cmd/milestone_base.go:52",
+          "what": "one present/gone/unknown rule for a recorded base shared by close-out's PR target, and milestone set milestone.base validated against it"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/cmd/phase_reconcile.go",
+        "internal/cmd/status.go",
+        "internal/cmd/watch.go",
+        "internal/cmd/phase_reconcile_test.go",
+        "internal/cmd/status_reconcile_test.go",
+        "internal/cmd/reentry_signal_truth_test.go"
+      ],
+      "commit": "ba53b8b3",
+      "completed_at": "2026-12-12T10:18:00.017612Z",
+      "landmarks": [
+        {
+          "feature": "phase completion reconciliation",
+          "symbol": "waitingPhases",
+          "loc": "internal/cmd/phase_reconcile.go:121",
+          "what": "lists local phase branches whose PR merged with no completion recorded on the work tree, phase ref or base; the one lookup status, reentry, watch and reconcile share"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/cmd/status.go",
+        "internal/cmd/reentry.go",
+        "internal/cmd/pause.go",
+        "internal/cmd/status_stale_test.go",
+        "internal/cmd/status_test.go"
+      ],
+      "commit": "eea524d3",
+      "completed_at": "2026-12-12T10:36:47.824315Z",
+      "landmarks": [
+        {
+          "feature": "status verdict judgment",
+          "symbol": "judgeVerdict",
+          "loc": "internal/cmd/status.go:482",
+          "what": "one freshness/merge/shipped judgment per status, reentry or pause run that the stale line, the verified line, the action areas and next all read"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/cmd/verify_inflight.go",
+        "internal/cmd/verify_inflight_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/phase.go",
+        "internal/cmd/phase_lifecycle.go"
+      ],
+      "commit": "f7e678bc",
+      "completed_at": "2026-12-12T10:54:14.19133Z",
+      "landmarks": [
+        {
+          "feature": "verify in-flight detection",
+          "symbol": "refuseVerifyInFlight",
+          "loc": "internal/cmd/verify_inflight.go:40",
+          "what": "phase insert and create refuse before any write while a detached run, a live foreground marker or an unfinalized current verdict exists, naming each with its way out"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/cmd/milestone_next.go",
+        "internal/cmd/milestone_next_test.go",
+        "internal/cmd/status.go"
+      ],
+      "commit": "e700abf2",
+      "completed_at": "2026-12-12T11:19:05.132073Z",
+      "landmarks": [
+        {
+          "feature": "status next-step suggestion",
+          "symbol": "milestoneNext",
+          "loc": "internal/cmd/milestone_next.go:42",
+          "what": "with no current phase names the first unfinished roadmap phase, merging a still-open shipped PR, or closing the milestone, falling back to milestone/\u003cv\u003e for the roadmap and records; --new only for an empty roadmap"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/milestone_warnings.go",
+        "internal/cmd/milestone_warnings_test.go",
+        "internal/cmd/status.go",
+        "internal/cmd/milestone.go",
+        "README.md"
+      ],
+      "commit": "68e1078c",
+      "completed_at": "2026-12-12T12:25:39.208722Z",
+      "landmarks": [
+        {
+          "feature": "milestone base branch",
+          "symbol": "milestoneWarnings",
+          "loc": "internal/cmd/milestone_warnings.go:28",
+          "what": "status and milestone show warn on a gone recorded base (naming the set command) and on a roadmap that diverged from milestone/\u003cv\u003e, its origin copy or an unfinished phase branch; silent when git cannot answer"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "roadmapAt (internal/cmd/milestone_roadmap.go) drops each git/decode error and returns roadmapUnknown; this is the documented 'git could not answer' state the caller sees, not a quiet fallback, but the underlying cause is never logged, so a diagnosis later will have only 'unknown' to go on",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The taint-cleared note sits on Decode's toml.Decode line in internal/milestone/roadmap.go, not on the gitrun.Raw call in roadmapAt the way protect.go does it. That relies on the exec-output taint scan following the blob into package milestone; the gate's taint tests are what confirm it",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The 'conflicted' fixture in TestRoadmapAtReadsBranchCopies is also invalid toml, so in the cmd test it does not tell the conflict-marker refusal apart from a plain parse failure; TestDecode's marker-inside-a-multiline-string case covers that",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The task lists internal/cmd/testdata/pathfence_scan/not_paths.txt but the diff leaves it untouched; none of the new structs has toml/json tags, so no ledger row is needed",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "internal/cmd/phase_roadmap.go reconcileLandedRoadmap: on the --recover path, the early returns (roadmapAbsent, a set c.reason, a missing phaseTip, an error from readLandingRoadmaps) all happen before the `git checkout \u003coriginTip\u003e -- \u003ctoml\u003e` restore. The work tree is then left holding the phase tip's copy from runDrossRecovery, not origin's, which drops the milestone's title, base, scope and acks. Yet narrateRoadmap still says the phases 'were left as they landed'. No test covers recovery combined with an unreadable input.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/phase_roadmap.go landingCommit returns \"\" for three different things: a git error from rev-list, a filepath.Rel failure, and an invalid ref. The caller reports all of them as 'no commit ... carries the phase's record', so a real git failure is shown with the wrong reason. It is still surfaced as 'not checked', though.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When the reconcile changes nothing, internal/cmd/phase_roadmap.go returns roadmapOutcome{} and narrateRoadmap prints nothing. That is intentional, and TestCompleteLeavesUndivergedRoadmapBlob and TestCompleteRoadmapReconcileIsIdempotent both check that no 'roadmap:' line appears.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The fork-point, landing-commit and roadmap tests are driven end to end through `phase complete`, against a real bare origin. They check HEAD, origin/\u003cbase\u003e, a clean tree and the teardown, not just the pure merge core.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Swallowed error: internal/gatestate/verifymark.go:121 `defer f.Close()` in markerHeld drops the Close error with no comment, unlike the two commented `_ = f.Close()` discards in HoldVerify. Likewise internal/gatestate/verifymark_test.go:75 `t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })` drops both errors with no comment (line 87's `_ = cmd.Wait()` has one). Add a comment giving the reason, or handle the errors.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "Two VerifyHolders calls running at once can race: while one probe holds the brief exclusive lock (flock_unix.go probeExclusive / flock_windows.go), the other gets EWOULDBLOCK / ERROR_LOCK_VIOLATION and reports the phase as held when no verify is running. phase insert/create could then refuse by mistake.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The test_contract says `GOOS=windows go build ./...`, but TestVerifyMarkBuildsForWindows builds only `.` (the gatestate package and its deps). That covers flock_windows.go but not the whole module the contract names.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "Windows LockFileEx locks are mandatory, so TestVerifyMarkContentIsIgnored's os.WriteFile on a file held by another handle would probably fail with a lock violation if the suite ran on Windows. It doesn't today: no CI job runs it there.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/testdata/pathfence_scan/not_paths.txt is listed in the task's files but not changed. The diff adds no serialized struct field, so no ledger row looks needed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Platforms that are neither `unix` nor `windows` (plan9, js/wasm) have no lockShared/probeExclusive and won't compile. Out of scope for the goreleaser targets.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The release closure's `done` flag isn't goroutine-safe. That's fine for the documented single-caller use.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "markerHeld (internal/gatestate/verifymark.go) gives up after 5 retries 2ms apart; if a concurrent VerifyHolders process is descheduled while holding its probe's exclusive lock for longer than ~8ms, an unheld marker is reported as a running verify, which would make phase insert/create refuse spuriously",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestVerifyMarkBuildsForWindows runs a full GOOS=windows go build ./... of the module on every go test of the gatestate package, which is slow for a unit-test package",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/testdata/pathfence_scan/not_paths.txt is listed in the task's files but untouched; the diff adds no serialized fields, so no ledger row is needed",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the release closure's done flag is not goroutine-safe, and on Windows a ':' in a phase id names an alternate data stream; both are harmless for current use, and the marker stays inside gate/verify",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "validateMilestoneBase accepts any name whose refs/remotes/origin/\u003cname\u003e resolves, including `HEAD` (validateGitRef allows it, and cloned repos carry refs/remotes/origin/HEAD). milestonePRBase would then classify it as present and target a PR at base `HEAD`. Consider refusing HEAD, or requiring refs/heads/\u003cbase\u003e on the forge side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-11",
+          "text": "set reads only the last-fetched origin refs and never fetches, so a branch pushed to origin by someone else since the last fetch is refused as 'no such branch on origin or locally' (or as local-only). The message does not suggest `git fetch`.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestBaseRuleMatchesPRTarget adds a 'parent merged' row beyond the four the contract asks for. It shows that a merged parent falls back to main without being classed as gone, which strengthens the parity check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "milestoneSet now calls FindRoot and resolveMilestoneVersion, then loadMilestone runs both again. The extra work is harmless.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/cmd/status.go:345-372: with the merged arm removed, a current phase that phaseMergeState reports mergeMerged but waitingPhases leaves out (completion recorded on another ref, or an unreadable copy) now falls through to the stale-verdict reverify line and, if current_phase_status is shipped, to 'merge the open PR, then dross phase complete'. That advice is wrong for a PR that has landed, and it contradicts the comment at 333-336 that a merged PR outranks re-verify. This is a rare path, but it gives misleading guidance.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/phase_reconcile.go refPhaseRecord: any non-zero exit from `rev-parse --verify` or `cat-file -e` is read as 'no copy here' (nil, true), so a real git failure looks the same as absence. If local refs/heads/\u003cbase\u003e fails to read but origin/\u003cbase\u003e is fine, a completion recorded only on local base is missed and the phase is still named as waiting. The function's doc comment explains this, so it is graded FLAG, not a swallowed error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ARCHITECTURE.md still lists reconcilablePhases (phase_reconcile.go:109) and reconcilableCount (status.go:1100), both deleted by this diff. ARCHITECTURE.md is not in the task's file list.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/watch.go:233 suggestedCommand still gates the reconcile suggestion at `reconcilable \u003e 1`, so one waiting phase is silent in watch. The task only claims turning watch's call into a len, so this is presumably a sibling task's surface.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "suggestNext gains a new no-verb line for a merged current phase whose completion is recorded elsewhere (status.go:351-353). The record does not name it explicitly, but it follows from 'a merged PR suppresses stale:' and TestStatusMergedCompleteElsewhereNamesNoStaleStep covers it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In judgeVerdict, the verdictFreshness error return has no comment next to it. The reason (stay quiet for c-10) is in the function's doc comment, which is enough.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestStatusStaleAndNextShareOneMeasurement and TestStatusMeasuresTheTreeOnce would both have failed on the old code, which measured the tree twice per run (staleVerdict in status and again in suggestNext).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "internal/cmd/milestone_next.go milestoneRoadmap: `switch r.State` handles roadmapPresent and roadmapUnknown only; roadmapAbsent (value set defined in internal/cmd/milestone_roadmap.go:11-20) falls through silently with no arm and no comment. The behaviour (skip to the next ref) is right, but the arm must be explicit, e.g. `case roadmapAbsent: // this ref holds no copy; try the next`.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "milestoneRoadmap's branch fallback returns `\u0026milestone.Milestone{Phases: r.Phases}`, dropping [milestone].status. On a branch with no roadmap copy whose milestone/\u003cv\u003e copy says status=complete, the already-closed check is skipped, so a closed milestone gets `dross milestone complete` (or a /dross-spec) again. The closed-milestone test only covers a work-tree copy.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "roadmapPhaseState returns an unfinished state when phase.ContainID rejects a slug, so an out-of-fence roadmap slug is named as `/dross-spec \u003cslug\u003e` with nothing surfaced. Only the function doc's general 'nothing can vouch for it' line covers this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "status calls milestoneNext twice per run (the phase: line and the footer through suggestNext), so the git ref and record lookups run twice. The comment says this keeps the two lines consistent, which is fine, but it costs twice.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "shippedStep only names the completion on a confirmed mergeMerged. Every other merge state gets the merge advice and never claims the PR is unmerged, which fits c-10's rule against reporting unconfirmed merges.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "milestone_next.go:90 builds the roadmap read from milestone/\u003cversion\u003e as \u0026milestone.Milestone{Phases: r.Phases}, which drops the [milestone] status. If the only copy of the toml is on the milestone branch and it says status = \"complete\", the check at line 50 never fires, and the user is told to run `dross milestone complete \u003cv\u003e` again instead of /dross-milestone. The 'already complete' test only covers a toml in this branch's work tree.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When validateGitRef rejects a ref, milestone_next.go:111 and :177 quietly skip that ref. Both refs start with a fixed milestone/ or phase/ prefix, and the guard's other rejections follow git's own ref-name rules, so a rejected ref cannot exist as a branch and skipping it loses nothing.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The default arm on the phase: line (status.go, no current milestone) still prints `/dross-spec --new`. suggestNext returns /dross-milestone before reaching that case, so the phase: line and the next: line disagree when no milestone is set. This was already true before the task, and the task did not claim to change it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "roadmapDivergence strips ownPhase from OnlyMine for every compared copy, so on phase/x another unfinished phase/y lacking x is silent too. The locked roadmap_divergence_scope says 'On phase/x, x missing from the milestone branch is not reported; from any other branch it is', which can be read as requiring the phase/y case to report. The test_contract's 'seen from' wording supports the code's reading, and TestMilestoneWarningsOwnPhaseNotReported pins it, but the decision text is ambiguous and worth tightening.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "milestoneWarnings (internal/cmd/milestone_warnings.go, the ContainVersion and milestone.Load error returns) gives back nil without an adjacent comment. The function doc only speaks to git failures. An unreadable work-tree milestone toml is surfaced elsewhere (show loads it first; status's next: step names it), but a one-line comment would make the intent explicit.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "The 'base and branch objects unreadable' outage row puts 'dead base' in neither absent nor present, so that surface's behaviour under that outage is unasserted. Any line it prints is still true, but the row does not pin it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "show resolves the main branch via mainBranchName(root) while status uses proj.Repo.GitMainBranch with the same 'main' default. The two are equivalent, but there are now two spellings of the same rule.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The discarded symbolic-ref error in roadmapDivergence carries an adjacent reason comment, and the non-gone / non-present / non-merged values each fall into a documented no-warning path (baseUnknown, roadmapAbsent/Unknown, unsettled merge).",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }
