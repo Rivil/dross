@@ -223,3 +223,243 @@ func TestStatusStaleWhileShippedSuggestsReverify(t *testing.T) {
 		t.Errorf("the footer sends a stale shipped phase to merge, not re-verify: %q", last)
 	}
 }
+
+// setPRRecord writes a PR number and status into phase x's work-tree
+// changes.json, keeping the tasks the fixture recorded. Left uncommitted: it
+// is .dross bookkeeping, so the verdict's freshness is untouched.
+func setPRRecord(t *testing.T, dir string, pr int, status string) {
+	t.Helper()
+	path := changes.FilePath(filepath.Join(dir, ".dross"), "x")
+	ch, err := changes.Load(path, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch.PR, ch.Status = pr, status
+	if err := ch.Save(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// statusAndFooter runs status and returns its output and its last line.
+func statusAndFooter(t *testing.T) (string, string) {
+	t.Helper()
+	out := staleStatusOut(t)
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	return out, lines[len(lines)-1]
+}
+
+// reentryOut runs reentry and returns the line inside its hook envelope.
+func reentryOut(t *testing.T) string {
+	t.Helper()
+	return decodeReentry(t, captureStdout(t, func() {
+		if err := runCmd(t, Reentry()); err != nil {
+			t.Fatal(err)
+		}
+	}))
+}
+
+// countMeasuredTree wraps measuredTreeFn to count its calls.
+func countMeasuredTree(t *testing.T) *int {
+	t.Helper()
+	prev := measuredTreeFn
+	n := new(int)
+	measuredTreeFn = func(dir string) (treefp.Measured, error) {
+		*n++
+		return prev(dir)
+	}
+	t.Cleanup(func() { measuredTreeFn = prev })
+	return n
+}
+
+// TestStatusMeasuresTheTreeOnce (c-7): one status run takes the tree once,
+// for the stale: line and the footer alike.
+func TestStatusMeasuresTheTreeOnce(t *testing.T) {
+	dir := staleStatusFixture(t)
+	readyForNextStep(t, dir)
+	n := countMeasuredTree(t)
+	staleStatusOut(t)
+	if *n != 1 {
+		t.Errorf("one status run measured the tree %d times, want 1", *n)
+	}
+}
+
+// TestStatusStaleAndNextShareOneMeasurement (c-7): a tree that reads stale on
+// the first measurement and fresh on any later one still prints the stale:
+// line and the re-verify step together — both lean on the one measurement.
+func TestStatusStaleAndNextShareOneMeasurement(t *testing.T) {
+	dir := staleStatusFixture(t)
+	readyForNextStep(t, dir)
+	v, err := verify.LoadVerify(filepath.Join(dir, ".dross", "phases", "x", verify.VerifyFile))
+	if err != nil || v == nil {
+		t.Fatalf("load verify.toml: %v", err)
+	}
+	recorded := treefp.Measured{Commit: v.Verify.MeasuredCommit, Tree: v.Verify.MeasuredTree}
+	prev := measuredTreeFn
+	calls := 0
+	measuredTreeFn = func(d string) (treefp.Measured, error) {
+		calls++
+		if calls == 1 {
+			return prev(d)
+		}
+		return recorded, nil
+	}
+	t.Cleanup(func() { measuredTreeFn = prev })
+
+	out, last := statusAndFooter(t)
+	if !strings.Contains(out, "stale:") || !strings.Contains(last, "/dross-verify x") {
+		t.Errorf("stale: and the re-verify step disagree over one run:\n%s", out)
+	}
+}
+
+// TestStatusStaleAgreesWithNext (c-7): across every freshness shape and PR
+// state, the stale: line prints exactly when next: is the re-verify, and the
+// footer is reentry's line byte for byte. A merged PR has landed, so it is
+// never stale: its next step is the completion.
+func TestStatusStaleAgreesWithNext(t *testing.T) {
+	trees := []struct {
+		name  string
+		stale bool
+		build func(t *testing.T) string
+	}{
+		{"fresh", false, stampedShipFixture},
+		{"stale", true, staleStatusFixture},
+		{"unlistable", true, func(t *testing.T) string {
+			dir := shipFixture(t, "https://forge.example/me/p.git")
+			setRecordedTree(t, dir, "", "0123456789abcdef0123456789abcdef01234567")
+			return dir
+		}},
+		{"malformed", true, func(t *testing.T) string {
+			dir := shipFixture(t, "https://forge.example/me/p.git")
+			setRecordedTree(t, dir, "", "not-a-tree")
+			return dir
+		}},
+		{"no tree", false, func(t *testing.T) string { return shipFixture(t, "https://forge.example/me/p.git") }},
+	}
+	for _, tr := range trees {
+		for _, pr := range []string{"no PR", "open", "merged"} {
+			t.Run(tr.name+"/"+pr, func(t *testing.T) {
+				dir := tr.build(t)
+				switch pr {
+				case "open":
+					setPRRecord(t, dir, 42, changes.StatusShipped)
+					mustGit(t, dir, "update-ref", "refs/remotes/origin/main", "main")
+				case "merged":
+					setPRRecord(t, dir, 42, changes.StatusShipped)
+					mustGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+				}
+				readyForNextStep(t, dir)
+
+				out, last := statusAndFooter(t)
+				want := tr.stale && pr != "merged"
+				gotStale := strings.Contains(out, "stale:")
+				gotVerify := strings.Contains(last, "next: /dross-verify x")
+				if gotStale != want || gotVerify != want {
+					t.Errorf("stale: printed = %v, next is /dross-verify x = %v; want both %v:\n%s", gotStale, gotVerify, want, out)
+				}
+				if pr == "merged" && !strings.Contains(last, "dross phase complete x") {
+					t.Errorf("a merged PR's next step is its completion: %q", last)
+				}
+				if got := reentryOut(t); last != got {
+					t.Errorf("status footer != reentry line:\nstatus:  %q\nreentry: %q", last, got)
+				}
+			})
+		}
+	}
+}
+
+// TestStatusMalformedTreeNamesField (c-7): a malformed recorded id is named by
+// its field on the stale: line, and the re-verify step gives that reason — it
+// never says files changed.
+func TestStatusMalformedTreeNamesField(t *testing.T) {
+	for _, field := range []string{"measured_tree", "measured_commit"} {
+		t.Run(field, func(t *testing.T) {
+			dir := shipFixture(t, "https://forge.example/me/p.git")
+			if field == "measured_tree" {
+				setRecordedTree(t, dir, "", "not-a-tree")
+			} else {
+				m, err := treefp.MeasuredTree(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				setRecordedTree(t, dir, "not-a-commit", m.Tree)
+			}
+			readyForNextStep(t, dir)
+
+			out, last := statusAndFooter(t)
+			if want := "the verdict's verify.toml " + field + " is not an object id"; !strings.Contains(out, "stale:     "+want) || !strings.Contains(last, want) {
+				t.Errorf("stale: line or footer does not name %s:\n%s", field, out)
+			}
+			if !strings.Contains(last, "next: /dross-verify x") {
+				t.Errorf("a malformed verdict's next step is not the re-verify: %q", last)
+			}
+			if strings.Contains(last, "changed") {
+				t.Errorf("the re-verify step claims files changed for a malformed %s: %q", field, last)
+			}
+		})
+	}
+}
+
+// TestStatusStaleSilentOnCaptureErrorRoutesNoReverify (c-10): a tree that
+// cannot be taken is not evidence of staleness, so next: does not ask for a
+// re-verify either, and status still exits 0.
+func TestStatusStaleSilentOnCaptureErrorRoutesNoReverify(t *testing.T) {
+	dir := staleStatusFixture(t)
+	readyForNextStep(t, dir)
+	prev := measuredTreeFn
+	measuredTreeFn = func(string) (treefp.Measured, error) { return treefp.Measured{}, errors.New("index.lock exists") }
+	t.Cleanup(func() { measuredTreeFn = prev })
+
+	out, last := statusAndFooter(t)
+	if strings.Contains(out, "stale:") {
+		t.Errorf("a failed capture marked the verdict stale:\n%s", out)
+	}
+	if strings.Contains(last, "/dross-verify") {
+		t.Errorf("a failed capture routed next: to a re-verify: %q", last)
+	}
+}
+
+// TestStatusStalePassReadsVerifiedAndStale (c-2, c-7): an unshipped stale pass
+// is still verified-and-unshipped, and the stale: line follows; the verified
+// line never points at /dross-ship, which would refuse the stale pass.
+func TestStatusStalePassReadsVerifiedAndStale(t *testing.T) {
+	dir := staleStatusFixture(t)
+	readyForNextStep(t, dir)
+	out := staleStatusOut(t)
+	var verified string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "verified:") {
+			verified = l
+		}
+	}
+	if verified == "" || !strings.Contains(out, "stale:") {
+		t.Fatalf("a stale unshipped pass must print both verified: and stale:\n%s", out)
+	}
+	if strings.Contains(verified, "/dross-ship") {
+		t.Errorf("the verified line sends a stale pass to ship: %q", verified)
+	}
+}
+
+// TestStatusMergedCompleteElsewhereNamesNoStaleStep: a current phase whose PR
+// merged and whose completion is recorded only on the base is not named as
+// waiting, and its landed work is neither re-verified, merged nor shipped
+// again — even though the pass predates later commits.
+func TestStatusMergedCompleteElsewhereNamesNoStaleStep(t *testing.T) {
+	dir := staleStatusFixture(t)
+	mustGit(t, dir, "checkout", "-q", "-b", "landed")
+	setPRRecord(t, dir, 42, changes.StatusComplete)
+	gitCommit(t, dir, "chore(dross): complete x on the base")
+	mustGit(t, dir, "update-ref", "refs/remotes/origin/main", "landed")
+	mustGit(t, dir, "checkout", "-q", "phase/x")
+	setPRRecord(t, dir, 42, changes.StatusShipped)
+	readyForNextStep(t, dir)
+
+	out, last := statusAndFooter(t)
+	if strings.Contains(out, "stale:") {
+		t.Errorf("a merged PR was marked stale:\n%s", out)
+	}
+	for _, bad := range []string{"/dross-verify", "/dross-ship", "merge the open PR", "dross phase complete"} {
+		if strings.Contains(last, bad) {
+			t.Errorf("next: names %q for landed work completed elsewhere: %q", bad, last)
+		}
+	}
+}

@@ -51,6 +51,11 @@ func Status() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// One judgment of the current phase's verdict for the whole run:
+			// the stale:, verified: and actions: lines and the footer all read
+			// it, so they cannot disagree about a tree that moved between two
+			// measurements, and the tree is measured once.
+			j := judgeVerdict(root, proj, st)
 
 			// Header — project + version
 			name := proj.Project.Name
@@ -101,10 +106,15 @@ func Status() *cobra.Command {
 				}
 			}
 
+			// A pass that has not shipped yet: verified, not shipped (c-2).
+			if line := verifiedLine(st.CurrentPhase, j); line != "" {
+				Print(line)
+			}
+
 			// A pass that no longer covers the work tree: ship will refuse it,
 			// so say so where the user is looking rather than at the push.
-			if r, ok := staleVerdict(root, st); ok {
-				Print(staleLine(r))
+			if j.stale {
+				Print(staleLine(j.fresh))
 			}
 
 			// Last activity
@@ -151,7 +161,7 @@ func Status() *cobra.Command {
 			// Non-spine action areas — surfaced only when the spine is idle
 			// (between phases, or the current phase is done with nothing left
 			// to do), so live work isn't cluttered (c-1, c-3).
-			if spineIdle(root, proj, st) {
+			if spineIdle(root, proj, st, j) {
 				ranked := rankAreas(loadAreaSignals(root, actionCatalog))
 				if lines := renderActionAreas(ranked, time.Now().UTC()); len(lines) > 0 {
 					Printf("actions:   %s\n", lines[0])
@@ -166,7 +176,7 @@ func Status() *cobra.Command {
 			// after /clear reads the same text whichever surface the user (or
 			// SessionStart hook) hits.
 			Print("")
-			Print(reentryLine(root, proj, st))
+			Print(reentryLine(root, proj, st, j))
 			return nil
 		},
 	}
@@ -263,8 +273,9 @@ func phasePosition(root string, st *state.State) string {
 	return fmt.Sprintf(" · %d of %d", n, len(m.Phases))
 }
 
-// suggestNext returns a one-line hint for "what to do now" based on state.
-func suggestNext(root string, proj *project.Project, st *state.State) string {
+// suggestNext returns a one-line hint for "what to do now" based on state and
+// the run's one judgment of the current phase's verdict.
+func suggestNext(root string, proj *project.Project, st *state.State, j verdictJudgment) string {
 	if proj.Project.Name == "" || proj.Runtime.Mode == "" {
 		return "/dross-init or /dross-onboard — project.toml is incomplete"
 	}
@@ -320,59 +331,59 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 		return "/dross-verify — check criterion coverage and test efficacy"
 	}
 	// What the PR is doing outranks the verdict switch below. That switch sees
-	// a pass verdict plus recorded changes and returns `/dross-ship` first, so
-	// a phase whose PR has already landed never reaches any later branch — the
-	// reason this consult sits HERE and not at the end.
+	// a pass verdict and returns `/dross-ship`, so a phase whose PR has already
+	// opened or landed never reaches any later branch — the reason this consult
+	// sits HERE and not at the end.
 	//
-	// The oracle is keyed on the phase id rather than HEAD, so it answers the
-	// same from main as from the phase branch. The SessionStart hook this line
-	// feeds usually runs from main.
+	// The merge state is keyed on the phase id rather than HEAD, so it answers
+	// the same from main as from the phase branch. The SessionStart hook this
+	// line feeds usually runs from main.
 	//
 	// Skipped once the phase's own record says complete: there is then nothing
 	// left to write, and the phase's ordinary next step applies.
-	// A pass that predates changes to the tree it would ship outranks every
-	// step that leans on it — re-pushing a record, merging the open PR,
-	// shipping — but not a PR already merged: that work has landed, and
-	// re-measuring it changes nothing. Checked only on the phase branch.
-	_, stale := staleVerdict(root, st)
-	reverify := "/dross-verify " + st.CurrentPhase + " — the passing verdict predates files changed since its run; ship refuses it until it is re-measured"
-	if !changes.Complete(root, st.CurrentPhase) {
-		// A merged current phase waiting on its completion was named above,
-		// by the lookup reconcile uses, so there is no merged arm here: one
-		// still merged at this point has its completion recorded on another
-		// ref, or a copy of its record that cannot be read, and naming
-		// `dross phase complete` for it would name an id reconcile does not.
-		merge := phaseMergeState(root, filepath.Dir(root), st.CurrentPhase, mainBranch)
-		if stale {
-			return reverify
+	if !j.complete {
+		// A merged current phase waiting on its completion was named above, by
+		// the lookup reconcile uses. One still merged here has its completion
+		// recorded on another ref, or a copy of its record that cannot be read:
+		// naming `dross phase complete` for it would name an id reconcile does
+		// not, and re-verifying, merging or shipping work that has landed would
+		// change nothing. So the line says what is known and names no verb.
+		if j.merge == mergeMerged {
+			return "the PR for " + st.CurrentPhase + " has merged and its completion record is on another branch or unreadable — nothing is left to verify or ship here"
+		}
+		// A pass that predates changes to the tree it would ship outranks every
+		// step that leans on it — re-pushing a record, merging the open PR,
+		// shipping. The reason is the stale: line's own words, so the two
+		// cannot disagree about why.
+		if j.stale {
+			return "/dross-verify " + st.CurrentPhase + " — " + staleReason(j.fresh) + "; ship refuses it until it is re-measured"
 		}
 		// A PR whose record never reached origin sits between merged and
 		// open on purpose: a merged PR is done whatever its record says (a
 		// legacy record with no status is exactly this shape), but an open
 		// one whose record is still local needs the record pushed before
 		// anyone is told to merge it. Ship is the retry.
-		if pr, pending := recordPushPending(root, st, st.CurrentPhase); pending {
-			return "`dross ship " + st.CurrentPhase + "` — push the PR record for #" + strconv.Itoa(pr)
+		if j.recordPending {
+			return "`dross ship " + st.CurrentPhase + "` — push the PR record for #" + strconv.Itoa(j.recordPR)
 		}
-		if merge == mergeOpen {
+		if j.merge == mergeOpen {
 			return "merge the open PR, then `dross phase complete " + st.CurrentPhase + "` — it writes the completion record"
 		}
-		// mergeMerged, mergeNoPR and mergeUnknown fall through: nothing was
-		// observed that outranks the phase's own next step.
+		// mergeNoPR and mergeUnknown fall through: nothing was observed that
+		// outranks the phase's own next step.
 	}
 	// A shipped phase is waiting on a merge, not on another ship. Ship leaves
 	// current_phase set now, so this state is reachable on every phase between
 	// the push and the merge — and it is the answer whenever the oracle could
 	// not see the merge for itself (no local branch, no origin ref, a base run
-	// far past the fork).
-	if stale {
-		return reverify
-	}
-	if st.CurrentPhaseStatus == "shipped" {
+	// far past the fork). The tracked record's shipped marker counts as much
+	// as state.json's: a fresh clone has only the record, and sending it to
+	// /dross-ship would open a second PR.
+	if st.CurrentPhaseStatus == "shipped" || (j.shipped && !j.complete) {
 		return "merge the open PR, then `dross phase complete " + st.CurrentPhase + "` — it writes the completion record"
 	}
 
-	verdict := readVerifyVerdict(filepath.Join(dir, "verify.toml"))
+	verdict := j.verdict
 	// An unfinalized verdict is its own step, and this arm sits OUTSIDE any
 	// `verdict != ""` guard on purpose: an empty verdict is the commonest shape
 	// of the forget-to-finalize hole, and a guard would drop it straight past
@@ -402,10 +413,10 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 
 // spineIdle reports whether the spec→ship spine has no actionable step left —
 // the moment to surface non-spine action areas (c-1/c-3). It derives the answer
-// from the same real signals suggestNext uses (NextRunnable, failed tasks,
-// verify verdict), NOT from the free-text CurrentPhaseStatus field, which isn't
-// reliably set to a terminal value.
-func spineIdle(root string, proj *project.Project, st *state.State) bool {
+// from the same real signals suggestNext uses (NextRunnable, failed tasks, the
+// run's verdict judgment), NOT from the free-text CurrentPhaseStatus field
+// alone, which isn't reliably set to a terminal value.
+func spineIdle(root string, proj *project.Project, st *state.State, j verdictJudgment) bool {
 	// Project/milestone setup still pending → the spine has a setup step.
 	if proj.Project.Name == "" || proj.Runtime.Mode == "" {
 		return false
@@ -428,15 +439,93 @@ func spineIdle(root string, proj *project.Project, st *state.State) bool {
 		}
 	}
 	// No runnable task and nothing failed, but verify is still a spine step
-	// until it passes. A missing verify.toml means verify hasn't run; any
-	// non-"pass" verdict (empty/pending/partial/fail) leaves work to do. Only a
-	// finalized pass counts as in-phase idle. (Between-phases idle is handled
-	// above by the empty current_phase.)
-	vp := filepath.Join(dir, "verify.toml")
-	if !fileExists(vp) {
+	// until it passes, and ship until it has shipped (c-2). A missing
+	// verify.toml means verify hasn't run; any non-"pass" verdict
+	// (empty/pending/partial/fail) leaves work to do; a pass that no longer
+	// covers the tree leaves a re-verify; an unshipped pass leaves the ship.
+	// (Between-phases idle is handled above by the empty current_phase.)
+	if !fileExists(filepath.Join(dir, "verify.toml")) {
 		return false // verify step still pending
 	}
-	return readVerifyVerdict(vp) == "pass"
+	return j.verdict == "pass" && j.shipped && !j.stale
+}
+
+// verdictJudgment is one run's reading of the current phase's verify verdict
+// and of where its PR stands. status, reentry and the pause snapshot each take
+// it once, up front, and hand the same value to every line that leans on it —
+// stale:, verified:, the actions block and next: — so no two of them can judge
+// a tree that moved between two measurements.
+type verdictJudgment struct {
+	// verdict is verify.toml's verdict field; "" when there is none.
+	verdict string
+	// complete: the phase's record in the work tree says complete.
+	complete bool
+	// merge is phaseMergeState's answer; "" when complete or no phase.
+	merge string
+	// recordPR and recordPending are recordPushPending's answer.
+	recordPR      int
+	recordPending bool
+	// shipped: the phase's PR is open with its record pushed (either marker
+	// reads shipped), it has merged, or the phase is complete.
+	shipped bool
+	// fresh is the verdict's freshness, and stale whether it no longer covers
+	// the tree. Judged only for a pass on phase/<id> whose PR has not merged:
+	// merged work has landed, and re-measuring it changes nothing.
+	fresh verify.FreshnessReport
+	stale bool
+}
+
+// judgeVerdict takes the run's verdict judgment. It is read-only and answers
+// anything git or the files cannot settle with the quiet value — not stale,
+// merge unknown — since status and reentry are hook targets and must never
+// fail or warn on a check they could not make (c-10).
+func judgeVerdict(root string, proj *project.Project, st *state.State) verdictJudgment {
+	var j verdictJudgment
+	id := st.CurrentPhase
+	if id == "" {
+		return j
+	}
+	j.verdict = readVerifyVerdict(filepath.Join(phase.Dir(root, id), "verify.toml"))
+	if changes.Complete(root, id) {
+		j.complete, j.shipped = true, true
+		return j
+	}
+	mainBranch := proj.Repo.GitMainBranch
+	if mainBranch == "" {
+		mainBranch = "main"
+	}
+	repoDir := filepath.Dir(root)
+	j.merge = phaseMergeState(root, repoDir, id, mainBranch)
+	j.recordPR, j.recordPending = recordPushPending(root, st, id)
+	// recordPushPending reads a PR number with either marker shipped as not
+	// pending, so that shape is the shipped one; state.json's marker counts
+	// on its own too, for a shipped phase whose record the oracle cannot see.
+	j.shipped = j.merge == mergeMerged || stateShipped(st, id) || (j.recordPR != 0 && !j.recordPending)
+	if j.verdict != "pass" || j.merge == mergeMerged {
+		return j
+	}
+	// Freshness is judged only on phase/<id>: the session hook runs status
+	// from main, whose tree is not the phase's.
+	if cur, err := gitrun.Trim(repoDir, "symbolic-ref", "--short", "HEAD"); err != nil || cur != "phase/"+id {
+		return j
+	}
+	r, err := verdictFreshness(root, repoDir, id)
+	if err != nil {
+		return j
+	}
+	j.fresh = r
+	j.stale = r.State == verify.Stale || r.State == verify.Malformed
+	return j
+}
+
+// verifiedLine is status's verified: line: the current phase passed verify and
+// has not shipped (c-2). It names no command — the footer's next: does, and a
+// stale pass's next step is a re-verify, not the ship. "" in every other case.
+func verifiedLine(id string, j verdictJudgment) string {
+	if id == "" || j.verdict != "pass" || j.shipped {
+		return ""
+	}
+	return "verified:  " + id + " passed verify and is not yet shipped"
 }
 
 // openHandoff returns a one-line nudge if an unresolved handoff note exists
@@ -1105,39 +1194,21 @@ func readVerifyVerdict(path string) string {
 	return ""
 }
 
-// staleVerdict reports the current phase's verdict when it is a pass that no
-// longer covers the work tree. It answers only on phase/<id> — the session hook
-// runs status from main, whose tree is not the phase's — and only before the
-// phase is complete. Anything it cannot read is "not stale": status is a hook
-// target, and a failed check must not break or clutter it.
-func staleVerdict(root string, st *state.State) (verify.FreshnessReport, bool) {
-	id := st.CurrentPhase
-	if id == "" || changes.Complete(root, id) {
-		return verify.FreshnessReport{}, false
-	}
-	if readVerifyVerdict(filepath.Join(phase.Dir(root, id), "verify.toml")) != "pass" {
-		return verify.FreshnessReport{}, false
-	}
-	repoDir := filepath.Dir(root)
-	if cur, err := gitrun.Trim(repoDir, "symbolic-ref", "--short", "HEAD"); err != nil || cur != "phase/"+id {
-		return verify.FreshnessReport{}, false
-	}
-	r, err := verdictFreshness(root, repoDir, id)
-	if err != nil {
-		return verify.FreshnessReport{}, false
-	}
-	return r, r.State == verify.Stale || r.State == verify.Malformed
-}
-
 // staleLine renders the status line for a stale verdict.
 func staleLine(r verify.FreshnessReport) string {
-	const fix = " — re-verify with /dross-verify"
+	return "stale:     " + staleReason(r) + " — re-verify with /dross-verify"
+}
+
+// staleReason says why a stale verdict no longer covers the tree, one arm per
+// shape. Both the stale: line and the re-verify step quote it, so a malformed
+// id is never reported as files changed.
+func staleReason(r verify.FreshnessReport) string {
 	switch {
 	case r.State == verify.Malformed:
-		return "stale:     the verdict's " + r.Field + " is not an object id" + fix
+		return "the verdict's " + r.Field + " is not an object id"
 	case r.ListErr != nil:
-		return "stale:     the verdict is stale (changed files could not be listed)" + fix
+		return "the verdict is stale (changed files could not be listed)"
 	default:
-		return fmt.Sprintf("stale:     the verdict predates %d file(s) changed since its run%s", len(r.Changed), fix)
+		return fmt.Sprintf("the verdict predates %d file(s) changed since its run", len(r.Changed))
 	}
 }
