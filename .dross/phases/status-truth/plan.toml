@@ -174,27 +174,9 @@ files = [
   "internal/cmd/phase.go",
   "internal/cmd/phase_lifecycle.go",
 ]
-description = """
-refuseVerifyInFlight runs before any write in phase insert and phase create: detached records
-for any phase (no host probe), live markers, and the current phase's verify.toml without
-`finalized` unless that phase is complete; it names every run found. `dross verify` holds the
-marker from before its dispatch or tree capture until it returns, attached and detached.
-No --force.
-"""
+description = "refuseVerifyInFlight runs before any write in phase insert and phase create: detached records\nfor any phase (no host probe), live markers, and the current phase's verify.toml without\n`finalized`, even when that phase is complete (locked verify_in_flight); it names every run\nfound. `dross verify` holds the marker from before its dispatch or tree capture until it\nreturns, attached and detached. No --force."
 covers = ["c-6", "c-9"]
-test_contract = [
-  "2026-09-22 replay: current phase x with untracked tests.json and an unfinalized verify.toml, then insert errors naming x and `dross verify finalize x`; HEAD, branch list, porcelain status, milestone toml, state.json and the phases listing are all unchanged",
-  "the same snapshot holds for create, create --adopt and create --no-branch; insert's and create's error texts are equal strings",
-  "a detached run for a phase that is not current refuses, naming it plus `dross verify results <id>` and `dross verify status --cancel <id>`; after the cancel, insert succeeds",
-  "a live foreground marker refuses, naming the phase and \"wait or interrupt\"; after `dross verify` returns, success or error, VerifyHolders is empty",
-  "the marker is already held when a detached dispatch pushes the tree and when an attached run calls its adapter (TestVerifyHoldsMarkerDuringRun)",
-  "two runs in flight are both named in one refusal",
-  "a pass, partial or fail verdict that is not finalized refuses; finalizing it lets the same insert pass",
-  "an unfinalized verify.toml on a phase that is not current, or on a current phase already complete, does not refuse",
-  "an unreadable or git-tracked local.toml, or an unreadable verify.toml, refuses naming the file",
-  "a marker that cannot be created warns on stderr and the verify still runs",
-  "--force is an unknown flag on both commands",
-]
+test_contract = ["2026-09-22 replay: current phase x with untracked tests.json and an unfinalized verify.toml, then insert errors naming x and `dross verify finalize x`; HEAD, branch list, porcelain status, milestone toml, state.json and the phases listing are all unchanged", "the same snapshot holds for create, create --adopt and create --no-branch; insert's and create's error texts are equal strings", "a detached run for a phase that is not current refuses, naming it plus `dross verify results <id>` and `dross verify status --cancel <id>`; after the cancel, insert succeeds", "a live foreground marker refuses, naming the phase and \"wait or interrupt\"; after `dross verify` returns, success or error, VerifyHolders is empty", "the marker is already held when a detached dispatch pushes the tree and when an attached run calls its adapter (TestVerifyHoldsMarkerDuringRun)", "two runs in flight are both named in one refusal", "a pass, partial or fail verdict that is not finalized refuses; finalizing it lets the same insert pass", "an unfinalized verify.toml on a phase that is not current does not refuse; on the current phase it refuses even when that phase is complete", "an unreadable or git-tracked local.toml, or an unreadable verify.toml, refuses naming the file", "a marker that cannot be created warns on stderr and the verify still runs", "--force is an unknown flag on both commands"]
 status = "pending"
 
 [[task]]
@@ -262,6 +244,40 @@ test_contract = [
 status = "pending"
 
 [[task]]
+id = "t-10"
+wave = 2
+depends_on = ["t-1"]
+title = "Reconcile the roadmap on phase complete"
+files = [
+  "internal/cmd/phase_roadmap.go",
+  "internal/cmd/phase_roadmap_test.go",
+  "internal/cmd/phase.go",
+]
+description = """
+Capture the phase tip and local base tip before the switch; after the ff or recovery, hybrid-
+merge the roadmap (t-1) and set only `phases`, in origin/<base>'s copy after --recover, before
+the completion commit so it rides that commit and its publish route. Known limit (accepted at
+plan time): m synced into phase/x then deliberately deleted on phase/x comes back, since it
+looks the same as m lost in a conflict.
+"""
+covers = ["c-12"]
+test_contract = [
+  "milestone adds m after the fork, phase/x adds x, the squash lands x's copy without m (the e884881 shape): after complete, HEAD and origin/<base> list both m and x, in order, tree clean",
+  "the same conflict resolved the other way, so the squash lost x: x is listed",
+  "milestone merged into phase/x first, with m dropped in that conflict resolution: m is listed (TestCompleteKeepsPhaseDroppedInUpdateMerge)",
+  "m synced into phase/x, then removed or renamed on the milestone before x lands: the old m does not come back",
+  "b removed, or renamed to b2, on the milestone after the fork while phase/x still lists b: b is not back; removed on phase/x only: also not back",
+  "a phase removed from the milestone after x landed stays removed",
+  "`complete --recover` on a diverged base keeps the milestone's own additions, and its title, base, scope and close-out acks",
+  "an insert-before on one side keeps its slot",
+  "no divergence: the toml blob equals the squash's",
+  "re-running complete adds no second commit and no duplicate slug",
+  "a phase based on main: no milestone toml write",
+  "fork point, landing commit or roadmap unreadable: complete still finishes, leaves the file alone and says the roadmap was not checked",
+]
+status = "pending"
+
+[[task]]
 id = "t-9"
 wave = 2
 depends_on = ["t-1", "t-3", "t-4"]
@@ -294,39 +310,5 @@ test_contract = [
   "status and show run no fetch, ls-remote or push, asserted through gitrun's argv tap",
   "outage control: one fixture where waiting, dead-base and divergence all print; then git off PATH, .git removed, refs/remotes/origin gone, and the base's and another branch's object unreadable: status, reentry and show exit 0, none prints a claim that depends on the missing answer, and the milestone bar, phase line and `next:` still print",
   "with only origin's refs gone, the local phase-branch divergence still prints",
-]
-status = "pending"
-
-[[task]]
-id = "t-10"
-wave = 2
-depends_on = ["t-1"]
-title = "Reconcile the roadmap on phase complete"
-files = [
-  "internal/cmd/phase_roadmap.go",
-  "internal/cmd/phase_roadmap_test.go",
-  "internal/cmd/phase.go",
-]
-description = """
-Capture the phase tip and local base tip before the switch; after the ff or recovery, hybrid-
-merge the roadmap (t-1) and set only `phases`, in origin/<base>'s copy after --recover, before
-the completion commit so it rides that commit and its publish route. Known limit (accepted at
-plan time): m synced into phase/x then deliberately deleted on phase/x comes back, since it
-looks the same as m lost in a conflict.
-"""
-covers = ["c-12"]
-test_contract = [
-  "milestone adds m after the fork, phase/x adds x, the squash lands x's copy without m (the e884881 shape): after complete, HEAD and origin/<base> list both m and x, in order, tree clean",
-  "the same conflict resolved the other way, so the squash lost x: x is listed",
-  "milestone merged into phase/x first, with m dropped in that conflict resolution: m is listed (TestCompleteKeepsPhaseDroppedInUpdateMerge)",
-  "m synced into phase/x, then removed or renamed on the milestone before x lands: the old m does not come back",
-  "b removed, or renamed to b2, on the milestone after the fork while phase/x still lists b: b is not back; removed on phase/x only: also not back",
-  "a phase removed from the milestone after x landed stays removed",
-  "`complete --recover` on a diverged base keeps the milestone's own additions, and its title, base, scope and close-out acks",
-  "an insert-before on one side keeps its slot",
-  "no divergence: the toml blob equals the squash's",
-  "re-running complete adds no second commit and no duplicate slug",
-  "a phase based on main: no milestone toml write",
-  "fork point, landing commit or roadmap unreadable: complete still finishes, leaves the file alone and says the roadmap was not checked",
 ]
 status = "pending"
