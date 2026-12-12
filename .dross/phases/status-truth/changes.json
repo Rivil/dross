@@ -153,6 +153,26 @@
         }
       ]
     },
+    "t-8": {
+      "files": [
+        "internal/cmd/watch.go",
+        "internal/cmd/watch_test.go",
+        "internal/watch/drift.go",
+        "internal/watch/drift_test.go",
+        "assets/prompts/watch.md",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "4f44d66c",
+      "completed_at": "2026-12-12T16:33:17.265805Z",
+      "landmarks": [
+        {
+          "feature": "phase completion reconciliation",
+          "symbol": "suggestedCommand",
+          "loc": "internal/cmd/watch.go:247",
+          "what": "watch digest lists merged-but-uncompleted phases as waiting, drops them from drift, and suggests dross phase complete \u003cid\u003e for one or dross phase reconcile for several"
+        }
+      ]
+    },
     "t-9": {
       "files": [
         "internal/cmd/milestone_warnings.go",
@@ -491,6 +511,63 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The default arm on the phase: line (status.go, no current milestone) still prints `/dross-spec --new`. suggestNext returns /dross-milestone before reaching that case, so the phase: line and the next: line disagree when no milestone is set. This was already true before the task, and the task did not claim to change it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-3",
+          "text": "internal/watch/drift.go:147-149 awaitingMerge: the changed error site discards the changes.Load error (`if err != nil || ch.PR \u003c= 0 { return false }`) with no comment stating why and nothing logged. A corrupt/unreadable changes.json quietly falls back to 'not awaiting merge', so a shipped open-PR phase with a pass verdict reads verified_unshipped and is sent to /dross-ship, the very misdirection this task removes. Add a comment stating the reason for the fallback, or surface the error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "watch.md documents the waiting line as `waiting: \u003cid\u003e, \u003cid\u003e — PR merged, no completion recorded` while renderWatchHuman prints `waiting: a, b (PR merged, no completion recorded)`; the existing drift line already has the same em-dash vs parentheses mismatch.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestWatchShippedOpenPRNotCurrentIsNotUnshipped creates no phase/openpr branch, so its `len(d.Waiting) != 0` check passes trivially; the drift and no-/dross-ship assertions carry the test.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "withoutWaiting always returns a non-nil slice, preserving the earlier [] rather than null drift normalisation; the git-failure test includes a live control before stripping PATH.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/watch/drift.go awaitingMerge: an unreadable changes.json now falls back to stateHasShipped, so a current phase marked shipped with a corrupt record silently leaves drift (before, it showed as verified_unshipped). The choice is documented and tested, but nothing tells the user the record is broken.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "assets/prompts/watch.md shows the waiting line as `waiting: \u003cid\u003e, \u003cid\u003e — PR merged, ...` but renderWatchHuman prints `waiting: \u003cids\u003e (PR merged, no completion recorded)`. The existing drift line has the same dash-versus-parentheses mismatch.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestWatchMergedPhaseIsNotUnshipped's empty-status case is the one that exercises withoutWaiting. The shipped case is already hidden by awaitingMerge, so the two cases together cover both paths.",
           "resolution": "non-blocking, left"
         }
       ]

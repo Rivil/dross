@@ -212,8 +212,7 @@ test_contract = [
   "`waiting` is named in watch.md (TestWatchPromptNamesEveryDigestField)",
   "watch changes no branch, phase file or state.json",
 ]
-status = "failed"
-reason = "writer: TestRepoCeilingAcceptancesHoldByColumn red — .dross/survivors.toml accepts 08ec1d7666c48b32 and 5c88045d72401675 for the removed watch.go 'case reconcilable > 1:' line; writers cannot edit .dross/ (code in stash@{0})"
+status = "done"
 
 [[task]]
 id = "t-10"
