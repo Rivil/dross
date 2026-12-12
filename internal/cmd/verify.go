@@ -17,6 +17,7 @@ import (
 	"github.com/Rivil/dross/internal/boardsync"
 	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/deferred"
+	"github.com/Rivil/dross/internal/gatestate"
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
@@ -80,6 +81,17 @@ func Verify() *cobra.Command {
 			root, err := FindRoot()
 			if err != nil {
 				return err
+			}
+			// Held from here until this run returns, success or error — before
+			// the tree capture and before a detached push — so `dross phase
+			// insert` and `dross phase create` refuse for this run's whole life
+			// (locked verify_in_flight). The lock dies with the process, so a
+			// killed verify leaves nothing that reads as running. A marker that
+			// cannot be taken costs only that protection, never the run.
+			if release, herr := gatestate.HoldVerify(filepath.Dir(root), phaseID); herr != nil {
+				fmt.Fprintf(os.Stderr, "warning: could not mark the verify of %s as running (%v); a phase insert or create will not see it\n", phaseID, herr)
+			} else {
+				defer release()
 			}
 			proj, err := project.Load(filepath.Join(root, project.File))
 			if err != nil {

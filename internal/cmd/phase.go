@@ -197,6 +197,11 @@ func phaseCreate() *cobra.Command {
 				return err
 			}
 			repoDir := filepath.Dir(root)
+			// Before every write, so a refusal changes nothing — and with
+			// insert's exact words, since it guards the same branch switch.
+			if err := refuseVerifyInFlight(root); err != nil {
+				return err
+			}
 
 			id, disposition := phase.CreateSlug(root, title)
 			branchName := "phase/" + id

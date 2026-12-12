@@ -153,6 +153,10 @@ func phaseInsert() *cobra.Command {
 				return err
 			}
 			repoDir := filepath.Dir(root)
+			// Before every write, so a refusal changes nothing.
+			if err := refuseVerifyInFlight(root); err != nil {
+				return err
+			}
 
 			version, m, mPath, err := loadCurrentMilestone(root)
 			if err != nil {
