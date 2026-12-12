@@ -146,6 +146,7 @@
     "state-json-branch-safety": "DRO-1849",
     "status-action-surfaces": "DRO-1864",
     "status-action-surfaces-v2": "DRO-1867",
+    "status-truth": "DRO-1996",
     "stryker-sveltekit-paths": "DRO-1270",
     "subagent-offload-audit": "DRO-1874",
     "supply-chain-currency": "DRO-423",

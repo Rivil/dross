@@ -1,0 +1,332 @@
+[phase]
+id = "status-truth"
+
+# Decomposed with --panel (risk / mvp / verification + cold judge); audit trail in panel/.
+# Same-file edits within a wave: run wave 1 as t-1..t-5 (t-4 before t-5, both edit
+# status.go); run wave 2 as t-6, t-7, t-8, t-10, t-9 (t-9 last so its README rows
+# and outage fixture see the finished output; t-6 and t-10 both edit phase.go).
+
+[[task]]
+id = "t-1"
+wave = 1
+title = "Merge, diff and read roadmaps"
+files = [
+  "internal/milestone/roadmap.go",
+  "internal/milestone/roadmap_test.go",
+  "internal/cmd/milestone_roadmap.go",
+  "internal/cmd/milestone_roadmap_test.go",
+]
+description = """
+Pure Decode (bytes), DiffRoadmap(mine, other) and MergeRoadmap over phase lists in
+internal/milestone (cmd may not import the toml codec). roadmapAt(repoDir, ref, version)
+in cmd reads a branch's copy through git show and answers present, absent or unknown;
+needs a taint-cleared note. Milestone-side removals are judged against the merge-base just
+before landing, phase-side removals against the recorded fork point (hybrid merge).
+"""
+covers = ["c-5", "c-12"]
+test_contract = [
+  "base [a], ours [a,m], theirs [a,p] merges to a, m and p, each once; dropping either side's addition fails TestMergeRoadmapKeepsBothSidesAdditions",
+  "base [a,b,c], ours without b, theirs unchanged: b stays out, and the same with sides swapped; a plain union fails TestMergeRoadmapDoesNotRevive",
+  "base [a,b], ours renamed b to b2, theirs [a,b,p]: the result has b2 in b's slot and p, and no b",
+  "an insert between a and b lands between a and b, not at the tail; a reorder made on one side only survives",
+  "a phase added by the milestone, synced into the phase branch, then removed or renamed on the milestone stays out; a merge that uses only the recorded fork point fails this",
+  "a merge with nothing added returns the input order unchanged, with no duplicate slug",
+  "DiffRoadmap reports both directions separately; an order-only difference reports nothing",
+  "a ref that exists without the file reads absent; a missing ref, garbled toml or conflict markers read unknown; neither ever returns an empty roadmap",
+]
+status = "pending"
+
+[[task]]
+id = "t-2"
+wave = 1
+title = "Add self-clearing local verify marker"
+files = [
+  "internal/gatestate/verifymark.go",
+  "internal/gatestate/flock_unix.go",
+  "internal/gatestate/flock_windows.go",
+  "internal/gatestate/verifymark_test.go",
+  "internal/secretscan/writers.go",
+  "go.mod",
+]
+description = "HoldVerify(root, phase) takes a shared OS file lock on a per-phase file under .dross/gate/\nand returns a release func; VerifyHolders(root) lists phases whose lock is still held.\nLiveness is the lock, never a pid or the file's existence. golang.org/x/sys moves from\nindirect to direct. Register the writer in internal/secretscan/writers.go."
+covers = ["c-6", "c-9"]
+test_contract = [
+  "a helper process holds the marker and is SIGKILLed: VerifyHolders lists the phase before the kill and is empty after it, with the file still on disk (TestVerifyMarkClearsWhenHolderDies)",
+  "two holders for one phase: releasing the first still reports the phase",
+  "holders for two phases are both named",
+  "a marker file that is empty or garbage while held still reads as running",
+  "VerifyHolders on a repo with no .dross/gate creates no file or directory",
+  "git status --porcelain is empty while held, in a repo with no dross .gitignore lines",
+  "a phase id with a path separator is refused, never written outside gate/",
+  "GOOS=windows go build ./... succeeds (goreleaser ships windows; no PR CI job builds it)",
+]
+status = "pending"
+
+[[task]]
+id = "t-3"
+wave = 1
+title = "Settle one dead-base rule; make base settable"
+files = [
+  "internal/cmd/milestone_base.go",
+  "internal/cmd/milestone_base_test.go",
+  "internal/cmd/milestone.go",
+  "internal/cmd/milestone_test.go",
+  "assets/prompts/milestone.md",
+]
+description = """
+milestoneBaseState(repoDir, main, base) answers present, gone or unknown from local refs,
+no fetch; milestonePRBase uses it after its own fetch, behaviour unchanged. Add
+milestone.base to the settable paths, validated before Save; a local-only branch in a repo
+with an origin is refused, naming `git push`. Invert TestMilestoneGetBaseReadableNotSettable
+in place, keeping its name. Fix milestone.md's "no `milestone set base`" line.
+"""
+covers = ["c-4", "c-11"]
+test_contract = [
+  "`milestone set v1.2 milestone.base main`, the bare `base` spelling and the version omitted all write it; `milestone get base` reads it back; title, scope, phases and acks survive",
+  "a branch that exists nowhere, milestone/v1.2 itself, `main~1`, a tag, a commit sha, \"\" and `--output=x` each error and leave the toml byte-identical; the own-branch check uses the file's version, not the toml's version field",
+  "a branch that exists only as origin/<b> is accepted",
+  "a branch that exists only locally, in a repo with an origin, is refused naming `git push`; with no origin remote, a local branch is accepted",
+  "no accepted base ever classifies as gone right afterwards",
+  "with git unable to answer, set refuses, says it could not check, and writes nothing",
+  "parity table (parent on origin; deleted on origin; gone everywhere; none recorded): gone is exactly the rows where milestonePRBase falls back to main for a missing ref (TestBaseRuleMatchesPRTarget)",
+  "no origin, no origin/<main> ref, a fetch refspec that does not cover the base, or rev-parse exiting anything but 0 or 1: unknown, never gone",
+  "every test in milestone_pr_base_test.go stays green unedited",
+  "a prompt assertion fails if milestone.md still says create is base's only writer",
+]
+status = "pending"
+
+[[task]]
+id = "t-4"
+wave = 1
+title = "Report only merged phases as waiting"
+files = [
+  "internal/cmd/phase_reconcile.go",
+  "internal/cmd/status.go",
+  "internal/cmd/watch.go",
+  "internal/cmd/phase_reconcile_test.go",
+  "internal/cmd/status_reconcile_test.go",
+  "internal/cmd/reentry_signal_truth_test.go",
+]
+description = """
+waitingPhases(root, repoDir, main) lists local phase/* branches phaseMergeState reports
+merged with no completion record, read from the work tree, then phase/<id>, then the
+recorded base (local and origin); complete in any wins. suggestNext names each; reconcile
+uses the same lookup. reconcilableCount goes (watch.go's call becomes a len); rewrite its
+pinned tests in place, keeping their names.
+"""
+covers = ["c-3", "c-10"]
+test_contract = [
+  "one repo holding a scaffolded, an in-progress, an open-PR and a merged phase: status and reentry name only the merged one; branch-exists counting fails TestWaitingCountsOnlyMergedPhases",
+  "exactly one merged phase: both say `dross phase complete <id>`, no batch verb; two merged: both ids plus `dross phase reconcile`",
+  "the same answer from main, where .dross/phases/<id> is not checked out",
+  "run from phase/y, whose tree predates x: x completed on the base is not reported",
+  "squash-merged and merge-committed phases both count; a PR closed unmerged does not",
+  "a waiting phase outranks a different current phase's own step",
+  "every id `next:` names is also a candidate of `dross phase reconcile` run from the same tree, including from main",
+  "origin/<base> missing, more than 40 commits past the fork, an unreadable record, or a corrupt phase ref: the phase is not named and status exits 0",
+  "state.json bytes, the branch list and HEAD are unchanged by status",
+]
+status = "pending"
+
+[[task]]
+id = "t-5"
+wave = 1
+title = "Judge the pass verdict once per run"
+files = [
+  "internal/cmd/status.go",
+  "internal/cmd/reentry.go",
+  "internal/cmd/pause.go",
+  "internal/cmd/status_stale_test.go",
+  "internal/cmd/status_test.go",
+]
+description = """
+Compute one judgment (freshness, merge state, shipped) at the top of status, reentry and the
+pause snapshot; hand it to `stale:`, a new `verified:` line, spineIdle and suggestNext. A
+merged PR suppresses `stale:`; spineIdle needs shipped, not just pass; the re-verify step
+takes its reason from the stale line's own arms. Invert TestStatusShowsActionsWhenVerifiedPass
+in place, keeping its name. Runs after t-4 (both edit status.go).
+"""
+covers = ["c-2", "c-7", "c-10"]
+test_contract = [
+  "measuredTreeFn calls over one `dross status` run count exactly 1 (today 2)",
+  "measuredTreeFn returning a stale tree first and a fresh one second: the stale line and /dross-verify still appear together",
+  "table of fresh / stale / unlistable / malformed / no-tree against no PR / open / merged, all tasks done and no other phase waiting: `stale:` is present exactly when `next:` is `/dross-verify <id>`; the merged row fails today",
+  "a malformed measured_tree prints \"the verdict's verify.toml measured_tree is not an object id\", next is /dross-verify and does not claim files changed; the same for measured_commit (TestStatusMalformedTreeNamesField)",
+  "measuredTreeFn erroring: exit 0, no `stale:`, and next does not ask for a re-verify",
+  "pass with no PR: status says verified and not yet shipped, and prints no `actions:`",
+  "pass with a PR whose record push failed still reads not shipped, with no `actions:`",
+  "shipped recorded in changes.json only (fresh clone), or in state.json only: the verified line is gone and `actions:` is back",
+  "stale pass: `verified:` and `stale:` both print, and the verified line does not suggest /dross-ship",
+  "a pending, fail or partial verdict never prints the verified line",
+  "the status footer stays byte-equal to the reentry line in every row",
+]
+status = "pending"
+
+[[task]]
+id = "t-6"
+wave = 2
+depends_on = ["t-2"]
+title = "Refuse insert and create during verify"
+files = [
+  "internal/cmd/verify_inflight.go",
+  "internal/cmd/verify_inflight_test.go",
+  "internal/cmd/verify.go",
+  "internal/cmd/phase.go",
+  "internal/cmd/phase_lifecycle.go",
+]
+description = """
+refuseVerifyInFlight runs before any write in phase insert and phase create: detached records
+for any phase (no host probe), live markers, and the current phase's verify.toml without
+`finalized` unless that phase is complete; it names every run found. `dross verify` holds the
+marker from before its dispatch or tree capture until it returns, attached and detached.
+No --force.
+"""
+covers = ["c-6", "c-9"]
+test_contract = [
+  "2026-09-22 replay: current phase x with untracked tests.json and an unfinalized verify.toml, then insert errors naming x and `dross verify finalize x`; HEAD, branch list, porcelain status, milestone toml, state.json and the phases listing are all unchanged",
+  "the same snapshot holds for create, create --adopt and create --no-branch; insert's and create's error texts are equal strings",
+  "a detached run for a phase that is not current refuses, naming it plus `dross verify results <id>` and `dross verify status --cancel <id>`; after the cancel, insert succeeds",
+  "a live foreground marker refuses, naming the phase and \"wait or interrupt\"; after `dross verify` returns, success or error, VerifyHolders is empty",
+  "the marker is already held when a detached dispatch pushes the tree and when an attached run calls its adapter (TestVerifyHoldsMarkerDuringRun)",
+  "two runs in flight are both named in one refusal",
+  "a pass, partial or fail verdict that is not finalized refuses; finalizing it lets the same insert pass",
+  "an unfinalized verify.toml on a phase that is not current, or on a current phase already complete, does not refuse",
+  "an unreadable or git-tracked local.toml, or an unreadable verify.toml, refuses naming the file",
+  "a marker that cannot be created warns on stderr and the verify still runs",
+  "--force is an unknown flag on both commands",
+]
+status = "pending"
+
+[[task]]
+id = "t-7"
+wave = 2
+depends_on = ["t-1"]
+title = "Name the milestone's real next step"
+files = [
+  "internal/cmd/milestone_next.go",
+  "internal/cmd/milestone_next_test.go",
+  "internal/cmd/status.go",
+]
+description = """
+milestoneNext(root, repoDir, version) replaces both `/dross-spec --new` strings: the `phase:`
+line and suggestNext's no-phase arm. Doneness is phase.Done here, or the record on
+milestone/<version> when this branch lacks it; the roadmap falls back to that branch too. A
+shipped phase with its PR open gets "merge its PR" before close-out.
+"""
+covers = ["c-1", "c-8", "c-10"]
+test_contract = [
+  "roadmap [a done, b, c], no current phase: status and reentry both contain `/dross-spec b`, and `--new` appears nowhere in status's output, the `phase:` line included",
+  "roadmap order decides, not directory order: [z, a] both unfinished names z",
+  "a listed slug with no directory is unfinished and can be the one named",
+  "every phase done: both name `dross milestone complete <v>`, with no `--new`",
+  "milestone status already complete: points at /dross-milestone, not at closing it again",
+  "an empty phases array, or no milestone toml on any branch: `/dross-spec --new`, keeping TestStatusWithMilestoneAndNoPhaseSuggestsPhaseCreate and the integration test green",
+  "on main, with a done only on milestone/<v>: names b, not a",
+  "on a branch with no copy of the roadmap while milestone/<v> has one: never `--new`",
+  "a milestone toml that does not parse: names the file, no `--new`, no close-out, exit 0",
+  "everything done but one phase only shipped with its PR open: says merge its PR, not close out",
+]
+status = "pending"
+
+[[task]]
+id = "t-8"
+wave = 2
+depends_on = ["t-4"]
+title = "Name waiting phases in watch"
+files = [
+  "internal/cmd/watch.go",
+  "internal/cmd/watch_test.go",
+  "internal/watch/drift.go",
+  "internal/watch/drift_test.go",
+  "assets/prompts/watch.md",
+  "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+]
+description = """
+The digest gains `waiting`, an omitempty list of phase ids, and a human line. Waiting phases
+leave `drift` before ranking, and classifyPhase reads the record's own shipped status so a
+shipped open-PR phase is not sent to /dross-ship. suggestedCommand takes the ids: one gives
+`dross phase complete <id>`, several `dross phase reconcile`, same rank as today.
+"""
+covers = ["c-3"]
+test_contract = [
+  "one merged, one in-progress and one open-PR phase: JSON `waiting` is exactly the merged id and the human output names it",
+  "one waiting phase suggests `dross phase complete <id>` (inverting the \"one outstanding phase is not a pile\" row of TestSuggestPrecedence); two suggest `dross phase reconcile`",
+  "a merged phase that is not current, with a pass verdict, is not `verified_unshipped` and the suggestion is not /dross-ship (today it is both)",
+  "a phase whose record says shipped, with its PR open and not current, is not `verified_unshipped` and gets no /dross-ship suggestion",
+  "complete_unverified and verified_unshipped phases still outrank a waiting one, and a waiting one outranks new issues",
+  "scaffolded, in-progress and open-PR branches only: no `waiting` key, output otherwise unchanged",
+  "git failing in the waiting check: the digest still prints, exit 0, no `waiting` key",
+  "`waiting` is named in watch.md (TestWatchPromptNamesEveryDigestField)",
+  "watch changes no branch, phase file or state.json",
+]
+status = "pending"
+
+[[task]]
+id = "t-9"
+wave = 2
+depends_on = ["t-1", "t-3", "t-4"]
+title = "Warn on dead base and diverged roadmap"
+files = [
+  "internal/cmd/milestone_warnings.go",
+  "internal/cmd/milestone_warnings_test.go",
+  "internal/cmd/status.go",
+  "internal/cmd/milestone.go",
+  "README.md",
+]
+description = """
+milestoneWarnings(root, repoDir, main, version) returns the warning lines; status prints them
+under the milestone block, show prints `# warning:` lines, or stderr with --json. Compares the
+work-tree roadmap with milestone/<v>, origin/milestone/<v> and unfinished local phase/* (open-PR
+phases still count). Closed milestones still warn. Holds the cross-surface outage fixture.
+README rows: status, milestone and the t-6 refusal. Runs last in wave 2.
+"""
+covers = ["c-4", "c-5", "c-10"]
+test_contract = [
+  "base milestone/v1.1 deleted on origin: status and show both name milestone/v1.1 and `dross milestone set v1.2 milestone.base main`; running that exact command clears both",
+  "base still on origin, base = main, or none recorded: no warning; a closed milestone with a gone base still warns",
+  "phase/b lists b and this branch's copy does not: both commands name phase/b and b; the other way round is worded as phase/b lacking it",
+  "on phase/x with x absent from milestone/<v> and its origin copy: silent; the same repo seen from milestone/<v> or phase/y: reported; a different phase missing there: still reported",
+  "a completed or merged leftover phase branch with an old copy: silent, with a control where removing the completion and merge evidence makes it report; a shipped phase with an open PR is still compared",
+  "local milestone/<v> level but origin/milestone/<v> differing: names origin's; both differing the same way: one line",
+  "identical sets in a different order: silent",
+  "`show --json` stdout decodes as one document with the warning on stderr; plain show stdout still parses as toml",
+  "a slug holding a newline or escape on another branch is printed quoted, on one line",
+  "status and show run no fetch, ls-remote or push, asserted through gitrun's argv tap",
+  "outage control: one fixture where waiting, dead-base and divergence all print; then git off PATH, .git removed, refs/remotes/origin gone, and the base's and another branch's object unreadable: status, reentry and show exit 0, none prints a claim that depends on the missing answer, and the milestone bar, phase line and `next:` still print",
+  "with only origin's refs gone, the local phase-branch divergence still prints",
+]
+status = "pending"
+
+[[task]]
+id = "t-10"
+wave = 2
+depends_on = ["t-1"]
+title = "Reconcile the roadmap on phase complete"
+files = [
+  "internal/cmd/phase_roadmap.go",
+  "internal/cmd/phase_roadmap_test.go",
+  "internal/cmd/phase.go",
+]
+description = """
+Capture the phase tip and local base tip before the switch; after the ff or recovery, hybrid-
+merge the roadmap (t-1) and set only `phases`, in origin/<base>'s copy after --recover, before
+the completion commit so it rides that commit and its publish route. Known limit (accepted at
+plan time): m synced into phase/x then deliberately deleted on phase/x comes back, since it
+looks the same as m lost in a conflict.
+"""
+covers = ["c-12"]
+test_contract = [
+  "milestone adds m after the fork, phase/x adds x, the squash lands x's copy without m (the e884881 shape): after complete, HEAD and origin/<base> list both m and x, in order, tree clean",
+  "the same conflict resolved the other way, so the squash lost x: x is listed",
+  "milestone merged into phase/x first, with m dropped in that conflict resolution: m is listed (TestCompleteKeepsPhaseDroppedInUpdateMerge)",
+  "m synced into phase/x, then removed or renamed on the milestone before x lands: the old m does not come back",
+  "b removed, or renamed to b2, on the milestone after the fork while phase/x still lists b: b is not back; removed on phase/x only: also not back",
+  "a phase removed from the milestone after x landed stays removed",
+  "`complete --recover` on a diverged base keeps the milestone's own additions, and its title, base, scope and close-out acks",
+  "an insert-before on one side keeps its slot",
+  "no divergence: the toml blob equals the squash's",
+  "re-running complete adds no second commit and no duplicate slug",
+  "a phase based on main: no milestone toml write",
+  "fork point, landing commit or roadmap unreadable: complete still finishes, leaves the file alone and says the roadmap was not checked",
+]
+status = "pending"
