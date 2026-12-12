@@ -271,14 +271,26 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 	if st.CurrentMilestone == "" {
 		return "/dross-milestone v0.1 — scope the first milestone before clarifying phases"
 	}
-	// A pile of merged-but-uncompleted phases outranks the current phase's own
-	// next step: they are finished work whose branches are still lying around,
-	// and until v1.3 the only way through was to hand-run one
-	// `dross phase complete <id>` per phase. Naming the batch verb is the point
-	// — ONE suggestion, not N. A single outstanding phase keeps the direct
-	// command, because naming a batch verb for one item is worse guidance.
-	if n := reconcilableCount(root); n > 1 {
-		return fmt.Sprintf("%d phase branches are waiting on a completion — `dross phase reconcile`", n)
+	mainBranch := proj.Repo.GitMainBranch
+	if mainBranch == "" {
+		mainBranch = "main"
+	}
+	// A merged-but-uncompleted phase outranks the current phase's own next
+	// step, whichever phase is current: it is finished work whose branch is
+	// still lying around. waitingPhases counts only a PR that has merged, so
+	// the line is always real work — a scaffolded, in-progress or open-PR
+	// branch is never in it. Each phase is named: one gets the direct command,
+	// because a batch verb for one item is worse guidance, and more than one
+	// get ONE batch verb rather than a chore list. Either way the ids are
+	// exactly `dross phase reconcile`'s candidates from this tree.
+	waiting := waitingPhases(root, filepath.Dir(root), mainBranch)
+	switch len(waiting) {
+	case 0:
+	case 1:
+		return "`dross phase complete " + waiting[0] + "` — the PR is merged; this writes the completion record"
+	default:
+		return fmt.Sprintf("%d phase branches are waiting on a completion (%s) — `dross phase reconcile`",
+			len(waiting), strings.Join(waiting, ", "))
 	}
 	if st.CurrentPhase == "" {
 		return "/dross-spec --new \"<title>\" — clarify the first phase"
@@ -318,10 +330,6 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 	//
 	// Skipped once the phase's own record says complete: there is then nothing
 	// left to write, and the phase's ordinary next step applies.
-	mainBranch := proj.Repo.GitMainBranch
-	if mainBranch == "" {
-		mainBranch = "main"
-	}
 	// A pass that predates changes to the tree it would ship outranks every
 	// step that leans on it — re-pushing a record, merging the open PR,
 	// shipping — but not a PR already merged: that work has landed, and
@@ -329,10 +337,12 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 	_, stale := staleVerdict(root, st)
 	reverify := "/dross-verify " + st.CurrentPhase + " — the passing verdict predates files changed since its run; ship refuses it until it is re-measured"
 	if !changes.Complete(root, st.CurrentPhase) {
+		// A merged current phase waiting on its completion was named above,
+		// by the lookup reconcile uses, so there is no merged arm here: one
+		// still merged at this point has its completion recorded on another
+		// ref, or a copy of its record that cannot be read, and naming
+		// `dross phase complete` for it would name an id reconcile does not.
 		merge := phaseMergeState(root, filepath.Dir(root), st.CurrentPhase, mainBranch)
-		if merge == mergeMerged {
-			return "`dross phase complete " + st.CurrentPhase + "` — the PR is merged; this writes the completion record"
-		}
 		if stale {
 			return reverify
 		}
@@ -347,8 +357,8 @@ func suggestNext(root string, proj *project.Project, st *state.State) string {
 		if merge == mergeOpen {
 			return "merge the open PR, then `dross phase complete " + st.CurrentPhase + "` — it writes the completion record"
 		}
-		// mergeNoPR and mergeUnknown fall through: nothing was observed that
-		// outranks the phase's own next step.
+		// mergeMerged, mergeNoPR and mergeUnknown fall through: nothing was
+		// observed that outranks the phase's own next step.
 	}
 	// A shipped phase is waiting on a merge, not on another ship. Ship leaves
 	// current_phase set now, so this state is reachable on every phase between
@@ -978,12 +988,20 @@ func phaseMergeState(root, repoDir, slug, mainBranch string) string {
 	if err != nil || ch == nil {
 		return mergeUnknown
 	}
-	if ch.PR == 0 {
+	return recordMergeState(repoDir, slug, ch.PR, ch.Base, mainBranch)
+}
+
+// recordMergeState is phaseMergeState over a PR number and recorded base the
+// caller has already read, for a caller that gathers the record from more than
+// the work tree (waitingPhases). Same answers, same caveats; an empty base is
+// mainBranch.
+func recordMergeState(repoDir, slug string, pr int, recordedBase, mainBranch string) string {
+	if pr == 0 {
 		return mergeNoPR
 	}
 	base := mainBranch
-	if ch.Base != "" {
-		base = ch.Base
+	if recordedBase != "" {
+		base = recordedBase
 	}
 	branch := "phase/" + slug
 	// The local branch is the only thing there is to compare against. `dross
@@ -1085,26 +1103,6 @@ func readVerifyVerdict(path string) string {
 		}
 	}
 	return ""
-}
-
-// reconcilableCount is the read-only half of `dross phase reconcile`: how many
-// phase branches are still sitting there with no completion record.
-//
-// It NEVER completes anything. status and the watch digest are commands a user
-// reaches for to find out where they stand, and one that mutated on a glance
-// would be a trap — the same read-only/destructive split the prune surface
-// already makes.
-//
-// A failure to read is reported as zero rather than propagated: a status line
-// is not worth failing a status call over.
-func reconcilableCount(root string) int {
-	// No state.Load: the candidate list reads each phase's own completion
-	// record now, and state.json carried nothing else this needed.
-	ids, err := reconcilablePhases(root, filepath.Dir(root))
-	if err != nil {
-		return 0
-	}
-	return len(ids)
 }
 
 // staleVerdict reports the current phase's verdict when it is a pass that no

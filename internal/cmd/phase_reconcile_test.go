@@ -12,9 +12,50 @@ import (
 	"github.com/Rivil/dross/internal/state"
 )
 
-// reconcileFixture builds a repo with the named phase branches present and no
-// completion records — the candidate shape reconcile sweeps.
+// reconcileFixture builds a repo with the named phase branches present, each
+// one's PR merged onto origin/main with a merge commit, and no completion
+// records — the candidate shape reconcile sweeps. HEAD is left on main.
 func reconcileFixture(t *testing.T, ids ...string) string {
+	t.Helper()
+	dir := waitingRepo(t)
+	for i, id := range ids {
+		phaseBranchWithRecord(t, dir, id, 100+i, "main", "shipped")
+		mustGit(t, dir, "merge", "-q", "--no-ff", "-m", "merge "+id, "phase/"+id)
+	}
+	if len(ids) > 0 {
+		mustGit(t, dir, "push", "-q", "origin", "main")
+	}
+	return dir
+}
+
+// phaseBranchWithRecord forks phase/<id> off HEAD with one commit carrying the
+// phase's spec and, when pr >= 0, a changes.json holding pr, base and status —
+// the record ship commits. HEAD returns to where it was.
+func phaseBranchWithRecord(t *testing.T, dir, id string, pr int, base, status string) {
+	t.Helper()
+	from := mustGit(t, dir, "symbolic-ref", "--short", "HEAD")
+	mustGit(t, dir, "checkout", "-q", "-b", "phase/"+id)
+	pdir := filepath.Join(dir, ".dross", "phases", id)
+	mustWrite(t, filepath.Join(pdir, "spec.toml"), "[phase]\n  id = \""+id+"\"\n  title = \""+id+"\"\n")
+	if pr >= 0 {
+		mustWrite(t, filepath.Join(pdir, "changes.json"),
+			fmt.Sprintf(`{"phase":%q,"pr":%d,"base":%q,"status":%q,"tasks":{}}`, id, pr, base, status))
+	}
+	mustWrite(t, filepath.Join(dir, id+".txt"), "work on "+id+"\n")
+	mustGit(t, dir, "add", ".")
+	mustGit(t, dir, "commit", "-q", "-m", "feat("+id+"): work")
+	mustGit(t, dir, "checkout", "-q", from)
+}
+
+// waitingCount is how many phases the shared lookup names as waiting on a
+// completion from the repo's own tree.
+func waitingCount(root string) int {
+	return len(waitingPhases(root, filepath.Dir(root), "main"))
+}
+
+// waitingRepo is a dross repo on main, set up far enough that status reaches
+// its next-step line, pushed to a bare origin. Returns the repo dir.
+func waitingRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	remote := t.TempDir()
@@ -36,18 +77,11 @@ func reconcileFixture(t *testing.T, ids ...string) string {
 	mustGit(t, dir, "add", ".")
 	mustGit(t, dir, "commit", "-q", "-m", "chore: baseline")
 	mustGit(t, dir, "push", "-q", "-u", "origin", "main")
-
-	for _, id := range ids {
-		mustWrite(t, filepath.Join(dir, ".dross", "phases", id, "spec.toml"),
-			"[phase]\n  id = \""+id+"\"\n  title = \""+id+"\"\n")
-		mustGit(t, dir, "add", ".dross")
-		mustGit(t, dir, "commit", "-q", "-m", "chore(dross): scaffold "+id)
-		mustGit(t, dir, "branch", "phase/"+id)
-	}
 	return dir
 }
 
-// writeReconcileStatus gives a phase a changes.json carrying just a status.
+// writeReconcileStatus gives a phase a work-tree changes.json carrying just a
+// status. Its PR number then comes from the phase branch's committed copy.
 func writeReconcileStatus(t *testing.T, dir, id, status string) {
 	t.Helper()
 	mustWrite(t, filepath.Join(dir, ".dross", "phases", id, "changes.json"),
@@ -76,7 +110,8 @@ func stubReconcileRuns(t *testing.T, fail map[string]error) *[]string {
 
 // TestReconcileSkipsUnmergedPhases: a batch that relaxed the gate would be
 // worse than the chore list it replaces — it would do the unsafe thing at N
-// times the rate. A phase whose completion refuses stays exactly as it was.
+// times the rate. A phase whose completion refuses — the forge says not merged
+// where the local refs say merged — stays exactly as it was.
 func TestReconcileSkipsUnmergedPhases(t *testing.T) {
 	dir := reconcileFixture(t, "alpha")
 	stubReconcileRuns(t, map[string]error{"alpha": errors.New("PR #7 is not merged on origin/main")})
@@ -219,8 +254,8 @@ func TestReconcileCountIgnoresAnAgedOutBreadcrumb(t *testing.T) {
 		t.Fatal("fixture must keep the phase branch")
 	}
 
-	if n := reconcilableCount(root); n != 0 {
-		t.Errorf("reconcilableCount over a complete record with an aged-out breadcrumb = %d, want 0", n)
+	if n := waitingCount(root); n != 0 {
+		t.Errorf("the waiting count over a complete record with an aged-out breadcrumb = %d, want 0", n)
 	}
 
 	// Control: the breadcrumb alone must not close a phase out either.
@@ -229,19 +264,20 @@ func TestReconcileCountIgnoresAnAgedOutBreadcrumb(t *testing.T) {
 	if err := s.Save(filepath.Join(root, state.File)); err != nil {
 		t.Fatal(err)
 	}
-	if n := reconcilableCount(root); n != 1 {
+	if n := waitingCount(root); n != 1 {
 		t.Errorf("a `completed alpha` breadcrumb with no record must not suppress the count, got %d, want 1", n)
 	}
 }
 
 // TestReconcileCountStillCountsAShippedPhase pins the narrowing. `shipped` is a
 // phase mid-flight between the push and the merge — its branch is exactly what
-// reconcile exists to clear once the PR lands. Widening the suppressor to
-// phase.Done (which counts shipped as done) drops it from the count.
+// reconcile exists to clear once the PR lands, and here it has. Widening the
+// suppressor to phase.Done (which counts shipped as done) drops it from the
+// count.
 func TestReconcileCountStillCountsAShippedPhase(t *testing.T) {
 	dir := reconcileFixture(t, "alpha")
 	writeReconcileStatus(t, dir, "alpha", "shipped")
-	if n := reconcilableCount(filepath.Join(dir, ".dross")); n != 1 {
+	if n := waitingCount(filepath.Join(dir, ".dross")); n != 1 {
 		t.Errorf("a shipped-not-complete phase must still be reconcilable, got %d, want 1", n)
 	}
 }

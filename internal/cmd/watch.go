@@ -108,7 +108,7 @@ func Watch() *cobra.Command {
 				New:       diff.New,
 				Current:   diff.Current,
 				Drift:     drift,
-				Suggested: suggestedCommand(drift, len(diff.New), reconcilableCount(root)),
+				Suggested: suggestedCommand(drift, len(diff.New), len(waitingPhases(root, filepath.Dir(root), mainBranchName(root)))),
 				BoardOK:   boardReached,
 				Stranded:  stranded,
 			}
