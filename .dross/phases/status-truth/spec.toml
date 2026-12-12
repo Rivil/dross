@@ -50,11 +50,11 @@
 
 [[criteria]]
   id = "c-11"
-  text = "`dross milestone set milestone.base <branch>` re-points a milestone's recorded base to a branch that exists, and refuses one that doesn't, or the milestone's own branch, leaving the file unchanged."
+  text = "`dross milestone set milestone.base <branch>` re-points a milestone's recorded base to a branch close-out can target (on origin, or local when the repo has no origin), and refuses any other branch, or the milestone's own branch, leaving the file unchanged."
 
 [[criteria]]
   id = "c-12"
-  text = "After `dross phase complete`, the milestone branch's roadmap lists every phase that either it or the merged phase branch added since the two forked, in roadmap order; a phase removed or renamed on one side is not brought back."
+  text = "After `dross phase complete`, the milestone branch's roadmap lists every phase that either it or the merged phase branch added since the two forked, in roadmap order; a phase removed or renamed on one side is not brought back, except one the phase branch synced from the milestone and then deleted, which can't be told apart from one lost in a merge conflict."
   deferred = ["75415f41886564d8"]
 
 [[decisions]]

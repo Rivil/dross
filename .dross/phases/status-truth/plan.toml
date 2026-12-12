@@ -10,12 +10,7 @@ id = "status-truth"
 id = "t-1"
 wave = 1
 title = "Merge, diff and read roadmaps"
-files = [
-  "internal/milestone/roadmap.go",
-  "internal/milestone/roadmap_test.go",
-  "internal/cmd/milestone_roadmap.go",
-  "internal/cmd/milestone_roadmap_test.go",
-]
+files = ["internal/milestone/roadmap.go", "internal/milestone/roadmap_test.go", "internal/cmd/milestone_roadmap.go", "internal/cmd/milestone_roadmap_test.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt"]
 description = """
 Pure Decode (bytes), DiffRoadmap(mine, other) and MergeRoadmap over phase lists in
 internal/milestone (cmd may not import the toml codec). roadmapAt(repoDir, ref, version)
@@ -40,14 +35,7 @@ status = "pending"
 id = "t-2"
 wave = 1
 title = "Add self-clearing local verify marker"
-files = [
-  "internal/gatestate/verifymark.go",
-  "internal/gatestate/flock_unix.go",
-  "internal/gatestate/flock_windows.go",
-  "internal/gatestate/verifymark_test.go",
-  "internal/secretscan/writers.go",
-  "go.mod",
-]
+files = ["internal/gatestate/verifymark.go", "internal/gatestate/flock_unix.go", "internal/gatestate/flock_windows.go", "internal/gatestate/verifymark_test.go", "internal/secretscan/writers.go", "go.mod", "internal/cmd/testdata/pathfence_scan/not_paths.txt"]
 description = "HoldVerify(root, phase) takes a shared OS file lock on a per-phase file under .dross/gate/\nand returns a release func; VerifyHolders(root) lists phases whose lock is still held.\nLiveness is the lock, never a pid or the file's existence. golang.org/x/sys moves from\nindirect to direct. Register the writer in internal/secretscan/writers.go."
 covers = ["c-6", "c-9"]
 test_contract = [
@@ -73,13 +61,7 @@ files = [
   "internal/cmd/milestone_test.go",
   "assets/prompts/milestone.md",
 ]
-description = """
-milestoneBaseState(repoDir, main, base) answers present, gone or unknown from local refs,
-no fetch; milestonePRBase uses it after its own fetch, behaviour unchanged. Add
-milestone.base to the settable paths, validated before Save; a local-only branch in a repo
-with an origin is refused, naming `git push`. Invert TestMilestoneGetBaseReadableNotSettable
-in place, keeping its name. Fix milestone.md's "no `milestone set base`" line.
-"""
+description = "milestoneBaseState(repoDir, main, base) answers present, gone or unknown from local refs,\nno fetch; milestonePRBase uses it after its own fetch, behaviour unchanged. Add\nmilestone.base to the settable paths, validated before Save; a local-only branch in a repo\nwith an origin is refused, naming `git push`. Invert TestMilestoneGetBaseReadableNotSettable\nin place, keeping its name. Fix milestone.md's \"no `milestone set base`\" line, trimming\nelsewhere in the file to stay under TestPromptByteBudget's 15,000 bytes (it sits at 14,974)."
 covers = ["c-4", "c-11"]
 test_contract = [
   "`milestone set v1.2 milestone.base main`, the bare `base` spelling and the version omitted all write it; `milestone get base` reads it back; title, scope, phases and acks survive",
@@ -99,14 +81,7 @@ status = "pending"
 id = "t-4"
 wave = 1
 title = "Report only merged phases as waiting"
-files = [
-  "internal/cmd/phase_reconcile.go",
-  "internal/cmd/status.go",
-  "internal/cmd/watch.go",
-  "internal/cmd/phase_reconcile_test.go",
-  "internal/cmd/status_reconcile_test.go",
-  "internal/cmd/reentry_signal_truth_test.go",
-]
+files = ["internal/cmd/phase_reconcile.go", "internal/cmd/status.go", "internal/cmd/watch.go", "internal/cmd/reentry.go", "internal/cmd/pause.go", "internal/cmd/phase_reconcile_test.go", "internal/cmd/status_reconcile_test.go", "internal/cmd/reentry_signal_truth_test.go"]
 description = """
 waitingPhases(root, repoDir, main) lists local phase/* branches phaseMergeState reports
 merged with no completion record, read from the work tree, then phase/<id>, then the
@@ -184,11 +159,7 @@ id = "t-7"
 wave = 2
 depends_on = ["t-1"]
 title = "Name the milestone's real next step"
-files = [
-  "internal/cmd/milestone_next.go",
-  "internal/cmd/milestone_next_test.go",
-  "internal/cmd/status.go",
-]
+files = ["internal/cmd/milestone_next.go", "internal/cmd/milestone_next_test.go", "internal/cmd/status.go", "internal/cmd/reentry.go", "internal/cmd/pause.go"]
 description = """
 milestoneNext(root, repoDir, version) replaces both `/dross-spec --new` strings: the `phase:`
 line and suggestNext's no-phase arm. Doneness is phase.Done here, or the record on
@@ -248,11 +219,7 @@ id = "t-10"
 wave = 2
 depends_on = ["t-1"]
 title = "Reconcile the roadmap on phase complete"
-files = [
-  "internal/cmd/phase_roadmap.go",
-  "internal/cmd/phase_roadmap_test.go",
-  "internal/cmd/phase.go",
-]
+files = ["internal/cmd/phase_roadmap.go", "internal/cmd/phase_roadmap_test.go", "internal/cmd/phase.go", "README.md"]
 description = """
 Capture the phase tip and local base tip before the switch; after the ff or recovery, hybrid-
 merge the roadmap (t-1) and set only `phases`, in origin/<base>'s copy after --recover, before
