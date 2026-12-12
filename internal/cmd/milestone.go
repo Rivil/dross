@@ -753,10 +753,24 @@ func milestoneShow() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// A gone base or a diverged roadmap rides along as comment lines,
+			// or on stderr with --json, so either stdout still parses
+			// (locked milestone_show_warnings; c-4, c-5). A check git cannot
+			// answer adds nothing (c-10).
+			warnings := milestoneWarnings(root, filepath.Dir(root), mainBranchName(root), version)
 			if asJSON {
-				return emitJSON(m)
+				if err := emitJSON(m); err != nil {
+					return err
+				}
+				for _, w := range warnings {
+					fmt.Fprintf(os.Stderr, "warning: %s\n", w)
+				}
+				return nil
 			}
 			Printf("# %s\n", path)
+			for _, w := range warnings {
+				Printf("# warning: %s\n", w)
+			}
 			return render.TOML(os.Stdout, m)
 		},
 	}

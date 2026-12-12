@@ -64,8 +64,20 @@ func Status() *cobra.Command {
 			}
 			Printf("project:   %s  v%s\n", name, st.Version)
 
+			mainBranch := proj.Repo.GitMainBranch
+			if mainBranch == "" {
+				mainBranch = "main"
+			}
+
+			// The milestone block, then what git confirms is wrong with it: a
+			// recorded base gone from origin, a roadmap diverged from another
+			// branch's copy (c-4, c-5). A check git cannot answer prints
+			// nothing (c-10).
 			if st.CurrentMilestone != "" {
 				renderMilestone(root, st.CurrentMilestone)
+				for _, w := range milestoneWarnings(root, filepath.Dir(root), mainBranch, st.CurrentMilestone) {
+					Printf("warning:   %s\n", w)
+				}
 			}
 
 			// Phase block
@@ -79,11 +91,6 @@ func Status() *cobra.Command {
 				Printf("phase:     (none — try %s)\n", milestoneNext(root, filepath.Dir(root), st.CurrentMilestone).cmd)
 			default:
 				Print("phase:     (none — try `/dross-spec --new \"<title>\"`)")
-			}
-
-			mainBranch := proj.Repo.GitMainBranch
-			if mainBranch == "" {
-				mainBranch = "main"
 			}
 
 			// Standing branch-topology line, printed on every run — not gated
