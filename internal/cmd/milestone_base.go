@@ -149,6 +149,20 @@ func validateMilestoneBase(repoDir, version, base string) error {
 		return fmt.Errorf("milestone.base %s: could not check the branch with git (%w); nothing written", base, err)
 	}
 
+	// A symbolic ref names whatever branch it points at today, never one
+	// branch close-out can target: origin/HEAD resolves in any clone, so
+	// `HEAD` would otherwise pass as a base on origin.
+	for _, ref := range []string{"refs/remotes/origin/" + base, "refs/heads/" + base} {
+		err := gitrun.Quiet(repoDir, gitRefArgs("symbolic-ref", []string{"--quiet"}, ref)...)
+		switch gitrun.ExitCode(err) {
+		case 0:
+			return fmt.Errorf("milestone.base %s is a symbolic ref (%s), not a branch close-out can target; name the branch it points at", base, ref)
+		case 1:
+		default:
+			return couldNot(err)
+		}
+	}
+
 	err := gitrun.Quiet(repoDir, gitRefArgs("rev-parse", []string{"--verify", "--quiet"}, "refs/remotes/origin/"+base)...)
 	switch gitrun.ExitCode(err) {
 	case 0:

@@ -125,6 +125,35 @@ func TestMilestoneSetBaseLocalOnlyBranch(t *testing.T) {
 	}
 }
 
+// origin/HEAD resolves in any clone, so `HEAD` and any other symbolic ref
+// would pass the origin lookup; each is refused and the toml is untouched.
+func TestMilestoneSetBaseRefusesHEAD(t *testing.T) {
+	dir, path := baseSetFixture(t)
+	mustGit(t, dir, "remote", "set-head", "origin", "main")
+	mustGit(t, dir, "symbolic-ref", "refs/remotes/origin/alias", "refs/remotes/origin/main")
+	mustGit(t, dir, "symbolic-ref", "refs/heads/local-alias", "refs/heads/main")
+	if !gitRefExists(dir, "refs/remotes/origin/HEAD") {
+		t.Fatal("fixture: origin/HEAD does not resolve")
+	}
+
+	for _, value := range []string{"HEAD", "alias", "local-alias"} {
+		changed, err := setBase(t, path, value)
+		if err == nil || !strings.Contains(err.Error(), "symbolic ref") {
+			t.Errorf("set base %s: err = %v; want a refusal naming a symbolic ref", value, err)
+		}
+		if changed {
+			t.Errorf("the refused base %s rewrote the toml", value)
+		}
+	}
+
+	// A real branch beside the aliases is still a base.
+	mustGit(t, dir, "push", "-q", "origin", "main:refs/heads/real")
+	mustGit(t, dir, "fetch", "-q", "origin")
+	if changed, err := setBase(t, path, "real"); err != nil || !changed {
+		t.Errorf("set base real beside the aliases: err = %v, changed = %v", err, changed)
+	}
+}
+
 // A base git could not check is not written: set says so instead.
 func TestMilestoneSetBaseRefusesWhenGitCannotAnswer(t *testing.T) {
 	for name, stub := range map[string]func(t *testing.T){
