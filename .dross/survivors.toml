@@ -62,6 +62,14 @@
   name = "unreachable-defensive-branch"
   reason = "Unreachable defensive branch: utf16.RuneLen returns -1 only for surrogate halves or runes above MaxRune, and ranging over a Go string never yields either (invalid UTF-8 decodes to U+FFFD, RuneLen 1), so utf16Len's else n++ arm cannot run. Its reachable arms — 1-unit BMP and 2-unit astral runes — are pinned by TestOpenAzureDevOpsPRLongDescription."
 
+[[category]]
+  name = "nonviable-string-concat"
+  reason = "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+
+[[category]]
+  name = "windows-only-build"
+  reason = "The file carries a windows build constraint and the suite runs only on linux (helicon, CI) and darwin, so the line is never compiled into a test binary and gremlins can never build its mutant. TestVerifyMarkBuildsForWindows type-checks it with GOOS=windows; the unix twin's identical probe arms are driven by the verifymark tests. Add a Windows test job and these lines become reachable and owe tests rather than this reason."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -3889,15 +3897,6 @@
   accepted_in = "verify-staleness"
 
 [[accepted]]
-  key = "4b1bc2fa681a2b11"
-  file = "internal/cmd/status.go"
-  op = "ARITHMETIC_BASE"
-  text = "return \"stale:     the verdict's \" + r.Field + \" is not an object id\" + fix"
-  line = 924
-  reason = "non-viable: gremlins ARITHMETIC_BASE on a string concatenation — '+' to '-' does not compile for strings, so no test can kill it; staleLine's stale and unlistable lines are pinned by TestStatusMarksAStalePassWithCount and TestStatusStaleWithPrunedTree"
-  accepted_in = "verify-staleness"
-
-[[accepted]]
   key = "3965813a8b4102d6"
   file = "internal/cmd/status.go"
   op = "CONDITIONALS_NEGATION"
@@ -6542,3 +6541,228 @@
   line = 49
   accepted_in = "survivor-truth"
   category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "651343161d6082ab"
+  file = "internal/cmd/status.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.CurrentPhase != \"\":"
+  line = 88
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "07170561bc322e38"
+  file = "internal/cmd/status.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.CurrentMilestone != \"\":"
+  line = 90
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "5174e127257f8ba0"
+  file = "internal/cmd/watch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(waiting) == 1:"
+  line = 262
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "0d199c5dabefd00d"
+  file = "internal/cmd/watch.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(waiting) > 1:"
+  line = 268
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "5caa90651d0f71e6"
+  file = "internal/cmd/watch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(waiting) > 1:"
+  line = 268
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "69e6a65b2f91e4ab"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case o.notChecked != \"\":"
+  line = 330
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "b87797d2b3da2507"
+  file = "internal/gatestate/flock_unix.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 30
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "cdc277369b31a35a"
+  file = "internal/cmd/localpaths.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case at > 0 && segmentByte(s[at-1]), continuesSegment(s[end:]):"
+  line = 84
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "c5d26490929a602d"
+  file = "internal/cmd/localpaths.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case at > 0 && segmentByte(s[at-1]), continuesSegment(s[end:]):"
+  line = 84
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "758616007adbe294"
+  file = "internal/cmd/localpaths.go"
+  op = "INVERT_NEGATIVES"
+  text = "case at > 0 && segmentByte(s[at-1]), continuesSegment(s[end:]):"
+  line = 84
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "baa4cb0cdafe8706"
+  file = "internal/cmd/localpaths.go"
+  op = "ARITHMETIC_BASE"
+  text = "case at > 0 && segmentByte(s[at-1]), continuesSegment(s[end:]):"
+  line = 84
+  accepted_in = "status-truth"
+  category = "gremlins-attribution-ceiling"
+
+[[accepted]]
+  key = "06f2cc24921bc0cc"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "c.phaseTip = revParseCommit(repoDir, \"refs/remotes/origin/phase/\"+phaseID)"
+  line = 60
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "884aa6cf3e480ffd"
+  file = "internal/gatestate/flock_windows.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 30
+  accepted_in = "status-truth"
+  category = "windows-only-build"
+
+[[accepted]]
+  key = "aa06671ac0cce83f"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return roadmapOutcome{notChecked: c.branch + \"'s tip can't be read\"}"
+  line = 151
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "6fff825ce206d8f9"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return roadmapOutcome{notChecked: \"phase/\" + phaseID + \" is gone, so what it added can't be read\"}"
+  line = 165
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "dc6b324ad8a916d7"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return roadmapOutcome{notChecked: c.branch + \"'s roadmap is not in the work tree\"}"
+  line = 189
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "b5a2ed47a4caf337"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return roadmapOutcome{notChecked: c.branch + \"'s roadmap can't be read\"}"
+  line = 193
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "cda647bb6607894c"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"the phase and \" + c.branch + \" share no merge-base\""
+  line = 240
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "526b9cb2f240ede0"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"the roadmap the phase and \" + c.branch + \" last shared can't be read\""
+  line = 243
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "109ad05d38f5956d"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, c.branch + \"'s roadmap before the landing can't be read\""
+  line = 246
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "8965c48c80f59680"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"phase/\" + phaseID + \"'s roadmap can't be read\""
+  line = 249
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "78be1cc714a64fcc"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"local \" + c.branch + \" can't be compared with origin's\""
+  line = 260
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "3079142a6084cfa4"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"local \" + c.branch + \" and origin's share no merge-base\""
+  line = 267
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "9d48dd48bf35bf40"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"the roadmap local and origin \" + c.branch + \" last shared can't be read\""
+  line = 271
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "e9544269f120ce0a"
+  file = "internal/cmd/phase_roadmap.go"
+  op = "ARITHMETIC_BASE"
+  text = "return in, \"local \" + c.branch + \"'s roadmap can't be read\""
+  line = 274
+  accepted_in = "status-truth"
+  category = "nonviable-string-concat"
