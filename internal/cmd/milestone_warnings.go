@@ -67,8 +67,9 @@ func deadBaseWarning(repoDir, mainBranch, version, base string) string {
 // Two copies are left out of the comparison: the branch HEAD is on, whose
 // committed copy differs from the work tree only by an edit not yet
 // committed, and a finished phase branch, which keeps whatever roadmap it had
-// when it merged. On phase/x, x missing elsewhere is not reported: a phase sits
-// on its own branch's roadmap until it merges. origin's copy is left out when
+// when it merged. On phase/x, x missing from milestone/<version> is not
+// reported: a phase sits on its own branch's roadmap until it merges. Another
+// phase branch lacking x is reported like any other difference. origin's copy is left out when
 // it differs exactly as the local branch's does, so one stale roadmap on both
 // reads as one line, not two.
 //
@@ -80,13 +81,16 @@ func roadmapDivergence(root, repoDir, mainBranch, version string, mine []string)
 	if id, ok := strings.CutPrefix(head, "phase/"); ok {
 		ownPhase = id
 	}
-	diff := func(ref string) (milestone.RoadmapDiff, bool) {
+	// exemptOwn: only the milestone branch may lack this branch's own phase
+	// without a warning — an off-roadmap phase sits only on its own branch
+	// until it merges. Another phase branch lacking it is real divergence.
+	diff := func(ref string, exemptOwn bool) (milestone.RoadmapDiff, bool) {
 		r := roadmapAt(repoDir, ref, version)
 		if r.State != roadmapPresent {
 			return milestone.RoadmapDiff{}, false
 		}
 		d := milestone.DiffRoadmap(mine, r.Phases)
-		if ownPhase != "" {
+		if exemptOwn && ownPhase != "" {
 			d.OnlyMine = without(d.OnlyMine, ownPhase)
 		}
 		return d, true
@@ -103,7 +107,7 @@ func roadmapDivergence(root, repoDir, mainBranch, version string, mine []string)
 		if !isLocal {
 			name = "origin/" + msBranch
 		}
-		d, ok := diff(ref)
+		d, ok := diff(ref, true)
 		if !ok {
 			continue
 		}
@@ -121,7 +125,7 @@ func roadmapDivergence(root, repoDir, mainBranch, version string, mine []string)
 		if branch == head {
 			continue
 		}
-		if d, ok := diff("refs/heads/" + branch); ok {
+		if d, ok := diff("refs/heads/"+branch, false); ok {
 			if line := divergenceLine(branch, d); line != "" {
 				out = append(out, line)
 			}

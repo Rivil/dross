@@ -206,30 +206,48 @@ func TestMilestoneWarningsNameDivergedPhaseBranch(t *testing.T) {
 
 // TestMilestoneWarningsOwnPhaseNotReported (locked roadmap_divergence_scope):
 // on phase/x, x missing from milestone/v1.2 and its origin copy is silent;
-// from milestone/v1.2 or phase/y the same repo reports it; and a different
-// phase missing there is still reported from phase/x.
+// from milestone/v1.2 the same repo reports it; and a different phase missing
+// there is still reported from phase/x. No other phase branch is in the repo,
+// so the milestone branch's exemption is the only thing under test.
 func TestMilestoneWarningsOwnPhaseNotReported(t *testing.T) {
+	dir := warnRepo(t, "", "a")
+	mustGit(t, dir, "branch", "milestone/v1.2", "main")
+	mustGit(t, dir, "push", "-q", "-u", "origin", "milestone/v1.2")
+	roadmapOnBranch(t, dir, "phase/x", "milestone/v1.2", "a", "x")
+
+	mustGit(t, dir, "checkout", "-q", "phase/x")
+	wantWarnings(t)
+
+	mustGit(t, dir, "checkout", "-q", "milestone/v1.2")
+	wantWarnings(t, "roadmap diverged — phase/x lists x, which this branch's copy lacks")
+
+	mustGit(t, dir, "checkout", "-q", "phase/x")
+	mustWrite(t, filepath.Join(dir, warnRoadmapPath), warnRoadmapBody("", "", "a", "x", "z"))
+	wantWarnings(t, "roadmap diverged — milestone/v1.2 lacks z, which this branch's copy lists")
+}
+
+// TestMilestoneWarningsOtherPhaseLacksOwnPhase: the own-phase exemption is the
+// milestone branch's alone (locked roadmap_divergence_scope). On phase/x, an
+// unfinished phase/y whose roadmap lacks x is reported, while milestone/v1.2
+// lacking x stays silent; from phase/y, phase/x listing x is reported too.
+func TestMilestoneWarningsOtherPhaseLacksOwnPhase(t *testing.T) {
 	dir := warnRepo(t, "", "a")
 	mustGit(t, dir, "branch", "milestone/v1.2", "main")
 	mustGit(t, dir, "push", "-q", "-u", "origin", "milestone/v1.2")
 	roadmapOnBranch(t, dir, "phase/x", "milestone/v1.2", "a", "x")
 	roadmapOnBranch(t, dir, "phase/y", "milestone/v1.2", "a")
 
-	xLine := "roadmap diverged — phase/x lists x, which this branch's copy lacks"
 	mustGit(t, dir, "checkout", "-q", "phase/x")
-	wantWarnings(t)
-
-	mustGit(t, dir, "checkout", "-q", "milestone/v1.2")
-	wantWarnings(t, xLine)
+	wantWarnings(t, "roadmap diverged — phase/y lacks x, which this branch's copy lists")
 
 	mustGit(t, dir, "checkout", "-q", "phase/y")
-	wantWarnings(t, xLine)
+	wantWarnings(t, "roadmap diverged — phase/x lists x, which this branch's copy lacks")
 
 	mustGit(t, dir, "checkout", "-q", "phase/x")
 	mustWrite(t, filepath.Join(dir, warnRoadmapPath), warnRoadmapBody("", "", "a", "x", "z"))
 	wantWarnings(t,
 		"roadmap diverged — milestone/v1.2 lacks z, which this branch's copy lists",
-		"roadmap diverged — phase/y lacks z, which this branch's copy lists")
+		"roadmap diverged — phase/y lacks x, z, which this branch's copy lists")
 }
 
 // TestMilestoneWarningsSkipHeadsOwnBranch: on milestone/v1.2, its committed
