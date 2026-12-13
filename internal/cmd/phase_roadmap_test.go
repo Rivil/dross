@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -648,4 +649,230 @@ func TestCompleteRoadmapUnreadableNotChecked(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Direct tests of the reconcile's not-checked branches. Each builds the
+// e884881 shape (the milestone adds m, the squash lands the phase's copy that
+// never saw m), captures the landing as complete does, fast-forwards the base
+// to origin, then knocks out one input and checks the exact reason and that
+// the work tree's toml is untouched.
+
+const rmEmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+// lostEntryLanding builds the shape and returns the capture complete took
+// on phase/auth, with HEAD left on the fast-forwarded base.
+func (f *rmFixture) lostEntryLanding() landingCapture {
+	f.t.Helper()
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	c := captureLanding(f.dir, f.root(), "auth", f.base, mustGit(f.t, f.dir, "rev-parse", "phase/auth"))
+	if c.reason != "" || c.fork == "" || c.originTip == "" {
+		f.t.Fatalf("precondition: a full capture, got %+v", c)
+	}
+	mustGit(f.t, f.dir, "checkout", "-q", f.base)
+	mustGit(f.t, f.dir, "merge", "-q", "--ff-only", "origin/"+f.base)
+	return c
+}
+
+func (f *rmFixture) root() string { return filepath.Join(f.dir, ".dross") }
+
+// detachedCommit commits edit on a detached HEAD at from and returns its sha,
+// leaving HEAD and the live state where they were.
+func (f *rmFixture) detachedCommit(from string, edit func()) string {
+	f.t.Helper()
+	restore := snapshotLiveState(f.t, f.dir)
+	back := mustGit(f.t, f.dir, "symbolic-ref", "--short", "HEAD")
+	mustGit(f.t, f.dir, "checkout", "-q", "--detach", from)
+	edit()
+	mustGit(f.t, f.dir, "add", "-A", ".dross")
+	mustGit(f.t, f.dir, "commit", "-q", "-m", "detached edit")
+	sha := mustGit(f.t, f.dir, "rev-parse", "HEAD")
+	mustGit(f.t, f.dir, "checkout", "-q", back)
+	restore()
+	return sha
+}
+
+// garbleToml writes a milestone toml no decoder reads.
+func (f *rmFixture) garbleToml() {
+	f.t.Helper()
+	mustWrite(f.t, filepath.Join(f.dir, rmToml), "phases = [unterminated\n")
+}
+
+// TestCaptureLandingFallsBackToOriginPhaseTip: with no local phase tip the
+// capture reads origin's copy of phase/auth, and with none there either it
+// stays empty for the reconcile to report.
+func TestCaptureLandingFallsBackToOriginPhaseTip(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	if c := captureLanding(f.dir, f.root(), "auth", f.base, ""); c.phaseTip != "" {
+		t.Errorf("phase/auth never pushed: phaseTip = %q, want empty", c.phaseTip)
+	}
+	mustGit(t, f.dir, "push", "-q", "origin", "phase/auth")
+	mustGit(t, f.dir, "fetch", "-q", "origin")
+	want := mustGit(t, f.dir, "rev-parse", "origin/phase/auth")
+	if c := captureLanding(f.dir, f.root(), "auth", f.base, ""); c.phaseTip != want {
+		t.Errorf("phaseTip = %q, want origin's phase/auth %s", c.phaseTip, want)
+	}
+}
+
+// TestReadLandingRoadmapsNotChecked drives each reachable reason
+// readLandingRoadmaps gives for not reading the landing.
+func TestReadLandingRoadmapsNotChecked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		knock func(f *rmFixture, c *landingCapture)
+		want  string
+	}{
+		"no shared merge-base": {
+			knock: func(f *rmFixture, c *landingCapture) {
+				c.phaseTip = mustGit(f.t, f.dir, "commit-tree", rmEmptyTree, "-m", "orphan")
+			},
+			want: "the phase and milestone/v0.9 share no merge-base",
+		},
+		"landing not found": {
+			// Nothing between the fork and the tip touches the phase's
+			// record when the fork is the tip itself.
+			knock: func(f *rmFixture, c *landingCapture) { c.fork = c.originTip },
+			want:  "no commit on milestone/v0.9 since the fork carries the phase's record, so its landing can't be found",
+		},
+		"phase tip roadmap unreadable": {
+			knock: func(f *rmFixture, c *landingCapture) {
+				c.phaseTip = f.detachedCommit("phase/auth", f.garbleToml)
+			},
+			want: "phase/auth's roadmap can't be read",
+		},
+		"local base shares no merge-base": {
+			knock: func(f *rmFixture, c *landingCapture) {
+				c.localTip = mustGit(f.t, f.dir, "commit-tree", rmEmptyTree, "-m", "orphan")
+			},
+			want: "local milestone/v0.9 and origin's share no merge-base",
+		},
+		"local base can't be compared": {
+			knock: func(f *rmFixture, c *landingCapture) { c.localTip = strings.Repeat("0", 40) },
+			want:  "local milestone/v0.9 can't be compared with origin's",
+		},
+		"local base roadmap unreadable": {
+			knock: func(f *rmFixture, c *landingCapture) {
+				c.localTip = f.detachedCommit("origin/"+f.base+"~1", f.garbleToml)
+			},
+			want: "local milestone/v0.9's roadmap can't be read",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRoadmapFixture(t, true, "a")
+			c := f.lostEntryLanding()
+			tc.knock(f, &c)
+			_, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+			if why != tc.want {
+				t.Errorf("why = %q, want %q", why, tc.want)
+			}
+		})
+	}
+}
+
+// TestReadLandingRoadmapsSideUnreadable: a side's roadmap that doesn't parse
+// at the commit before the landing, or in the landing itself, is a reason too.
+func TestReadLandingRoadmapsSideUnreadable(t *testing.T) {
+	t.Run("before the landing", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		f.onBase(f.garbleToml)
+		f.land(rmLanding{toml: "phase"})
+		c := captureLanding(f.dir, f.root(), "auth", f.base, mustGit(t, f.dir, "rev-parse", "phase/auth"))
+		_, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+		if want := "milestone/v0.9's roadmap before the landing can't be read"; why != want {
+			t.Errorf("why = %q, want %q", why, want)
+		}
+	})
+	t.Run("in the landing", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		f.land(rmLanding{toml: "markers"})
+		f.afterLanding(func() {
+			mustWrite(t, filepath.Join(f.dir, rmToml), mustGit(t, f.dir, "show", "HEAD~1:"+rmToml)+"\n")
+		})
+		c := captureLanding(f.dir, f.root(), "auth", f.base, mustGit(t, f.dir, "rev-parse", "phase/auth"))
+		_, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+		if want := "the roadmap the landing carried can't be read"; why != want {
+			t.Errorf("why = %q, want %q", why, want)
+		}
+	})
+}
+
+// TestReadLandingRoadmapsLocalBase: a local tip origin already contains is no
+// divergence; one that diverged is folded in as HasLocal.
+func TestReadLandingRoadmapsLocalBase(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	c := f.lostEntryLanding()
+	c.localTip = mustGit(t, f.dir, "rev-parse", "origin/"+f.base+"~1")
+	if in, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip); why != "" || in.HasLocal {
+		t.Errorf("contained local tip: why = %q, HasLocal = %v; want neither", why, in.HasLocal)
+	}
+	c.localTip = f.detachedCommit("origin/"+f.base+"~1", func() { f.setRoadmap("a", "m", "l") })
+	in, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+	if why != "" || !in.HasLocal || !slices.Equal(in.Local, []string{"a", "m", "l"}) {
+		t.Errorf("diverged local tip: why = %q, HasLocal = %v, Local = %v", why, in.HasLocal, in.Local)
+	}
+}
+
+// TestReconcileLandedRoadmapNotChecked: the reconcile's own reasons, each
+// leaving the work tree's toml exactly as it was.
+func TestReconcileLandedRoadmapNotChecked(t *testing.T) {
+	t.Run("recovered with no origin tip", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		c := f.lostEntryLanding()
+		c.originTip = ""
+		before := mustRead(t, filepath.Join(f.dir, rmToml))
+		o := reconcileLandedRoadmap(f.dir, f.root(), "auth", c, true)
+		if want := "milestone/v0.9's tip can't be read, so the work tree keeps phase/auth's copy of the milestone"; o.notChecked != want {
+			t.Errorf("notChecked = %q, want %q", o.notChecked, want)
+		}
+		if mustRead(t, filepath.Join(f.dir, rmToml)) != before {
+			t.Error("an unchecked roadmap was rewritten")
+		}
+	})
+	t.Run("phase tip gone", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		c := f.lostEntryLanding()
+		c.phaseTip = ""
+		before := mustRead(t, filepath.Join(f.dir, rmToml))
+		o := reconcileLandedRoadmap(f.dir, f.root(), "auth", c, false)
+		if want := "phase/auth is gone, so what it added can't be read"; o.notChecked != want {
+			t.Errorf("notChecked = %q, want %q", o.notChecked, want)
+		}
+		if mustRead(t, filepath.Join(f.dir, rmToml)) != before {
+			t.Error("an unchecked roadmap was rewritten")
+		}
+	})
+	t.Run("not in the work tree", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		c := f.lostEntryLanding()
+		if err := os.Remove(filepath.Join(f.dir, rmToml)); err != nil {
+			t.Fatal(err)
+		}
+		o := reconcileLandedRoadmap(f.dir, f.root(), "auth", c, false)
+		if want := "milestone/v0.9's roadmap is not in the work tree"; o.notChecked != want {
+			t.Errorf("notChecked = %q, want %q", o.notChecked, want)
+		}
+		if _, err := os.Stat(filepath.Join(f.dir, rmToml)); !os.IsNotExist(err) {
+			t.Errorf("the missing toml was written back: %v", err)
+		}
+	})
+	t.Run("work tree copy unreadable", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		c := f.lostEntryLanding()
+		f.garbleToml()
+		before := mustRead(t, filepath.Join(f.dir, rmToml))
+		o := reconcileLandedRoadmap(f.dir, f.root(), "auth", c, false)
+		if want := "milestone/v0.9's roadmap can't be read"; o.notChecked != want {
+			t.Errorf("notChecked = %q, want %q", o.notChecked, want)
+		}
+		if mustRead(t, filepath.Join(f.dir, rmToml)) != before {
+			t.Error("an unreadable toml was rewritten")
+		}
+	})
+	t.Run("control: the same landing reconciles", func(t *testing.T) {
+		f := newRoadmapFixture(t, true, "a")
+		c := f.lostEntryLanding()
+		o := reconcileLandedRoadmap(f.dir, f.root(), "auth", c, false)
+		if o.notChecked != "" || !o.changed || !slices.Equal(o.added, []string{"m"}) {
+			t.Errorf("outcome = %+v; want m put back", o)
+		}
+	})
 }
