@@ -6660,15 +6660,6 @@
   category = "windows-only-build"
 
 [[accepted]]
-  key = "aa06671ac0cce83f"
-  file = "internal/cmd/phase_roadmap.go"
-  op = "ARITHMETIC_BASE"
-  text = "return roadmapOutcome{notChecked: c.branch + \"'s tip can't be read\"}"
-  line = 151
-  accepted_in = "status-truth"
-  category = "nonviable-string-concat"
-
-[[accepted]]
   key = "6fff825ce206d8f9"
   file = "internal/cmd/phase_roadmap.go"
   op = "ARITHMETIC_BASE"
