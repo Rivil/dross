@@ -64,7 +64,7 @@
 
 [[category]]
   name = "nonviable-string-concat"
-  reason = "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+  reason = "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
 
 [[category]]
   name = "windows-only-build"
