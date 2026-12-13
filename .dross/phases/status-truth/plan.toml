@@ -1,3 +1,4 @@
+task_seq = 15
 [phase]
 id = "status-truth"
 
@@ -279,3 +280,54 @@ test_contract = [
   "with only origin's refs gone, the local phase-branch divergence still prints",
 ]
 status = "done"
+
+[[task]]
+id = "t-11"
+wave = 1
+title = "Refuse HEAD as a milestone base"
+files = ["internal/cmd/milestone_base.go", "internal/cmd/milestone_base_test.go"]
+description = "validateMilestoneBase accepts `HEAD` whenever refs/remotes/origin/HEAD exists (any clone), so close-out would target a PR at HEAD. Refuse a base that is HEAD or that names a symbolic ref on origin or locally (git symbolic-ref -q), before the origin/local lookups, with an error naming it and leaving the file unchanged. Verify FLAG from the t-3 review."
+covers = ["c-11"]
+test_contract = ["in a clone where refs/remotes/origin/HEAD resolves, `dross milestone set milestone.base HEAD` refuses and the milestone toml is byte-identical; accepting it fails TestMilestoneSetBaseRefusesHEAD", "a base naming a symbolic ref (origin/<x> pointing at another branch) is refused with the same no-change guarantee", "an ordinary origin branch is still accepted (TestMilestoneSetBaseAcceptsOriginOnlyBranch stays green)"]
+status = "pending"
+
+[[task]]
+id = "t-12"
+wave = 1
+title = "Report own phase missing from other phase branches"
+files = ["internal/cmd/milestone_warnings.go", "internal/cmd/milestone_warnings_test.go"]
+description = "roadmapDivergence strips the current phase from every compared copy. Per the locked roadmap_divergence_scope decision only milestone/<version> (local and origin) is exempt: on phase/x, an unfinished phase/y whose roadmap lacks x must be reported. Apply the own-phase exemption only to the milestone-branch refs. Verify FLAG from the t-9 review."
+covers = ["c-5"]
+test_contract = ["on phase/x with an unfinished phase/y whose roadmap lacks x, the divergence warning names phase/y and x; dropping it fails TestMilestoneWarningsOtherPhaseLacksOwnPhase", "on phase/x, x missing from milestone/<version> (local and origin) is still not reported (TestMilestoneWarningsOwnPhaseNotReported stays green)"]
+status = "pending"
+
+[[task]]
+id = "t-13"
+wave = 1
+title = "Restore origin's milestone toml before recover bails"
+files = ["internal/cmd/phase_roadmap.go", "internal/cmd/phase_roadmap_test.go"]
+description = "On --recover, reconcileLandedRoadmap's early returns (capture reason, missing phase tip, unreadable landing inputs) come before the `git checkout <originTip> -- <toml>` restore, so the work tree keeps the phase tip's milestone toml (title, base, scope, acks lost) while narration says the phases were left as they landed. Restore origin's copy as soon as it is known present, before any not-checked return; when it cannot be restored, the notChecked text must say so. Verify FLAG from the t-10 review."
+covers = ["c-12"]
+test_contract = ["complete --recover with a capture reason set (fork point unresolvable) leaves the milestone toml equal to origin/<base>'s copy, not the phase tip's, and narrates not checked; leaving the phase tip's title/base fails TestRecoverNotCheckedRestoresMilestoneToml", "complete --recover with phase/<id> gone likewise restores origin's toml"]
+status = "pending"
+
+[[task]]
+id = "t-14"
+wave = 2
+title = "Test the roadmap reconcile's not-checked branches"
+files = ["internal/cmd/phase_roadmap_test.go"]
+description = "Most of reconcileLandedRoadmap's and readLandingRoadmaps' not-checked branches never run under test (phase_roadmap.go origin phase-branch fallback in captureLanding, tip unreadable, phase tip gone, roadmap not in work tree, and readLandingRoadmaps' landing-not-found / no merge-base / local-vs-origin comparisons). Add tests that drive each reachable branch and assert its notChecked text and that the milestone toml is unchanged. Verify FLAG."
+covers = ["c-12"]
+test_contract = ["captureLanding falls back to origin/phase/<id> when the local phase tip is empty; removing the fallback fails a test", "each reachable not-checked return (base tip unreadable, phase tip gone, landing not found, no merge-base, local base diverged with no shared merge-base) yields its own notChecked text and writes nothing"]
+status = "pending"
+depends_on = ["t-13"]
+
+[[task]]
+id = "t-15"
+wave = 1
+title = "Serialise verify-marker probes behind a probe lock"
+files = ["internal/gatestate/verifymark.go", "internal/gatestate/flock_unix.go", "internal/gatestate/flock_windows.go", "internal/gatestate/verifymark_test.go", "internal/secretscan/writers.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt"]
+description = "markerHeld gives up after 5 retries 2ms apart, so a concurrent VerifyHolders probe descheduled for more than ~8ms reads as a running verify and makes insert/create refuse for no reason. Serialise probes instead: VerifyHolders takes a blocking exclusive lock on a dot-prefixed probe file in the marker directory (skipped by the listing) for the whole probe, so a refused exclusive probe on a marker is always a real shared holder; drop the timing retry. HoldVerify's shared lock is untouched. Verify FLAG from the t-2 review."
+covers = ["c-6"]
+test_contract = ["a simulated stalled probe holds the probe lock and a marker's exclusive lock for 50ms while another VerifyHolders runs: it returns no holders, never the stalled probe's marker; reverting to the retry loop fails TestVerifyHoldersStalledProbeIsNotAHolder", "TestVerifyHoldersConcurrentProbesAgree, TestVerifyMarkClearsWhenHolderDies and the no-directory-creates-nothing test stay green"]
+status = "pending"
