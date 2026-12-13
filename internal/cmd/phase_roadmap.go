@@ -144,11 +144,15 @@ func reconcileLandedRoadmap(repoDir, root, phaseID string, c landingCapture, rec
 		return roadmapOutcome{}
 	}
 	target := revParseCommit(repoDir, "HEAD")
+	// kept is what a recovery that could not put the base's copy back owes
+	// the narration: the work tree still holds the phase branch's toml.
+	kept := ""
 	if recovered {
 		target = c.originTip
+		kept = ", so the work tree keeps phase/" + phaseID + "'s copy of the milestone"
 	}
 	if target == "" {
-		return roadmapOutcome{notChecked: c.branch + "'s tip can't be read"}
+		return roadmapOutcome{notChecked: c.branch + "'s tip can't be read" + kept}
 	}
 	cur := roadmapAt(repoDir, target, c.version)
 	switch cur.State {
@@ -156,7 +160,19 @@ func reconcileLandedRoadmap(repoDir, root, phaseID string, c landingCapture, rec
 		// No roadmap on the base at all: nothing a landing could have lost.
 		return roadmapOutcome{}
 	case roadmapUnknown:
-		return roadmapOutcome{notChecked: c.branch + "'s roadmap can't be read"}
+		return roadmapOutcome{notChecked: c.branch + "'s roadmap can't be read" + kept}
+	}
+
+	rel := filepath.ToSlash(filepath.Join(RootDirName, "milestones", c.version+".toml"))
+	if recovered {
+		// Recovery restored .dross/ from the phase tip, which put the phase
+		// branch's copy over the milestone's title, base, scope and acks.
+		// The base's own copy comes back first, before any reason to leave
+		// the phases alone, so "left as they landed" is true of the whole
+		// file; only its phases move below.
+		if err := gitrun.Run(repoDir, gitRefPathArgs("checkout", nil, []string{target}, rel)...); err != nil {
+			return roadmapOutcome{notChecked: "origin's copy of the roadmap can't be restored" + kept}
+		}
 	}
 	if c.reason != "" {
 		return roadmapOutcome{notChecked: c.reason}
@@ -172,15 +188,6 @@ func reconcileLandedRoadmap(repoDir, root, phaseID string, c landingCapture, rec
 	in.Current = cur.Phases
 	want := reconcileLandingRoadmap(in)
 
-	rel := filepath.ToSlash(filepath.Join(RootDirName, "milestones", c.version+".toml"))
-	if recovered {
-		// Recovery restored .dross/ from the phase tip, which put the phase
-		// branch's copy over the milestone's title, base, scope and acks.
-		// The base's own copy comes back first; only its phases move below.
-		if err := gitrun.Run(repoDir, gitRefPathArgs("checkout", nil, []string{target}, rel)...); err != nil {
-			return roadmapOutcome{notChecked: "origin's copy of the roadmap can't be restored"}
-		}
-	}
 	if slices.Equal(want, cur.Phases) {
 		return roadmapOutcome{}
 	}

@@ -381,6 +381,147 @@ func TestCompleteRecoverKeepsMilestoneRoadmap(t *testing.T) {
 	}
 }
 
+// recoverDivergedBase gives the milestone its own fields on origin after the
+// landing and diverges the local base by one unpushed commit, the shape
+// --recover heals. HEAD is left on phase/auth.
+func (f *rmFixture) recoverDivergedBase() {
+	f.t.Helper()
+	f.afterLanding(func() {
+		f.editToml(func(m *milestone.Milestone) {
+			m.Milestone.Title = "renamed on the milestone"
+			m.Milestone.Base = "main"
+			m.Scope.SuccessCriteria = []string{"ship it"}
+		})
+	})
+	mustGit(f.t, f.dir, "checkout", "-q", f.base)
+	f.setRoadmap("a", "m", "l")
+	mustGit(f.t, f.dir, "add", rmToml)
+	mustGit(f.t, f.dir, "commit", "-q", "-m", "chore(dross): local-only roadmap edit")
+	mustGit(f.t, f.dir, "checkout", "-q", "phase/auth")
+}
+
+// assertMilestoneFieldsKept checks the work tree's toml carries the fields
+// origin's base gave it, not the phase tip's.
+func (f *rmFixture) assertMilestoneFieldsKept() {
+	f.t.Helper()
+	m, err := milestone.Load(filepath.Join(f.dir, rmToml))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if m.Milestone.Title != "renamed on the milestone" || m.Milestone.Base != "main" {
+		f.t.Errorf("the work tree kept the phase tip's title or base: %+v", m.Milestone)
+	}
+	if !slices.Equal(m.Scope.SuccessCriteria, []string{"ship it"}) {
+		f.t.Errorf("the work tree lost the milestone's scope: %+v", m.Scope)
+	}
+}
+
+// TestRecoverUnreadableInputsRestoresMilestoneToml: a --recover whose
+// reconcile can't read its inputs still puts origin's milestone toml back.
+// The recorded fork point names no commit, so readLandingRoadmaps can't read
+// the roadmap there and the roadmap is not checked — and "left as they
+// landed" must then be true of the whole file, not the phase tip's copy
+// recovery restored over it.
+func TestRecoverUnreadableInputsRestoresMilestoneToml(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	stubPRMerged(t, true)
+	f.onPhase(func() {
+		path := changes.FilePath(filepath.Join(f.dir, ".dross"), "auth")
+		ch, err := changes.Load(path, "auth")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch.BaseCommit = strings.Repeat("0", 40)
+		if err := ch.Save(path); err != nil {
+			t.Fatal(err)
+		}
+	})
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	f.recoverDivergedBase()
+
+	out := f.complete("--recover")
+	if !strings.Contains(out, "roadmap: not checked") {
+		t.Errorf("complete should say the roadmap was not checked; got:\n%s", out)
+	}
+	f.assertMilestoneFieldsKept()
+	for _, ref := range []string{"HEAD", "origin/" + f.base} {
+		if m := f.milestoneAt(ref); m.Milestone.Title != "renamed on the milestone" {
+			t.Errorf("%s carries the phase tip's title %q", ref, m.Milestone.Title)
+		}
+	}
+}
+
+// recoveredTree puts the work tree where recovery leaves it — the base reset
+// to origin, the milestone toml from the phase tip — and returns a capture of
+// that landing with every input set; callers knock one out.
+func (f *rmFixture) recoveredTree() landingCapture {
+	f.t.Helper()
+	f.onBase(func() { f.setRoadmap("a", "m") })
+	f.land(rmLanding{toml: "phase"})
+	f.recoverDivergedBase()
+	c := landingCapture{
+		branch: f.base, version: rmVersion,
+		fork:      mustGit(f.t, f.dir, "merge-base", "phase/auth", "origin/"+f.base),
+		phaseTip:  mustGit(f.t, f.dir, "rev-parse", "phase/auth"),
+		originTip: mustGit(f.t, f.dir, "rev-parse", "origin/"+f.base),
+	}
+	mustGit(f.t, f.dir, "checkout", "-q", f.base)
+	mustGit(f.t, f.dir, "reset", "-q", "--hard", "origin/"+f.base)
+	mustGit(f.t, f.dir, "checkout", "phase/auth", "--", rmToml)
+	return c
+}
+
+// TestRecoverEarlyExitsRestoreMilestoneToml: each reason the reconcile stops
+// before reading the landing — a capture that came up empty, or phase/auth's
+// tip gone — still leaves a recovered tree with origin's toml, not the phase
+// copy recovery restored over it.
+func TestRecoverEarlyExitsRestoreMilestoneToml(t *testing.T) {
+	for name, tc := range map[string]struct {
+		knock func(*landingCapture)
+		want  string
+	}{
+		"capture reason": {
+			knock: func(c *landingCapture) { c.reason = "the phase's fork point can't be resolved" },
+			want:  "the phase's fork point can't be resolved",
+		},
+		"phase tip gone": {
+			knock: func(c *landingCapture) { c.phaseTip = "" },
+			want:  "phase/auth is gone, so what it added can't be read",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRoadmapFixture(t, true, "a")
+			c := f.recoveredTree()
+			tc.knock(&c)
+			o := reconcileLandedRoadmap(f.dir, filepath.Join(f.dir, ".dross"), "auth", c, true)
+			if o.notChecked != tc.want {
+				t.Errorf("notChecked = %q, want %q", o.notChecked, tc.want)
+			}
+			f.assertMilestoneFieldsKept()
+		})
+	}
+}
+
+// TestRecoverRestoreFailureSaysPhaseCopyKept: when origin's copy can't be
+// checked out (git's index is locked), the not-checked line says the work
+// tree still holds the phase branch's copy rather than claiming it was left
+// as it landed.
+func TestRecoverRestoreFailureSaysPhaseCopyKept(t *testing.T) {
+	f := newRoadmapFixture(t, true, "a")
+	c := f.recoveredTree()
+	mustWrite(t, filepath.Join(f.dir, ".git", "index.lock"), "")
+
+	o := reconcileLandedRoadmap(f.dir, filepath.Join(f.dir, ".dross"), "auth", c, true)
+	want := "origin's copy of the roadmap can't be restored, so the work tree keeps phase/auth's copy of the milestone"
+	if o.notChecked != want {
+		t.Errorf("notChecked = %q, want %q", o.notChecked, want)
+	}
+	if o.changed {
+		t.Error("a reconcile that could not restore origin's copy rewrote the roadmap")
+	}
+}
+
 // An insert keeps its slot rather than landing at the tail.
 func TestCompleteKeepsInsertSlot(t *testing.T) {
 	t.Run("inserted before b on the milestone", func(t *testing.T) {
