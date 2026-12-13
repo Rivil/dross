@@ -39,6 +39,104 @@
         }
       ]
     },
+    "t-11": {
+      "files": [
+        "internal/cmd/milestone_base.go",
+        "internal/cmd/milestone_base_test.go"
+      ],
+      "commit": "8ece551d",
+      "completed_at": "2026-12-13T15:36:09.30821Z",
+      "landmarks": [
+        {
+          "feature": "milestone base setting",
+          "symbol": "validateMilestoneBase",
+          "loc": "internal/cmd/milestone_base.go:152",
+          "what": "refuses a base that is a symbolic ref (HEAD or an alias) on origin or locally"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/milestone_warnings.go",
+        "internal/cmd/milestone_warnings_test.go"
+      ],
+      "commit": "edb16861",
+      "completed_at": "2026-12-13T15:41:34.78103Z",
+      "landmarks": [
+        {
+          "feature": "roadmap divergence warning",
+          "symbol": "roadmapDivergence",
+          "loc": "internal/cmd/milestone_warnings.go:77",
+          "what": "own-phase exemption applies only to milestone/\u003cversion\u003e copies; other phase branches lacking it are reported"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/phase_roadmap.go",
+        "internal/cmd/phase_roadmap_test.go"
+      ],
+      "commit": "b48d1eb9",
+      "completed_at": "2026-12-13T15:53:36.432973Z",
+      "landmarks": [
+        {
+          "feature": "roadmap reconcile on phase complete",
+          "symbol": "reconcileLandedRoadmap",
+          "loc": "internal/cmd/phase_roadmap.go:142",
+          "what": "on --recover restores origin's milestone toml before any not-checked return; unrestorable copies are named in the narration"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/phase_roadmap_test.go"
+      ],
+      "commit": "5626f423",
+      "completed_at": "2026-12-13T16:23:06.513942Z",
+      "landmarks": [
+        {
+          "feature": "roadmap reconcile on phase complete",
+          "symbol": "TestReadLandingRoadmapsNotChecked",
+          "loc": "internal/cmd/phase_roadmap_test.go:719",
+          "what": "direct tests pin each reachable not-checked reason of the landing reconcile and its no-write guarantee"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/gatestate/verifymark.go",
+        "internal/gatestate/flock_unix.go",
+        "internal/gatestate/flock_windows.go",
+        "internal/gatestate/verifymark_test.go",
+        "internal/secretscan/writers.go"
+      ],
+      "commit": "aeb053b2",
+      "completed_at": "2026-12-13T16:10:53.978967Z",
+      "landmarks": [
+        {
+          "feature": "verify in-flight refusal",
+          "symbol": "VerifyHolders",
+          "loc": "internal/gatestate/verifymark.go:98",
+          "what": "probes serialise on an exclusive .probe lock so a refused marker probe is always a real holder; timing retry removed"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/mutation/nonviable_test.go",
+        ".dross/survivors.toml"
+      ],
+      "commit": "ca0c01c4",
+      "completed_at": "2026-12-13T15:31:47.682248Z",
+      "landmarks": [
+        {
+          "feature": "survivor acceptance",
+          "symbol": "TestStringMinusIsNonViable",
+          "loc": "internal/mutation/nonviable_test.go:18",
+          "what": "go/types proof that ARITHMETIC_BASE on a string concat never compiles, cited by the nonviable-string-concat category"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/gatestate/verifymark.go",
@@ -260,6 +358,212 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The fork-point, landing-commit and roadmap tests are driven end to end through `phase complete`, against a real bare origin. They check HEAD, origin/\u003cbase\u003e, a clean tree and the teardown, not just the pure merge core.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/milestone_base.go:155-164 relies on `git symbolic-ref --quiet` exiting 1, not 128, for a ref that does not exist (missing refs resolve without RESOLVE_REF_READING). The origin-only accept test and the local-only branch tests run through this probe, so a regression would show up there.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "No stub makes symbolic-ref itself return an odd exit code. The default arm is only reached through the exit-128 'git fails outright' stub in TestMilestoneSetBaseRefusesWhenGitCannotAnswer, which is enough to cover it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "milestone_warnings.go:72 doc comment line runs past the surrounding wrap width after the edit; cosmetic only",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestMilestoneWarningsOtherPhaseLacksOwnPhase uses exact-match wantWarnings, so it pins both the new phase/y report and the milestone branch's continued silence on x",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "spec",
+          "severity": "BLOCKING",
+          "criterion": "c-12",
+          "text": "test_contract says complete --recover with a capture reason set (fork point unresolvable) restores origin's toml, but TestRecoverNotCheckedRestoresMilestoneToml never sets c.reason: a non-empty BaseCommit (forty zeros) is returned as-is by phaseForkPointNoCache (redproof_repoint.go:248-249), so captureLanding sets c.fork and leaves reason empty, and the test exits at readLandingRoadmaps instead. Moving the restore below the c.reason check (phase_roadmap.go:177) would pass every test. To get a real capture reason, make the fork point fail to resolve, e.g. clear both BaseCommit and Base so phaseForkPointNoCache errors.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "The new failure text when origin's copy cannot be restored (phase_roadmap.go:173-174, 'origin's copy of the roadmap can't be restored, so the work tree keeps phase/\u003cid\u003e's copy of the milestone') is not driven by any test.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When recovering and origin/\u003cbase\u003e holds no milestone toml (roadmapAbsent, phase_roadmap.go:159-161), it still returns silently and the work tree keeps the phase tip's toml. This was already the case and is outside what this task claims, since origin's copy is not present there.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRecoverPhaseGoneRestoresMilestoneToml calls reconcileLandedRoadmap directly with phaseTip empty, and does fail against the old ordering, where the phaseTip check came before the restore.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "test_contract names TestRecoverNotCheckedRestoresMilestoneToml, which does not exist; the capture-reason case is covered by the 'capture reason' subtest of TestRecoverEarlyExitsRestoreMilestoneToml, which calls reconcileLandedRoadmap directly on a recovered-shaped tree rather than driving `complete --recover`",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "TestRecoverUnreadableInputsRestoresMilestoneToml sets BaseCommit to forty zeros, which phaseForkPointNoCache returns as-is, so the end-to-end run hits the readLandingRoadmaps early return, not a capture reason; no `complete --recover` run sets c.reason",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the roadmapAbsent return on a recovered tree still leaves the phase tip's toml in the work tree; this is outside the task's claim, since the record restores only when origin's copy is known present",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "spec",
+          "severity": "BLOCKING",
+          "criterion": "c-12",
+          "text": "test_contract names 'landing not found' as a not-checked return that must give its own notChecked text, but no test in the diff (or in the tree) asserts \"no commit on milestone/v0.9 since the fork carries the phase's record, so its landing can't be found\". The only test that reaches it (TestCompleteRoadmapUnreadableNotChecked 'landing commit') checks only for 'roadmap: not checked', so removing the landing == \"\" return at phase_roadmap.go:238 falls through to 'the commit before the landing can't be read' and no test fails.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "'phase tip gone' is covered only by the older TestRecoverEarlyExitsRestoreMilestoneToml in recovered mode, which deliberately restores origin's toml. No test drives the non-recovered phase-tip-gone return (phase_roadmap.go:180) to check that the work-tree toml is left unwritten, which the contract's 'writes nothing' asks for.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The 'work tree copy unreadable' subtest expects the same text as the roadmapUnknown return at phase_roadmap.go:163. It reaches line 200 only because HEAD's copy is readable, so the text alone does not tell the two branches apart.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The control subtest and TestReadLandingRoadmapsLocalBase's contained-tip case keep the knock-out tests from being vacuous, since both show the same fixture reconciles or skips the local fold when nothing is knocked out.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "TestReadLandingRoadmapsNotChecked cases (landing not found, no merge-base, local base no merge-base) assert only readLandingRoadmaps' why string, not reconcileLandedRoadmap's notChecked plus an unchanged toml; the pass-through at phase_roadmap.go:184-186 and the no-write guarantee rest on the pre-existing TestCompleteRoadmapUnreadableNotChecked",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "the fallback test is sound: phase create does not push phase/auth, so the first assertion confirms the empty case and the second fails if the origin/phase/\u003cid\u003e fallback is removed",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "a control subtest confirms the same lost-entry landing reconciles (adds m), so the knock-out subtests are not passing for an unrelated reason",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "VerifyHolders now opens .probe with O_RDWR|O_CREATE (internal/gatestate/verifymark.go:103). If the marker directory is read-only, or another user owns .probe with mode 0644, the open now fails with EACCES/EROFS, where the old ReadDir-only probe still listed holders. insert/create would then refuse on a probe error instead of reporting no verify in flight. Opening read-only when the file already exists would avoid this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The task lists internal/cmd/testdata/pathfence_scan/not_paths.txt in its files, but the diff does not touch it. No new serialized field was added, so no ledger row looks necessary.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The stalled-probe test sets the finished flag before releasing either lock. That makes its second assertion a real check that probes take turns, not just that no holder was reported.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-12",
+          "text": "The nonviable-string-concat category reason edit in .dross/survivors.toml is not in the reviewed diff (.dross/ bookkeeping excluded) and could not be inspected; whether it cites TestStringMinusIsNonViable rests on TestRepoAcceptanceReasonsCiteRealTests passing in the gate run",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "importer.Default() in typeCheck is unused by the import-free fixture; harmless",
           "resolution": "non-blocking, left"
         }
       ]

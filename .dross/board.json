@@ -6029,6 +6029,36 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "status-truth/t-11": {
+      "issue": "DRO-2007",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-12": {
+      "issue": "DRO-2009",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-13": {
+      "issue": "DRO-2010",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-14": {
+      "issue": "DRO-2012",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-15": {
+      "issue": "DRO-2011",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-16": {
+      "issue": "DRO-2008",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "status-truth/t-2": {
       "issue": "DRO-1998",
       "plan_status": "done",
