@@ -21,6 +21,17 @@ func lockShared(fd uintptr) error {
 	}
 }
 
+// lockExclusive takes a blocking exclusive flock on the open file fd, held
+// until the descriptor closes.
+func lockExclusive(fd uintptr) error {
+	for {
+		err := unix.Flock(int(fd), unix.LOCK_EX)
+		if !errors.Is(err, unix.EINTR) {
+			return err
+		}
+	}
+}
+
 // probeExclusive reports whether a shared holder exists, by trying a
 // non-blocking exclusive flock and releasing it at once when it is granted.
 func probeExclusive(fd uintptr) (bool, error) {

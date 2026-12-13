@@ -239,8 +239,8 @@ var writers = []Writer{
 		Why: "tool-gate records (green tree, scoped green, execute mode, task approval, solo review ledger, quick mode, reply approval, solo writer record, the show-once records of rule/interaction show) and the review context the reviewer reads; a committed copy would let a clone arrive pre-approved or pre-reviewed",
 	}},
 	{File: "internal/gatestate/verifymark.go", MachineLocal: &MachineLocal{
-		Path: "gate/verify/<id>", IgnoreSeed: GateIgnoreSeed,
-		Why: "the foreground-verify marker a running `dross verify` holds a lock on; liveness is the lock, so a committed copy would mean nothing on a clone and only clutter history",
+		Path: "gate/verify/<id>", Also: []string{"gate/verify/.probe"}, IgnoreSeed: GateIgnoreSeed,
+		Why: "the foreground-verify marker a running `dross verify` holds a lock on, and the empty lock file that makes marker probes take turns; liveness is the lock, so a committed copy would mean nothing on a clone and only clutter history",
 	}},
 	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
 		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,

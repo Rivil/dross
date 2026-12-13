@@ -20,6 +20,13 @@ func lockShared(fd uintptr) error {
 	return windows.LockFileEx(windows.Handle(fd), 0, 0, lockRange, lockRange, &ol)
 }
 
+// lockExclusive takes a blocking exclusive lock on the open file fd, held
+// until the handle closes.
+func lockExclusive(fd uintptr) error {
+	var ol windows.Overlapped
+	return windows.LockFileEx(windows.Handle(fd), windows.LOCKFILE_EXCLUSIVE_LOCK, 0, lockRange, lockRange, &ol)
+}
+
 // probeExclusive reports whether a shared holder exists, by trying a
 // non-blocking exclusive lock and releasing it at once when it is granted.
 func probeExclusive(fd uintptr) (bool, error) {

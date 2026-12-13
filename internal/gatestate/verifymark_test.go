@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -154,6 +155,51 @@ func TestVerifyHoldersConcurrentProbesAgree(t *testing.T) {
 	}
 }
 
+// TestVerifyHoldersStalledProbeIsNotAHolder: a probe descheduled mid-probe,
+// holding the probe lock and its exclusive lock on a marker far longer than
+// any retry window, must not read as a running verify to a probe beside it.
+// The second probe waits its turn and then finds the marker free.
+func TestVerifyHoldersStalledProbeIsNotAHolder(t *testing.T) {
+	root := t.TempDir()
+	release := hold(t, root, "alpha")
+	release() // the file exists, nobody holds it
+	dir := filepath.Join(root, ".dross", "gate", VerifyDir)
+
+	// The stalled probe: the same two locks VerifyHolders takes, in its order.
+	lf, err := os.OpenFile(filepath.Join(dir, probeLockFile), os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lf.Close()
+	if err := lockExclusive(lf.Fd()); err != nil {
+		t.Fatal(err)
+	}
+	mf, err := os.Open(filepath.Join(dir, "alpha"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mf.Close()
+	if err := lockExclusive(mf.Fd()); err != nil {
+		t.Fatal(err)
+	}
+	var finished atomic.Bool
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		finished.Store(true)
+		// Closing drops each lock, marker first, as a finishing probe would.
+		_ = mf.Close() // a second close from the defers is harmless
+		_ = lf.Close()
+	}()
+
+	got := holders(t, root)
+	if len(got) != 0 {
+		t.Fatalf("holders beside a stalled probe = %v, want none: the probe read as a running verify", got)
+	}
+	if !finished.Load() {
+		t.Fatal("VerifyHolders returned while the stalled probe still held the probe lock: probes are not taking turns")
+	}
+}
+
 func TestVerifyMarkContentIsIgnored(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		// LockFileEx locks are mandatory: another handle cannot write a
@@ -203,6 +249,7 @@ func TestVerifyMarkStaysOutOfGit(t *testing.T) {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
 	hold(t, root, "alpha")
+	holders(t, root) // the probe's own lock file must stay out of git too
 	out, err := exec.Command("git", "-C", root, "status", "--porcelain", "--untracked-files=all").CombinedOutput()
 	if err != nil {
 		t.Fatalf("git status: %v\n%s", err, out)

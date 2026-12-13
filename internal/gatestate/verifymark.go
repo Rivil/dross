@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/Rivil/dross/internal/pathfence"
 )
@@ -26,7 +25,15 @@ import (
 // The lock is shared so two runs for one phase can both hold it, and releasing
 // one leaves the other still reported. VerifyHolders probes each file with a
 // non-blocking exclusive lock: it fails exactly while some holder remains.
+// Probes take turns behind an exclusive lock on probeLockFile, so the only
+// thing that can refuse one is a shared holder, never another probe.
 const VerifyDir = "verify"
+
+// probeLockFile is the file in VerifyDir every VerifyHolders call holds an
+// exclusive lock on for its whole probe. Its leading dot keeps it out of the
+// listing and apart from every marker, whose names verifyMarker refuses a
+// leading dot. Like a marker, its bytes are never read.
+const probeLockFile = ".probe"
 
 // ErrBadVerifyPhase refuses a phase id that would name a path outside
 // VerifyDir — a separator, a dot segment, a NUL, or nothing at all.
@@ -82,12 +89,32 @@ func HoldVerify(root, phase string) (release func(), err error) {
 // VerifyHolders lists, sorted, every phase whose verify marker some live
 // process still holds. A repo with no marker directory has no holders, and the
 // call creates nothing.
+//
+// The whole probe runs under a blocking exclusive lock on probeLockFile, so
+// two calls at once take turns: neither can read the other's brief exclusive
+// probe of a marker as a running verify, however long the first is descheduled
+// mid-probe. HoldVerify never takes that lock, so a starting verify never
+// queues behind probes: at most it waits out one probe of its own marker.
 func VerifyHolders(root string) ([]string, error) {
 	dir := filepath.Join(root, filepath.FromSlash(Dir), VerifyDir)
-	entries, err := os.ReadDir(dir)
+	// Opening the lock file is also the existence check: O_CREATE makes the
+	// file but never its directory, so a repo with no marker directory gets
+	// ErrNotExist here and is left untouched.
+	lf, err := os.OpenFile(filepath.Join(dir, probeLockFile), os.O_RDWR|os.O_CREATE, 0o644)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
+	if err != nil {
+		return nil, fmt.Errorf("open %s/%s/%s: %w", Dir, VerifyDir, probeLockFile, err)
+	}
+	// The close error is dropped on purpose: the descriptor is opened for the
+	// lock alone and nothing is written through it, so a failed close loses no
+	// data, and the lock goes with the descriptor either way.
+	defer lf.Close()
+	if err := lockExclusive(lf.Fd()); err != nil {
+		return nil, fmt.Errorf("lock %s/%s/%s: %w", Dir, VerifyDir, probeLockFile, err)
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read %s/%s: %w", Dir, VerifyDir, err)
 	}
@@ -109,20 +136,10 @@ func VerifyHolders(root string) ([]string, error) {
 	return held, nil
 }
 
-// probeAttempts and probeRetry bound markerHeld's retries. Another probe holds
-// its exclusive lock for microseconds, so a conflict that outlasts every retry
-// is a real holder: a running verify keeps its lock for the whole run.
-const (
-	probeAttempts = 5
-	probeRetry    = 2 * time.Millisecond
-)
-
 // markerHeld reports whether some process holds path's shared lock. A marker
-// removed between the listing and the probe is not held.
-//
-// A refused probe is retried: two VerifyHolders calls running at once each
-// take the brief exclusive lock, and either would otherwise read the other's
-// probe as a running verify.
+// removed between the listing and the probe is not held. One refused probe is
+// the answer: the caller holds the probe lock, so no other probe can be what
+// refused it.
 func markerHeld(path string) (bool, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -135,11 +152,5 @@ func markerHeld(path string) (bool, error) {
 	// opened for the lock alone, so a failed close loses no data, and the
 	// probe's lock goes with the descriptor either way.
 	defer f.Close()
-	for attempt := 1; ; attempt++ {
-		busy, err := probeExclusive(f.Fd())
-		if err != nil || !busy || attempt == probeAttempts {
-			return busy, err
-		}
-		time.Sleep(probeRetry)
-	}
+	return probeExclusive(f.Fd())
 }
