@@ -1,4 +1,4 @@
-task_seq = 16
+task_seq = 19
 [phase]
 id = "status-truth"
 
@@ -341,3 +341,32 @@ description = "markerHeld gives up after 5 retries 2ms apart, so a concurrent Ve
 covers = ["c-6"]
 test_contract = ["a simulated stalled probe holds the probe lock and a marker's exclusive lock for 50ms while another VerifyHolders runs: it returns no holders, never the stalled probe's marker; reverting to the retry loop fails TestVerifyHoldersStalledProbeIsNotAHolder", "TestVerifyHoldersConcurrentProbesAgree, TestVerifyMarkClearsWhenHolderDies and the no-directory-creates-nothing test stay green"]
 status = "done"
+
+[[task]]
+id = "t-17"
+wave = 1
+title = "Keep a closed milestone closed on branch fallback"
+files = ["internal/cmd/milestone_roadmap.go", "internal/cmd/milestone_next.go", "internal/cmd/milestone_next_test.go", "internal/cmd/milestone_roadmap_test.go"]
+description = "milestoneRoadmap's branch fallback (internal/cmd/milestone_next.go:90) builds &milestone.Milestone{Phases: r.Phases}, dropping [milestone].status, so on a branch with no milestone toml whose milestone/<v> copy says status = complete, status and reentry say to close the milestone again instead of /dross-milestone. Carry the copy's status through branchRoadmap (roadmapAt) into the fallback milestone. Verify FLAG from the t-7 review."
+covers = ["c-8"]
+test_contract = ["on a branch with no local milestone toml, where milestone/<v>'s copy says status = complete and every phase is done, status next: and reentry name /dross-milestone and never 'milestone complete'; dropping the status in the fallback fails TestMilestoneNextClosedMilestoneOnBranchFallback", "an open milestone read through the same fallback still names its first unfinished phase (TestMilestoneNextFallsBackToMilestoneRoadmap stays green)"]
+status = "pending"
+
+[[task]]
+id = "t-18"
+wave = 1
+title = "Repoint ARCHITECTURE anchors this phase broke"
+files = ["ARCHITECTURE.md"]
+description = "ARCHITECTURE.md still anchors three symbols this phase removed: reconcilablePhases (:993) and reconcilableCount (:1638), both removed by t-4 (ba53b8b3), and staleVerdict (:2052), removed by t-5 (eea524d3). Repoint each to the symbol that replaced it (waitingPhases in internal/cmd/phase_reconcile.go, and the count and judgeVerdict paths in status.go), with the description updated to what that code does. Then run 'dross architecture check --fix' to repoint moved links. Unresolved anchors this phase did not break are out of scope. Verify FLAG from the status-truth re-verify."
+test_contract = ["after the edit, 'dross architecture check' reports none of reconcilablePhases, reconcilableCount or staleVerdict as unresolved, and every symbol the edited lines name resolves", "TestArchitectureCheckFix and TestArchitectureLinkWarningsParity stay green"]
+status = "pending"
+
+[[task]]
+id = "t-19"
+wave = 1
+title = "Test the last two not-checked roadmap reads"
+files = ["internal/cmd/phase_roadmap_test.go"]
+description = "Two of readLandingRoadmaps' not-checked returns never run under test (gremlins test-gap blocks): internal/cmd/phase_roadmap.go:250 'the roadmap the phase and <branch> last shared can't be read' (merge-base roadmap unreadable while the fork's reads) and :278 'the roadmap local and origin <branch> last shared can't be read' (local/origin merge-base roadmap unreadable). Add cases to TestReadLandingRoadmapsNotChecked, or a sibling test, that put a garbled milestone toml at exactly that merge-base commit and assert each exact why string. Test-only: no production change. Verify FLAG from the status-truth re-verify."
+covers = ["c-12"]
+test_contract = ["with the phase/milestone merge-base carrying an unreadable roadmap, readLandingRoadmaps returns exactly \"the roadmap the phase and milestone/v0.9 last shared can't be read\"; deleting the return at phase_roadmap.go:250 fails the new case", "with local and origin milestone/v0.9 diverged and their merge-base carrying an unreadable roadmap, readLandingRoadmaps returns exactly \"the roadmap local and origin milestone/v0.9 last shared can't be read\"; deleting the return at phase_roadmap.go:278 fails the new case"]
+status = "pending"
