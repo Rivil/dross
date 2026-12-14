@@ -137,6 +137,54 @@
         }
       ]
     },
+    "t-17": {
+      "files": [
+        "internal/cmd/milestone_roadmap.go",
+        "internal/cmd/milestone_next.go",
+        "internal/cmd/milestone_next_test.go",
+        "internal/cmd/milestone_roadmap_test.go"
+      ],
+      "commit": "f006229b",
+      "completed_at": "2026-12-14T07:06:15.228174Z",
+      "landmarks": [
+        {
+          "feature": "milestone next step",
+          "symbol": "milestoneRoadmap",
+          "loc": "internal/cmd/milestone_next.go:92",
+          "what": "branch-fallback roadmap carries the milestone/\u003cv\u003e copy's status so a closed milestone points at /dross-milestone"
+        }
+      ]
+    },
+    "t-18": {
+      "files": [
+        "ARCHITECTURE.md"
+      ],
+      "commit": "c1027d51",
+      "completed_at": "2026-12-14T07:19:26.519895Z",
+      "landmarks": [
+        {
+          "feature": "architecture map",
+          "symbol": "judgeVerdict",
+          "loc": "ARCHITECTURE.md:2052",
+          "what": "repointed anchors removed by t-4/t-5 to waitingPhases, recordMergeState and judgeVerdict; moved links refreshed"
+        }
+      ]
+    },
+    "t-19": {
+      "files": [
+        "internal/cmd/phase_roadmap_test.go"
+      ],
+      "commit": "8a8c0ca7",
+      "completed_at": "2026-12-14T07:25:16.314177Z",
+      "landmarks": [
+        {
+          "feature": "roadmap reconcile on phase complete",
+          "symbol": "TestReadLandingRoadmapsSharedBaseUnreadable",
+          "loc": "internal/cmd/phase_roadmap_test.go:802",
+          "what": "pins the two merge-base not-checked reasons with a garbled toml at exactly that commit"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/gatestate/verifymark.go",
@@ -564,6 +612,53 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "importer.Default() in typeCheck is unused by the import-free fixture; harmless",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRoadmapAtReadsBranchCopies now pins Status for both a copy with no status (empty) and a closed copy (present/complete), covering the new branchRoadmap field directly.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-18": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reconcilableCount was repointed to recordMergeState (status.go:1102), the merge oracle that waitingPhases filters on, not to a count function. No count function exists any more (watch and status take len(waitingPhases)), so this choice reflects the current code.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Most of the diff is line-number moves from 'dross architecture check --fix'. A spot-check of about ten anchors (mergeGate, routeMilestoneHead, Watch, suggestedCommand, suggestNext, debugNudge, handoffDrift, captureMeasuredTree, bumpFromHook, narrateBaseChores) matched the working tree.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-19": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-12",
+          "text": "Cases were added as a sibling test (TestReadLandingRoadmapsSharedBaseUnreadable) rather than rows in TestReadLandingRoadmapsNotChecked, which the description explicitly allows; each subtest asserts its merge-base is the garbled commit as a precondition, so neither can pass vacuously.",
           "resolution": "non-blocking, left"
         }
       ]

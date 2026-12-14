@@ -6059,6 +6059,21 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "status-truth/t-17": {
+      "issue": "DRO-2013",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-18": {
+      "issue": "DRO-2014",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "status-truth/t-19": {
+      "issue": "DRO-2015",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "status-truth/t-2": {
       "issue": "DRO-1998",
       "plan_status": "done",
