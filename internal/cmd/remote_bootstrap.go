@@ -18,7 +18,7 @@ import (
 // apart measure the same repo with different mutators — and a compromised tag
 // lands without anything in this repo changing. A pin is a value someone has to
 // edit deliberately.
-const gremlinsPin = "github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0"
+const gremlinsPin = "github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0"
 
 // bootstrapStep is what bootstrap intends to do about one tool the host needs.
 //
