@@ -21,10 +21,13 @@ const (
 
 // branchRoadmap is a branch's copy of a milestone's roadmap. Phases is set
 // only when State is roadmapPresent, so an absent or unreadable copy can never
-// pass for a roadmap with no phases.
+// pass for a roadmap with no phases. Status is the copy's [milestone].status,
+// so a reader falling back to this copy still knows a closed milestone is
+// closed.
 type branchRoadmap struct {
 	State  roadmapState
 	Phases []string
+	Status string
 }
 
 // roadmapAt reads milestone version's roadmap off ref's committed tree — a
@@ -59,5 +62,5 @@ func roadmapAt(repoDir, ref, version string) branchRoadmap {
 	if phases == nil {
 		phases = []string{}
 	}
-	return branchRoadmap{State: roadmapPresent, Phases: phases}
+	return branchRoadmap{State: roadmapPresent, Phases: phases, Status: m.Milestone.Status}
 }

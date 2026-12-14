@@ -87,7 +87,9 @@ func milestoneRoadmap(root, repoDir, version string, refs []string) (*milestone.
 		r := roadmapAt(repoDir, ref, version)
 		switch r.State {
 		case roadmapPresent:
-			return &milestone.Milestone{Phases: r.Phases}, milestoneStep{}, true
+			// The copy's status rides along: a milestone closed on its own
+			// branch must not read as open here and be closed again.
+			return &milestone.Milestone{Phases: r.Phases, Milestone: milestone.Meta{Status: r.Status}}, milestoneStep{}, true
 		case roadmapAbsent:
 			// This ref holds no copy; try the next.
 		case roadmapUnknown:

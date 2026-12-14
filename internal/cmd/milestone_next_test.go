@@ -226,6 +226,30 @@ func TestMilestoneNextFallsBackToMilestoneRoadmap(t *testing.T) {
 	}
 }
 
+// TestMilestoneNextClosedMilestoneOnBranchFallback: with no roadmap on this
+// branch, a milestone/<v> copy that says status = complete keeps the milestone
+// closed — both surfaces point at /dross-milestone, never at closing it again.
+func TestMilestoneNextClosedMilestoneOnBranchFallback(t *testing.T) {
+	dir := waitingRepo(t)
+	mustGit(t, dir, "checkout", "-q", "-b", "milestone/v1.0")
+	writeNextRoadmap(t, dir, nextRoadmapBody("  status = \"complete\"\n", "a"))
+	mustGit(t, dir, "add", ".")
+	mustGit(t, dir, "commit", "-q", "-m", "closed roadmap")
+	mustGit(t, dir, "checkout", "-q", "main")
+	if pathExists(filepath.Join(dir, ".dross", "milestones", "v1.0.toml")) {
+		t.Fatal("fixture: main should hold no roadmap")
+	}
+	writeNextRecord(t, dir, "a", 3, "complete")
+
+	status, _, reentry := nextSurfaces(t)
+	if !strings.Contains(nextFooter(status), "next: /dross-milestone — ") || !strings.Contains(reentry, "next: /dross-milestone — ") {
+		t.Errorf("a milestone closed on milestone/v1.0 should point at /dross-milestone:\n%s\n%s", status, reentry)
+	}
+	if strings.Contains(status, "milestone complete") || strings.Contains(reentry, "milestone complete") {
+		t.Errorf("a milestone closed on milestone/v1.0 must not be closed again:\n%s\n%s", status, reentry)
+	}
+}
+
 // TestMilestoneNextUnparseableToml: a work-tree toml that does not parse is
 // named; neither --new nor the close-out is suggested, and both surfaces exit
 // 0.

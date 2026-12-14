@@ -32,6 +32,7 @@ func TestRoadmapAtReadsBranchCopies(t *testing.T) {
 		"empty":          "phases = []\n\n[milestone]\n  version = \"v1.2\"\n",
 		"garbled":        "phases = [\"a\"\n",
 		"conflicted":     "phases = [\n<<<<<<< HEAD\n  \"a\",\n=======\n  \"x\",\n>>>>>>> phase/x\n]\n",
+		"closed":         "phases = [\"a\"]\n\n[milestone]\n  version = \"v1.2\"\n  status = \"complete\"\n",
 	})
 
 	for _, tc := range []struct {
@@ -61,6 +62,13 @@ func TestRoadmapAtReadsBranchCopies(t *testing.T) {
 				t.Fatalf("a %v read carries a roadmap %#v", tc.state, got.Phases)
 			}
 		})
+	}
+
+	if got := roadmapAt(dir, "milestone/v1.2", "v1.2"); got.Status != "" {
+		t.Errorf("a copy with no status read Status %q, want empty", got.Status)
+	}
+	if got := roadmapAt(dir, "closed", "v1.2"); got.State != roadmapPresent || got.Status != "complete" {
+		t.Errorf("a closed copy read %v/%q, want present/complete", got.State, got.Status)
 	}
 
 	if got := roadmapAt(dir, "milestone/v1.2", "../escape"); got.State != roadmapUnknown {
