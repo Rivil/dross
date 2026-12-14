@@ -795,6 +795,67 @@ func TestReadLandingRoadmapsSideUnreadable(t *testing.T) {
 	})
 }
 
+// TestReadLandingRoadmapsSharedBaseUnreadable: the two merge-bases the
+// reconcile judges a side against — the phase's with the base, and a diverged
+// local base's with origin's — are reasons too when the roadmap at exactly
+// that commit does not parse, even with every side's own roadmap readable.
+func TestReadLandingRoadmapsSharedBaseUnreadable(t *testing.T) {
+	// restoreToml rewrites the toml as HEAD~1 held it, undoing a garble.
+	restoreToml := func(f *rmFixture) func() {
+		return func() {
+			mustWrite(f.t, filepath.Join(f.dir, rmToml), mustGit(f.t, f.dir, "show", "HEAD~1:"+rmToml)+"\n")
+		}
+	}
+
+	t.Run("phase and base merge-base", func(t *testing.T) {
+		// The base garbles its toml, the phase syncs that commit in, then the
+		// base repairs it: the fork, the commit before the landing and the
+		// phase tip all read, and only the merge-base the phase last shared
+		// with the base is the garbled commit.
+		f := newRoadmapFixture(t, true, "a")
+		f.onBase(f.garbleToml)
+		garbled := mustGit(t, f.dir, "rev-parse", f.base)
+		f.syncPhase()
+		f.onBase(restoreToml(f))
+		f.land(rmLanding{toml: "phase"})
+		c := captureLanding(f.dir, f.root(), "auth", f.base, mustGit(t, f.dir, "rev-parse", "phase/auth"))
+		if c.reason != "" || c.fork == "" || c.originTip == "" {
+			t.Fatalf("precondition: a full capture, got %+v", c)
+		}
+		if mb := mustGit(t, f.dir, "merge-base", c.originTip+"~1", c.phaseTip); mb != garbled {
+			t.Fatalf("precondition: the merge-base should be the garbled commit %s, got %s", garbled, mb)
+		}
+		_, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+		if want := "the roadmap the phase and milestone/v0.9 last shared can't be read"; why != want {
+			t.Errorf("why = %q, want %q", why, want)
+		}
+	})
+
+	t.Run("local and origin merge-base", func(t *testing.T) {
+		// After the landing origin garbles its toml and then repairs it; a
+		// local tip forked off the garbled commit diverges from origin there.
+		f := newRoadmapFixture(t, true, "a")
+		f.land(rmLanding{toml: "phase"})
+		f.afterLanding(f.garbleToml)
+		garbled := mustGit(t, f.dir, "rev-parse", "origin/"+f.base)
+		f.afterLanding(restoreToml(f))
+		c := captureLanding(f.dir, f.root(), "auth", f.base, mustGit(t, f.dir, "rev-parse", "phase/auth"))
+		if c.reason != "" || c.fork == "" || c.originTip == "" {
+			t.Fatalf("precondition: a full capture, got %+v", c)
+		}
+		c.localTip = f.detachedCommit(garbled, func() {
+			mustWrite(t, filepath.Join(f.dir, rmToml), "phases = [\"a\", \"auth\", \"l\"]\n")
+		})
+		if mb := mustGit(t, f.dir, "merge-base", c.localTip, c.originTip); mb != garbled {
+			t.Fatalf("precondition: the merge-base should be the garbled commit %s, got %s", garbled, mb)
+		}
+		_, why := readLandingRoadmaps(f.dir, f.root(), "auth", c, c.originTip)
+		if want := "the roadmap local and origin milestone/v0.9 last shared can't be read"; why != want {
+			t.Errorf("why = %q, want %q", why, want)
+		}
+	})
+}
+
 // TestReadLandingRoadmapsLocalBase: a local tip origin already contains is no
 // divergence; one that diverged is folded in as HasLocal.
 func TestReadLandingRoadmapsLocalBase(t *testing.T) {
