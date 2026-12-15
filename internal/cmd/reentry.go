@@ -57,7 +57,7 @@ func Reentry() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			line := reentryLine(root, proj, st)
+			line := reentryLine(root, proj, st, judgeVerdict(root, proj, st))
 			out, err := render.MarshalJSON(sessionStartOutput{
 				SystemMessage: line,
 				HookSpecificOutput: sessionStartHookOutput{
@@ -88,7 +88,10 @@ func Reentry() *cobra.Command {
 // /dross-resume would replay is known to be adrift before it is trusted. A
 // fresh, SHA-less or absent handoff adds nothing, and a git failure drops the
 // note: the hook never fails or empties on a handoff.
-func reentryLine(root string, proj *project.Project, st *state.State) string {
+//
+// j is the caller's one verdict judgment for the run (judgeVerdict), so status
+// prints this line off the same measurement as its stale: line above it.
+func reentryLine(root string, proj *project.Project, st *state.State, j verdictJudgment) string {
 	where := "(no phase)"
 	if st.CurrentPhase != "" {
 		where = st.CurrentPhase
@@ -96,7 +99,7 @@ func reentryLine(root string, proj *project.Project, st *state.State) string {
 			where += " (" + st.CurrentPhaseStatus + ")"
 		}
 	}
-	line := fmt.Sprintf("you are here: %s · v%s — next: %s", where, st.Version, suggestNext(root, proj, st))
+	line := fmt.Sprintf("you are here: %s · v%s — next: %s", where, st.Version, suggestNext(root, proj, st, j))
 	if h, ok := readHandoff(root); ok {
 		if note, flagged := h.drift(root); flagged {
 			line += " · handoff: " + note + " — /dross-resume"

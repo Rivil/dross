@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -172,29 +173,39 @@ func TestSuggestPrecedence(t *testing.T) {
 	verified := []watch.PhaseDrift{{Phase: "b", Kind: watch.DriftVerifiedUnshipped}}
 	inProg := []watch.PhaseDrift{{Phase: "c", Kind: watch.DriftInProgress}}
 
+	one := []string{"done1"}
+	two := []string{"done1", "done2"}
+
 	cases := []struct {
 		name     string
 		drift    []watch.PhaseDrift
 		newCount int
-		// reconcilable is how many phase branches are waiting on a completion.
+		// waiting is the phases whose PR merged with no completion recorded.
 		// It ranks below advancing an in-flight phase and above new intake:
 		// cleanup that is already earned beats work not started.
-		reconcilable int
-		want         string
+		waiting []string
+		want    string
 	}{
-		{"complete beats new-issues", complete, 3, 0, "/dross-verify"},
-		{"verified beats new-issues", verified, 3, 0, "/dross-ship"},
-		{"complete beats verified", append(append([]watch.PhaseDrift{}, complete...), verified...), 0, 0, "/dross-verify"},
-		{"new issues when no advance", nil, 2, 0, "/dross-inbox"},
-		{"in-progress does not trigger", inProg, 0, 0, "/dross-status"},
-		{"idle no-new", nil, 0, 0, "/dross-status"},
-		{"reconcilable pile beats new-issues", nil, 3, 2, "dross phase reconcile"},
-		{"advancing a phase still wins", complete, 0, 5, "/dross-verify"},
-		{"one outstanding phase is not a pile", nil, 0, 1, "/dross-status"},
+		{"complete beats new-issues", complete, 3, nil, "/dross-verify"},
+		{"verified beats new-issues", verified, 3, nil, "/dross-ship"},
+		{"complete beats verified", append(append([]watch.PhaseDrift{}, complete...), verified...), 0, nil, "/dross-verify"},
+		{"new issues when no advance", nil, 2, nil, "/dross-inbox"},
+		{"in-progress does not trigger", inProg, 0, nil, "/dross-status"},
+		{"idle no-new", nil, 0, nil, "/dross-status"},
+		{"waiting pile beats new-issues", nil, 3, two, "dross phase reconcile"},
+		{"one waiting phase beats new-issues", nil, 3, one, "dross phase complete done1"},
+		{"complete beats one waiting", complete, 0, one, "/dross-verify"},
+		{"verified beats one waiting", verified, 0, one, "/dross-ship"},
+		{"complete beats a waiting pile", complete, 0, two, "/dross-verify"},
+		{"verified beats a waiting pile", verified, 0, two, "/dross-ship"},
+		// Inverted from "one outstanding phase is not a pile": waiting holds
+		// only merged phases now, so one is real work and gets named.
+		{"one waiting phase is named", nil, 0, one, "dross phase complete done1"},
+		{"in-progress does not hide a waiting phase", inProg, 0, one, "dross phase complete done1"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := suggestedCommand(tc.drift, tc.newCount, tc.reconcilable)
+			got := suggestedCommand(tc.drift, tc.newCount, tc.waiting)
 			if got == "" {
 				t.Fatal("suggestedCommand returned empty — must always return exactly one")
 			}
@@ -1214,5 +1225,210 @@ func TestWatchAzureDevOpsFailuresStayQuiet(t *testing.T) {
 	absent("a host policy refusal")
 	if n := f.hits.Load(); n != 0 {
 		t.Errorf("a host policy refusal still reached the forge %d time(s)", n)
+	}
+}
+
+// --- c-3: the digest names each merged-but-uncompleted phase ---------------
+//
+// Fixtures come from the reconcile tests (waitingRepo, phaseBranchWithRecord,
+// reconcileFixture): a dross repo on main pushed to a bare origin, phase
+// branches forked off it, merged or not.
+
+// verifiedPhaseTree writes a done plan and a pass verdict for id into the work
+// tree, so ClassifyDrift would bucket it verified_unshipped if nothing else
+// spoke for it.
+func verifiedPhaseTree(t *testing.T, dir, id string) {
+	t.Helper()
+	pdir := filepath.Join(dir, ".dross", "phases", id)
+	mustWrite(t, filepath.Join(pdir, "plan.toml"), "[phase]\nid = \""+id+"\"\n[[task]]\nid = \"t1\"\nwave = 1\nstatus = \"done\"\n")
+	mustWrite(t, filepath.Join(pdir, "verify.toml"), "verdict = \"pass\"\n")
+}
+
+// driftFor returns the kind the digest's drift gives id, if any.
+func driftFor(d watchDigest, id string) (string, bool) {
+	for _, dr := range d.Drift {
+		if dr.Phase == id {
+			return dr.Kind, true
+		}
+	}
+	return "", false
+}
+
+// TestWatchNamesOnlyTheMergedPhase: of a merged, an in-progress and an
+// open-PR phase, only the merged one is waiting — in the JSON, in the human
+// output and in the suggestion.
+func TestWatchNamesOnlyTheMergedPhase(t *testing.T) {
+	dir := waitingRepo(t)
+	phaseBranchWithRecord(t, dir, "inprogress", 0, "main", "")
+	phaseBranchWithRecord(t, dir, "openpr", 7, "main", "shipped")
+	phaseBranchWithRecord(t, dir, "merged", 8, "main", "shipped")
+	mustGit(t, dir, "merge", "-q", "--no-ff", "-m", "merge merged", "phase/merged")
+	mustGit(t, dir, "push", "-q", "origin", "main")
+
+	d := runWatchJSON(t)
+	if strings.Join(d.Waiting, ",") != "merged" {
+		t.Errorf("waiting = %v, want exactly [merged]", d.Waiting)
+	}
+	if d.Suggested != "dross phase complete merged" {
+		t.Errorf("suggested = %q, want `dross phase complete merged`", d.Suggested)
+	}
+
+	out := watchStdout(t)
+	if !strings.Contains(out, "  waiting: merged ") {
+		t.Errorf("the human digest does not name the merged phase on a waiting line:\n%s", out)
+	}
+	for _, id := range []string{"inprogress", "openpr"} {
+		if strings.Contains(out, id) {
+			t.Errorf("the human digest names %s, which has not merged:\n%s", id, out)
+		}
+	}
+	if !strings.Contains(out, "  next:  dross phase complete merged\n") {
+		t.Errorf("the human next line does not agree with suggested_command:\n%s", out)
+	}
+}
+
+// TestWatchOneOrManyWaiting: one merged phase is named with its own command,
+// two with the batch verb, and the waiting line lists every id.
+func TestWatchOneOrManyWaiting(t *testing.T) {
+	t.Run("one", func(t *testing.T) {
+		reconcileFixture(t, "alpha")
+		d := runWatchJSON(t)
+		if d.Suggested != "dross phase complete alpha" {
+			t.Errorf("suggested = %q, want `dross phase complete alpha`", d.Suggested)
+		}
+	})
+	t.Run("two", func(t *testing.T) {
+		reconcileFixture(t, "alpha", "beta")
+		d := runWatchJSON(t)
+		if strings.Join(d.Waiting, ",") != "alpha,beta" {
+			t.Errorf("waiting = %v, want [alpha beta]", d.Waiting)
+		}
+		if d.Suggested != "dross phase reconcile" {
+			t.Errorf("suggested = %q, want `dross phase reconcile`", d.Suggested)
+		}
+		if out := watchStdout(t); !strings.Contains(out, "  waiting: alpha, beta ") {
+			t.Errorf("the human digest does not name both waiting phases:\n%s", out)
+		}
+	})
+}
+
+// TestWatchMergedPhaseIsNotUnshipped: a merged phase with a pass verdict that
+// is not current used to read verified_unshipped and send the user to
+// /dross-ship for a PR that had already landed. Waiting phases leave drift
+// before ranking, whatever the record's status says.
+func TestWatchMergedPhaseIsNotUnshipped(t *testing.T) {
+	for _, status := range []string{"", "shipped"} {
+		t.Run("status "+strconv.Quote(status), func(t *testing.T) {
+			dir := waitingRepo(t)
+			phaseBranchWithRecord(t, dir, "merged", 8, "main", status)
+			mustGit(t, dir, "merge", "-q", "--no-ff", "-m", "merge merged", "phase/merged")
+			mustGit(t, dir, "push", "-q", "origin", "main")
+			verifiedPhaseTree(t, dir, "merged")
+
+			d := runWatchJSON(t)
+			if kind, ok := driftFor(d, "merged"); ok {
+				t.Errorf("a merged phase drifts as %s", kind)
+			}
+			if d.Suggested == "/dross-ship" {
+				t.Error("watch suggests /dross-ship for a phase whose PR has merged")
+			}
+			if d.Suggested != "dross phase complete merged" {
+				t.Errorf("suggested = %q, want `dross phase complete merged`", d.Suggested)
+			}
+		})
+	}
+}
+
+// TestWatchShippedOpenPRNotCurrentIsNotUnshipped: a phase whose record says
+// shipped, with its PR open, is waiting on a merge even once another phase is
+// current and state.json no longer speaks for it.
+func TestWatchShippedOpenPRNotCurrentIsNotUnshipped(t *testing.T) {
+	dir := waitingRepo(t)
+	verifiedPhaseTree(t, dir, "openpr")
+	mustWrite(t, filepath.Join(dir, ".dross", "phases", "openpr", "changes.json"),
+		`{"phase":"openpr","pr":7,"base":"main","status":"shipped","tasks":{}}`)
+	mustWrite(t, filepath.Join(dir, ".dross", "phases", "next", "spec.toml"),
+		"[phase]\n  id = \"next\"\n  title = \"next\"\n")
+	if err := runCmd(t, State(), "set", "current_phase", "next"); err != nil {
+		t.Fatal(err)
+	}
+
+	d := runWatchJSON(t)
+	if kind, ok := driftFor(d, "openpr"); ok {
+		t.Errorf("a shipped phase with an open PR drifts as %s", kind)
+	}
+	if d.Suggested == "/dross-ship" {
+		t.Error("watch suggests /dross-ship for a phase already shipped")
+	}
+	if len(d.Waiting) != 0 {
+		t.Errorf("an open PR is not waiting on a completion: %v", d.Waiting)
+	}
+}
+
+// TestWatchUnmergedBranchesOnly: scaffolded, in-progress and open-PR branches
+// add no waiting key and change nothing in the human output.
+func TestWatchUnmergedBranchesOnly(t *testing.T) {
+	dir := waitingRepo(t)
+	before := watchStdout(t)
+
+	phaseBranchWithRecord(t, dir, "scaffolded", -1, "", "")
+	phaseBranchWithRecord(t, dir, "inprogress", 0, "main", "")
+	phaseBranchWithRecord(t, dir, "openpr", 7, "main", "shipped")
+	mustGit(t, dir, "push", "-q", "origin", "phase/openpr")
+
+	if _, ok := watchKeys(t, watchStdout(t, "--json"))["waiting"]; ok {
+		t.Error("unmerged branches produced a waiting key")
+	}
+	if after := watchStdout(t); after != before {
+		t.Errorf("unmerged branches changed the human digest:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+// TestWatchWaitingDegradesWhenGitFails is c-10 for the digest: git that cannot
+// answer leaves waiting out, and the tick still prints and exits 0.
+func TestWatchWaitingDegradesWhenGitFails(t *testing.T) {
+	reconcileFixture(t, "alpha")
+	// Control: the fixture is live, so the empty answer below is git's.
+	if _, ok := watchKeys(t, watchStdout(t, "--json"))["waiting"]; !ok {
+		t.Fatal("control: a merged phase should be waiting with git available")
+	}
+
+	t.Setenv("PATH", "")
+	raw := watchStdout(t, "--json")
+	if _, ok := watchKeys(t, raw)["waiting"]; ok {
+		t.Errorf("waiting printed with git unavailable — a merge watch could not confirm:\n%s", raw)
+	}
+	out := watchStdout(t)
+	if !strings.HasPrefix(out, "watch — ") || !strings.Contains(out, "  next:  ") {
+		t.Errorf("the human digest did not print with git unavailable:\n%s", out)
+	}
+	if strings.Contains(out, "waiting:") || strings.Contains(out, "alpha") {
+		t.Errorf("the human digest names a merge it could not confirm:\n%s", out)
+	}
+}
+
+// TestWatchWaitingMutatesNothing: with phases waiting, so the lookup that
+// reads other refs' records runs, watch moves no branch or HEAD and rewrites
+// no phase file or state.json.
+func TestWatchWaitingMutatesNothing(t *testing.T) {
+	dir := reconcileFixture(t, "alpha", "beta")
+	verifiedPhaseTree(t, dir, "alpha")
+	root := filepath.Join(dir, ".dross")
+
+	snapshot := func() string {
+		t.Helper()
+		return mustGit(t, dir, "branch", "--list", "--format=%(refname:short) %(objectname)") + "\n" +
+			mustGit(t, dir, "rev-parse", "--symbolic-full-name", "HEAD") + " " + mustGit(t, dir, "rev-parse", "HEAD") + "\n" +
+			treeSnapshot(t, filepath.Join(root, "phases")) + "\n" +
+			mustRead(t, filepath.Join(root, "state.json"))
+	}
+	before := snapshot()
+	d := runWatchJSON(t)
+	if len(d.Waiting) != 2 {
+		t.Fatalf("fixture must have phases waiting, or the lookup never ran: %v", d.Waiting)
+	}
+	_ = watchStdout(t)
+	if after := snapshot(); after != before {
+		t.Errorf("watch changed a branch, HEAD, a phase file or state.json:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }

@@ -197,6 +197,11 @@ func phaseCreate() *cobra.Command {
 				return err
 			}
 			repoDir := filepath.Dir(root)
+			// Before every write, so a refusal changes nothing — and with
+			// insert's exact words, since it guards the same branch switch.
+			if err := refuseVerifyInFlight(root); err != nil {
+				return err
+			}
 
 			id, disposition := phase.CreateSlug(root, title)
 			branchName := "phase/" + id
@@ -607,6 +612,10 @@ destructive reset of the local base branch; read the abort first.`,
 			// separator as the answer. --verify makes it resolve-or-fail, which
 			// is what this read wanted anyway.
 			phaseTipSHA, _ := gitrun.Trim(repoDir, gitRefArgs("rev-parse", []string{"--verify"}, "refs/heads/"+phaseBranch)...)
+			// The roadmap reconcile's inputs, read here for the same reason:
+			// the phase's record and tip leave the work tree with the
+			// checkout, and --recover resets the local base tip away.
+			landing := captureLanding(repoDir, root, phaseID, reconcileBranch, phaseTipSHA)
 
 			cur, err := gitrun.Trim(repoDir, "symbolic-ref", "--short", "HEAD")
 			if err != nil {
@@ -618,6 +627,7 @@ destructive reset of the local base branch; read the abort first.`,
 				}
 			}
 
+			recovered := false
 			if err := guardedFF(repoDir, "origin/"+reconcileBranch); err != nil {
 				// The ff abort IS the divergence signal: local <branch> holds
 				// commits origin/<branch> doesn't. The clean-tree guard above
@@ -666,7 +676,16 @@ destructive reset of the local base branch; read the abort first.`,
 				}
 				// Healed: base reset to origin with .dross/ restored. Fall
 				// through to the branch teardown below.
+				recovered = true
 			}
+
+			// Put back the roadmap entries the landing lost (c-12). After the
+			// ff or the recovery, so it edits the base's own copy, and before
+			// the completion commit below, so a rewrite rides that commit and
+			// its publish route rather than needing a chore of its own. Never
+			// a refusal: the merge is confirmed, and a roadmap it could not
+			// read is reported as not checked and left exactly as it landed.
+			narrateRoadmap(landing, reconcileLandedRoadmap(repoDir, root, phaseID, landing, recovered))
 
 			// Write the completion record: clear current_phase/status and
 			// append one `completed <id>` history entry. This command is its

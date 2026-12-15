@@ -43,7 +43,7 @@ Every outbound request that would carry the secret named by `[remote].auth_env` 
 - `resolveToken` (single guarded token read shared by the six ship backends) — `internal/ship/hostguard.go:33`
 - `TestNoGetenvOutsideHostguard` (AST gate: a new ship backend cannot skip the check) — `internal/ship/hostguard_test.go:205`
 - `TestADOBuiltinHosts` (`dev.azure.com`, `vssps.dev.azure.com` and `*.visualstudio.com` accepted with no config; lookalike hosts refused) — `internal/hostallow/hostallow_test.go:89`
-- `mergeGate` (host refusal re-raises instead of degrading to git ancestry) — `internal/cmd/phase.go:965`
+- `mergeGate` (host refusal re-raises instead of degrading to git ancestry) — `internal/cmd/phase.go:984`
 - `TestDoctorReportsOffAllowlistAPIBase` (doctor names an off-allowlist host before a command refuses mid-run) — `internal/cmd/doctor_test.go:2021`
 
 _introduced config-trust-hardening · 6fef81a · extended azure-devops-provider · 184e29b_
@@ -113,9 +113,9 @@ Answers "where did this work land, and is that correct-by-design or stuck?" — 
 
 - `branchTopology` (HEAD/work/main + commits-ahead-of-main, authoritative work override) — `internal/cmd/topology.go:48`
 - `renderTopologyLine` (the one renderer both consumers share) — `internal/cmd/topology.go:99`
-- `describeTeardown` (per-side teardown phrasing; never claims an undone deletion) — `internal/cmd/phase.go:832`
+- `describeTeardown` (per-side teardown phrasing; never claims an undone deletion) — `internal/cmd/phase.go:851`
 - `TestPhaseCompletePrintsTopologyStatement` (each clause of the completion statement asserted separately) — `internal/cmd/phase_test.go:2038`
-- `TestStatusTopologyLineAlways` (unconditional: mid-phase, between phases, no origin) — `internal/cmd/status_test.go:1203`
+- `TestStatusTopologyLineAlways` (unconditional: mid-phase, between phases, no origin) — `internal/cmd/status_test.go:1272`
 - `TestBranchTopologyWorkOverrideWins` (recorded base beats an inferable milestone branch) — `internal/cmd/topology_test.go:94`
 
 _introduced completion-state-truth · 1ecde33_
@@ -128,7 +128,7 @@ Every branch switch dross performs runs behind one guard: `guardLiveState` refus
 - `fastForwardRemedy` (leads the refusal with the fast-forward when the branch is merely behind a clean remote) — `internal/cmd/switchbranch.go:166`
 - `checkoutBranch` / `checkoutBranchNew` (guarded checkout primitives) — `internal/cmd/switchbranch.go:37`
 - `guardedFF` / `guardedResetHard` (guarded fast-forward + hard reset) — `internal/cmd/switchbranch.go:82`
-- `milestoneFinalize` (guarded switch back to main, exercised from the milestone branch itself) — `internal/cmd/milestone.go:401`
+- `milestoneFinalize` (guarded switch back to main, exercised from the milestone branch itself) — `internal/cmd/milestone.go:403`
 - `TestHistorySurvivesEveryBranchSwitch` (history intact across every guarded op) — `internal/cmd/state_history_test.go:91`
 - `phaseCheckout` (`dross phase checkout <id>`: guarded switch; refuses a missing ref instead of creating it) — `internal/cmd/phase_checkout.go:24`
 - `Checkout` (`dross checkout <branch>`: extends the guard to non-phase targets, so `milestone prune`'s refusal stops handing over raw `git checkout`) — `internal/cmd/phase_checkout.go:75`
@@ -160,10 +160,10 @@ Get dross's `.dross` bookkeeping commits onto a protected base without a direct 
 - `adoArmAutoComplete` (merge-commit-only auto-complete on an ADO chore PR: merge-strategy policy pre-check, `connectionData` identity, `noFastForward`, read back; never `bypassPolicy`) — `internal/ship/azuredevops_automerge.go:63`
 - `publishChorePR` (`.dross`-only commits → `dross-chores/<base>` PR armed for merge-commit auto-merge; joins an open one; refuses a release-tag change on main) — `internal/cmd/chorepr.go:89`
 - `AutoMergePR` (arms `gh` auto-merge, or ADO auto-complete; merges directly only when already mergeable; never `--admin`; retries GitHub's "not mergeable" answer with backoff, bounded, ending in `ErrArmNotMergeable`) — `internal/ship/automerge.go:52`
-- `withCompleteRerun` (an arm that ran out of retries: `phase complete` names the chore PR and its own re-run; the board route names `dross issue phase finalize`) — `internal/cmd/phase.go:821`
-- `narrateBaseChores` (ship, complete and recover narrate the chore PR; complete waits on a pending one) — `internal/cmd/ship.go:815`
-- `routeMilestoneHead` (milestone-branch commits: chore PR for `.dross`, refusal for code; integration PR held until chore PRs merge) — `internal/cmd/milestone.go:1089`
-- `waitForMilestoneChores` / `TestADOMilestoneCompleteWaitsForOpenChorePR` (milestone complete holds the integration PR while a chore PR into the milestone branch is open, reading only that branch's own protection) — `internal/cmd/milestone.go:1183`, `internal/cmd/milestone_protected_ado_test.go:171`
+- `withCompleteRerun` (an arm that ran out of retries: `phase complete` names the chore PR and its own re-run; the board route names `dross issue phase finalize`) — `internal/cmd/phase.go:840`
+- `narrateBaseChores` (ship, complete and recover narrate the chore PR; complete waits on a pending one) — `internal/cmd/ship.go:817`
+- `routeMilestoneHead` (milestone-branch commits: chore PR for `.dross`, refusal for code; integration PR held until chore PRs merge) — `internal/cmd/milestone.go:1136`
+- `waitForMilestoneChores` / `TestADOMilestoneCompleteWaitsForOpenChorePR` (milestone complete holds the integration PR while a chore PR into the milestone branch is open, reading only that branch's own protection) — `internal/cmd/milestone.go:1230`, `internal/cmd/milestone_protected_ado_test.go:171`
 - quick PR route (protected/unknown base → `quick/<version>` branch and PR) — `assets/prompts/quick.md:23`
 
 _introduced main-branch-protection · 5a574b4 · extended azure-boards-backend · 8136b95 · extended ship-loop-hygiene · 57bc7318_
@@ -322,9 +322,9 @@ Read/write project settings, global defaults, environment variables, and the GSD
 - `TestPromptsTeachAzureDevOps` (init/onboard teach Azure DevOps url shapes, the org/collection api_base, `public = false`, `AZURE_DEVOPS_EXT_PAT` and the Server api_version caps) — `internal/cmd/prompt_provider_list_test.go:98`
 - `TestOptionsCoversTheProviderConditionalRemoteFields` (options.md documents azure-devops auth — Basic `:PAT`, bearer for Entra — and `remote.api_version`) — `internal/cmd/options_docs_test.go:171`
 - `renderMultiGet` (shared 1+-path get renderer: bare value or keyed JSON in argument order) — `internal/cmd/dotget.go:25`
-- `looksLikeMilestoneVersion` (shape-matched leading version, so a typo'd path is named) — `internal/cmd/milestone.go:808`
+- `looksLikeMilestoneVersion` (shape-matched leading version, so a typo'd path is named) — `internal/cmd/milestone.go:824`
 - `unsetDotted` (`project set --unset`: clear a scalar or one `board.state_map` entry) — `internal/cmd/project.go:644`
-- `resolveBareMilestoneField` (unambiguous bare name → dotted path, ambiguity rejected) — `internal/cmd/milestone.go:957`
+- `resolveBareMilestoneField` (unambiguous bare name → dotted path, ambiguity rejected) — `internal/cmd/milestone.go:1000`
 - `stateMapKey` (`board.state_map` keys gated + normalised on write; doctor reports one on disk as an issue) — `internal/cmd/project.go:616`
 - `TestTomlFieldsCarryMatchingJSONTags` (toml↔json tag parity, transitive walk over the eight document roots) — `internal/cmd/json_tag_parity_test.go:48`
 - `writeVersion` (one validated writer for both version homes, tracked copy first) — `internal/cmd/state.go:259`
@@ -379,7 +379,7 @@ Debug across sessions without losing the thread: `dross debug new <slug>` scaffo
 - `Create` (seeds and `git check-ignore`-proves the self-ignoring `.dross/debug/.gitignore` before an O_EXCL write; `Load` lists newest first, `Rewrite` refuses a lost update) — `internal/debugsession/store.go:68`
 - `FixedCloseGaps` (close gates, every Problem a gap; `CloseText` rewrites only the header; `RuleAddCommand` prints a shell-safe `dross rule add` line it never runs) — `internal/debugsession/close.go:27`
 - `Debug` (`dross debug new|list|close`, a thin layer that writes nothing itself) — `internal/cmd/debug.go:18`
-- `debugNudge` (status's one `debug:` line naming every open session; the [reentry line](#session-continuity--context-hygiene) names the newest) — `internal/cmd/status.go:631`
+- `debugNudge` (status's one `debug:` line naming every open session; the [reentry line](#session-continuity--context-hygiene) names the newest) — `internal/cmd/status.go:745`
 - `/dross-debug` probe loop (porcelain+hash snapshot compared around every probe, BLOCKED in pair and solo, fix routing) — `assets/prompts/debug.md:57`
 
 A session never rides a commit: the self-ignoring `.gitignore` keeps it out of phase and chore PRs, and a Write that would shrink one below half its size is refused by the [curated-shrink gate](#tool-call-gates), as for `handoff.md`.
@@ -427,13 +427,13 @@ A collect is **not a second-class verdict**: it goes through the same `finishVer
 
 - `localstore.DetachedRun` (machine-local per-phase record; deliberately outside `localKeys`) — `internal/localstore/store.go:197`
 - `remote.DetachScript` (setsid + nohup + pidfile; backgrounds only the job, not the chain) — `internal/remote/remote.go:390`
-- `dispatchDetached` (push, start the per-package sequence, record only after the host accepts) — `internal/cmd/verify.go:371`
-- `detachFetchReports` (per-package fetch, local copy cleared first so a failed fetch leaves the run unmeasured) — `internal/cmd/verify.go:571`
-- `classifyFetch` (rsync's exit code: absent report vs dead connection) — `internal/cmd/verify.go:633`
-- `cancelDetached` (lists what this machine dispatched without the network; tears down on the host that holds the run) — `internal/cmd/verify.go:1072`
-- `cancelLine` (teardown text as a pure helper, so the process-group kill is assertable without a host) — `internal/cmd/verify.go:886`
-- `finishVerify` (the one seam turning a completed run into tests.json + the verify.toml skeleton, shared by both paths) — `internal/cmd/verify.go:1129`
-- `collectHostLog` (collect fetches `<runDir>/log` through the production `remote.FetchArgs` + `classifyFetch` and prints the log path or `log unavailable` — never neither, an empty host log included) — `internal/cmd/verify.go:1509`
+- `dispatchDetached` (push, start the per-package sequence, record only after the host accepts) — `internal/cmd/verify.go:383`
+- `detachFetchReports` (per-package fetch, local copy cleared first so a failed fetch leaves the run unmeasured) — `internal/cmd/verify.go:583`
+- `classifyFetch` (rsync's exit code: absent report vs dead connection) — `internal/cmd/verify.go:645`
+- `cancelDetached` (lists what this machine dispatched without the network; tears down on the host that holds the run) — `internal/cmd/verify.go:1084`
+- `cancelLine` (teardown text as a pure helper, so the process-group kill is assertable without a host) — `internal/cmd/verify.go:898`
+- `finishVerify` (the one seam turning a completed run into tests.json + the verify.toml skeleton, shared by both paths) — `internal/cmd/verify.go:1141`
+- `collectHostLog` (collect fetches `<runDir>/log` through the production `remote.FetchArgs` + `classifyFetch` and prints the log path or `log unavailable` — never neither, an empty host log included) — `internal/cmd/verify.go:1521`
 - `mutation.ReportlessExit` (one shared rule refusing a package that wrote no report and exited non-zero) — `internal/mutation/launcher.go:1056`
 - `TestVerifyDetachDispatchesThroughTheCommand` (flags driven through `Verify`'s own RunE, not just the helpers) — `internal/cmd/verify_detach_test.go:532`
 - `TestCollectWritesTheSameArtefactsAnAttachedRunWould` (a detached collect rebuilds scope, filters out-of-scope survivors and stamps the recorded host) — `internal/cmd/verify_results_test.go:413`
@@ -752,7 +752,7 @@ Price and prune the repo's Claude memory index. `dross status` prints a read-onl
 - `rewriteIndex` (rewrites one index line and leaves every other line's ending as it was; deleting a last line with no trailing newline leaves the index still ending without one) — `internal/memadvise/apply.go:152`
 - `Snapshot` (copies the memory dir, files of any size, into `.dross/memory/snapshots`, building the path one component at a time and refusing any symlinked component) — `internal/memadvise/snapshot.go:23`
 - `memoryAdvise` / `memoryApply` (`dross memory advise` is read-only; `dross memory apply <id> --yes` gathers again, refuses unknown, ambiguous and report-only ids, applies the suggestion and prints the integrity recheck) — `internal/cmd/memory.go:35`
-- `statusMemory` (status's `memory:` section after the `debug:` line, adding no agent call; silent when there is no dir, nothing to suggest, or an error) — `internal/cmd/status.go:649`
+- `statusMemory` (status's `memory:` section after the `debug:` line, adding no agent call; silent when there is no dir, nothing to suggest, or an error) — `internal/cmd/status.go:763`
 - `checkMemoryPruneAdvisorFlow` (pins the before/after /dross-status flow-cost record (status bytes, cold turn cache) and forbids copied memory content in it) — `internal/cmd/flowcost_record_test.go:291`
 
 _introduced memory-prune-advisor · 1efce234_
@@ -761,32 +761,34 @@ _introduced memory-prune-advisor · 1efce234_
 
 Milestone work rides a `milestone/<version>` integration branch: scoping a milestone stacks it on the current milestone's still-unmerged branch tip when one exists — else cuts from main, or from an explicit `--base` override — and records the cut point as a stored fact. New phases and quicks fork from the resolved base (falling back to main with a nudge when no milestone is active). Phase PRs target it and `phase complete` fast-forwards it. Before that integration PR opens, local commits on the milestone head are published to origin — the PR names a head branch the provider resolves on its own side, so an unpushed commit is simply absent from it and `--finalize` then deletes the branch holding it. Every failure on that path is hard: a failed `git fetch` stops the run rather than letting an ahead/behind comparison be computed against a stale ref and read as not-ahead, a refused push names the exact number of commits that would be lost at `--finalize`, and a branch both ahead of and behind origin is refused by name with both counts stated rather than force-pushed. `dross milestone complete` opens the milestone's integration PR against its recorded parent while that parent is unmerged, retargeting main once the parent has merged or vanished (merge-commit; `--finalize` fast-forwards main and deletes the branch — refusing while an unmerged stacked dependent, or an open forge PR, still targets it). `dross milestone prune` deletes stale milestone branches, and does so as a **conscious act**: it prints the whole set first, then asks. `--dry-run` lists and exits, `--yes` is the scripted path, and a non-interactive stdin answers NO rather than proceeding — a confirmation silently skipped when nobody is watching is a delay, not a gate. Only an explicit `y`/`yes` proceeds; a bare Enter does not. Deleting a branch on origin is irreversible from the user's side, and it is the one shape where a wrong stale-detection result cannot be walked back.
 
-- `resolveMilestoneCutPoint` (create stacks on the current milestone's unmerged branch tip; `--base` forces it; the cut point is recorded, never re-inferred) — `internal/cmd/milestone.go:643`
+- `resolveMilestoneCutPoint` (create stacks on the current milestone's unmerged branch tip; `--base` forces it; the cut point is recorded, never re-inferred) — `internal/cmd/milestone.go:645`
 - `Milestone.BaseOr` (recorded cut-point branch; empty reads as main) — `internal/milestone/milestone.go:205`
 - `confirmPrune` / `isAffirmative` (prune previews then asks; non-interactive stdin refuses; only an explicit y/yes proceeds) — `internal/cmd/milestone.go:172`
 - `milestoneMergedIntoMain` (git-ancestry merge probe, origin-preferred with local fallback) — `internal/cmd/milestone_merged.go:34`
 - `milestonePRBase` (milestone-complete PR targets the recorded parent while unmerged and present on origin, else main) — `internal/cmd/milestone.go:367`
+- `milestoneBaseState` (one present / gone / unknown rule for a recorded base, shared by the close-out's PR target and the dead-base warning) — `internal/cmd/milestone_base.go:52`
+- `validateMilestoneBase` (`dross milestone set [version] milestone.base <branch>` refuses a base missing from origin, or a symbolic ref such as `HEAD`, and leaves the file unchanged) — `internal/cmd/milestone_base.go:141`
 - `resolveNewWorkBase` (existence-aware base resolver: milestone branch when its ref exists, else main) — `internal/cmd/basebranch.go:241`
-- `forkPhaseBranch` (phase create/insert fork off the resolved base) — `internal/cmd/phase.go:1056`
+- `forkPhaseBranch` (phase create/insert fork off the resolved base) — `internal/cmd/phase.go:1075`
 - `BaseBranch` (`dross base-branch`: resolved base on stdout, no-milestone nudge on stderr) — `internal/cmd/basebranch.go:22`
-- `ensureMilestoneBranch` (create cuts+pushes at scope time) — `internal/cmd/milestone.go:693`
+- `ensureMilestoneBranch` (create cuts+pushes at scope time) — `internal/cmd/milestone.go:695`
 - `dependentMilestones` (prune/finalize refuse to delete a branch an unmerged stacked milestone still records as its base) — `internal/cmd/milestone_dependents.go:33`
 - `OpenPRsTargeting` / `guardOpenPRsTargeting` (forge open-PR check layered over the record scan; an unavailable provider announces its skip rather than passing silently) — `internal/ship/basepr.go:36`, `internal/cmd/milestone_dependents.go:85`
 - `azureDevOpsOpenPRsTargeting` (the Azure DevOps arm: active PRs into `refs/heads/<base>`, re-checked client-side; any failed read or a full page is an error, never "no dependents") — `internal/ship/azuredevops_prread.go:70`
 - `milestoneComplete` (opens the milestone's integration PR; `--finalize` ff + branch delete) — `internal/cmd/milestone.go:201`
-- `pushMilestoneHeadIfAhead` (publishes local commits on the milestone head before the PR is opened; hard-errors on a failed fetch or push, refuses a diverged branch by name with both counts) — `internal/cmd/milestone.go:1084`
+- `pushMilestoneHeadIfAhead` (publishes local commits on the milestone head before the PR is opened; hard-errors on a failed fetch or push, refuses a diverged branch by name with both counts) — `internal/cmd/milestone.go:1131`
 - `TestMilestonePushHeadDivergedRefusalStatesBothCounts` (2-ahead/1-behind fixture: both counts asserted in position, origin rev-parse compared before and after) — `internal/cmd/milestone_push_head_test.go:258`
 - `staleMilestoneBranches` (ancestry, then squash-commit resolution against the candidate's own first parent) — `internal/cmd/milestone_stale.go:70`
 - `milestonePrune` (`dross milestone prune`: deletes stale branches local + on origin) — `internal/cmd/milestone.go:56`
 - doctor stale-milestone-branch report (read-only) — `internal/cmd/doctor.go:376`
 - `classifyFinalize` (finalize state classifier: already-finalized / branch-gone / merged / unmerged answered separately instead of all four via the unmerged refusal) — `internal/cmd/milestone_finalize_state.go:84`
-- `milestoneFinalize` (writes `status = complete` *before* teardown, so a failed branch delete still leaves the finalize recorded; safe to re-run) — `internal/cmd/milestone.go:401`
+- `milestoneFinalize` (writes `status = complete` *before* teardown, so a failed branch delete still leaves the finalize recorded; safe to re-run) — `internal/cmd/milestone.go:403`
 - `milestoneIsFinished` (the status gate: only a milestone recorded complete can have a stale branch — active / planning / unknown all fail closed against the destructive prune) — `internal/cmd/milestone_stale.go:142`
 - `resolveMainCompareRef` (merged-ness measured against `origin/<main>`, never the local ref) — `internal/cmd/milestone_stale.go:163`
 
 A milestone branch whose work already landed on main is detected and removable. Ancestry catches the merge-commit case; the squash-merged case that `git branch --merged` is blind to is resolved by matching the branch's diff patch-id against main's commits, deterministically when several are ambiguous. Two facts gate that detection before ancestry is ever consulted. **Status**: a branch is stale only when its milestone toml reads `complete`, which is why finalize owns the flip — `[milestone].status` is the authoritative already-finalized marker (locked `already_finalized_evidence`), surviving any git state where ancestry cannot, since a successful finalize has already deleted the branch on both sides. **Ref choice**: merged-ness is measured against `origin/<main>`, so a local main sitting unpushed-ahead of origin cannot make a freshly-cut milestone branch look merged. The surfaces are split on purpose (locked `prune_surface`): `dross doctor` *reports* a stale branch read-only, and the explicit `dross milestone prune` performs the local+remote deletion, refusing on a dirty tree, when the branch is the current HEAD, or when an unmerged stacked dependent or open forge PR still targets it. All three consumers of the status gate — detector, doctor's rendered section, and prune's own destructive path — are pinned against the same fixture differing in exactly one toml field.
 
-_introduced milestone-branch-model · extended state-json-branch-safety · extended milestone-stacking · extended milestone-lifecycle-close · ea4df10 · extended guard-remedy-ordering · d59a892 · extended milestone-push-failure-tests · cd30b16 · extended azure-devops-ship-loop · 6cf9495_
+_introduced milestone-branch-model · extended state-json-branch-safety · extended milestone-stacking · extended milestone-lifecycle-close · ea4df10 · extended guard-remedy-ordering · d59a892 · extended milestone-push-failure-tests · cd30b16 · extended azure-devops-ship-loop · 6cf9495 · extended status-truth · 2cb6b828_
 
 ### Milestone close-out check
 
@@ -813,6 +815,19 @@ _introduced milestone-closeout-check · c097480c_
 - `milestoneProgressReport` (the emitted document; `AllDone` is true only when every listed slug is done *and* there is at least one) — `internal/cmd/milestone_progress.go:24`
 
 _introduced milestone-lifecycle-close · 7f2fd2d · extended completion-record-truth · beb597f_
+
+### Milestone roadmap reconciliation
+
+Keeps a milestone's phase list whole across the branches that carry a copy of it: `dross phase complete` re-merges roadmap entries a squash landing dropped, and `dross status` and `dross milestone show` warn while copies disagree or the recorded base is gone. Anything git cannot read is reported as not checked, or stays silent in a warning, and is never guessed.
+
+- `MergeRoadmap` (two-base merge of the phase lists, plus the set difference the warning reads) — `internal/milestone/roadmap.go:137`
+- `roadmapAt` (reads a branch's copy as present / absent / unknown, with its status) — `internal/cmd/milestone_roadmap.go:38`
+- `reconcileLandedRoadmap` (complete's re-merge, carried by the completion commit; on `--recover` origin's milestone toml is restored before any not-checked return) — `internal/cmd/phase_roadmap.go:142`
+- `milestoneWarnings` (the dead-base and divergence lines, the first naming the `milestone set` command that fixes it) — `internal/cmd/milestone_warnings.go:28`
+- `roadmapDivergence` (compares with `milestone/<version>`, its origin copy and every unfinished phase branch; a phase missing from the milestone branch is not reported from its own branch) — `internal/cmd/milestone_warnings.go:77`
+- `TestReadLandingRoadmapsNotChecked` / `TestReadLandingRoadmapsSharedBaseUnreadable` (pin the not-checked reasons) — `internal/cmd/phase_roadmap_test.go:719`, `internal/cmd/phase_roadmap_test.go:802`
+
+_introduced status-truth · 17d1d303_
 
 ### Milestone scoping
 
@@ -845,21 +860,21 @@ A phase's mutation score covers only the files that phase touched: a survivor in
 - `svelteRanges` (a ranged `.svelte` is instrumented whole and narrowed from the report, because Stryker reads `--mutate` ranges per script block) — `internal/mutation/stryker.go:943`
 - `PlanRanges` (pure per-leg planner over an `ASTIndex`: ranged with its construct, or whole-file with a closed named reason; absent → malformed → ast-unavailable → ranged) — `internal/verify/range_provenance.go:108`
 - `runPlanned` (every leg persists `ranges` + `whole_file` from the one plan it dispatched; plan Degraded lines land on Scope deduped) — `internal/verify/verify.go:699`
-- `printRangeProvenance` (verify.toml legs + verify output state ranged vs whole-file per leg with the reason, one line per range naming its construct) — `internal/cmd/verify.go:2028`
+- `printRangeProvenance` (verify.toml legs + verify output state ranged vs whole-file per leg with the reason, one line per range naming its construct) — `internal/cmd/verify.go:2040`
 - `verifyScope` (`dross verify scope <phase>`: raw hunks beside per-leg effective ranges; `--json` verbatim; no run → error naming the fix) — `internal/cmd/verifyscope.go:212`
 - `MutationOutOfScope` (all-filtered run status) — `internal/verify/verify.go:57`
-- `printScopeSummary` (scoped file list + `(+N more)` overflow) — `internal/cmd/verify.go:1981`
+- `printScopeSummary` (scoped file list + `(+N more)` overflow) — `internal/cmd/verify.go:1993`
 - `TestFilterReportDropsTestdataEntirely` (fixtures leave through neither exit) — `internal/verify/verify_test.go:680`
 - `TestWholeFileReasonsAreAClosedSet` (the fallback vocabulary cannot grow silently) — `internal/verify/range_provenance_test.go:365`
 - `TestASTUnavailableDegradesAndFallsWholeOnlyItsOwnFile` (an unresolvable file falls open under the one closed reason with its cause on the degraded line, and its sibling still ranges) — `internal/verify/range_provenance_test.go:218`
 - `TestConstructRangeRecoversTheDeepMutant` (the acceptance proof against real Stryker on the committed fixture: construct span 62 mutants vs the retired ±25 window 50 vs the bare line 0; node-gated) — `internal/mutation/construct_e2e_test.go:97`
 - `TestNoPadHeuristicResidue` (calibrated scan keeping the retired pad heuristic out of the three docs and every shipped .go) — `internal/cmd/pad_residue_test.go:111`
 - `mutation.Supported` (a leg records only the files its adapter can mutate — the detached collector no longer lists README.md on the gremlins leg) — `internal/mutation/adapter.go:312`
-- `constructLabel` (readouts print each range's construct; a record written before constructs reads `construct unrecorded`, never a pad) — `internal/cmd/verify.go:2021`
+- `constructLabel` (readouts print each range's construct; a record written before constructs reads `construct unrecorded`, never a pad) — `internal/cmd/verify.go:2033`
 - `TestRangedDispatchReachesTheAdapterEndToEnd` (the scope pipeline's hunk keys and the adapter's dispatched paths share one vocabulary — a real two-line edit reaches `RunRanges` as its enclosing construct's span {30,50}) — `internal/cmd/verify_range_e2e_test.go:26`
 - `TestVerifyCover_WholeFileListTruncation` (whole-file `(+N more)` overflow count and `ProvenanceOf`'s nil-scope projection pinned in-package) — `internal/cmd/verify_test.go:499`
 - `moveReportedExclusions` (static and leg-reported exclusions land in tests.json `skipped` with fixed labels, are pruned from the leg's files/ranges/whole_file, and a leg whose kept set is empty is not recorded) — `internal/verify/verify.go:757`
-- `everyFileExcluded` (an all-excluded change set prints `nothing measured` plus one skipped line per file, never a 1.00) — `internal/cmd/verify.go:1877`
+- `everyFileExcluded` (an all-excluded change set prints `nothing measured` plus one skipped line per file, never a 1.00) — `internal/cmd/verify.go:1889`
 - `strykerLegs` (statically excluded files are dropped before the ETA, so an all-test change set announces none) — `internal/cmd/verify_eta.go:255`
 - `TestSvelteKitPathsVerifyLegEndToEnd` (real Stryker through `RunScoped` over the SvelteKit fixture: every route source mutated, no test file on the leg, config exclusions skipped) — `internal/verify/sveltekit_e2e_test.go:93`
 
@@ -881,7 +896,7 @@ Before a mutation leg dispatches, `dross verify` prints each gremlins package wi
 - `previewGremlinsETA` (`--skip-mutation` prints the same block without dispatching, only when the project runs a gremlins leg) — `internal/cmd/verify_eta.go:161`
 - `strykerETALine` (duration-only Stryker ETA from per-host leg wall times; each finished leg recorded) — `internal/cmd/verify_eta.go:283`
 - `recordAttachedTimings` (attached and collected runs record per-package throughput under their host, once per run) — `internal/cmd/verify_timing.go:74`
-- `printDetachedStatus` (elapsed on the host clock beside the dispatch ETA, lock wait excluded; only running/scheduled runs state an ETA) — `internal/cmd/verify.go:928`
+- `printDetachedStatus` (elapsed on the host clock beside the dispatch ETA, lock wait excluded; only running/scheduled runs state an ETA) — `internal/cmd/verify.go:940`
 - `drossTimingIgnorePath` (init/onboard seed the timing store into .gitignore, bound to the store's own constant) — `internal/cmd/gitignore.go:29`
 - `TestVerifyPromptReadsPrintedETA` (/dross-verify reads the `--detach` ETA block, never a `--skip-mutation` run, and judges status elapsed against it) — `internal/cmd/verify_prompt_test.go:757`
 
@@ -930,7 +945,7 @@ A run compiles into a **scratch build cache it then throws away**, rather than i
 - `stack.MutationCache` (the per-profile declaration; names validated at load) — `internal/stack/profile.go:53`
 - `scratch` / `scratchDirFor` (run-private cache beside the tree, wiped on every exit path) — `internal/mutation/scratch.go:28`
 - `Launcher.localCacheEnv` (the one construction point both transports redirect at) — `internal/mutation/launcher.go:382`
-- `profileCacheVars` (recorded profile first, detection as the fallback that keeps it from being dead config) — `internal/cmd/verify.go:1622`
+- `profileCacheVars` (recorded profile first, detection as the fallback that keeps it from being dead config) — `internal/cmd/verify.go:1634`
 - `TestScratchIsNotInsideTheTree` (the placement the first live run corrected) — `internal/mutation/launcher_scratch_test.go:393`
 
 A failed tool invocation is recorded **one way**, by every adapter. The cut is at error *construction*, not at the persistence boundary (locked `cut_point`): an adapter never builds an error string containing a byte of tool output. It tees the stream through a capped `headBuffer` that counts every byte and retains the first 64 KiB, and on failure prints that head to **stderr at the failure point** — where the reader is already looking, exactly as the old quote read (locked `terminal_requote`) — then returns a `toolFailure` carrying only facts *about* the output: the tool's name (a bare token, because telemetry's `mutation` bucket keys on it), its exit status, how many bytes were **observed** (the total, not the retained prefix, so a 100 KiB run past a 64 KiB cap is not reported as 64 KiB), or why nothing was — a detached run tees nothing, and `0 bytes` would be a false claim the tool was silent — and a fixed-prose pointer saying the full output went to this run's stderr, with no path, because dross cannot know where its own stderr was redirected (locked `stderr_pointer`). The record wraps the underlying error so `errors.Is` classification against the remote sentinels keeps firing after the message is replaced. Its parameter list is the guarantee — a `string`, an `int` and a `capture`, no slot that could carry text — pinned by reflection, and a run that never started renders as prose rather than as `-1`. Stryker's reportless and uninstrumented paths, gremlins' three fatal paths and stryker.net's two all route through it, each asserted structurally with `errors.As(err, &toolFailure)` so reproducing the record's wording inline fails; stryker.net's no-report case is discriminated at the call site where the exit status lives. A pre-phase comment still reading "Quote it." above the code that deliberately no longer quotes is the kind of drift the residual guard in Tool-output containment exists to catch.
@@ -974,9 +989,9 @@ _introduced extracted-package-test-parity · 4046ff0_
 The branch a phase forked from is a recorded fact, not an inference. `forkPhaseBranch` writes the resolved base into the phase-scoped `changes.json` (`changes.SetBase`, beside the existing `pr` field) as soon as `checkout -b` succeeds, and ship overwrites it with the base the PR was actually opened against, riding the same commit and push as the PR record — so a phase that never ships still has a base, and the PR's real target wins if the two ever diverge (locked `base_write_timing`). `phase complete` reads it back — working tree, then the phase ref, then an explicit `--base` — and **refuses** when nothing is recorded, naming the phase and both candidate branches, instead of falling back to a base derived from `current_milestone`. That inference is what fast-forwarded a stale `milestone/<version>` for a phase actually forked from main; the locked `legacy_escape` keeps pre-record phases completable by having the user *type* the branch, a conscious act rather than a guess. The incident is pinned end to end by a fixture staging the exact trap — phase forked from main, stale milestone branch present locally, PR merged to main — asserting completion either lands on main or refuses, never fast-forwarding the milestone branch and never deleting the phase branch. Side effect worth knowing: recording the base at create time makes `.dross/phases/<id>/` tracked immediately, so checking out another branch now removes a fresh phase's directory.
 
 - `changes.SetBase` (phase-scoped forked-from record, beside `pr`) — `internal/changes/changes.go:271`
-- `forkPhaseBranch` (create-time write, after `checkout -b` succeeds) — `internal/cmd/phase.go:1056`
+- `forkPhaseBranch` (create-time write, after `checkout -b` succeeds) — `internal/cmd/phase.go:1075`
 - ship-time base overwrite (what the PR was actually opened against, on the PR-record commit) — `internal/cmd/ship.go:358`
-- `resolveCompleteBase` (tree → phase ref → `--base`; refuses rather than inferring) — `internal/cmd/phase.go:859`
+- `resolveCompleteBase` (tree → phase ref → `--base`; refuses rather than inferring) — `internal/cmd/phase.go:878`
 - `staleMilestoneFixture` (end-to-end incident reproduction, success and refusal arms) — `internal/cmd/phase_base_truth_test.go:31`
 
 _introduced complete-base-truth · e1f72be_
@@ -990,13 +1005,13 @@ One reader answers "is this phase done?" for every surface that asks, so `dross 
 - `phase.DirExists` (scaffolded-ness; an unscaffolded slug is never done) — `internal/phase/done.go:57`
 - `askAllThree` (cross-command guard: one fixture put to all three commands, failing by name whichever disagrees) — `internal/cmd/completion_record_truth_test.go:51`
 - `changes.Complete` (record-only doneness predicate the four re-entry surfaces share; complete, never shipped) — `internal/changes/changes.go:365`
-- `reconcilablePhases` (reconcile count off the record; its `*state.State` parameter went dead with the breadcrumb read and was removed) — `internal/cmd/phase_reconcile.go:109`
-- `phaseMergeState` (network-free no-pr/open/merged/unknown merge oracle, keyed on a phase id rather than HEAD so it answers the same from main) — `internal/cmd/status.go:976`
+- `waitingPhases` (the one waiting-on-completion lookup behind `dross phase reconcile`, status and reentry's next: line and the watch count; a local phase branch counts only when its PR has merged and no completion record turns up in the work tree, on the phase branch or on the recorded base; anything it cannot read leaves that phase out, and it never completes, fetches or checks out anything) — `internal/cmd/phase_reconcile.go:121`
+- `phaseMergeState` (network-free no-pr/open/merged/unknown merge oracle, keyed on a phase id rather than HEAD so it answers the same from main) — `internal/cmd/status.go:1090`
 - `TestFourReentrySurfacesAgreeOnTheCompletionRecord` (one git-backed inverted fixture put to all four surfaces; whichever reverts to history or the verdict names itself) — `internal/cmd/reentry_signal_truth_test.go:160`
 
 The guard is deliberately asymmetric — two phases done by record against one carrying `verdict = "pass"` and no record — so truth is 2/3 while a verdict-reader reports 1/3 over the *opposite* phase; a symmetric fixture would let an inverted answer pass on the matching number, and `dross status` prints only a count. It compares each command against a fixed truth rather than against each other, so it also catches a regression in the shared reader itself, where all three would move together and still agree.
 
-_introduced completion-record-truth · extended legacy-phase-backfill · 49c4e68 · extended reentry-signal-truth · b66fd4e_
+_introduced completion-record-truth · extended legacy-phase-backfill · 49c4e68 · extended reentry-signal-truth · b66fd4e · extended status-truth · ba53b8b3_
 
 ### Phase lifecycle
 
@@ -1010,14 +1025,14 @@ Create, list, number, migrate, complete, and reorder/insert/rename phases on ded
 - `phaseCreate` — `internal/cmd/phase.go:186`
 - `phaseNumber` — `internal/cmd/phase.go:53`
 - `phaseMigrate` — `internal/cmd/migrate.go:31`
-- `phaseComplete` (branch switch deferred past every refusal path) — `internal/cmd/phase.go:363`
+- `phaseComplete` (branch switch deferred past every refusal path) — `internal/cmd/phase.go:368`
 - `finalizeBoard` (`dross phase complete` finalizes the board last; the completion stands on a board failure, which names the retry; board.json is committed and routed like any base chore) — `internal/cmd/phase_finalize.go:28`
 - `issuePhaseFinalize` (`dross issue phase finalize <id>`: the same finalizer, run from the base the phase merged into) — `internal/cmd/phase_finalize.go:174`
-- `phaseReconcile` (one verb over the whole backlog; reports-and-skips a phase whose merge is unconfirmed) — `internal/cmd/phase_reconcile.go:28`
-- `mergeGate` (authoritative completion gate: recorded-PR merge status + ancestry refuse-when-inconclusive fallback) — `internal/cmd/phase.go:965`
-- `originRecordedPR` (post-fetch recorded-PR resolution from origin/<base>'s changes.json) — `internal/cmd/phase.go:940`
+- `phaseReconcile` (one verb over the whole backlog; reports-and-skips a phase whose merge is unconfirmed) — `internal/cmd/phase_reconcile.go:27`
+- `mergeGate` (authoritative completion gate: recorded-PR merge status + ancestry refuse-when-inconclusive fallback) — `internal/cmd/phase.go:984`
+- `originRecordedPR` (post-fetch recorded-PR resolution from origin/<base>'s changes.json) — `internal/cmd/phase.go:959`
 - `ship.PRStatusFunc` / `ship.GetPRStatus` (provider merged-status + base-ref lookup across all 5 ship providers, exported overridable seam; `ErrMergeStatusUnsupported` is a forward seam, unreachable via real dispatch) — `internal/ship/merged.go:55`
-- `checkBaseRetarget` (mergeGate's post-merge base-retarget refusal, refs/heads/-normalized, uniform across all 5 providers) — `internal/cmd/phase.go:1024`
+- `checkBaseRetarget` (mergeGate's post-merge base-retarget refusal, refs/heads/-normalized, uniform across all 5 providers) — `internal/cmd/phase.go:1043`
 - `phaseMove` / `phaseInsert` / `phaseRename` — `internal/cmd/phase_lifecycle.go`
 - array-order splice helpers (`InsertRelative`, `MoveRelative`, `RenameInArray`) — `internal/phase/phase.go`
 - slug identity helpers (`Dir`, `Ordered`, `DisplayNumber`, `UniqueSlug`) — `internal/phase/phase.go:34`
@@ -1226,7 +1241,7 @@ Bootstrap answers for **lanes as well as adapters**, off the same single probe a
 - `remoteBootstrap` (the verb: dry-run default, `--apply`, no-op over a provisioned host) — `internal/cmd/remote_bootstrap_cmd.go:29`
 - `planLaneStep` (every declared lane's toolchain planned alongside the adapters, from the shared probe and resolver; a declared install line is consent-gated at plan time) — `internal/cmd/remote_bootstrap.go:225`
 - `remoteProbeTools` (one probe returning two disjoint attributions — the adapter that wants a tool, and the lane that does) — `internal/cmd/doctor.go:1344`
-- `measuredOnOf` (provenance from the adapters used and the tuning that produced them) — `internal/cmd/verify.go:1606`
+- `measuredOnOf` (provenance from the adapters used and the tuning that produced them) — `internal/cmd/verify.go:1618`
 - `verify.MeasuredAfterFallback` (a fallback names both machines; a plain "local" would lose the unmet expectation) — `internal/verify/verify.go:126`
 
 **The pool is resolved once, and every surface that names a host walks it.** A grant is no longer one machine: `[[remote_pool]]` declares candidates, the scalar `remote_host` grant stays candidate zero inside the same reader, and one probe answers for the whole set. The scalar-only reader was **deleted** rather than kept beside the pool walk (locked `resolution_has_one_implementation`) — four callers each doing their own resolution is how `dross doctor`, `dross remote status`, `dross remote bootstrap` and `dross test lane install` came to name a machine the next run would not use, and a second correct implementation is one refactor away from being a second wrong one. The failure was silent: the surfaces simply disagreed. Because behaviour cannot see a duplicate that happens to agree today, the guarantee is pinned **structurally**, by an AST scan for any surviving `readRemoteGrant` definition, beside the behavioural fixture (pool declared, scalar host down) that compares the resolver against what a run would pick. A host that ANSWERED and failed comes back as the failing candidate rather than as an anonymous error, so the message names the machine; a host that could not be *reached* is skipped and announced, and the walk continues. Bootstrap follows the same widening: it provisions **every** granted candidate off that one probe, reporting per host what installed, what was already present and what could not be reached — an unreachable candidate never aborts the rest, and the non-zero exit names the host left unprovisioned, so a partly-provisioned pool cannot read as success to a script.
@@ -1254,7 +1269,7 @@ Two shapes hold it. A **detached** run composes the prelude inside the `setsid` 
 - `mutation.Launcher.ensureHeld` / `checkHeld` (one hold per run before the push; released in `Close`; a lost hold refuses to record) — `internal/mutation/launcher.go:440`
 - `mutationcfg.ResolveTuning` (mints the holder — project, phase, run id — once for verify and the drain) — `internal/mutationcfg/mutationcfg.go:163`
 - `holdHostForSuite` (`dross test`'s bounded wait and the alongside path) — `internal/cmd/test.go:1066`
-- `scheduledReason` (what a scheduled detached run is waiting on, for status and results) — `internal/cmd/verify.go:1047`
+- `scheduledReason` (what a scheduled detached run is waiting on, for status and results) — `internal/cmd/verify.go:1059`
 - `reportHostLock` (doctor names the holder) — `internal/cmd/doctor.go:1555`
 - `TestRealFlockSerializesAndReleasesOnKill` / `TestAKilledHolderReleasesWithNoCleanup` (the kernel's word, on a temp lock path; skipped where flock is absent) — `internal/remote/lock_test.go`, `internal/remote/hold_test.go`
 - `TestReadmeDocumentsTheHostLock` / `TestArchitectureDocumentsTheHostLock` (README, this entry and verify.md pinned to the lock's path, wait and `--no-wait`, `--wait` cap, doctor's flock probe and crash-safe release) — `internal/cmd/options_docs_test.go:817`
@@ -1327,7 +1342,7 @@ A repo opts a test lane into vouching for commits: `dross test --files` runs tha
 - `LaneVouchFrame` (a vouching lane's grant binds vouch and relate under a new consent frame, so turning vouch on or editing relate stales it until a human re-grants) — `internal/consent/lane.go:41`
 - `ExemptConsented` (`dross trust --test-exempt` grants over the sorted exempt globs; appending a glob stales the grant) — `internal/consent/exempt.go:71`
 - `requireFullGreen` (verify refuses a vouching repo whose HEAD tree has no full green, ahead of every flag and adapter) — `internal/cmd/full_green.go:37`
-- `gateShipFullGreen` (ship refuses the same before auto-finalize writes anything; `--force-unverified` warns and proceeds) — `internal/cmd/ship.go:633`
+- `gateShipFullGreen` (ship refuses the same before auto-finalize writes anything; `--force-unverified` warns and proceeds) — `internal/cmd/ship.go:635`
 - `ReviewRetest` (solo-review refusals and `dross review status` share one retest wording, naming a scoped run only in a vouching repo) — `internal/gate/soloreview.go:47`
 - vouch and relate flags (`lane add`/`edit` take `--vouch` and `--relate`, `project set` takes `runtime.test_exempt`; `_options.lanes.md` documents the exit and relate contracts) — `internal/cmd/test_lane.go:313`
 - execute §1f (execute, solo and writer prompts commit on a scoped green where one is enough, keying the bare run on a refused commit) — `assets/prompts/execute.md:120`
@@ -1417,7 +1432,7 @@ Survive `/clear` and compaction without losing the workflow thread: every durabl
 - `TestFlowCostRecords` (each phase's `flow-cost.toml` has complete before/after legs and the after leg adds no dross call) — `internal/cmd/flowcost_record_test.go:100`
 - `showOnce` (a repeat rule/interaction show prints a one-line MUST-FOLLOW marker naming `--full` when the merged text is byte-identical to the last full print) — `internal/cmd/showmark.go:38`
 - `gatestate.ShownCurrent` (per-session epoch + digest records under `.dross/gate/show/` that say whether a full print is still in context) — `internal/gatestate/showmark.go:106`
-- `bumpFromHook` (SessionStart bumps the show epoch for every source, so `/clear` and compaction reprint rules and playbook in full) — `internal/cmd/reentry.go:133`
+- `bumpFromHook` (SessionStart bumps the show epoch for every source, so `/clear` and compaction reprint rules and playbook in full) — `internal/cmd/reentry.go:136`
 - `checkTestOutputSummariesFlow` (test-output-summaries' after-leg gate: smaller green and verify output, no log reads, a sub-300-byte repeat rule show, the marker live across /clear, /compact and a subagent) — `internal/cmd/flowcost_record_test.go:207`
 - `checkPromptPartialsFlow` (prompt-partials' execute and verify pairs: base prompts under 15,000 B and smaller than before, zero partial fetches on the common path, an attached verify pass, same fixture trees) — `internal/cmd/flowcost_record_test.go:248`
 - test-output-summaries' `flow-cost-before.toml` (the base-commit byte and pair-flow turn baseline, with a replayable scenario) — `.dross/phases/test-output-summaries/flow-cost-before.toml`
@@ -1427,9 +1442,9 @@ Survive `/clear` and compaction without losing the workflow thread: every durabl
 - `Reentry` / `reentryLine` ("you are here + next", byte-equal to status's last line; appends ` · handoff: <handoffDrift note> — /dross-resume` for a flagged handoff, then ` · debug: <slug> <state> — /dross-debug <slug>` for the newest open [debug session](#debug-sessions); the context nudge reuses the whole next: tail) — `internal/cmd/reentry.go:39`
 - `Pause` (`dross pause --auto` mechanical snapshot merge) — `internal/cmd/pause.go:24`
 - `pauseAuto` / `autoSnapshot` (silent on a non-root, loud on a corrupt one, degrades without git; records `- head: <full sha>`, `(no git)` when unreadable) — `internal/cmd/pause.go:45`
-- `readHandoff` / `handoffDoc.drift` (the one handoff read + anchor parse behind status's handoff: line and the reentry marker; a SHA-less handoff runs no git) — `internal/cmd/status.go:475`
-- `handoffAnchor` (the SHA a handoff was written against: the `/dross-pause` header `head:` wins, the auto-snapshot `- head:` only when the header has none — locked sha_source; branch from the same source; a non-hex placeholder or prose `head:` is no SHA) — `internal/cmd/status.go:511`
-- `handoffDrift` (status's handoff: line note: `N commit(s) since`, `⚠ stale handoff` at `handoffStaleThreshold` = 10, `off-lineage (recorded on <branch>)`, `recorded commit not found`, plus whether it is flagged — stale, off-lineage, not found; a failed `^{commit}` peel reads not found only when the bare `cat-file -e` exits 1, so a corrupt object or any other git failure drops the note, never fails status or the hook) — `internal/cmd/status.go:569`
+- `readHandoff` / `handoffDoc.drift` (the one handoff read + anchor parse behind status's handoff: line and the reentry marker; a SHA-less handoff runs no git) — `internal/cmd/status.go:589`
+- `handoffAnchor` (the SHA a handoff was written against: the `/dross-pause` header `head:` wins, the auto-snapshot `- head:` only when the header has none — locked sha_source; branch from the same source; a non-hex placeholder or prose `head:` is no SHA) — `internal/cmd/status.go:625`
+- `handoffDrift` (status's handoff: line note: `N commit(s) since`, `⚠ stale handoff` at `handoffStaleThreshold` = 10, `off-lineage (recorded on <branch>)`, `recorded commit not found`, plus whether it is flagged — stale, off-lineage, not found; a failed `^{commit}` peel reads not found only when the bare `cat-file -e` exits 1, so a corrupt object or any other git failure drops the note, never fails status or the hook) — `internal/cmd/status.go:683`
 - `pause.md` header `head: <full sha>` (captured in §0, refreshed on a re-pause) — `assets/prompts/pause.md:49`
 - `resume.md` Stale handoff drift bullet (quotes status's notes in the §1 reconcile, before the prune walk; §2 refreshes `head:`) — `assets/prompts/resume.md:34`
 - `resume.md` §2 Prune (done items pruned from handoff.md with Edit; pause updates an existing handoff with Edit, so neither trips the curated-shrink gate) — `assets/prompts/resume.md:41`
@@ -1477,7 +1492,7 @@ Push the phase branch and open a provider-aware PR/MR (GitHub/Forgejo/GitLab/Bit
 - `changes.SetPR` (records opened PR number per-phase for the completion merge-gate) — `internal/changes/changes.go:256`
 - `ship.BuildPRBody` — `internal/ship/body.go:23`
 - verify-gate auto-heal (records a resolved-but-unrecorded verdict via `finalizeVerify` BEFORE the pass-only refusal — partial/fail recorded, then still refused) — `internal/cmd/ship.go:185`
-- `gateAcceptedTriage` (ship refuses while a review comment accepted through [PR review comment triage](#pr-review-comment-triage-dross-respond) still has an open task) — `internal/cmd/ship.go:652`
+- `gateAcceptedTriage` (ship refuses while a review comment accepted through [PR review comment triage](#pr-review-comment-triage-dross-respond) still has an open task) — `internal/cmd/ship.go:654`
 
 Teardown ownership is explicit and single: the merge step **merges only**. No provider is asked to delete the source branch as part of it — no `--delete-branch`, no remove-source-branch field, no branch-removal call — because GitHub's delete-on-merge flag performs its own raw checkout of the base branch, a switch outside the guard, and that is what destroyed a live `state.json` on an earlier ship. `dross phase complete` performs both the local and the remote deletion on every provider, which also makes one behaviour of what was a per-provider split (Forgejo/GitLab/Bitbucket/Azure DevOps merge over REST and never switch branches). `ship.md` is pinned to that shape by a prompt guard rather than by convention.
 
@@ -1504,7 +1519,7 @@ Ship is an **ordered ladder gated on origin**, and the shipped flip is its last 
 - `compareWithOrigin` (one fetch-then-compare reading shared by the base safety net and the phase-branch push) — `internal/cmd/originpush.go:29`
 - `ship.AdoptPR` / `AdoptPRFunc` (an open PR ship has no record of brought to the state of one ship opened: generated title and filtered body, a draft marked ready unless `--draft`, reviewers requested; per-provider arms) — `internal/ship/adopt.go:42`
 - `ghOutput` (gh JSON readers take stdout alone; a failure keeps both streams and surfaces stderr) — `internal/ship/ghrun.go:34`
-- `adoptOpenPR` (ship's adoption step: narrates the body replacement, explicit `--body`/`--body-file` win, no reviewers under `--auto`; an unsupported provider is a narrated skip) — `internal/cmd/ship.go:756`
+- `adoptOpenPR` (ship's adoption step: narrates the body replacement, explicit `--body`/`--body-file` win, no reviewers under `--auto`; an unsupported provider is a narrated skip) — `internal/cmd/ship.go:758`
 - `adoptForgejoPR` / `adoptGitLabMR` / `adoptBitbucketPR` / `adoptAzureDevOpsPR` (the REST adoption arms: read draft state, overwrite title and body, never re-draft, reviewers only when configured) — `internal/ship/adopt_rest.go:92`, `internal/ship/adopt_rest.go:138`, `internal/ship/adopt_rest.go:197`, `internal/ship/adopt_rest.go:252`
 - `ship.FindOpenPRByHead` / `FindOpenPRByHeadFunc` (provider-dispatched open-PR-by-head lookup with an exported seam; nil-nil only for not-found) — `internal/ship/headpr.go:27`
 - `gitlabOpenMRBySource` / `bbOpenPRBySource` / `forgejoOpenPRByHead` / `adoOpenPRBySource` (the per-provider arms; the Azure DevOps arm re-checks source, status and fork client-side) — `internal/ship/gitlab.go:179`, `internal/ship/bitbucket.go:152`, `internal/ship/forgejo.go:186`, `internal/ship/azuredevops_pr.go:60`
@@ -1631,26 +1646,28 @@ The **last line** — status's next-step suggestion, byte-equal to the SessionSt
 - `state.State` — `internal/state/state.go:17`
 - `State` (CLI) — `internal/cmd/state.go:26`
 - `Status` — `internal/cmd/status.go:28`
-- `suggestNext` (the next-step line; merge oracle consulted ahead of the verdict switch, and no doneness asserted without a record) — `internal/cmd/status.go:267`
-- `TestSuggestNextShippedWithoutAnObservablePRWaitsOnTheMerge` (the shipped fall-through the oracle narrowed to the merge-unobservable case) — `internal/cmd/status_test.go:1820`
-- `shippedUnmergedPhase` (reports a shipped phase and the base its PR waits on; replaced the stale-completion warning) — `internal/cmd/status.go:857`
-- `recordPushPending` (PR number with neither shipped marker → record-pending; status and suggestNext name the ship re-run) — `internal/cmd/status.go:813`
-- `reconcilableCount` (read-only count behind the single-verb suggestion; never completes anything) — `internal/cmd/status.go:1100`
-- `spineIdle` — `internal/cmd/status.go:398`
-- `rankAreas` — `internal/cmd/status.go:711`
-- `formatRunSignal` — `internal/cmd/status.go:730`
-- `renderActionAreas` — `internal/cmd/status.go:758`
+- `suggestNext` (the next-step line; merge oracle consulted ahead of the verdict switch, and no doneness asserted without a record) — `internal/cmd/status.go:291`
+- `milestoneNext` (with no current phase: the first unfinished roadmap phase, else merging a shipped PR that is still open, else closing the milestone; `/dross-spec --new` only for an empty roadmap) — `internal/cmd/milestone_next.go:42`
+- `milestoneRoadmap` (falls back to the `milestone/<version>` copy when the work tree has none, status included, so a closed milestone points at `/dross-milestone`) — `internal/cmd/milestone_next.go:76`
+- `TestSuggestNextShippedWithoutAnObservablePRWaitsOnTheMerge` (the shipped fall-through the oracle narrowed to the merge-unobservable case) — `internal/cmd/status_test.go:1889`
+- `shippedUnmergedPhase` (reports a shipped phase and the base its PR waits on; replaced the stale-completion warning) — `internal/cmd/status.go:971`
+- `recordPushPending` (PR number with neither shipped marker → record-pending; status and suggestNext name the ship re-run) — `internal/cmd/status.go:927`
+- `recordMergeState` (the merge oracle over a record read from the work tree, the phase branch or the base; the waiting list behind next:'s one direct command or one batch verb keeps only its merged answer, so a scaffolded, in-progress or open-PR branch never counts) — `internal/cmd/status.go:1102`
+- `spineIdle` — `internal/cmd/status.go:434`
+- `rankAreas` — `internal/cmd/status.go:825`
+- `formatRunSignal` — `internal/cmd/status.go:844`
+- `renderActionAreas` — `internal/cmd/status.go:872`
 - `stateTouch` (silent on a non-root, loud on a corrupt one) — `internal/cmd/state.go:143`
 - `stateGet` (1+ dotted paths via the shared `renderMultiGet`) — `internal/cmd/state.go:61`
 - `stateShow` (`--json` accepted; output byte-identical to bare `show`) — `internal/cmd/state.go:35`
-- `TestStatusShippedFromPRRecordAlone` (the changes.json PR fallback with the state.json breadcrumb absent — the shape every machine but the shipping one has) — `internal/cmd/status_test.go:993`
-- `TestStatusTopologyLineAlways` (topology line unconditional: mid-phase, between phases, no origin) — `internal/cmd/status_test.go:1203`
+- `TestStatusShippedFromPRRecordAlone` (the changes.json PR fallback with the state.json breadcrumb absent — the shape every machine but the shipping one has) — `internal/cmd/status_test.go:1062`
+- `TestStatusTopologyLineAlways` (topology line unconditional: mid-phase, between phases, no origin) — `internal/cmd/status_test.go:1272`
 
 As hook targets, `dross status` and `dross state touch` exit 0 with no output in a repo that isn't a dross repo — see [Root resolution](#root-resolution) for what that means. The swallow is scoped to those two entry points, not pushed down into `loadState`: `dross state show` stays loud on a non-root, and a corrupt `state.json` is loud everywhere and names its path.
 
 State is readable through the same dotted-path grammar as project and milestone config — `dross state get` takes one or more paths through the shared `renderMultiGet`, and `dross state show --json` is accepted (it already emitted JSON, so the flag is a no-op on output rather than a format conversion). See [Configuration](#configuration) for the shared read/write shape.
 
-_c8b346e · extended 04-status-action-surfaces · extended status-action-surfaces-v2 · extended ship-complete-recovery-hardening · extended root-robustness · extended cli-surface-sweep · extended state-json-branch-safety · extended completion-state-truth · 1ecde33 · extended guard-remedy-ordering · a1fde85 · extended completion-record-truth · beb597f · extended reentry-signal-truth · extended push-gates-on-origin · 5ec035d_
+_c8b346e · extended 04-status-action-surfaces · extended status-action-surfaces-v2 · extended ship-complete-recovery-hardening · extended root-robustness · extended cli-surface-sweep · extended state-json-branch-safety · extended completion-state-truth · 1ecde33 · extended guard-remedy-ordering · a1fde85 · extended completion-record-truth · beb597f · extended reentry-signal-truth · extended push-gates-on-origin · 5ec035d · extended status-truth · e700abf2_
 
 ### Status line (native)
 
@@ -1702,8 +1719,9 @@ Every surviving mutant a verify run reports carries exactly one state — in-dif
 - `survivorDrain` (repo-wide undisposed gate; unmeasured package fatal, testdata excluded, self-routing refused) — `internal/cmd/survivor_drain.go:239`
 - `runGremlinsOverPackages` (drain writes gremlins' per-mutant stream to a `verify-<phase|drain>-gremlins` run log and prints its path) — `internal/cmd/survivor_drain.go:129`
 - `survivor.ReadRawReport` (drain's `go list` / coverage spawns and the raw gremlins decode live in survivor, not cmd; each survivor is placed and printed by file:line:column and operator, as verify does) — `internal/survivor/drain.go:84`
-- `workTreeIdentifier` (verify resolves identity against the working tree) — `internal/cmd/verify.go:2069`
+- `workTreeIdentifier` (verify resolves identity against the working tree) — `internal/cmd/verify.go:2081`
 - `TestAttributionCeilingIsReal` (live fixture proving the gremlins NOT-COVERED ceiling the shared category rests on) — `internal/mutation/ceiling_test.go:180`
+- `TestStringMinusIsNonViable` (go/types proof behind the nonviable-string-concat category: a `-` on strings never compiles) — `internal/mutation/nonviable_test.go:18`
 - `TestRepoCeilingAcceptancesHoldByColumn` (repo ratchet: an attribution-ceiling acceptance stands only while column placement still calls a mutant on its line uncoverable) — `internal/survivor/ceiling_repo_test.go:290`
 - `TestRepoAcceptanceReasonsCiteRealTests` (every acceptance reason names a checkable justification) — `internal/survivor/reasons_repo_test.go:181`
 - `TestSurvivorDrainBacklogClosed` (CI gate: the routed backlog is empty and nothing was re-routed past the phase) — `internal/cmd/survivor_backlog_repo_test.go:320`
@@ -1711,11 +1729,11 @@ Every surviving mutant a verify run reports carries exactly one state — in-dif
 - `routeClosed` (the audit skips a route closed by evidence — `boardsync.Disposed`'s record, or absorption by a criterion of its completed destination; board sync does not yet count absorption for survivor-keyed routes) — `internal/cmd/survivor_backlog_repo_test.go:350`
 - verify.md §2 four-state close-out table + the two drain verbs — `assets/prompts/verify.md:78`
 - `StaleAcceptancesAgainst` (staleness also asks whether the SURVIVOR is gone, not only the source line) — `internal/survivor/stale.go:120`
-- `printLifecycleSummary` (stdout takes the gate count from the same summary verify.toml writes) — `internal/cmd/verify.go:2197`
+- `printLifecycleSummary` (stdout takes the gate count from the same summary verify.toml writes) — `internal/cmd/verify.go:2209`
 - `survivor.Save` (survivors.toml patched in place through `project.SaveTOML`: unchanged entries and their `# dross:allow-secret` markers stay byte-identical) — `internal/survivor/store.go:276`
 - `deferred.FindBySurvivor` (re-routing a survivor moves its one existing entry — same id, same board card — instead of filing another; the same target writes nothing) — `internal/deferred/deferred.go:187`
 
-_introduced survivor-lifecycle · a6b366d · extended survivor-drain · 3a5fafd · extended mutation-score-truth · 8995b8c · extended test-lane-config · 46e8486 · extended cmd-exec-baseline-drain · 278e59e · extended extracted-package-test-parity · bcd7b77 · extended board-finalize-on-complete · 8629e76 · extended context-boundaries · 5cf1d8b · extended test-output-summaries · 8d1c83d · extended survivor-truth · f878422d_
+_introduced survivor-lifecycle · a6b366d · extended survivor-drain · 3a5fafd · extended mutation-score-truth · 8995b8c · extended test-lane-config · 46e8486 · extended cmd-exec-baseline-drain · 278e59e · extended extracted-package-test-parity · bcd7b77 · extended board-finalize-on-complete · 8629e76 · extended context-boundaries · 5cf1d8b · extended test-output-summaries · 8d1c83d · extended survivor-truth · f878422d · extended status-truth · ca0c01c4_
 
 ### Task lifecycle
 
@@ -1771,7 +1789,7 @@ Dependency-free, language-agnostic tech-debt scan: TODO/FIXME/HACK/XXX markers (
 - `techdebt.Filter` (pure repo-relative exclude filter) — `internal/techdebt/filter.go:29`
 - `project.Techdebt` (`[techdebt] exclude`, nil when absent) — `internal/project/project.go:378`
 - `findings.StampLastRun` — `internal/findings/state.go:121`
-- `actionCatalog` (status actions all slash commands) — `internal/cmd/status.go:678`
+- `actionCatalog` (status actions all slash commands) — `internal/cmd/status.go:792`
 - `/dross-techdebt` thin skill — `assets/prompts/techdebt.md`
 
 _introduced status-action-surfaces-v2 · extended task-reordering · extended self-audit · extended scanner-self-exclusion · 6b90c82 · extended cmd-test-duration · 3f8ade4_
@@ -2010,23 +2028,23 @@ _introduced tracked-path-containment · fcc36fe · extended mutation-range-prove
 
 Map acceptance criteria to tests and run mutation testing; decide pass/partial/fail. The mutation leg is scoped to the phase's own diff (see **Mutation diff scoping**), so the score and verdict rest only on files the phase touched, survivors are weighted by their in-hunk/inherited origin tag, and an all-filtered run resolves through the non-threshold branch as `out-of-scope` rather than a bare 0.00. One formula computes the score everywhere — `mutation.PooledScore`, killed/(killed+survived+timeout), pooled across language legs. Three used to disagree: verify.toml took the MEAN across legs, telemetry pooled with timeouts excluded, and the adapter doc claimed a fourth thing none of them did, so a phase's judgement depended on which surface you read. Pooling because a mean over legs of unequal size hands the smaller leg the louder vote (1/1 beside 0/9 is a 0.10 suite the mean called 0.50); timeouts in the denominator because a mutant that timed out was not killed, and excluding it let a suite that hangs on its hardest mutants outscore one that fails them. The score is printed **with the count it was computed over**, plus the uncoverable share when non-zero — 0.90 over 10 mutants and over 400 are the same number and not the same evidence, and a survivor the tooling cannot reach is a different fact from one the tests missed. "Cannot reach" is decided, not assumed: gremlins' NOT COVERED also holds lines in a count-0 block — reachable code no test ran — so `SplitNotCovered` places each NOT COVERED survivor with the drain's own `survivor.DeriveAt` over a `-run=^$` block profile (compiled, no tests run). Only a position no go-cover block holds is uncoverable; one in a count-0 block is named a test gap and stays in the reachable denominator, and so does one no profile placed. That split is the only efficacy figure printed — the per-leg line carries raw counts — because a second, unsplit per-leg figure printed 1.00 beside it. The mutation verdict gates on an **absolute count** of undisposed in-scope survivors, not a score ratio: `UnclassifiedInScope` counts only survivors carrying no disposition, out-of-scope ones never reach it, and any single unclassified survivor inside the phase's own diff fails the phase — there is no tolerance band and the prompt carries no score cutoff. An adapter failure records `LanguageRun.Error` plus a FLAG finding and continues — other language legs' reports are never discarded — and a `[mutation] adapters` allowlist filters adapters by name, with filtered files falling to Skipped rather than silently passing. Verify's own wrap-up resolves "the next phase" from the **milestone's `phases` array**, not from `dross phase list`: that command is a directory listing of SCAFFOLDED phases, so using it made every unstarted successor invisible and narrated a phase 9 of 14 as the last in its milestone (2026-08-13), sending the user to the wrong next command. `phase list` remains the fallback only when no milestone is active. A resolved verdict is recorded to telemetry exactly once: `finalizeVerify` writes a `finalized = true` marker back into verify.toml as the idempotency guard (works under telemetry opt-out and log rotation; a re-run reports "already recorded", exit 0), stamps verify pending/outcome events with the phase id, and backs the auto-heal in the ship / phase-complete gates so a resolved-but-unrecorded verdict can't sit unfinalized.
 
-- `Verify` (CLI) — `internal/cmd/verify.go:48`
+- `Verify` (CLI) — `internal/cmd/verify.go:49`
 - `verify.Run` — `internal/verify/verify.go:645`
 - `VerifySummary.UnclassifiedInScope` (absolute undisposed-in-scope gate, not a ratio) — `internal/verify/verify.go:285`
 - `LanguageRun.Error` (record-and-continue adapter failure) — `internal/verify/verify.go:83`
-- `configuredAdapters` (`[mutation] adapters` allowlist) — `internal/cmd/verify.go:1666`
-- `finalizeVerify` (idempotent finalize core — finalized marker + phase-stamped events) — `internal/cmd/verify.go:1391`
-- `verifyBoardUAT` (verify and `verify results` sync the board to uat after the artefacts are written; a board failure exits 16 and never loses them) — `internal/cmd/verify.go:1198`
-- `markVerified` (`verify finalize` alone sets current_phase_status=verified and the `verified <id>: <verdict>` history entry; a re-run heals a status a failed write left at complete, never past it) — `internal/cmd/verify.go:1346`
-- `refuseOrphanedAcceptances` (finalize refuses verdict=pass while the LIVE store holds a structural orphan, naming each key and `dross survivor retire <key>`; re-derived from the tree, not verify.toml's findings; partial/fail never gated) — `internal/cmd/verify.go:1442`
+- `configuredAdapters` (`[mutation] adapters` allowlist) — `internal/cmd/verify.go:1678`
+- `finalizeVerify` (idempotent finalize core — finalized marker + phase-stamped events) — `internal/cmd/verify.go:1403`
+- `verifyBoardUAT` (verify and `verify results` sync the board to uat after the artefacts are written; a board failure exits 16 and never loses them) — `internal/cmd/verify.go:1210`
+- `markVerified` (`verify finalize` alone sets current_phase_status=verified and the `verified <id>: <verdict>` history entry; a re-run heals a status a failed write left at complete, never past it) — `internal/cmd/verify.go:1358`
+- `refuseOrphanedAcceptances` (finalize refuses verdict=pass while the LIVE store holds a structural orphan, naming each key and `dross survivor retire <key>`; re-derived from the tree, not verify.toml's findings; partial/fail never gated) — `internal/cmd/verify.go:1454`
 - verify.md §2 verdict rules (diff-scoping guarantee, out-of-scope status, origin-weighted survivors) — `assets/prompts/verify.md:34`
 - `TestVerifyPromptOffloadGuidance` (verify.md §2 size-gated offload — large criterion-mapping reads fan to read-only subagents; judgement + verdict stay main-loop) — `internal/cmd/verify_prompt_test.go:26`
 - survivor lifecycle wiring (loads the acceptance store + cross-phase routed map, persists key/state into tests.json, prints the four counts, reports structural orphans (file or text gone) as BLOCKING findings naming `dross survivor retire <key>`, keeps uncheckable entries as NOTEs — see **Survivor lifecycle**) — `internal/cmd/verify.go:122`
 - `mutation.PooledScore` (the one formula: pooled across legs, timeouts in the denominator) — `internal/mutation/score.go:31`
-- `printOverallScore` (score printed with its in-scope denominator; no-block uncoverable, count-0 test-gap and unplaced shares named, the reachable efficacy the only one) — `internal/cmd/verify.go:1901`
+- `printOverallScore` (score printed with its in-scope denominator; no-block uncoverable, count-0 test-gap and unplaced shares named, the reachable efficacy the only one) — `internal/cmd/verify.go:1913`
 - `verify.SplitNotCovered` (NOT COVERED split by column through a fakeable `CoverageClassifier`, each placement recorded in tests.json; `NotCoveredPackages` feeds the profile only repo-local, `./`-rooted Go packages) — `internal/verify/verify.go:1305`
-- `profileClassifier` (verify's classifier IS the drain's `survivor.DeriveAt`, so the two cannot disagree on what is uncoverable) — `internal/cmd/verify.go:1942`
-- `streamLegs` (each streaming mutation leg writes its tool stream to its own `verify-<phase>-<leg>-<ts>.log`; collecting a detached run pulls the host's log into one) — `internal/cmd/verify.go:1469`
+- `profileClassifier` (verify's classifier IS the drain's `survivor.DeriveAt`, so the two cannot disagree on what is uncoverable) — `internal/cmd/verify.go:1954`
+- `streamLegs` (each streaming mutation leg writes its tool stream to its own `verify-<phase>-<leg>-<ts>.log`; collecting a detached run pulls the host's log into one) — `internal/cmd/verify.go:1481`
 - `verify.LegLines` (per-package killed / survived / not covered / timed out rows and each in-scope survivor under a leg's counts line — no per-mutant lines reach the conversation) — `internal/verify/legsummary.go:23`
 - `survivorLines` (one file:line:column entry per survivor, so two on one line stay distinguishable while keys stay per line) — `internal/verify/legsummary.go:65`
 - `MutationFailed` (a run whose only legs crashed records mutation_status = "failed" and the summary names the failed tool) — `internal/verify/verify.go:63`
@@ -2044,26 +2062,36 @@ A pass verdict covers the tree its run measured, not whatever ships later. Every
 - `treefp.MeasuredTree` (the verdict's tree: `add -A` into a scratch index, `.dross` and `ARCHITECTURE.md` out as literal paths at the dross root, HEAD read before staging) — `internal/treefp/treefp.go:98`
 - `verify.ClassifyFreshness` (fresh / stale with sorted changed paths or why they could not be listed / unknown / malformed; tests.json's copy stands in only from the same run) — `internal/verify/freshness.go:71`
 - `verify.VerifyMeta` (`measured_commit` / `measured_tree`, omitempty, so a legacy verdict re-saves byte for byte) — `internal/verify/verify.go:453`
-- `captureMeasuredTree` (attached capture; refuses inside a git tree when it cannot fingerprint, records none outside one) — `internal/cmd/verify.go:1234`
-- `reportTreeDrift` (names every path that moved since the tree was taken, with the .gitignore hint for tool output) — `internal/cmd/verify.go:1269`
-- `dispatchDetached` (takes the tree after the probe and before the push; the run record carries it) — `internal/cmd/verify.go:371`
+- `captureMeasuredTree` (attached capture; refuses inside a git tree when it cannot fingerprint, records none outside one) — `internal/cmd/verify.go:1246`
+- `reportTreeDrift` (names every path that moved since the tree was taken, with the .gitignore hint for tool output) — `internal/cmd/verify.go:1281`
+- `dispatchDetached` (takes the tree after the probe and before the push; the run record carries it) — `internal/cmd/verify.go:383`
 - `localstore.DetachedRun` (`measured_commit` / `measured_tree`: the dispatch-time tree collect stamps) — `internal/localstore/store.go:197`
 - `gateFreshness` / `verdictFreshness` (ship's refusal, override and legacy warning; a tree-less verdict is judged without a capture) — `internal/cmd/verdict_fresh.go:52`
-- `staleVerdict` (status's stale marker, phase branch only, silent on any error) — `internal/cmd/status.go:1115`
+- `judgeVerdict` (status's one verdict judgment per run, handed to the stale:, verified:, actions and next: lines alike; freshness is judged only for a pass on the phase branch whose PR has not merged, a malformed tree counts as stale, and anything git or the files cannot settle reads as not stale) — `internal/cmd/status.go:497`
 - `mutationReportDirs` (reports/gremlins/, reports/mutation/, StrykerOutput/ seeded into .gitignore, never reports/ itself) — `internal/cmd/gitignore.go:133`
 - `TestShipPromptReShipsBeforeMerge` (ship.md re-ships after every CI fix and before every provider's merge call) — `internal/cmd/ship_prompt_test.go:681`
 
-_introduced verify-staleness · 49fee2e_
+_introduced verify-staleness · 49fee2e · extended status-truth · eea524d3_
+
+### Verify in-flight refusal
+
+`dross phase insert` and `dross phase create` refuse, before any write, while a verify is in flight — an uncollected detached run, a foreground run, or a current verdict not yet finalized — and name each one with its way out. There is no `--force`.
+
+- `refuseVerifyInFlight` (the one refusal both verbs call) — `internal/cmd/verify_inflight.go:40`
+- `HoldVerify` (per-phase shared OS file lock under `.dross/gate/verify`, dropped by the kernel when the verify process dies) — `internal/gatestate/verifymark.go:59`
+- `VerifyHolders` (probes those locks one prober at a time, so a refused probe is always a real holder) — `internal/gatestate/verifymark.go:98`
+
+_introduced status-truth · f7e678bc_
 
 ### Watch heartbeat (dross-watch)
 
 Read-only `/loop` heartbeat: `dross watch --json` surfaces board issues new-since-last-tick vs carried (an atomically-persisted seen-set diff keyed on id + open/closed state) plus the current milestone's drifting phases, and ends with exactly one ranked suggested command. A board that is off or unreachable degrades to a drift-only digest; the only thing a run ever writes is `.dross/watch.state.json`. The digest also carries the **stranded-mirror count** — cards whose artefact finished but whose lane never closed them — read from the reap sweep's own classifier rather than a second opinion, and omitted entirely when it is zero or the board was unreachable, so a quiet board stays quiet. The prompt names `dross issue reap` in prose as the remedy but emits no sweep command (locked `prompt_edge`): the heartbeat is a detector, and a 90-call whole-board walk is not something a `/loop` tick should trigger on its own. Drift itself is classified off the completion record via [Phase doneness](#phase-doneness), so a finished phase leaves the digest permanently instead of reappearing as verified-unshipped drift once its state-history breadcrumb ages out. The digest also carries the forge's **open PRs** (GitHub, keyed on `gh`'s `author.is_bot`, and Azure DevOps, whose PRs carry no bot flag so `bot_prs` is always `[]` there): `bot_prs` — Dependabot and pin-bump PRs, each with its age in raw days since opened (created-at, since both bots force-push in place) and a failing > pending > passing check rollup, rendered as one `bot PRs: N open (F failing), oldest Nd` line — and `ship_prs`, one `pr: #N phase/x — <checks>` line per open same-repo `phase/`/`milestone/` head. On GitHub both come from one bounded `gh pr list` spawn, on Azure DevOps from the PR list plus a `dross ship ci`-equivalent check read per ship PR, and either fails quiet, and are **absent rather than empty** when the forge cannot be queried, so "unknown" never reads as "none"; neither ever steers the suggested command. Each phase ship-PR line also carries its **untriaged review-comment count** with a `/dross-respond <n>` pointer, read from that phase branch's own `pr-triage.toml` (the working tree when HEAD is on it, the branch ref otherwise); a PR with nothing waiting shows no count, and a record it cannot read degrades to no count rather than a guess — the pointer stays on its PR's line and never becomes the suggested command.
 
-- `Watch` (`dross watch --json`) — `internal/cmd/watch.go:50`
+- `Watch` (`dross watch --json`) — `internal/cmd/watch.go:62`
 - `watchDigest.Stranded` (stranded-mirror count, omitted when zero or the board is unreachable) — `internal/cmd/watch.go:36`
-- `openPRDigest` (`bot_prs`/`ship_prs` from the forge, listed with the full `[remote]` options — host policy, api_base, auth env, api_version: absent when unknown, `[]` when none) — `internal/cmd/watch.go:152`
-- `countUntriaged` (per ship PR, the untriaged-comment count from the phase branch's triage record; unknown degrades to no count) — `internal/cmd/watch.go:183`
-- `suggestedCommand` (ranked verify→ship→reconcile→inbox→status) — `internal/cmd/watch.go:218`
+- `openPRDigest` (`bot_prs`/`ship_prs` from the forge, listed with the full `[remote]` options — host policy, api_base, auth env, api_version: absent when unknown, `[]` when none) — `internal/cmd/watch.go:168`
+- `countUntriaged` (per ship PR, the untriaged-comment count from the phase branch's triage record; unknown degrades to no count) — `internal/cmd/watch.go:199`
+- `suggestedCommand` (ranked verify→ship→complete/reconcile→inbox→status; one merged-but-uncompleted phase gets `dross phase complete <id>`, several get `dross phase reconcile`) — `internal/cmd/watch.go:247`
 - `watch.State.Diff` (new/carried seen-set delta) — `internal/watch/watch.go:85`
 - `watch.ClassifyDrift` (milestone-scoped phase drift) — `internal/watch/drift.go:42`
 - `watch.SplitPRs` (bot PRs by forge flag + `age_days`; same-repo phase/milestone ship PRs) — `internal/watch/prs.go:41`
@@ -2073,4 +2101,4 @@ Read-only `/loop` heartbeat: `dross watch --json` surfaces board issues new-sinc
 - `boardsync.CollectInbound` (mark-free inbound filter, shared with `issue pull`) — `internal/boardsync/inbound.go:18`
 - `/dross-watch` prompt (non-interactive broadcast; bot-PR summary and per-ship-PR lines) — `assets/prompts/watch.md:1`
 
-_introduced dross-watch · 5694cf5 · extended board-mirror-reaper · 757a576 · extended reentry-signal-truth · f19cc07 · extended watch-bot-prs · bd79cf1 · extended review-comment-ingest · 3162e45 · extended azure-devops-ship-loop · 264387b_
+_introduced dross-watch · 5694cf5 · extended board-mirror-reaper · 757a576 · extended reentry-signal-truth · f19cc07 · extended watch-bot-prs · bd79cf1 · extended review-comment-ingest · 3162e45 · extended azure-devops-ship-loop · 264387b · extended status-truth · 4f44d66c_

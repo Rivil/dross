@@ -1,0 +1,147 @@
+[verify]
+  phase = "status-truth"
+  generated_at = 2026-12-15T11:27:48.10494Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-15T11:29:41.917274Z
+  measured_commit = "348501ae743da2a938adb0b6ff9b89d8f4d8e242"
+  measured_tree = "fd581feb2060633a04050ab30c6e4f23cd20564c"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.956752655538695
+  mutants_killed = 1261
+  mutants_survived = 57
+  mutants_not_covered = 57
+  mutants_no_block = 53
+  mutants_test_gap = 4
+  mutants_in_scope = 1318
+  unclassified_in_scope = 0
+  criteria_total = 12
+  criteria_covered = 12
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1261
+    survived = 57
+    timeout = 0
+    in_scope = 1318
+    score = 0.956752655538695
+    file_count = 38
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/milestone.go — adapter-lacks-range-runner", "internal/cmd/milestone_base.go — adapter-lacks-range-runner", "internal/cmd/milestone_base_test.go — adapter-lacks-range-runner", "internal/cmd/milestone_next.go — adapter-lacks-range-runner", "internal/cmd/milestone_next_test.go — adapter-lacks-range-runner", "internal/cmd/milestone_roadmap.go — adapter-lacks-range-runner", "internal/cmd/milestone_roadmap_test.go — adapter-lacks-range-runner", "internal/cmd/milestone_test.go — adapter-lacks-range-runner", "internal/cmd/milestone_warnings.go — adapter-lacks-range-runner", "internal/cmd/milestone_warnings_test.go — adapter-lacks-range-runner", "internal/cmd/pause.go — adapter-lacks-range-runner", "internal/cmd/phase.go — adapter-lacks-range-runner", "internal/cmd/phase_lifecycle.go — adapter-lacks-range-runner", "internal/cmd/phase_reconcile.go — adapter-lacks-range-runner", "internal/cmd/phase_reconcile_test.go — adapter-lacks-range-runner", "internal/cmd/phase_roadmap.go — adapter-lacks-range-runner", "internal/cmd/phase_roadmap_test.go — adapter-lacks-range-runner", "internal/cmd/reentry.go — adapter-lacks-range-runner", "internal/cmd/reentry_signal_truth_test.go — adapter-lacks-range-runner", "internal/cmd/status.go — adapter-lacks-range-runner", "internal/cmd/status_reconcile_test.go — adapter-lacks-range-runner", "internal/cmd/status_stale_test.go — adapter-lacks-range-runner", "internal/cmd/status_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_inflight.go — adapter-lacks-range-runner", "internal/cmd/verify_inflight_test.go — adapter-lacks-range-runner", "internal/cmd/watch.go — adapter-lacks-range-runner", "internal/cmd/watch_test.go — adapter-lacks-range-runner", "internal/gatestate/flock_unix.go — adapter-lacks-range-runner", "internal/gatestate/flock_windows.go — adapter-lacks-range-runner", "internal/gatestate/verifymark.go — adapter-lacks-range-runner", "internal/gatestate/verifymark_test.go — adapter-lacks-range-runner", "internal/milestone/roadmap.go — adapter-lacks-range-runner", "internal/milestone/roadmap_test.go — adapter-lacks-range-runner", "internal/mutation/nonviable_test.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner", "internal/watch/drift.go — adapter-lacks-range-runner", "internal/watch/drift_test.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/milestone_next_test.go:TestMilestoneNextNamesFirstUnfinished", "internal/cmd/milestone_next_test.go:TestMilestoneNextFollowsRoadmapOrder", "internal/cmd/milestone_next_test.go:TestMilestoneNextUnscaffoldedSlugIsUnfinished", "internal/cmd/milestone_next_test.go:TestMilestoneNextFallsBackToMilestoneRoadmap"]
+  notes = "status next:, its phase: line and reentry all name /dross-spec <slug> for the first unfinished phase and --new appears nowhere; roadmap order and unscaffolded slugs pinned"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/status_test.go:TestStatusRecordPendingReadsNotShipped", "internal/cmd/status_test.go:TestStatusShippedMarkerRestoresActions", "internal/cmd/status_stale_test.go:TestStatusStalePassReadsVerifiedAndStale"]
+  notes = "a pass not yet shipped reads verified/not shipped with no tech-debt/quality/security areas; the shipped marker brings them back"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/status_reconcile_test.go:TestWaitingCountsOnlyMergedPhases", "internal/cmd/status_reconcile_test.go:TestOneOrManyWaitingPhasesAreEachNamed", "internal/cmd/status_reconcile_test.go:TestSquashAndMergeCommitBothCountClosedDoesNot", "internal/cmd/watch_test.go:TestWatchNamesOnlyTheMergedPhase", "internal/cmd/watch_test.go:TestWatchOneOrManyWaiting"]
+  notes = "scaffolded, in-progress and open-PR branches beside one merged one: only the merged one counts on status, reentry and watch; a single waiting phase is named; watch.go:262/268 in-hunk survivors are accepted switch-case attribution ceiling"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsNameGoneBase", "internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsQuietOnLiveBase", "internal/cmd/milestone_base_test.go:TestBaseRuleMatchesPRTarget"]
+  notes = "status and show print the gone-base line naming the branch and the fix; running the fix clears both; the rule matches close-out's PR target"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsNameDivergedPhaseBranch", "internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsOriginMilestoneCopy", "internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsOwnPhaseNotReported", "internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsOtherPhaseLacksOwnPhase"]
+  notes = "on phase/x, phase/y lacking x is reported while milestone/<v> lacking x stays silent (exact-match wantWarnings pins both), matching the locked roadmap_divergence_scope"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/verify_inflight_test.go:TestInsertAndCreateRefuseTheSeptember22Replay", "internal/cmd/verify_inflight_test.go:TestDetachedRunOnAnotherPhaseRefusesUntilCancelled", "internal/cmd/verify_inflight_test.go:TestLiveMarkerRefusesUntilReleased", "internal/cmd/verify_inflight_test.go:TestUnfinalizedVerdictRefusesUntilFinalized", "internal/gatestate/verifymark_test.go:TestVerifyMarkClearsWhenHolderDies", "internal/gatestate/verifymark_test.go:TestVerifyHoldersStalledProbeIsNotAHolder"]
+  notes = "all three in-flight kinds refuse naming the phase and the finish/cancel verb with a no-change snapshot; t-15's probe lock means a stalled concurrent probe no longer reads as a holder"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/status_stale_test.go:TestStatusStaleAgreesWithNext", "internal/cmd/status_stale_test.go:TestStatusStaleAndNextShareOneMeasurement", "internal/cmd/status_stale_test.go:TestStatusMeasuresTheTreeOnce", "internal/cmd/status_stale_test.go:TestStatusMalformedTreeNamesField"]
+  notes = "stale: and next: read one measurement per run and agree, including on a malformed recorded tree"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/milestone_next_test.go:TestMilestoneNextAllDoneClosesMilestone", "internal/cmd/milestone_next_test.go:TestMilestoneNextNoPhasesSuggestsNew", "internal/cmd/milestone_next_test.go:TestMilestoneNextClosedMilestoneScopesNext", "internal/cmd/milestone_next_test.go:TestMilestoneNextClosedMilestoneOnBranchFallback"]
+  notes = "all-done roadmap names milestone close on status and reentry with no --new; --new only for an empty roadmap. A milestone closed only on milestone/<v> stays closed on the branch fallback (t-17); dropping the carried status was observed to fail its test"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/verify_inflight_test.go:TestInsertAndCreateRefuseTheSeptember22Replay", "internal/cmd/verify_inflight_test.go:TestNoForceOnInsertOrCreate"]
+  notes = "create, create --adopt and create --no-branch hold the same no-change snapshot, and insert's and create's errors are equal strings"
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/cmd/milestone_warnings_test.go:TestMilestoneWarningsSurviveGitOutage", "internal/cmd/status_reconcile_test.go:TestUnconfirmableWaitingIsLeftOut", "internal/cmd/status_stale_test.go:TestStatusStaleSilentOnCaptureErrorRoutesNoReverify", "internal/cmd/milestone_base_test.go:TestMilestoneBaseStateUnknownNeverGone"]
+  notes = "git off PATH, .git removed, origin refs gone and unreadable objects: no unconfirmed merge, dead-base or divergence claim on status/reentry/show, each still exits 0"
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/cmd/milestone_base_test.go:TestMilestoneSetBaseRefusals", "internal/cmd/milestone_base_test.go:TestMilestoneSetBaseRefusesHEAD", "internal/cmd/milestone_base_test.go:TestMilestoneSetBaseAcceptsOriginOnlyBranch", "internal/cmd/milestone_base_test.go:TestMilestoneSetBaseLocalOnlyBranch", "internal/cmd/milestone_base_test.go:TestMilestoneSetBaseRefusesWhenGitCannotAnswer"]
+  notes = "HEAD, an origin symbolic alias and a local symbolic alias are each refused with the toml unchanged, while a real branch beside them is accepted"
+
+[[criterion]]
+  id = "c-12"
+  status = "covered"
+  tests = ["internal/milestone/roadmap_test.go:TestMergeRoadmapKeepsBothSidesAdditions", "internal/milestone/roadmap_test.go:TestMergeRoadmapDoesNotRevive", "internal/milestone/roadmap_test.go:TestMergeRoadmapRenameTakesTheSlot", "internal/cmd/phase_roadmap_test.go:TestCompleteRestoresPhaseTheLandingLost", "internal/cmd/phase_roadmap_test.go:TestCompleteDoesNotReviveSyncedThenRemoved", "internal/cmd/phase_roadmap_test.go:TestCompleteKeepsOneSidedRemovalOut", "internal/cmd/phase_roadmap_test.go:TestCompleteRecoverKeepsMilestoneRoadmap", "internal/cmd/phase_roadmap_test.go:TestRecoverEarlyExitsRestoreMilestoneToml", "internal/cmd/phase_roadmap_test.go:TestRecoverUnreadableInputsRestoresMilestoneToml", "internal/cmd/phase_roadmap_test.go:TestReadLandingRoadmapsNotChecked", "internal/cmd/phase_roadmap_test.go:TestReadLandingRoadmapsSharedBaseUnreadable", "internal/cmd/phase_roadmap_test.go:TestReconcileLandedRoadmapNotChecked"]
+  notes = "both sides' additions restored in roadmap order through phase complete against a bare origin; removals and renames stay out; synced-then-deleted is the documented exception; --recover now restores origin's toml before every not-checked return. t-19 covers the last two not-checked returns; deleting them was observed to fail its test"
+
+[[finding]]
+  severity = "NOTE"
+  text = "re-verify after t-17..t-19: all three FLAGs of the 2026-12-13 partial are closed. t-17 and t-19 were each proven red with the fix removed in a scratch copy; dross architecture check no longer reports reconcilablePhases, reconcilableCount or staleVerdict"
+
+[[finding]]
+  severity = "NOTE"
+  text = "stale acceptances 526b9cb2f240ede0 and 9d48dd48bf35bf40 (phase_roadmap.go:250 and :278, nonviable-string-concat) retired: t-19 runs those branches, so the survivors are gone; rescore: 0 undispositioned"
+
+[[finding]]
+  severity = "NOTE"
+  text = "the gremlins leg ran whole-file (adapter-lacks-range-runner) over 38 files: 0.96 over 1318 in-scope mutants, 57 survivors all accepted (53 no-block, 4 test-gap); 8 in-hunk: switch-case attribution ceiling ×7, windows-only-build ×1; 224 out-of-scope survivors filtered"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-4 review FLAG judged NOTE: refPhaseRecord (internal/cmd/phase_reconcile.go:211) reads a failed rev-parse or cat-file as 'no copy here', so one corrupt local base ref could hide a completion recorded only there and keep the phase listed. The merge itself is confirmed separately, so c-10's no-unconfirmed-merge claim holds; documented in the function comment"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-3 review FLAG judged NOTE: milestone set base reads last-fetched origin refs, so a branch pushed elsewhere since the last fetch is refused without suggesting git fetch; it fails closed and leaves the file unchanged, as c-11 asks"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-15: VerifyHolders opens .probe O_RDWR|O_CREATE (internal/gatestate/verifymark.go:103), so a read-only marker directory or a foreign-owned .probe errors the probe; insert/create then fail closed with an error naming the file, never a false 'no verify in flight'. Accepted as fail-closed"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-15 red-proof unproven: TestVerifyHoldersStalledProbeIsNotAHolder drives a probe seam absent at base, so it could not compile there; the stall it simulates (>8ms) exceeds the old 5x2ms retry budget by construction"
+
+[[finding]]
+  severity = "NOTE"
+  text = "recovered tree where origin has no milestone toml (roadmapAbsent, phase_roadmap.go:159): the phase tip's copy stays, because it is the only copy; restoring 'origin's' would mean deleting it. Accepted as intended"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-8: a corrupt changes.json in awaitingMerge (internal/watch/drift.go) falls back to state.json, documented in the function comment; a non-current phase with an unreadable record stays visible in drift rather than hidden"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-13/t-14 review FLAGs (capture-reason reached by direct call rather than complete --recover; non-recovered phase-tip-gone no-write) judged NOTE: the restore-failure text is now driven by TestRecoverRestoreFailureSaysPhaseCopyKept, and every not-checked return precedes the only write"

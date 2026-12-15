@@ -114,7 +114,7 @@ func autoSnapshot(root string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(&b, "- next: %s\n", suggestNext(root, proj, st))
+	fmt.Fprintf(&b, "- next: %s\n", suggestNext(root, proj, st, judgeVerdict(root, proj, st)))
 	return b.String(), nil
 }
 

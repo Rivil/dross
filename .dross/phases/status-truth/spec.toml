@@ -1,0 +1,119 @@
+[phase]
+  id = "status-truth"
+  title = "status-truth"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "With no current phase and unfinished phases on the milestone's roadmap, `dross status` and `dross reentry` name the first unfinished one as `/dross-spec <slug>`, never `/dross-spec --new`."
+
+[[criteria]]
+  id = "c-2"
+  text = "When the current phase has a pass verdict but hasn't shipped, `dross status` says it is verified and not yet shipped, and shows no tech-debt / quality / security action areas until it has shipped."
+  deferred = ["29eda0e6b5c6ffba"]
+
+[[criteria]]
+  id = "c-3"
+  text = "`dross status`, `dross reentry` and `dross watch` report a phase as waiting on completion only when its PR has merged but no completion was recorded, naming each such phase even if there is only one; a scaffolded, in-progress or open-PR phase is never counted."
+  deferred = ["878416f6cd34704f"]
+
+[[criteria]]
+  id = "c-4"
+  text = "When a milestone's recorded base branch no longer exists, `dross status` and `dross milestone show` say so, naming the missing branch and the command that fixes it."
+  deferred = ["85321d5a24e7736c"]
+
+[[criteria]]
+  id = "c-5"
+  text = "When the milestone's roadmap on another branch lists a phase this branch's copy lacks, or the other way round, `dross status` and `dross milestone show` say the roadmap diverged, naming the branch and the phases that differ."
+
+[[criteria]]
+  id = "c-6"
+  text = "`dross phase insert` refuses while a verify run is in flight, naming the phase being verified and how to finish or cancel it; a refusal changes nothing: no commit, directory, branch, roadmap entry or state."
+  deferred = ["fa3d17955ecdf1cb"]
+
+[[criteria]]
+  id = "c-7"
+  text = "Within one `dross status` run, the `stale:` line and the `next:` step always agree on whether the verify verdict still covers the code, including when the recorded tree is malformed."
+  deferred = ["69080f9a1cb15c34", "d4fe05fae72cfb23"]
+
+[[criteria]]
+  id = "c-8"
+  text = "With no current phase and every roadmap phase done, `dross status` and `dross reentry` name closing the milestone as the next step; `/dross-spec --new` is suggested only when the roadmap lists no phases."
+
+[[criteria]]
+  id = "c-9"
+  text = "`dross phase create` refuses while a verify run is in flight, with the same message and the same no-change guarantee as `dross phase insert`."
+
+[[criteria]]
+  id = "c-10"
+  text = "When git can't answer one of these checks, `dross status`, `dross reentry` and `dross milestone show` leave that warning out and still exit 0; they never report a merge, a missing base or a divergence they couldn't confirm."
+
+[[criteria]]
+  id = "c-11"
+  text = "`dross milestone set milestone.base <branch>` re-points a milestone's recorded base to a branch close-out can target (on origin, or local when the repo has no origin), and refuses any other branch, or the milestone's own branch, leaving the file unchanged."
+
+[[criteria]]
+  id = "c-12"
+  text = "After `dross phase complete`, the milestone branch's roadmap lists every phase that either it or the merged phase branch added since the two forked, in roadmap order; a phase removed or renamed on one side is not brought back, except one the phase branch synced from the milestone and then deleted, which can't be told apart from one lost in a merge conflict."
+  deferred = ["75415f41886564d8"]
+
+[[decisions]]
+  key = "verify_in_flight"
+  choice = "In flight means any of: an uncollected detached run for any phase, a foreground verify running now, or the current phase's verdict still unfinalized. The foreground marker clears itself if the process dies."
+  why = "The 2026-09-22 incident had no process running, only an unfinalized verify; a foreground run is just as easily broken by a branch switch."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "roadmap_divergence_scope"
+  choice = "Compare with milestone/<version> (local and last-fetched origin) and every unfinished local phase branch. On phase/x, x missing from the milestone branch is not reported; from any other branch it is."
+  why = "An off-roadmap phase sits only on its own branch until it merges, and finished branches keep old copies; reporting those would be constant noise."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "milestone_base_settable"
+  choice = "`dross milestone set [version] milestone.base <branch>` becomes part of the public CLI, using the existing `set` verb."
+  why = "c-4 has to name a command that fixes a dead base, and today the field can't be set."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:ce7cc78d590729416b3dda52811c6ec8432b13d0495f13b67296bdd1975a15a8"
+
+[[decisions]]
+  key = "in_flight_override"
+  choice = "No --force on the insert/create refusal; the way out is to collect, finalize or cancel the run."
+  why = "The cost of not starting the next phase during a detached run was accepted with c-9."
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "waiting_phases_rank"
+  choice = "A merged-but-uncompleted phase keeps outranking the current phase's own step in `next:`."
+  why = "Once c-3 holds, the count is always real finished work."
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "dead_base_rule"
+  choice = "A recorded base counts as gone by the same rule `dross milestone complete` uses to pick its PR target."
+  why = "Two rules would let status and the close-out disagree."
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "milestone_show_warnings"
+  choice = "`dross milestone show` prints warnings as `# warning:` comment lines; with --json they go to stderr."
+  why = "Both outputs stay parseable and existing readers keep working."
+  reversibility = "reversible"
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-9"]
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-10"]

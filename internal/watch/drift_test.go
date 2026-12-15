@@ -262,6 +262,74 @@ func TestDriftCompletionRecordSurvivesAnAgedOutHistory(t *testing.T) {
 	}
 }
 
+// TestDriftUnreadableRecordFallsBackToState: a changes.json that cannot be
+// read vouches for no PR, so state.json answers alone. The current phase it
+// marks shipped is awaiting merge, not sent to /dross-ship; a non-current
+// phase with an unreadable record stays visible as drift.
+func TestDriftUnreadableRecordFallsBackToState(t *testing.T) {
+	root := t.TempDir()
+	writePhase(t, root, "auth", planDone, "verdict = \"pass\"\n")
+	if err := os.WriteFile(filepath.Join(root, "phases", "auth", "changes.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ds, err := ClassifyDrift(root, &state.State{CurrentPhase: "auth", CurrentPhaseStatus: "shipped"})
+	if err != nil {
+		t.Fatalf("ClassifyDrift: %v", err)
+	}
+	if kind, ok := driftKind(ds, "auth"); ok {
+		t.Errorf("the current shipped phase with an unreadable record is awaiting merge, not drift; got %s", kind)
+	}
+	ds, err = ClassifyDrift(root, &state.State{CurrentPhase: "next", CurrentPhaseStatus: "shipped"})
+	if err != nil {
+		t.Fatalf("ClassifyDrift: %v", err)
+	}
+	if kind, ok := driftKind(ds, "auth"); !ok || kind != DriftVerifiedUnshipped {
+		t.Errorf("a non-current phase with an unreadable record should stay visible as drift, got %q ok=%v", kind, ok)
+	}
+}
+
+// TestDriftShippedRecordWithPRNotCurrent: once the next phase is current,
+// state.json no longer speaks for a shipped one, and its record's own status
+// does. A shipped record with an open PR is waiting on a merge whichever
+// phase is current — never verified_unshipped, which sends the user to
+// /dross-ship for a PR already open.
+func TestDriftShippedRecordWithPRNotCurrent(t *testing.T) {
+	root := t.TempDir()
+	writePhase(t, root, "auth", planDone, "verdict = \"pass\"\n")
+	if err := os.WriteFile(filepath.Join(root, "phases", "auth", "changes.json"),
+		[]byte(`{"phase":"auth","pr":42,"base":"main","status":"shipped","tasks":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, st := range map[string]*state.State{
+		"no current phase":      {},
+		"another phase current": {CurrentPhase: "next", CurrentPhaseStatus: "shipped"},
+		"nil state":             nil,
+	} {
+		ds, err := ClassifyDrift(root, st)
+		if err != nil {
+			t.Fatalf("%s: ClassifyDrift: %v", name, err)
+		}
+		if kind, ok := driftKind(ds, "auth"); ok {
+			t.Errorf("%s: a shipped record with PR 42 is awaiting merge, not drift; got %s", name, kind)
+		}
+	}
+
+	// Control: the PR alone, with no shipped marker in the record or in
+	// state.json, still drifts. (A shipped marker with no PR is
+	// TestDriftShippedRecordStillDrifts.)
+	if err := os.WriteFile(filepath.Join(root, "phases", "auth", "changes.json"),
+		[]byte(`{"phase":"auth","pr":42,"base":"main","tasks":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ds, err := ClassifyDrift(root, &state.State{CurrentPhase: "next"})
+	if err != nil {
+		t.Fatalf("ClassifyDrift: %v", err)
+	}
+	if kind, ok := driftKind(ds, "auth"); !ok || kind != DriftVerifiedUnshipped {
+		t.Errorf("a PR with no shipped marker anywhere is still unshipped, got %q ok=%v", kind, ok)
+	}
+}
+
 // TestDriftShippedRecordStillDrifts pins the narrowing. `shipped` is a phase
 // mid-flight between the push and the merge; with no open PR to point at there
 // is nothing waiting, so the digest must still name it. Widening the suppressor

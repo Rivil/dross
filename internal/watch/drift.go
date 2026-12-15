@@ -106,7 +106,7 @@ func classifyPhase(root, id string, st *state.State) (string, bool) {
 	// confirmed merge clears it, so this window is reachable on every phase
 	// between the push and the merge. Calling it "verified but unshipped"
 	// there is simply false — it names the one thing that already happened.
-	if stateHasShipped(st, id) && phaseHasOpenPR(root, id) {
+	if awaitingMerge(root, id, st) {
 		return "", false
 	}
 	dir := phase.Dir(root, id)
@@ -133,13 +133,31 @@ func stateHasShipped(st *state.State, id string) bool {
 	return st != nil && st.CurrentPhase == id && st.CurrentPhaseStatus == "shipped"
 }
 
-// phaseHasOpenPR reports whether the phase's changes.json carries a PR number —
-// the tracked, phase-scoped "this was shipped" record, written by `dross ship`
-// post-push. Paired with stateHasShipped so a status field alone, with no PR to
-// point at, still counts as drift.
-func phaseHasOpenPR(root, id string) bool {
+// awaitingMerge reports whether the phase was shipped and has a PR to wait on:
+// its changes.json carries a PR number — the tracked, phase-scoped record
+// `dross ship` writes post-push — and either state.json says the current phase
+// shipped or the record's own status does.
+//
+// The record's status is what answers for a phase that is not current: ship
+// leaves current_phase set, but the next phase's spec moves it on while the
+// PR is still open, and state.json then says nothing about the earlier one.
+// Read alone, it sent that phase to /dross-ship for a PR already open. A
+// shipped marker with no PR to point at still counts as drift.
+//
+// A changes.json that exists but cannot be read vouches for nothing, so
+// state.json answers alone: the current phase it marks shipped is awaiting
+// merge, since `dross ship` sets that status only after recording a PR. Any
+// other phase with an unreadable record stays in drift, visible, rather than
+// being hidden on a guess.
+func awaitingMerge(root, id string, st *state.State) bool {
 	ch, err := changes.Load(changes.FilePath(root, id), id)
-	return err == nil && ch.PR > 0
+	if err != nil {
+		return stateHasShipped(st, id)
+	}
+	if ch.PR <= 0 {
+		return false
+	}
+	return stateHasShipped(st, id) || ch.Status == changes.StatusShipped
 }
 
 // readVerdict scans a verify.toml for its `verdict` line and returns the value,

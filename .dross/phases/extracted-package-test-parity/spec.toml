@@ -68,3 +68,4 @@
   id = "fa3d17955ecdf1cb"
   text = "dross phase insert run mid-verify hijacks the session: it auto-commits the stale untracked tests.json/verify.toml as 'bookkeeping before starting a phase', checks out the new phase/<slug> branch and repoints current_phase to it — so a following survivor route (which writes to the current phase's spec) fails with 'no such spec.toml'. It should refuse, or not check out, when current_phase_status is verifying/complete"
   why = "Hit 2026-09-22 verifying cmd-package-decomposition; reverted by hand (reset --mixed HEAD~1, cherry-pick the roadmap insert, dross state set current_phase). Carried unfiled in the handoff since then."
+  target = "status-truth"

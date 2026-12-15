@@ -510,8 +510,61 @@ status = "done"
 	out := captureStdout(t, func() {
 		runCmd(t, Status())
 	})
-	if !strings.Contains(out, "actions:") {
-		t.Errorf("verified/pass phase with no runnable task must show the actions block:\n%s", out)
+	// c-2: a pass is not a ship. Until the phase has shipped the spine still
+	// has a step, so status says verified-and-unshipped and keeps the
+	// non-spine areas out of the way.
+	if !strings.Contains(out, "verified:  01-done passed verify and is not yet shipped") {
+		t.Errorf("an unshipped pass must read verified and not yet shipped:\n%s", out)
+	}
+	if strings.Contains(out, "actions:") {
+		t.Errorf("an unshipped pass must not show the actions block:\n%s", out)
+	}
+}
+
+// TestStatusRecordPendingReadsNotShipped (c-2): a PR whose record push failed
+// has not shipped — the pass still reads verified-and-unshipped, with no
+// actions block.
+func TestStatusRecordPendingReadsNotShipped(t *testing.T) {
+	dir := shippedBranchFixture(t)
+	clearShippedStatus(t, filepath.Join(dir, ".dross"))
+	suggestableShippedFixture(t, dir)
+
+	out := captureStdout(t, func() { runCmd(t, Status()) })
+	if !strings.Contains(out, "verified:  x passed verify and is not yet shipped") {
+		t.Errorf("a record-pending pass must still read not shipped:\n%s", out)
+	}
+	if strings.Contains(out, "actions:") {
+		t.Errorf("a record-pending pass must not show the actions block:\n%s", out)
+	}
+}
+
+// TestStatusShippedMarkerRestoresActions (c-2): either shipped marker on its
+// own — the tracked record on a fresh clone, or state.json on the machine that
+// shipped — ends the verified-and-unshipped reading and brings the actions
+// block back.
+func TestStatusShippedMarkerRestoresActions(t *testing.T) {
+	cases := map[string]func(t *testing.T, dir string){
+		"record only": func(t *testing.T, dir string) {
+			clearShippedStatus(t, filepath.Join(dir, ".dross"))
+			mustWrite(t, filepath.Join(dir, ".dross/phases/x/changes.json"),
+				`{"phase":"x","pr":42,"base":"main","status":"shipped","tasks":{}}`)
+		},
+		"state only": func(t *testing.T, dir string) {},
+	}
+	for name, mark := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := shippedBranchFixture(t)
+			mark(t, dir)
+			suggestableShippedFixture(t, dir)
+
+			out := captureStdout(t, func() { runCmd(t, Status()) })
+			if strings.Contains(out, "verified:") {
+				t.Errorf("a shipped phase must not read verified and unshipped:\n%s", out)
+			}
+			if !strings.Contains(out, "actions:") {
+				t.Errorf("a shipped pass must show the actions block:\n%s", out)
+			}
+		})
 	}
 }
 
@@ -557,6 +610,9 @@ status = "done"
 			})
 			if strings.Contains(out, "actions:") {
 				t.Errorf("verdict %q is not pass → actions block must be suppressed:\n%s", verdict, out)
+			}
+			if strings.Contains(out, "verified:") {
+				t.Errorf("verdict %q is not pass → no verified line:\n%s", verdict, out)
 			}
 		})
 	}
@@ -657,6 +713,7 @@ covers = ["c-1"]
 status = "done"
 `)
 	mustWrite(t, ".dross/phases/01-done/verify.toml", "verdict = \"pass\"\n")
+	markIdleShipped(t)
 
 	root := filepath.Join(dir, ".dross")
 	now := time.Now().UTC()
@@ -695,6 +752,7 @@ covers = ["c-1"]
 status = "done"
 `)
 	mustWrite(t, ".dross/phases/01-done/verify.toml", "verdict = \"pass\"\n")
+	markIdleShipped(t)
 
 	root := filepath.Join(dir, ".dross")
 	// Stamp tech-debt but create NO run dirs under .dross/techdebt — simulating
@@ -750,6 +808,7 @@ covers = ["c-1"]
 status = "done"
 `)
 	mustWrite(t, ".dross/phases/01-done/verify.toml", "verdict = \"pass\"\n")
+	markIdleShipped(t)
 
 	root := filepath.Join(dir, ".dross")
 	stampArea(t, root, "techdebt", time.Now().UTC().Add(-2*24*time.Hour))
@@ -817,6 +876,16 @@ func actionLine(t *testing.T, out, label string) string {
 }
 
 // ---- helpers ----
+
+// markIdleShipped reads the current phase as shipped, so a passing phase with
+// nothing runnable leaves the spine idle and the actions block shows (c-2: a
+// pass alone still has the ship ahead of it).
+func markIdleShipped(t *testing.T) {
+	t.Helper()
+	if err := runCmd(t, State(), "set", "current_phase_status", "shipped"); err != nil {
+		t.Fatalf("set current_phase_status: %v", err)
+	}
+}
 
 func scaffoldPhaseWithSpecOnly(t *testing.T, phaseID string) {
 	t.Helper()
@@ -1663,7 +1732,7 @@ func suggestFor(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return suggestNext(root, proj, st)
+	return suggestNext(root, proj, st, judgeVerdict(root, proj, st))
 }
 
 // TestSuggestNextMergedPRAdvisesCompletion is c-4's load-bearing case. The PR

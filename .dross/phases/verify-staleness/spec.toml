@@ -76,6 +76,7 @@
   id = "69080f9a1cb15c34"
   text = "dross status fingerprints the tree twice when on a phase branch with a pass verdict (stale marker, then the footer's suggestNext); compute freshness once per run so the cost halves and the marker and footer cannot disagree"
   why = "verify-staleness t-7 review FLAG, accepted; status is a hook target, so the cost matters on big repos"
+  target = "status-truth"
 
 [[deferred]]
   id = "afeb55e94ba5544d"
@@ -86,3 +87,4 @@
   id = "d4fe05fae72cfb23"
   text = "dross status has no test for a malformed recorded tree: staleLine's malformed branch ('the verdict's <field> is not an object id') is never driven, so its wording is unpinned"
   why = "verify-staleness verify: status.go:924's survivors were non-viable string-concat mutants and accepted, but the branch behind them has no test; the reviewer noted it on t-7 too"
+  target = "status-truth"

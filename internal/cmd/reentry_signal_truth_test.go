@@ -178,11 +178,11 @@ func TestFourReentrySurfacesAgreeOnTheCompletionRecord(t *testing.T) {
 		}
 	}
 
-	// 2. The `N phase branches are waiting on a completion` count. Held at ONE
-	// candidate at most on purpose: above one, suggestNext returns the
-	// reconcile suggestion ahead of every doneness-sensitive arm and assertion
-	// 4 stops testing what it names.
-	if n := reconcilableCount(root); n != 0 {
+	// 2. The `N phase branches are waiting on a completion` count. Held at zero
+	// on purpose: any waiting phase, even one, makes suggestNext name it ahead
+	// of every doneness-sensitive arm, and assertion 4 stops testing what it
+	// names.
+	if n := waitingCount(root); n != 0 {
 		t.Errorf("the reconcile count reports %d phase branch(es) waiting on a completion, want 0", n)
 	}
 

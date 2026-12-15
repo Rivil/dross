@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/milestone"
 	"github.com/Rivil/dross/internal/state"
@@ -228,14 +229,19 @@ func TestMilestoneSetRejectsListPaths(t *testing.T) {
 
 // The recorded cut branch is readable through the CLI — assets/prompts/
 // milestone.md forbids reading the toml directly, so `get` is the only
-// sanctioned route to the one fact this milestone exists to store. It is not
-// writable: `milestone create` is the sole writer of the base.
+// sanctioned route to the one fact this milestone exists to store. It is also
+// settable, so a dead base can be re-pointed (locked milestone_base_settable):
+// dotted, bare and with the version omitted, each touching base alone.
 func TestMilestoneGetBaseReadableNotSettable(t *testing.T) {
-	chdir(t, t.TempDir())
-	if err := runCmd(t, Init()); err != nil {
+	dir, _ := setupMilestoneRepo(t)
+	mustGit(t, dir, "push", "-q", "-u", "origin", "main")
+	mustGit(t, dir, "push", "-q", "origin", "main:refs/heads/milestone/v1.0")
+	mustGit(t, dir, "push", "-q", "origin", "main:refs/heads/milestone/v1.1")
+	mustGit(t, dir, "fetch", "-q", "origin")
+	if err := runCmd(t, Milestone(), "create", "v1.2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := runCmd(t, Milestone(), "create", "v1.2"); err != nil {
+	if err := runCmd(t, State(), "set", "current_milestone", "v1.2"); err != nil {
 		t.Fatal(err)
 	}
 	path := milestone.FilePath(".dross", "v1.2")
@@ -243,39 +249,55 @@ func TestMilestoneGetBaseReadableNotSettable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.Milestone.Title = "Stacked release"
 	m.Milestone.Base = "milestone/v1.1"
+	m.Scope.SuccessCriteria = []string{"it ships"}
+	m.Scope.NonGoals = []string{"nothing else"}
+	m.Phases = []string{"alpha", "beta"}
+	if err := m.Ack("phase:alpha", "carried on purpose", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.Save(path); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, field := range []string{"milestone.base", "base"} {
-		out := captureStdout(t, func() {
-			if err := runCmd(t, Milestone(), "get", "v1.2", field); err != nil {
-				t.Errorf("get %s: %v", field, err)
+	getBase := func() string {
+		t.Helper()
+		return captureStdout(t, func() {
+			if err := runCmd(t, Milestone(), "get", "v1.2", "base"); err != nil {
+				t.Errorf("get base: %v", err)
 			}
 		})
-		if !strings.Contains(out, "milestone/v1.1") {
-			t.Errorf("get %s returned %q, want the recorded base", field, out)
-		}
+	}
+	if out := getBase(); !strings.Contains(out, "milestone/v1.1") {
+		t.Errorf("get base returned %q, want the recorded base", out)
 	}
 
-	// Settable would reintroduce the hand-edited base this milestone kills.
-	for _, field := range []string{"milestone.base", "base"} {
-		err := runCmd(t, Milestone(), "set", "v1.2", field, "milestone/v0.9")
-		if err == nil {
-			t.Fatalf("set %s succeeded; base must not be settable", field)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"set", "v1.2", "milestone.base", "main"}, "main"},
+		{[]string{"set", "v1.2", "base", "milestone/v1.0"}, "milestone/v1.0"},
+		{[]string{"set", "milestone.base", "milestone/v1.1"}, "milestone/v1.1"},
+	} {
+		if err := runCmd(t, Milestone(), tc.args...); err != nil {
+			t.Fatalf("milestone %v: %v", tc.args, err)
 		}
-		if !strings.Contains(err.Error(), "unsettable") {
-			t.Errorf("set %s error = %v, want an unsettable-field refusal", field, err)
+		if out := strings.TrimSpace(getBase()); out != tc.want {
+			t.Errorf("after milestone %v, get base = %q; want %q", tc.args, out, tc.want)
 		}
-	}
-	// The refused writes left the recorded base untouched.
-	after, err := milestone.Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.Milestone.Base != "milestone/v1.1" {
-		t.Errorf("base is now %q — a refused set still wrote", after.Milestone.Base)
+		after, err := milestone.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if after.Milestone.Title != "Stacked release" || after.Milestone.Version != "v1.2" ||
+			strings.Join(after.Scope.SuccessCriteria, "|") != "it ships" ||
+			strings.Join(after.Scope.NonGoals, "|") != "nothing else" ||
+			strings.Join(after.Phases, "|") != "alpha|beta" ||
+			len(after.Closeout) != 1 || after.Closeout[0].Item != "phase:alpha" || after.Closeout[0].Reason != "carried on purpose" {
+			t.Errorf("milestone %v disturbed fields other than base: %+v", tc.args, after)
+		}
 	}
 }
 
