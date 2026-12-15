@@ -6696,15 +6696,6 @@
   category = "nonviable-string-concat"
 
 [[accepted]]
-  key = "526b9cb2f240ede0"
-  file = "internal/cmd/phase_roadmap.go"
-  op = "ARITHMETIC_BASE"
-  text = "return in, \"the roadmap the phase and \" + c.branch + \" last shared can't be read\""
-  line = 243
-  accepted_in = "status-truth"
-  category = "nonviable-string-concat"
-
-[[accepted]]
   key = "109ad05d38f5956d"
   file = "internal/cmd/phase_roadmap.go"
   op = "ARITHMETIC_BASE"
@@ -6737,15 +6728,6 @@
   op = "ARITHMETIC_BASE"
   text = "return in, \"local \" + c.branch + \" and origin's share no merge-base\""
   line = 267
-  accepted_in = "status-truth"
-  category = "nonviable-string-concat"
-
-[[accepted]]
-  key = "9d48dd48bf35bf40"
-  file = "internal/cmd/phase_roadmap.go"
-  op = "ARITHMETIC_BASE"
-  text = "return in, \"the roadmap local and origin \" + c.branch + \" last shared can't be read\""
-  line = 271
   accepted_in = "status-truth"
   category = "nonviable-string-concat"
 
