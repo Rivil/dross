@@ -32,6 +32,7 @@ func detachTreeRepo(t *testing.T, id string) string {
 func stubFinishedRun(t *testing.T) {
 	t.Helper()
 	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 0}, nil)
+	stubCleanup(t, nil)
 	orig := detachFetchReports
 	t.Cleanup(func() { detachFetchReports = orig })
 	detachFetchReports = func(_ remote.Target, localRoot string, steps []mutation.PackageStep) error {

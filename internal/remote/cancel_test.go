@@ -337,6 +337,70 @@ func TestCancelRemovesOneRunExactly(t *testing.T) {
 	check([]string{filepath.Join(runs, "r-1"), filepath.Dir(tree)}, stays)
 }
 
+// The next three read the script itself. They are what the one-line cancel that
+// came before CancelScript was held to, and hold for whatever replaces it.
+
+// cancelText is the script for one run with a tree.
+func cancelText(t *testing.T) string {
+	t.Helper()
+	s, err := CancelScript(Target{Host: host, Workdir: "/srv/dross"}, path1("r-1"), "/srv/.dross-cache/dross.runs/r-1/tree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// TestCancelLineKillsTheProcessGroup: setsid made the job a group leader, so a
+// signal to the bare pid would leave gremlins and its `go test` children
+// running for an hour after the user was told the run was cancelled.
+func TestCancelLineKillsTheProcessGroup(t *testing.T) {
+	kills := 0
+	for _, line := range strings.Split(cancelText(t), "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "kill ") {
+			continue
+		}
+		kills++
+		if !strings.HasPrefix(strings.TrimSpace(line), `kill -"$1" -- "-$__pid"`) {
+			t.Errorf("a kill does not signal the process group: %s", line)
+		}
+	}
+	if kills == 0 {
+		t.Error("the cancel signals nothing")
+	}
+}
+
+// TestCancelLineRemovesTheRunDirectory, after the kill, and whatever came of it:
+// a run directory left on the host is one a later look could still take for a
+// run.
+func TestCancelLineRemovesTheRunDirectory(t *testing.T) {
+	s := cancelText(t)
+	const rm = "__dross_remove '/srv/dross/.dross-runs/r-1'"
+	end, gone := strings.Index(s, "__dross_end TERM"), strings.LastIndex(s, rm)
+	if end < 0 || gone < end {
+		t.Errorf("the run directory is not removed after the kill:\n%s", s)
+	}
+	if !strings.Contains(s, "\nesac\n__dross_remove ") {
+		t.Errorf("the removal hangs on what the kill did:\n%s", s)
+	}
+}
+
+// TestCancelLineQuotesItsPaths: an unquoted path under rm -rf is the worst place
+// there is for a word split. A workdir with a space or a quote is refused, so
+// the run id is the part that can hold one.
+func TestCancelLineQuotesItsPaths(t *testing.T) {
+	s, err := CancelScript(Target{Host: host, Workdir: "/srv/dross"}, path1("it's r-1"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const quoted = `'/srv/dross/.dross-runs/it'\''s r-1'`
+	if !strings.Contains(s, "__dross_remove "+quoted+"\n") {
+		t.Errorf("the run directory is not quoted as %s:\n%s", quoted, s)
+	}
+	if strings.Contains(strings.ReplaceAll(s, `it'\''s r-1`, ""), "it's r-1") {
+		t.Errorf("the run directory also appears unquoted:\n%s", s)
+	}
+}
+
 func path1(id string) string { return RunsDirName + "/" + id }
 
 // TestCancelRemovesTheTreeWithNoWorkdir: nobody's process can be read, and the
@@ -505,7 +569,10 @@ func TestRealCancelBeforeTheToolStarts(t *testing.T) {
 		t.Run(fmt.Sprintf("queued=%v", queued), func(t *testing.T) {
 			h := newRealHost(t)
 			mark := filepath.Join(t.TempDir(), "ran")
-			at := time.Now().Add(2 * time.Second)
+			// DetachScript drops the fraction of a second. On a loaded host
+			// everything up to the cancel has to fit before this instant, or
+			// the run starts and there is nothing left to prove.
+			at := time.Now().Add(12 * time.Second)
 			var holder *exec.Cmd
 			if queued {
 				at = time.Time{}

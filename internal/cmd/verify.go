@@ -193,6 +193,7 @@ func Verify() *cobra.Command {
 				// operator watching this decides whether to wait for the host.
 				Printf("remote: %s\n", tuning.FallbackWhy)
 			}
+			sweepOwed(root, tuning.Target)
 			// The tree is taken BEFORE the run, so the verdict names what the
 			// run measured: an edit made while a long leg runs lands after the
 			// capture and reads as a change since, never as measured.
@@ -591,6 +592,11 @@ var detachFetchReports = func(t remote.Target, localRoot string, steps []mutatio
 		if err := os.Remove(local); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("clear stale report %s: %w", s.ReportRel, err)
 		}
+		// rsync does not make the directory, and a checkout that never ran a leg
+		// of its own has none. The exit code goes beside the report.
+		if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+			return fmt.Errorf("make the report directory: %w", err)
+		}
 		argv, err := remote.FetchArgs(t, s.ReportRel, local)
 		if err != nil {
 			return err
@@ -766,8 +772,9 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	default:
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"run %s on %s can't be confirmed — %s.\n"+
-				"Nothing was collected, and it may still be running: ask again later",
-			rec.RunID, rec.Host, v.why)}
+				"Nothing was collected, and it may still be running: ask again later, "+
+				"or give it up and clear its record with `dross verify status --cancel %s`",
+			rec.RunID, rec.Host, v.why, phaseID)}
 	}
 
 	proj, err := project.Load(filepath.Join(root, project.File))
@@ -817,7 +824,9 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		return err
 	}
 
-	if err := detachFetchReports(target, repoDir, steps); err != nil {
+	// Only the reports are in the run's tree. Its state and log are in the run
+	// directory, which is the granted workdir's, so target stays for those.
+	if err := detachFetchReports(reportTarget(*rec), repoDir, steps); err != nil {
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"could not fetch run %s's reports from %s: %w", rec.RunID, rec.Host, err)}
 	}
@@ -828,12 +837,15 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	// host rather than whatever the pool resolves to now.
 	report, err := g.Collect(steps, rec.Host)
 	if err != nil {
+		// Collect refuses for one reason: a package failed before it reported.
+		markUncollectable(root, *rec)
 		return err
 	}
 	if report.Killed+report.Survived+report.Timeout == 0 && st.ExitCode != 0 {
 		// The tool exited non-zero and left nothing measurable. Calling that a
 		// clean run of zero mutants is the false-green the whole seam exists
 		// to prevent.
+		markUncollectable(root, *rec)
 		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
 			"run %s on %s exited %d and produced no measurable report — nothing was collected",
 			rec.RunID, rec.Host, st.ExitCode)}
@@ -888,36 +900,18 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
 	}
+	// Only now, with the verdict on disk, is there nothing left to need the
+	// host's copy for.
+	dirs := hostDirsOf(*rec)
+	if err := noteLeftovers(root, dirs); err != nil {
+		return err
+	}
 	if _, err := localstore.ClearDetachedRun(root, repoDir, phaseID); err != nil {
 		return err
 	}
 	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
+	dropLeftovers(root, dirs)
 	return finishErr
-}
-
-// detachCancel tears a run down on its host. Swapped in tests.
-//
-// The kill targets the process GROUP (`kill -- -PID`), because setsid made the
-// detached job a group leader: signalling the pid alone would leave gremlins
-// and the `go test` processes it spawned running, holding the host's cores for
-// an hour after the user was told the run was cancelled.
-var detachCancel = func(t remote.Target, runDir, pidFile string) error {
-	// Through remoteExecFn, not remote.Exec directly: the package's one remote
-	// seam, so a test can assert the argv that would reach the host without
-	// stubbing detachCancel itself and losing sight of the line it builds.
-	_, err := remoteExecFn(t, []string{"bash", "-c", cancelLine(runDir, pidFile)})
-	return err
-}
-
-// cancelLine is the teardown command text, split out from detachCancel so it is
-// assertable without a host. detachCancel is a swapped seam in tests, so
-// everything inside it is invisible to the suite — including the `-- -` that
-// makes the kill target the process GROUP. Extracting the string is what lets a
-// test fail when that regresses, rather than the host quietly keeping its cores
-// busy for an hour after a reported cancellation.
-func cancelLine(runDir, pidFile string) string {
-	return "kill -- -$(cat " + testlane.ShellQuote(pidFile) + " 2>/dev/null) 2>/dev/null; " +
-		"rm -rf " + testlane.ShellQuote(runDir)
 }
 
 // verifyStatus registers `dross verify status`.
@@ -1100,12 +1094,15 @@ func scheduledReason(rec localstore.DetachedRun, st remote.RunStatus, now time.T
 	}
 }
 
-// cancelDetached kills a run on its host and drops the record.
+// cancelDetached stops a run on its host, removes what it left there and drops
+// the record.
 //
 // The record is cleared only after the host teardown is attempted, and the
 // teardown reaches the host it was DISPATCHED to for the same reason the fetch
 // does — cancelling on whichever host is preferred today would leave the real
 // run alive while reporting it stopped.
+//
+// Only a run the host showed to be alive, and saw end, is reported cancelled.
 func cancelDetached(phaseID string) error {
 	root, err := FindRoot()
 	if err != nil {
@@ -1123,8 +1120,11 @@ func cancelDetached(phaseID string) error {
 		return fmt.Errorf("phase %q has no detached run to cancel on this machine", phaseID)
 	}
 
-	target := remote.Target{Host: rec.Host, Workdir: rec.Workdir}
-	cerr := detachCancel(target, rec.RunDir, path.Join(rec.RunDir, "pid"))
+	dirs := hostDirsOf(*rec)
+	if err := noteLeftovers(root, dirs); err != nil {
+		return fmt.Errorf("run %s was not cancelled: %w", rec.RunID, err)
+	}
+	outcome, cerr := cancelOnHost(*rec)
 
 	removed, err := localstore.ClearDetachedRun(root, repoDir, phaseID)
 	if err != nil {
@@ -1133,15 +1133,38 @@ func cancelDetached(phaseID string) error {
 	if !removed {
 		return fmt.Errorf("phase %q had a run recorded but it could not be cleared", phaseID)
 	}
-	if cerr != nil {
+	if cerr == nil {
+		forgetLeftover(root, dirs[0])
+	}
+	dropLeftovers(root, dirs[1:])
+	if outcome == "" {
 		// The record is gone either way — keeping it would block a re-dispatch
 		// over a host that may simply be down — but the user is told plainly
 		// that something may still be running there.
+		if !errors.Is(cerr, remote.ErrTransport) {
+			return fmt.Errorf("dropped the record for %s, but could not stop run %s on %s: %w\n"+
+				"It may still be running there", phaseID, rec.RunID, rec.Host, cerr)
+		}
 		return fmt.Errorf("dropped the record for %s, but could not reach %s to stop run %s: %w\n"+
 			"If that host comes back, %s may still be running there",
 			phaseID, rec.Host, rec.RunID, cerr, rec.RunID)
 	}
-	Printf("cancelled %s (%s on %s)\n", phaseID, rec.RunID, rec.Host)
+	if cerr != nil {
+		warnLeftover(dirs[0], cerr)
+	}
+	switch outcome {
+	case remote.CancelKilled:
+		Printf("cancelled %s (%s on %s)\n", phaseID, rec.RunID, rec.Host)
+	case remote.CancelNothing:
+		Printf("nothing was killed: %s's run had already ended (%s on %s). Its record is cleared\n",
+			phaseID, rec.RunID, rec.Host)
+	case remote.CancelNotOurs:
+		Printf("nothing was killed: %s's run had already ended (%s on %s), and its process id now belongs to something else. Its record is cleared\n",
+			phaseID, rec.RunID, rec.Host)
+	default:
+		Printf("%s's record is cleared, but run %s may still be running on %s: the host could not confirm that it ended\n",
+			phaseID, rec.RunID, rec.Host)
+	}
 	return nil
 }
 

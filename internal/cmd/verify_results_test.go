@@ -383,6 +383,9 @@ func collectRepo(t *testing.T, phaseID string) string {
 	t.Cleanup(func() { detachFetchLog = origLog })
 	detachFetchLog = func(remote.Target, string, string) error { return errors.New("no host log in this test") }
 
+	// Nor does the cleanup that follows a collect.
+	stubCleanup(t, nil)
+
 	// The fetch drops the payload where Collect reads it, standing in for the
 	// rsync without needing a host.
 	origFetch := detachFetchReports
@@ -680,7 +683,7 @@ func TestCollectAcceptsARunWhereEveryPackageExitedClean(t *testing.T) {
 //
 // Every collect test above swaps detachFetchReports wholesale, which is why the
 // exit-file fetch shipped with no coverage at all and mutation found two live
-// mutants inside it. Unlike the detachSync/detachStatus/detachCancel seams,
+// mutants inside it. Unlike the detachSync and detachStatus seams,
 // this body bottoms out in runDetachArgv — a package-level var — so the REAL
 // function runs here with only the spawn replaced. No ssh, no rsync: the
 // locked tests_spawn_no_ssh decision is untouched.
@@ -1238,6 +1241,11 @@ func TestResultsOfAnUnconfirmedRunIsNotAVerdict(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), "can't be confirmed") || strings.Contains(err.Error(), "failed") {
 				t.Errorf("the refusal does not read as unknown: %v", err)
+			}
+			for _, want := range []string{"ask again later", "`dross verify status --cancel " + id + "`"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("the refusal does not name %q as a way on: %v", want, err)
+				}
 			}
 			assertNoArtefacts(t, root, id)
 			assertRecordKept(t, root, id)

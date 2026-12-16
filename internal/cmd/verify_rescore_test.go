@@ -88,7 +88,7 @@ func forbidMeasuring(t *testing.T) {
 	swap("detachStatus", &detachStatus)
 	swap("detachFetchReports", &detachFetchReports)
 	swap("detachFetchLog", &detachFetchLog)
-	swap("detachCancel", &detachCancel)
+	swap("cleanupScript", &cleanupScript)
 	swap("remoteProbeFn", &remoteProbeFn)
 	swap("remoteExecFn", &remoteExecFn)
 }

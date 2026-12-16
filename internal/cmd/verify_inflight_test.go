@@ -157,9 +157,7 @@ func TestDetachedRunOnAnotherPhaseRefusesUntilCancelled(t *testing.T) {
 		t.Error("the refused insert left phases/new-phase behind")
 	}
 
-	orig := detachCancel
-	t.Cleanup(func() { detachCancel = orig })
-	detachCancel = func(remote.Target, string, string) error { return nil }
+	stubCancel(t, nil)
 	captureStdout(t, func() {
 		if err := runCmd(t, Verify(), "status", "--cancel", "p3"); err != nil {
 			t.Fatalf("verify status --cancel p3: %v", err)
