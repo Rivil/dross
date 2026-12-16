@@ -1,3 +1,5 @@
+new = ["fakehost.go"]
+
 [phase]
   id = "detached-run-isolation"
   title = "detached-run-isolation"
@@ -56,8 +58,8 @@
 
 [[decisions]]
   key = "run_tree_location"
-  choice = "Each mutation leg gets its own tree under `.dross-runs/` inside the granted workdir. `dross test` keeps syncing to the shared workdir."
-  why = "The grant already authorises that path and every sync already shields it from --delete, so no second authorisation is needed."
+  choice = "Each mutation leg gets its own tree beside the granted workdir, under `<granted parent>/.dross-cache/<repo>.runs/`. Run state stays under `.dross-runs/` inside the workdir. `dross test` keeps syncing to the shared workdir."
+  why = "A source copy inside the workdir is walked by any repo-wide test a `dross test` runs there (the plan review reproduced two failures in this repo). Mutation scratch already lives under `<granted parent>/.dross-cache/`, so no new kind of authorisation is needed."
   locked = true
   reversibility = "reversible"
 

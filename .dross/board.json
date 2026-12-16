@@ -46,6 +46,7 @@
     "deferred-triage-gaps": "DRO-1491",
     "deferred-unroute-command": "DRO-1496",
     "dependency-update-automation": "DRO-620",
+    "detached-run-isolation": "DRO-2016",
     "dross-quality": "DRO-1498",
     "dross-repair": "DRO-1508",
     "dross-secure": "DRO-1516",
