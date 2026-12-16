@@ -14,9 +14,14 @@ package remote
 // each tree.
 //
 // seed/ and the shared workdir only save transfer. Neither is trusted: the push
-// that follows a prepare compares content and deletes what it did not send (see
-// LegPushRules), so whatever a prepare put in the tree, the leg measures what
-// was pushed.
+// that follows a prepare compares the tree by content and deletes what it did
+// not send (see LegPushRules), so whatever a prepare put in the tree, the leg
+// measures the sources that were pushed. The one thing not compared by content
+// is the .git objects of a linked worktree, which SyncSteps sends in a step of
+// its own, by size and time.
+//
+// A tree outlives its leg only when the leg was cut off or the run is waiting to
+// be collected; treesweep.go removes the first kind.
 
 import (
 	"fmt"
@@ -42,8 +47,9 @@ const (
 	ownerFile = "owner"
 	// seedDir is in the runs root.
 	seedDir = "seed"
-	// treeLockWait bounds, in seconds, how long a prepare or a refresh waits for
-	// another one on the same workdir. Each holds the lock for one local copy.
+	// treeLockWait bounds, in seconds, how long a prepare, a refresh or a sweep
+	// waits for another one on the same workdir. Each holds the lock for one
+	// local copy, the removal of old trees, or both.
 	treeLockWait = 600
 )
 
@@ -151,7 +157,11 @@ var notSeeded = []string{
 // workdir while it is read, leaves the push more to send and nothing wrong, so
 // it is said on stdout and the script goes on. Everything else ends it non-zero,
 // with the reason on stdout, which is the stream ExecScript returns.
-func PrepareTreeScript(t Target, id string, kind LegKind) (string, error) {
+//
+// It first removes the trees of runs that are over, as SweepScript does and with
+// the same writtenOff ids, so that the space is there for this one. ParseSweep
+// reads what that said.
+func PrepareTreeScript(t Target, id string, kind LegKind, writtenOff ...string) (string, error) {
 	p, err := legPathsOf(t, id)
 	if err != nil {
 		return "", err
@@ -163,6 +173,10 @@ func PrepareTreeScript(t Target, id string, kind LegKind) (string, error) {
 	if !legIDRe.MatchString(holder) {
 		return "", fmt.Errorf("remote: a tree on %q needs the run id that takes the host lock, not %q: %w", t.Host, holder, ErrUnsafeTarget)
 	}
+	sweep, err := sweepText(t, p.root, id, writtenOff)
+	if err != nil {
+		return "", err
+	}
 	q := shellQuote
 	owner := path.Join(p.run, ownerFile)
 	say := func(what string) string { return "printf 'prepare: %s\\n' " + q(what) }
@@ -173,9 +187,8 @@ func PrepareTreeScript(t Target, id string, kind LegKind) (string, error) {
 	undo := "rmdir " + q(p.leg) + " 2>/dev/null; rm -f " + q(owner) + " " + q(owner+".tmp") + "; rmdir " + q(p.run)
 
 	var b strings.Builder
-	b.WriteString("mkdir -p " + q(path.Join(t.Workdir, RunsDirName)) + " " + q(p.root) + " || " +
-		refuse("could not create the directories run trees are kept in"))
-	b.WriteString(treeLock(p.root, refuse))
+	b.WriteString(openRunsRoot(t, p.root, refuse))
+	b.WriteString(sweep)
 	b.WriteString("mkdir " + q(p.run) + " || " + refuse("run "+id+" already exists on this host, or could not be created"))
 	b.WriteString(writeWhole("printf '%s\\n' "+q(string(kind)+" "+holder), owner) +
 		" && mkdir " + q(p.leg) + " && mkdir " + q(p.tree) + " || { " + undo + "; " +
@@ -234,6 +247,12 @@ chmod -R u+rwx -- "$1" 2>/dev/null
 rm -rf -- "$1"
 }
 `
+
+// openRunsRoot makes the directories run trees are kept in and takes treeLock.
+func openRunsRoot(t Target, root string, refuse func(string) string) string {
+	return "mkdir -p " + shellQuote(path.Join(t.Workdir, RunsDirName)) + " " + shellQuote(root) + " || " +
+		refuse("could not create the directories run trees are kept in") + treeLock(root, refuse)
+}
 
 // treeLock holds the runs root's own lock on fd 8 for the rest of the script, so
 // a seed is never read while it is being rewritten. The directory itself is the
