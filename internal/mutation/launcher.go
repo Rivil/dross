@@ -36,6 +36,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -107,6 +108,9 @@ type Launcher struct {
 	// pushErr is how that one attempt ended. A step that comes after a failed
 	// push gets the same error, not a tree with half the sources in it.
 	pushErr error
+	// again tells this leg's tree from one an earlier leg of the same run and
+	// adapter could not remove. Empty for nearly every leg. See leftTrees.
+	again string
 	// hasTree records that this leg's tree may exist on the host, so Close has
 	// something to drop.
 	hasTree bool
@@ -166,6 +170,20 @@ var launcherNow = time.Now
 // sample, and a leg that measured nothing is not a leg time.
 type LegTimer interface {
 	LegWall() (time.Duration, bool)
+}
+
+// leftTrees counts the trees that could not be removed, by the target the legs of
+// one run share and the adapter whose legs they were. One command runs an adapter
+// more than once, over several sets of files, and a leg is refused a tree that is
+// there already: without this a drop that failed would fail every leg after it.
+var leftTrees = struct {
+	sync.Mutex
+	n map[leftTree]int
+}{n: map[leftTree]int{}}
+
+type leftTree struct {
+	target  *remote.Target
+	adapter string
 }
 
 // legClock is one leg's timing, held by each adapter that implements
@@ -361,6 +379,12 @@ func newLauncher(adapter, prefix string, target *remote.Target, projectRoot, wor
 		CacheVars:   append([]string(nil), cacheVars...),
 	}
 	if l.remoteRun() {
+		leftTrees.Lock()
+		left := leftTrees.n[leftTree{target, adapter}]
+		leftTrees.Unlock()
+		if left > 0 {
+			l.again = fmt.Sprintf("-%d", left+1)
+		}
 		// Resolved here only for the refusal: a workdir no tree can sit beside,
 		// or a run id no tree can be named after, is found before the host is
 		// held rather than after.
@@ -374,9 +398,12 @@ func newLauncher(adapter, prefix string, target *remote.Target, projectRoot, wor
 // remoteRun reports whether this launcher delegates.
 func (l *Launcher) remoteRun() bool { return l != nil && l.Target != nil }
 
-// legID names this leg's tree: the run that holds the host, and the adapter,
-// because every adapter of one run shares the run id.
-func (l *Launcher) legID() string { return l.Target.Lock.Holder.RunID + "-" + l.Adapter }
+// legID names this leg's tree: the run that holds the host, the adapter, because
+// every adapter of one run shares the run id, and which leg of that adapter it is
+// when an earlier one's tree is still there.
+func (l *Launcher) legID() string {
+	return l.Target.Lock.Holder.RunID + "-" + l.Adapter + l.again
+}
 
 // legTree is the remote rooted at this leg's own copy of the sources.
 func (l *Launcher) legTree() (remote.Target, error) { return remote.RunTree(*l.Target, l.legID()) }
@@ -669,7 +696,13 @@ func (l *Launcher) dropTree() error {
 	if err != nil {
 		return err
 	}
-	return l.runTreeScript(script)
+	if err := l.runTreeScript(script); err != nil {
+		leftTrees.Lock()
+		leftTrees.n[leftTree{l.Target, l.Adapter}]++
+		leftTrees.Unlock()
+		return err
+	}
+	return nil
 }
 
 // toolCmd builds the command that runs the adapter's own argv.
@@ -970,8 +1003,9 @@ func (l *Launcher) restoreArgv() ([]string, error) {
 	return fn(l.PackageManager)
 }
 
-// ensureRestored installs the language's dependencies on the remote, once,
-// immediately before the first tool command.
+// ensureRestored gives the leg's tree the language's dependencies, once,
+// immediately before the first tool command: installed, or for Node taken from what
+// an earlier leg's install left on the host (deps.go).
 //
 // It runs in the SAME joined directory the tool will — for a Stryker with
 // Workdir="web", both cd into <this leg's tree>/web. Restoring at the repo root
@@ -996,6 +1030,17 @@ func (l *Launcher) ensureRestored() error {
 	if terr != nil {
 		return terr
 	}
+	// Only Node's install fills the tree with something worth keeping. `dotnet
+	// restore` writes a few files of metadata into it, and the packages themselves
+	// stay in the host's own NuGet folder, so it runs for every leg.
+	if l.Adapter == "stryker" {
+		return l.restoreNode(t, argv)
+	}
+	return l.install(t, argv)
+}
+
+// install runs the language's own install, argv, in the directory t is rooted at.
+func (l *Launcher) install(t remote.Target, argv []string) error {
 	full, serr := remote.SSHArgs(t)
 	if serr != nil {
 		return serr

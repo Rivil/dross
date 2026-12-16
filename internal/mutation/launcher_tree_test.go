@@ -114,11 +114,12 @@ func (l *fakeLegs) runsRoot() string {
 	return filepath.Join(filepath.Dir(l.tgt.Workdir), ".dross-cache", "dross.runs")
 }
 
-// wantNoTree fails unless the host holds nothing of any leg but the seed.
+// wantNoTree fails unless the host holds nothing of any leg but the seed and the
+// dependencies it keeps.
 func (l *fakeLegs) wantNoTree() {
 	l.t.Helper()
 	for _, name := range l.ls(l.runsRoot()) {
-		if name != "seed" {
+		if name != "seed" && name != "deps" {
 			l.t.Errorf("%s is left in the runs root", name)
 		}
 	}
@@ -398,6 +399,36 @@ func TestFailedCleanupDoesNotFailTheLeg(t *testing.T) {
 				t.Errorf("%d %s and %d releases, want one of each", countLeg(*rec, tc.leg), tc.leg, fh.releases)
 			}
 		})
+	}
+}
+
+// TestALegAfterAFailedDropMeasures: one command runs an adapter several times under
+// one run id. A tree that could not be removed must not cost the legs after it.
+func TestALegAfterAFailedDropMeasures(t *testing.T) {
+	l := newFakeLegs(t)
+	l.gremlins("", sourceWord)
+	drops := 0
+	l.before = func(argv []string, stdin string) *exec.Cmd {
+		if treeStep(append(append([]string(nil), argv...), stdin)) != "drop" {
+			return nil
+		}
+		if drops++; drops == 1 {
+			return exitingCmd(255)
+		}
+		return nil
+	}
+	first := legDir(l.tgt.Workdir, "gremlins")
+	for i, want := range []string{first, filepath.Join(l.runsRoot(), "r-1-gremlins-2", "tree"), filepath.Join(l.runsRoot(), "r-1-gremlins-2", "tree")} {
+		_, rep, err := captureStderr(t, func() (*Report, error) { return l.adapter().Run([]string{"a/x.go"}) })
+		if got := l.survivor(rep, err); got != "THE_LEGS_OWN" {
+			t.Errorf("leg %d measured %q", i+1, got)
+		}
+		if got := strings.TrimSpace(l.read(l.file("ran-in"))); got != want {
+			t.Errorf("leg %d ran in %s, want %s", i+1, got, want)
+		}
+	}
+	if got, want := l.ls(l.runsRoot()), []string{"r-1-gremlins", "seed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the runs root holds %v, want %v: only the first leg's drop failed", got, want)
 	}
 }
 
