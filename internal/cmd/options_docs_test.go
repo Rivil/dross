@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/assets"
+	"github.com/Rivil/dross/internal/remote"
 	"github.com/spf13/pflag"
 )
 
@@ -884,6 +885,182 @@ func TestArchitectureDocumentsTheHostLock(t *testing.T) {
 	for _, want := range []string{"/tmp/dross-host.lock", "protected_regular", "conv=nocreat", "read -t"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("ARCHITECTURE.md does not document %q", want)
+		}
+	}
+}
+
+// TestReadmeStatusRowDocumentsRunStates: TestDocsQuoteWhatStatusPrints compares
+// the phrases themselves with what status prints. This is what the row says about
+// them.
+func TestReadmeStatusRowDocumentsRunStates(t *testing.T) {
+	row := readmeRow(t, "dross verify status")
+	for _, want := range []string{
+		"A run that ended with nothing to collect is failed, with the reason",
+		"lists every package that failed before its report",
+		"the state is `can't be confirmed`, never failed",
+		"when the recorded holder is stale",
+		// What --cancel does about a process that is not the run's.
+		"whose id now belongs to something else, is never signalled",
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the status row does not say %q:\n%s", want, row)
+		}
+	}
+}
+
+// TestReadmeSaysWhatASecondDetachDoes: a dead run is replaced, so a README that
+// only says a second dispatch is refused sends its reader to --cancel for nothing.
+func TestReadmeSaysWhatASecondDetachDoes(t *testing.T) {
+	const refused = "a second `--detach` is refused"
+	for _, after := range strings.Split(readDoc(t, "README.md"), refused)[1:] {
+		if !strings.HasPrefix(after, " while the recorded run is ") {
+			t.Errorf("README.md says %s whatever the recorded run has come to:%.120s", refused, after)
+		}
+	}
+	row := readmeRow(t, "dross verify <phase> --detach")
+	for _, want := range []string{
+		refused + " while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone from its host, or on a host that does not answer",
+		"A recorded run that died or failed, or whose reports a collect found missing or empty, is **replaced**",
+		"names the run it replaced",
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the --detach row does not say %q:\n%s", want, row)
+		}
+	}
+}
+
+// TestReadmeResultsRowSaysWhatTwelveAndThirteenCover: each code covers runs that
+// "nothing measurable" and "unreachable" do not suggest.
+func TestReadmeResultsRowSaysWhatTwelveAndThirteenCover(t *testing.T) {
+	row := readmeRow(t, "dross verify results <phase>")
+	for _, c := range []struct {
+		code int
+		want []string
+	}{
+		{exitResultsFailed, []string{"its process died", "a package failed before its report"}},
+		{exitResultsUnreachable, []string{"can't be confirmed"}},
+	} {
+		// The row gives the codes in order, so this one's text ends at the next.
+		_, rest, _ := strings.Cut(row, "`"+strconv.Itoa(c.code)+"`")
+		said, _, ok := strings.Cut(rest, "`"+strconv.Itoa(c.code+1)+"`")
+		if !ok {
+			t.Fatalf("the results row does not enumerate %d and then %d:\n%s", c.code, c.code+1, row)
+		}
+		for _, want := range c.want {
+			if !strings.Contains(said, want) {
+				t.Errorf("the results row does not say that exit %d covers %q: %s", c.code, want, said)
+			}
+		}
+	}
+}
+
+// TestDocsKeepNoStaleLockBesideAStaleHolder: "stale record" beside a held lock
+// reads like an invitation to remove the lock file. What says there is no such
+// thing to clear has to come right before it.
+func TestDocsKeepNoStaleLockBesideAStaleHolder(t *testing.T) {
+	for doc, body := range map[string]string{
+		"README's verify row": readmeRow(t, "dross verify <phase>`"),
+		"_verify.detached.md": detachedPartial(t),
+	} {
+		lock := strings.Index(body, "there is no stale lock to ")
+		holder := strings.Index(body, "`waiting on "+quotedStaleHolder+"`")
+		switch {
+		case lock < 0:
+			t.Errorf("%s no longer says that there is no stale lock to clear", doc)
+		case holder < 0:
+			t.Errorf("%s does not show how a stale holder is named", doc)
+		case holder < lock || holder-lock > 300:
+			t.Errorf("%s has the stale holder %d bytes after the stale lock, want it to follow closely", doc, holder-lock)
+		}
+	}
+}
+
+// TestReadmeDoctorRowShowsBothHolders: the row's two advisories are the two that
+// doctor prints for a lock that is held by a recorded run, and by no such run.
+func TestReadmeDoctorRowShowsBothHolders(t *testing.T) {
+	row := readmeRow(t, "dross doctor`")
+	if !strings.Contains(row, "`host busy: held by <project>/<phase> run <id> (user, pid) since <time>` naming the current holder") {
+		t.Errorf("the doctor row does not show a live holder:\n%s", row)
+	}
+	const quote = "host busy: the host lock is in use by " + quotedStaleHolder
+	if !strings.Contains(row, "When the recorded holder is stale") || !strings.Contains(row, "`"+quote+"`") {
+		t.Errorf("the doctor row does not show a stale holder as `%s`:\n%s", quote, row)
+	}
+	for _, c := range []struct {
+		holder remote.Holder
+		want   string
+	}{
+		{otherHolder(), "host busy: held by proj-b/phase-x run r-other (user "},
+		{staleHolder(), quoteFilled.Replace(quote) + "\n"},
+	} {
+		fakeLockStatus(t, remote.LockStatus{Held: true, Holder: c.holder}, nil)
+		out := captureStdout(t, func() { reportHostLock(remote.Target{Host: "helicon", Workdir: "/srv/x"}) })
+		if !strings.Contains(out, c.want) {
+			t.Errorf("doctor no longer prints %q, which the README shows:\n%s", c.want, out)
+		}
+	}
+}
+
+// TestDocsSayWhereLegsKeepTheirTrees: somebody short of disk space on a host goes
+// by these paths, so they are compared with the one dross uses.
+func TestDocsSayWhereLegsKeepTheirTrees(t *testing.T) {
+	const quoted = "<granted parent>/.dross-cache/<workdir name>.runs/"
+	root, err := remote.RunsRoot(remote.Target{Host: "helicon", Workdir: "/srv/app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.NewReplacer("<granted parent>", "/srv", "<workdir name>", "app").Replace(quoted); got != root+"/" {
+		t.Fatalf("the runs root is %s, and the docs show it as %s", root, quoted)
+	}
+	for _, c := range []struct {
+		doc, body string
+		want      []string
+	}{
+		{"README's verify row", readmeRow(t, "dross verify <phase>`"),
+			[]string{quoted, "seed/", "deps/"}},
+		{"README's --detach row", readmeRow(t, "dross verify <phase> --detach"),
+			[]string{quoted + "<run id>/tree", ".dross-runs/<run id>/"}},
+		{"ARCHITECTURE's detached entry", sectionOf(readDoc(t, "ARCHITECTURE.md"), "### Detached mutation runs", "### "),
+			[]string{"<granted workdir>/.dross-runs/<run id>/", quoted + "<run id>/tree/", quoted + "seed/", quoted + "deps/"}},
+	} {
+		for _, want := range c.want {
+			if !strings.Contains(c.body, "`"+want+"`") {
+				t.Errorf("%s does not name `%s`", c.doc, want)
+			}
+		}
+	}
+}
+
+// TestArchitectureDocumentsTheDependencyCache: the first list answers why a
+// project installs on every leg, the second why something in node_modules is out of
+// date. A user with either question has nowhere else to look.
+func TestArchitectureDocumentsTheDependencyCache(t *testing.T) {
+	entry := sectionOf(readDoc(t, "ARCHITECTURE.md"), "### Dependency cache", "### ")
+	_, rest, hasAlways := strings.Cut(entry, "**These always reinstall:**")
+	always, stale, hasStale := strings.Cut(rest, "**A kept copy can be out of date in two ways**")
+	if !hasAlways || !hasStale {
+		t.Fatalf("ARCHITECTURE.md has no Dependency cache entry with both its lists:\n%s", entry)
+	}
+	for _, c := range []struct {
+		list, body string
+		lines      []string
+	}{
+		{"what always reinstalls", always, []string{
+			"| bun |",
+			"| yarn classic |",
+			"| yarn with scripts off (`enableScripts: false`) |",
+			"| a lockfile with a package copied from a local directory |",
+			"| one with a `binding.gyp` of its own |",
+		}},
+		{"how a copy goes out of date", stale, []string{
+			"1. A dependency's install script that finds the project without one of those path variables",
+			"2. A dependency patch that is edited or deleted while the lockfile stays the same is not noticed",
+		}},
+	} {
+		for _, line := range c.lines {
+			if !strings.Contains(c.body, "\n"+line) {
+				t.Errorf("the list of %s has no line that starts %q:\n%s", c.list, line, c.body)
+			}
 		}
 	}
 }

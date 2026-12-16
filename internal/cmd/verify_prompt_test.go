@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -834,5 +835,114 @@ func TestVerifyPromptReadsPrintedETA(t *testing.T) {
 		if got := runningETALine(r, c.st, start.Add(time.Hour)); !strings.Contains(got, c.want) {
 			t.Errorf("runningETALine no longer prints %q, which _verify.detached.md quotes:\n%s", c.want, got)
 		}
+	}
+}
+
+// detachedPartial is the detached partial on one line, so that a phrase is found
+// however the prose around it is wrapped.
+func detachedPartial(t *testing.T) string {
+	t.Helper()
+	return strings.Join(strings.Fields(verifyPartial(t, "detached")), " ")
+}
+
+const (
+	// quotedStaleHolder is how the docs show the name of a stale holder, which is
+	// the same in every command's output.
+	quotedStaleHolder = "an unrecorded process (stale record: <project>/<phase> run <id>, pid N is gone)"
+	quotedUnconfirmed = "can't be confirmed"
+)
+
+// quoteFilled puts the values of quotedStatuses' runs in a quote's placeholders.
+var quoteFilled = strings.NewReplacer(
+	"<package>", "./internal/cmd", "<n>", "1",
+	"<project>", "proj-b", "<phase>", "phase-x", "<id>", "r-other", "pid N", "pid 99",
+)
+
+// staleHolder is otherHolder after its process has gone.
+func staleHolder() remote.Holder {
+	h := otherHolder()
+	h.Stale = true
+	return h
+}
+
+// quotedStatus is one thing `verify status` prints, as the docs quote it.
+type quotedStatus struct {
+	name string
+	// quote is what the docs have between backticks.
+	quote string
+	// lead is what status prints right ahead of it.
+	lead string
+	st   remote.RunStatus
+}
+
+func quotedStatuses() []quotedStatus {
+	const state = "  state    "
+	return []quotedStatus{
+		{"process gone", "failed — process gone, and it recorded no exit code", state,
+			remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}},
+		{"host rebooted", "failed — host rebooted since it started", state,
+			remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessRebooted}},
+		{"package failed", "failed — no report from <package> (exit <n>)", state,
+			remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true,
+				Packages: []remote.PackageResult{{Code: 1, Name: "./internal/cmd"}}}},
+		{"unconfirmed", quotedUnconfirmed, state,
+			remote.RunStatus{DirExists: true, State: "running"}},
+		{"stale holder", "waiting on " + quotedStaleHolder, "  ",
+			remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
+				Lock: remote.LockStatus{Held: true, Holder: staleHolder()}}},
+	}
+}
+
+// TestDocsQuoteWhatStatusPrints compares each quote with both sides. The partial
+// is where an agent looks up what a status line means and the README row is where
+// a person does, so a line reworded on one side only is one nobody can look up.
+func TestDocsQuoteWhatStatusPrints(t *testing.T) {
+	docs := map[string]string{
+		"_verify.detached.md": detachedPartial(t),
+		"README's status row": readmeRow(t, "dross verify status"),
+	}
+	for _, q := range quotedStatuses() {
+		t.Run(q.name, func(t *testing.T) {
+			for doc, body := range docs {
+				if !strings.Contains(body, "`"+q.quote+"`") {
+					t.Errorf("%s does not quote `%s`", doc, q.quote)
+				}
+			}
+			statusFixture(t, time.Time{})
+			stubStatus(t, q.st, nil)
+			if out, want := statusOut(t), q.lead+quoteFilled.Replace(q.quote); !strings.Contains(out, want) {
+				t.Errorf("status no longer prints %q, which the docs quote:\n%s", want, out)
+			}
+		})
+	}
+}
+
+// TestVerifyDetachedExplainsRunsThatCameToNothing: each statement is one an agent
+// acts on. Without those about the exit codes it reads 12 as a verdict on the code,
+// or 13 as a host that is down. Without those about --detach it cancels first, or
+// gives up, where dispatching again is all there is to do.
+func TestVerifyDetachedExplainsRunsThatCameToNothing(t *testing.T) {
+	partial := detachedPartial(t)
+	for _, c := range []struct{ name, want string }{
+		{"exit 12 includes a run whose process died", fmt.Sprintf("`%d` includes a run whose process died", exitResultsFailed)},
+		{"exit 12 includes a failed package", "whose process died and one where a package failed before its report"},
+		{"exit 13 includes a run that can't be confirmed", fmt.Sprintf("`%d` includes a run that can't be confirmed", exitResultsUnreachable)},
+		{"--detach replaces a dead run", "`--detach` replaces a run that died or failed"},
+		{"--detach refuses over any other run", "`--detach` still refuses while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone, or on a host that does not answer"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(partial, c.want) {
+				t.Errorf("_verify.detached.md no longer says %q", c.want)
+			}
+		})
+	}
+}
+
+// TestVerifyDetachedWatchesPastUnconfirmed: such a run may still be going, so it
+// is not one of the states a watcher ends on.
+func TestVerifyDetachedWatchesPastUnconfirmed(t *testing.T) {
+	want := "exits once it is none of `scheduled`, `running` and `" + quotedUnconfirmed + "`"
+	if !strings.Contains(detachedPartial(t), want) {
+		t.Errorf("_verify.detached.md no longer says the watcher %s", want)
 	}
 }
