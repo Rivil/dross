@@ -1241,15 +1241,6 @@
   accepted_in = "remote-run-detach"
 
 [[accepted]]
-  key = "1356a6e766535468"
-  file = "internal/cmd/verify.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case serr != nil:"
-  line = 621
-  reason = "The gremlins switch-case attribution ceiling, proven live on this exact line rather than by analogy. The line is 'case serr != nil:' in verifyStatus's status switch, and a go test -coverprofile ./internal/cmd run on 2026-08-31 reports count 1 for the block spanning 621-625 — the arm executes — while the gremlins report for the same tree marks it NOT COVERED and therefore never builds a mutant for it. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block. The arm is directly asserted by TestStatusLabelsARecordedStateAsRecorded in internal/cmd/verify_status_test.go, which stubs detachStatus to return a transport error and requires the printed line to carry both 'recorded' and 'did not answer' — the whole point being that an unverified state is never printed as though it were observed. Adding tests cannot kill this mutant, because a test already runs the line. See the gremlins-attribution-ceiling category and TestAttributionCeilingIsReal for the general proof."
-  accepted_in = "remote-run-detach"
-
-[[accepted]]
   key = "fa6e99b07880ba83"
   file = "internal/cmd/lane_preview.go"
   op = "CONDITIONALS_NEGATION"
@@ -2248,15 +2239,6 @@
   line = 88
   category = "const-initializer-arithmetic"
   accepted_in = "secret-detection"
-
-[[accepted]]
-  key = "4300a33f7652e936"
-  file = "internal/cmd/verify.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case st.State == \"scheduled\":"
-  line = 877
-  category = "host-lock-switch-case"
-  accepted_in = "remote-host-mutex"
 
 [[accepted]]
   key = "442e63bee38d48c1"

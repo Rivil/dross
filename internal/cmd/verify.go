@@ -531,6 +531,11 @@ func gremlinsAdapter(adapters []mutation.Adapter) (*mutation.Gremlins, error) {
 // output — and so the two that mean "no verdict was produced" (still waiting,
 // could not reach the host) can never be mistaken by a script for the one that
 // means the artefacts are on disk.
+//
+// Failed covers a run that died as well as one that ended with nothing to
+// collect. Unreachable covers a host that answered without enough to say
+// whether the run is alive: either way its state is unknown, and asking again
+// is the next step.
 const (
 	exitResultsScheduled   = 10
 	exitResultsRunning     = 11
@@ -728,26 +733,41 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			"could not reach %s to read run %s — the run's state is unknown, not failed: %w",
 			rec.Host, rec.RunID, err)}
 	}
-	if !st.DirExists {
+	switch v := judgeRun(*rec, st); v.outcome {
+	case outcomeFinished:
+		// The one outcome there is something to collect from.
+	case outcomeGone:
 		return &ExitCodeError{Code: exitResultsGone, Err: fmt.Errorf(
 			"run %s is gone from %s: its directory %s no longer exists.\n"+
 				"Nothing was collected. Clear the record and dispatch again",
 			rec.RunID, rec.Host, rec.RunDir)}
-	}
-	if !st.HasExit {
+	case outcomeScheduled:
 		// Scheduled is every detached run's initial state now — the job takes
 		// the host lock before it runs — so the guard is on the host's word
 		// alone, and the REASON it has not started is what varies: a future
 		// --at, or another run holding the host. Same exit code either way
 		// (locked detached_waiting_state).
-		if st.State == "scheduled" {
-			return &ExitCodeError{Code: exitResultsScheduled, Err: fmt.Errorf(
-				"run %s on %s has not started yet — %s",
-				rec.RunID, rec.Host, scheduledReason(*rec, st, time.Now()))}
-		}
+		return &ExitCodeError{Code: exitResultsScheduled, Err: fmt.Errorf(
+			"run %s on %s has not started yet — %s",
+			rec.RunID, rec.Host, scheduledReason(*rec, st, time.Now()))}
+	case outcomeRunning:
 		return &ExitCodeError{Code: exitResultsRunning, Err: fmt.Errorf(
 			"run %s on %s is still running (dispatched %s)",
 			rec.RunID, rec.Host, rec.DispatchedAt.Format(time.RFC3339))}
+	case outcomeFailedPackage, outcomeFailedEmpty, outcomeDead:
+		// The reports are not fetched, but the host's log is: it is where the
+		// tool said what went wrong. The record stays, since it is what
+		// --cancel finds the run by.
+		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), target, rec.RunDir)
+		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
+			"run %s on %s failed — %s.\n"+
+				"Nothing was collected. Clear it with `dross verify status --cancel %s` and dispatch again",
+			rec.RunID, rec.Host, v.why, phaseID)}
+	default:
+		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
+			"run %s on %s can't be confirmed — %s.\n"+
+				"Nothing was collected, and it may still be running: ask again later",
+			rec.RunID, rec.Host, v.why)}
 	}
 
 	proj, err := project.Load(filepath.Join(root, project.File))
@@ -933,8 +953,8 @@ var statusNow = time.Now
 // wondering whether last night's run is worth waiting for.
 //
 // A scheduled run carries the ETA stated at dispatch, and a running one sets
-// its elapsed time beside it. Any other state the host reports — finished,
-// gone, empty or unknown — prints no ETA: there is nothing left to plan
+// its elapsed time beside it. Any other outcome — finished, failed, gone, or
+// one that can't be confirmed — prints no ETA: there is nothing left to plan
 // around. An unreachable host is the one exception: its recorded ETA is all
 // status has, so it is printed beside the labelled recorded state.
 func printDetachedStatus() error {
@@ -957,8 +977,7 @@ func printDetachedStatus() error {
 			Printf("  scheduled for %s (host clock)\n", r.ScheduledFor.Format(time.RFC3339))
 		}
 		st, serr := detachStatus(remote.Target{Host: r.Host, Workdir: r.Workdir}, r.RunDir)
-		switch {
-		case serr != nil:
+		if serr != nil {
 			// Recorded state, explicitly labelled as stale. Printing the
 			// recorded value unqualified would present a dispatch-time guess
 			// as an observation.
@@ -966,12 +985,17 @@ func printDetachedStatus() error {
 			// The ETA is the record's own, so it survives an unreachable
 			// host; elapsed needs the host's clock and does not.
 			Printf("  %s\n", statedETA(r))
-		case !st.DirExists:
+			continue
+		}
+		switch v := judgeRun(r, st); v.outcome {
+		case outcomeGone:
 			Printf("  state    gone (the run directory is no longer on %s)\n", r.Host)
-		case st.HasExit:
+		case outcomeFinished:
 			Printf("  state    finished (exit %d) — collect with `dross verify results %s`\n", st.ExitCode, r.Phase)
-		case st.State == "scheduled":
-			Printf("  state    %s\n", st.State)
+		case outcomeFailedPackage, outcomeFailedEmpty, outcomeDead:
+			Printf("  state    failed — %s\n", v.why)
+		case outcomeScheduled:
+			Printf("  state    scheduled\n")
 			// One reason per line: the --at line above already explains a
 			// run waiting for its instant, so only a run past that (or with
 			// none) says what else it waits on.
@@ -981,15 +1005,11 @@ func printDetachedStatus() error {
 			// Not started, so nothing has elapsed: however long ago the
 			// dispatch was, the time went on the lock or the --at wait.
 			Printf("  %s\n", statedETA(r))
+		case outcomeRunning:
+			Printf("  state    running\n")
+			Printf("  %s\n", runningETALine(r, st, statusNow()))
 		default:
-			Printf("  state    %s\n", st.State)
-			// Only a running run sets anything beside its state. Any other
-			// state here — "finished" with no exit file read yet, an empty
-			// state file — is not one still waiting to start, so a stated
-			// ETA would be advice about a run nobody can plan around.
-			if st.State == "running" {
-				Printf("  %s\n", runningETALine(r, st, statusNow()))
-			}
+			Printf("  state    can't be confirmed — %s\n", v.why)
 		}
 	}
 	return nil
@@ -1046,7 +1066,9 @@ func runningETALine(r localstore.DetachedRun, st remote.RunStatus, now time.Time
 // The lock state comes from the SAME status round trip (StatusScript carries
 // LockStatusScript), so naming the holder costs no second probe. The holder
 // is only named when it is someone else: a lock held by this record's own run
-// id is the job racing its own state write, not a wait.
+// id is the job racing its own state write, not a wait. A stale record is
+// nobody's, its own run id included: the process that wrote it is gone, so
+// whatever holds the lock is something else, and the run is waiting on that.
 func scheduledWaitLine(rec localstore.DetachedRun, st remote.RunStatus, now time.Time) string {
 	if rec.Scheduled() && rec.ScheduledFor.After(now) {
 		return ""
@@ -1066,6 +1088,9 @@ func scheduledReason(rec localstore.DetachedRun, st remote.RunStatus, now time.T
 		return "not started yet (could not read the host lock)"
 	case !st.Lock.Held:
 		return "not started yet"
+	case st.Lock.Holder.Stale:
+		// Ahead of the run id: a leftover record can carry this run's own.
+		return remote.WaitLine(st.Lock.Holder)
 	case st.Lock.Holder.RunID == rec.RunID:
 		return "starting (holds the host lock)"
 	case st.Lock.Holder.IsZero():

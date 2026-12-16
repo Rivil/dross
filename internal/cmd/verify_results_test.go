@@ -102,7 +102,7 @@ func TestResultsOnAnUnreachableHostIsNotAVerdict(t *testing.T) {
 func TestResultsOnAStillRunningRunWritesNothing(t *testing.T) {
 	const id = "remote-run-detach"
 	root := resultsFixture(t, id)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", PID: 42}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive, PID: 42}, nil)
 
 	err := collectDetached(id)
 	if err == nil {
@@ -138,7 +138,7 @@ func TestResultsOnAScheduledRunSaysScheduled(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled"}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive}, nil)
 
 	err := collectDetached(id)
 	if got := exitCodeOf(err); got != exitResultsScheduled {
@@ -196,7 +196,7 @@ func TestResultsReadsTheRecordedHostNotTodaysGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	asked := stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+	asked := stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 	_ = collectDetached(id)
 
 	if len(*asked) != 1 {
@@ -1039,7 +1039,7 @@ func TestRunScopedLegNeverListsUnsupportedFiles(t *testing.T) {
 func TestResultsWaitingOnAHolderIsScheduledNotRunning(t *testing.T) {
 	const id = "remote-run-detach"
 	root := resultsFixture(t, id) // no --at
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: remote.Holder{
 			Project: "proj-b", Phase: "phase-x", RunID: "r-other", PID: 99,
 			Since: time.Date(2026, 9, 21, 9, 0, 0, 0, time.UTC)}}}, nil)
@@ -1054,7 +1054,7 @@ func TestResultsWaitingOnAHolderIsScheduledNotRunning(t *testing.T) {
 	assertNoArtefacts(t, root, id)
 
 	// Lock free, no --at: not started yet, still 10.
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true}, nil)
 	err = collectDetached(id)
 	if got := exitCodeOf(err); got != exitResultsScheduled {
 		t.Errorf("free lock: exit code = %d, want %d: %v", got, exitResultsScheduled, err)
@@ -1063,4 +1063,203 @@ func TestResultsWaitingOnAHolderIsScheduledNotRunning(t *testing.T) {
 		t.Errorf("free lock: %v", err)
 	}
 	assertNoArtefacts(t, root, id)
+}
+
+// --- what the run has come to (c-3, c-7, c-10, c-11) ---------------------------
+
+// stubHostLog swaps the host log fetch for one that writes a marked line,
+// capturing which run was asked for. Without it a refused collect would ssh.
+func stubHostLog(t *testing.T) *[]string {
+	t.Helper()
+	var asked []string
+	orig := detachFetchLog
+	t.Cleanup(func() { detachFetchLog = orig })
+	detachFetchLog = func(tg remote.Target, runDir, local string) error {
+		asked = append(asked, tg.Host+":"+runDir)
+		return os.WriteFile(local, []byte("WHY-IT-FAILED\n"), 0o644)
+	}
+	return &asked
+}
+
+// assertRecordKept fails unless phaseID still has its run record: a refused
+// collect that dropped it would leave nothing to cancel or replace the run by.
+func assertRecordKept(t *testing.T, root, phaseID string) {
+	t.Helper()
+	got, err := findDetachedRun(root, filepath.Dir(root), phaseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil {
+		t.Error("a refused collect cleared the run's record")
+	}
+}
+
+// TestResultsOfADeadRunIsFailedNotRunning: the caller polls on the code, and
+// 11 for a run that no longer exists is polling forever. The host's log is
+// pulled, since it is where a killed tool's last words are.
+func TestResultsOfADeadRunIsFailedNotRunning(t *testing.T) {
+	const id = "remote-run-detach"
+	for _, state := range []string{"scheduled", "running"} {
+		for _, tc := range []struct {
+			live remote.Liveness
+			why  string
+		}{
+			{remote.LivenessDead, "process gone"},
+			{remote.LivenessRebooted, "host rebooted since it started"},
+		} {
+			t.Run(state+" "+tc.live.String(), func(t *testing.T) {
+				root := resultsFixture(t, id)
+				asked := stubHostLog(t)
+				stubStatus(t, remote.RunStatus{DirExists: true, State: state, Liveness: tc.live, HasPackages: true}, nil)
+
+				var err error
+				captureStdout(t, func() { err = collectDetached(id) })
+				if got := exitCodeOf(err); got != exitResultsFailed {
+					t.Fatalf("exit code = %d, want %d (failed): %v", got, exitResultsFailed, err)
+				}
+				if !strings.Contains(err.Error(), "failed — "+tc.why) {
+					t.Errorf("the refusal does not say why the run failed: %v", err)
+				}
+				assertNoArtefacts(t, root, id)
+				assertRecordKept(t, root, id)
+				if want := []string{"helicon:.dross-runs/r-20260830-2201"}; !reflect.DeepEqual(*asked, want) {
+					t.Errorf("host log fetched from %v, want %v", *asked, want)
+				}
+			})
+		}
+	}
+}
+
+// TestResultsNamesPackagesThatFailedUnreported runs on a fixture whose fetch
+// would succeed, so a collect that missed the failed packages writes a verdict
+// over the one that reported.
+func TestResultsNamesPackagesThatFailedUnreported(t *testing.T) {
+	const id = "collect"
+	dir := collectRepo(t, id)
+	root := filepath.Join(dir, RootDirName)
+	stubHostLog(t)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 0,
+		HasPackages: true, Packages: threePackages()}, nil)
+
+	var err error
+	out := captureStdout(t, func() { err = collectDetached(id) })
+	if got := exitCodeOf(err); got != exitResultsFailed {
+		t.Fatalf("exit code = %d, want %d (failed): %v", got, exitResultsFailed, err)
+	}
+	if !strings.Contains(err.Error(), "no report from ./internal/cmd (exit 1), ./internal/remote (exit 2)") {
+		t.Errorf("the refusal does not name both packages with their codes: %v", err)
+	}
+	assertNoArtefacts(t, root, id)
+	assertRecordKept(t, root, id)
+	logs := verifyLogs(t, dir, "verify-"+id+"-gremlins-*.log")
+	if len(logs) != 1 || !strings.Contains(readLog(t, logs[0]), "WHY-IT-FAILED") {
+		t.Fatalf("the failed run's host log was not kept: %v", logs)
+	}
+	if !strings.Contains(out, filepath.Base(logs[0])) {
+		t.Errorf("the log's path was not printed:\n%s", out)
+	}
+}
+
+// TestResultsOfARunThatMeasuredNothing: no package ran, so nothing is fetched
+// and the code the job ended with is the reason.
+func TestResultsOfARunThatMeasuredNothing(t *testing.T) {
+	const id = "collect"
+	dir := collectRepo(t, id)
+	root := filepath.Join(dir, RootDirName)
+	stubHostLog(t)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}, nil)
+
+	var err error
+	captureStdout(t, func() { err = collectDetached(id) })
+	if got := exitCodeOf(err); got != exitResultsFailed {
+		t.Fatalf("exit code = %d, want %d (failed): %v", got, exitResultsFailed, err)
+	}
+	if !strings.Contains(err.Error(), "exited 127 and no package wrote a report") {
+		t.Errorf("the refusal does not give the run's exit code: %v", err)
+	}
+	assertNoArtefacts(t, root, id)
+	assertRecordKept(t, root, id)
+}
+
+// TestResultsCollectsWhatCanBeCollected: none of these is a failure, and each
+// must still produce its verdict — a package that exited non-zero with its
+// report, one that exited 0 with nothing to mutate, and a finished run whose
+// process is gone, as every finished run's is.
+func TestResultsCollectsWhatCanBeCollected(t *testing.T) {
+	const id = "collect"
+	for name, st := range map[string]remote.RunStatus{
+		"reported non-zero and reportless zero": {DirExists: true, State: "finished", HasExit: true, ExitCode: 0, HasPackages: true,
+			Packages: []remote.PackageResult{
+				{Code: 1, Reported: true, Name: "./internal/cmd"},
+				{Code: 0, Reported: false, Name: "./internal/remote"},
+			}},
+		"exit code beside a dead process": {DirExists: true, State: "running", HasExit: true, Liveness: remote.LivenessDead},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := collectRepo(t, id)
+			stubStatus(t, st, nil)
+			var err error
+			captureStdout(t, func() { err = collectDetached(id) })
+			if err != nil {
+				t.Fatalf("a collectable run was refused: %v", err)
+			}
+			assertCollectArtefacts(t, dir, id)
+		})
+	}
+}
+
+// TestResultsOfALiveRunWithAFailedPackageIsRunning: the rest still runs.
+func TestResultsOfALiveRunWithAFailedPackageIsRunning(t *testing.T) {
+	const id = "remote-run-detach"
+	root := resultsFixture(t, id)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive,
+		HasPackages: true, Packages: threePackages()}, nil)
+
+	err := collectDetached(id)
+	if got := exitCodeOf(err); got != exitResultsRunning {
+		t.Errorf("exit code = %d, want %d (running): %v", got, exitResultsRunning, err)
+	}
+	assertNoArtefacts(t, root, id)
+	assertRecordKept(t, root, id)
+}
+
+// TestResultsOfAnUnconfirmedRunIsNotAVerdict: the host answered without enough
+// to judge by, which is as unknown as a host that did not answer.
+func TestResultsOfAnUnconfirmedRunIsNotAVerdict(t *testing.T) {
+	const id = "remote-run-detach"
+	for _, state := range []string{"scheduled", "running", "finished", ""} {
+		t.Run("state "+state, func(t *testing.T) {
+			root := resultsFixture(t, id)
+			stubStatus(t, remote.RunStatus{DirExists: true, State: state}, nil)
+
+			err := collectDetached(id)
+			if got := exitCodeOf(err); got != exitResultsUnreachable {
+				t.Fatalf("exit code = %d, want %d (unknown): %v", got, exitResultsUnreachable, err)
+			}
+			if !strings.Contains(err.Error(), "can't be confirmed") || strings.Contains(err.Error(), "failed") {
+				t.Errorf("the refusal does not read as unknown: %v", err)
+			}
+			assertNoArtefacts(t, root, id)
+			assertRecordKept(t, root, id)
+		})
+	}
+}
+
+// TestResultsWaitingBehindAStaleHolder: still scheduled, and the dead holder is
+// not who it waits on.
+func TestResultsWaitingBehindAStaleHolder(t *testing.T) {
+	const id = "remote-run-detach"
+	resultsFixture(t, id)
+	h := otherHolder()
+	h.Stale = true
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
+		Lock: remote.LockStatus{Held: true, Holder: h}}, nil)
+
+	err := collectDetached(id)
+	if got := exitCodeOf(err); got != exitResultsScheduled {
+		t.Fatalf("exit code = %d, want %d (scheduled): %v", got, exitResultsScheduled, err)
+	}
+	if !strings.Contains(err.Error(), "stale record") || strings.Contains(err.Error(), "waiting on proj-b") {
+		t.Errorf("the refusal names a stale record as the holder: %v", err)
+	}
 }

@@ -45,7 +45,7 @@ func TestStatusNamesEveryDispatchedRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 
 	out := captureStdout(t, func() {
 		if err := printDetachedStatus(); err != nil {
@@ -368,7 +368,7 @@ func statusOut(t *testing.T) string {
 // with no --at is waiting on the host, and the listing says on whom.
 func TestStatusNamesWhatAScheduledRunWaitsOn(t *testing.T) {
 	statusFixture(t, time.Time{})
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: otherHolder()}}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "state    scheduled\n  waiting on proj-b/phase-x run r-other (pid 99) since 2026-09-21T09:00:00Z") {
@@ -382,7 +382,7 @@ func TestScheduledByOwnRunIDIsNotWaiting(t *testing.T) {
 	statusFixture(t, time.Time{})
 	mine := otherHolder()
 	mine.RunID = "r-mine"
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: mine}}, nil)
 	out := statusOut(t)
 	if strings.Contains(out, "waiting on") {
@@ -398,7 +398,7 @@ func TestScheduledByOwnRunIDIsNotWaiting(t *testing.T) {
 func TestAtScheduledRunKeepsItsReason(t *testing.T) {
 	at := time.Now().Add(2 * time.Hour).UTC().Truncate(time.Second)
 	statusFixture(t, at)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: otherHolder()}}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "scheduled for "+at.Format(time.RFC3339)+" (host clock)") {
@@ -413,7 +413,7 @@ func TestAtScheduledRunKeepsItsReason(t *testing.T) {
 // itself, and lock lines beside it are not a reason.
 func TestRunningRunPrintsNoHolder(t *testing.T) {
 	statusFixture(t, time.Time{})
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: otherHolder()}}, nil)
 	out := statusOut(t)
 	if strings.Contains(out, "waiting on") || strings.Contains(out, "r-other") {
@@ -428,7 +428,7 @@ func TestRunningRunPrintsNoHolder(t *testing.T) {
 // has not moved yet — say so, rather than nothing.
 func TestScheduledWithFreeLockSaysNotStarted(t *testing.T) {
 	statusFixture(t, time.Time{})
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: false}}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "state    scheduled\n  not started yet") {
@@ -440,7 +440,7 @@ func TestScheduledWithFreeLockSaysNotStarted(t *testing.T) {
 // blank.
 func TestEmptyRecordIsNamedAsSuch(t *testing.T) {
 	statusFixture(t, time.Time{})
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true}}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "waiting on the host lock (holder not yet recorded)") {
@@ -453,7 +453,7 @@ func TestEmptyRecordIsNamedAsSuch(t *testing.T) {
 // honestly unknown, rather than failing the listing.
 func TestLockReadErrorKeepsStatusUseful(t *testing.T) {
 	statusFixture(t, time.Time{})
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled"}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "state    scheduled") || !strings.Contains(out, "(could not read the host lock)") {
 		t.Errorf("an unreadable lock did not keep the listing useful:\n%s", out)
@@ -498,7 +498,7 @@ func TestVerifyStatusETAElapsedIsHostClockOnly(t *testing.T) {
 	stubStatusNow(t, laptop)
 	etaFixture(t, laptop.Add(-2*time.Hour), 100, etaBasis)
 	host := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running",
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive,
 		Started: host.Add(-47 * time.Minute), Now: host}, nil)
 
 	out := statusOut(t)
@@ -518,7 +518,7 @@ func TestVerifyStatusETAPastIsSaid(t *testing.T) {
 	stubStatusNow(t, laptop)
 	etaFixture(t, laptop.Add(-3*time.Hour), 100, etaBasis)
 	host := time.Date(2026, 11, 27, 12, 0, 30, 0, time.UTC)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running",
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive,
 		Started: host.Add(-2 * time.Hour), Now: host}, nil)
 
 	out := statusOut(t)
@@ -537,7 +537,7 @@ func TestVerifyStatusETAScheduledHasNoElapsed(t *testing.T) {
 	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stubStatusNow(t, laptop)
 	etaFixture(t, laptop.Add(-10*time.Hour), 100, etaBasis)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: true, Holder: otherHolder()}, Now: laptop}, nil)
 
 	out := statusOut(t)
@@ -557,7 +557,7 @@ func TestVerifyStatusETAFallsBackToDispatch(t *testing.T) {
 	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stubStatusNow(t, laptop)
 	etaFixture(t, laptop.Add(-47*time.Minute), 100, etaBasis)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 
 	out := statusOut(t)
 	if !strings.Contains(out, "  elapsed 47m since dispatch, ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
@@ -611,7 +611,7 @@ func TestVerifyStatusETAPrePhaseRecord(t *testing.T) {
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "running"}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 
 	out := statusOut(t)
 	if !strings.Contains(out, "  elapsed 47m since dispatch; no ETA was stated at dispatch\n") {
@@ -628,7 +628,7 @@ func TestVerifyStatusETAFirstRunNamesItsReason(t *testing.T) {
 	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stubStatusNow(t, laptop)
 	etaFixture(t, laptop.Add(-time.Hour), 0, "first run on helicon")
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", HasLock: true,
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
 		Lock: remote.LockStatus{Held: false}}, nil)
 
 	out := statusOut(t)
@@ -659,9 +659,10 @@ func TestVerifyStatusETAFinishedRunHasNone(t *testing.T) {
 }
 
 // TestVerifyStatusETAOnlyRunningOrScheduledStatesIt: a state that is neither
-// running nor scheduled — "finished" before the exit file is read, or an empty
-// state file — is not a run anyone plans around, so it prints no stated ETA.
-// A scheduled run, the one still waiting to start, keeps it.
+// running nor scheduled, with no exit code beside it — a run directory read
+// while it was being removed — is not a run anyone plans around, so it prints
+// no stated ETA, and nothing confirms what became of it. A scheduled run, the
+// one still waiting to start, keeps it.
 func TestVerifyStatusETAOnlyRunningOrScheduledStatesIt(t *testing.T) {
 	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	stubStatusNow(t, laptop)
@@ -670,8 +671,8 @@ func TestVerifyStatusETAOnlyRunningOrScheduledStatesIt(t *testing.T) {
 		stubStatus(t, remote.RunStatus{DirExists: true, State: state, Now: laptop}, nil)
 
 		out := statusOut(t)
-		if !strings.Contains(out, "state    "+state+"\n") {
-			t.Fatalf("state %q was not listed:\n%s", state, out)
+		if !strings.Contains(out, "state    can't be confirmed") {
+			t.Fatalf("state %q was not listed as unconfirmed:\n%s", state, out)
 		}
 		if strings.Contains(out, "ETA") || strings.Contains(out, "elapsed") {
 			t.Errorf("state %q printed the dispatch ETA:\n%s", state, out)
@@ -679,9 +680,262 @@ func TestVerifyStatusETAOnlyRunningOrScheduledStatesIt(t *testing.T) {
 	}
 
 	etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
-	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Now: laptop}, nil)
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, Now: laptop}, nil)
 	out := statusOut(t)
 	if !strings.Contains(out, "  ETA ~1h40m ("+etaBasis+", stated at dispatch)\n") {
 		t.Errorf("a scheduled run lost its stated ETA:\n%s", out)
+	}
+}
+
+// --- what the run has come to (c-3, c-7, c-10, c-11) ---------------------------
+
+// threePackages is a run that went through three packages, the last two of
+// which failed before writing a report.
+func threePackages() []remote.PackageResult {
+	return []remote.PackageResult{
+		{Code: 0, Reported: true, Name: "./internal/verify"},
+		{Code: 1, Reported: false, Name: "./internal/cmd"},
+		{Code: 2, Reported: false, Name: "./internal/remote"},
+	}
+}
+
+// TestJudgeRunTable walks the decision itself, one row per answer a host can
+// give.
+func TestJudgeRunTable(t *testing.T) {
+	const (
+		unknown  = remote.LivenessUnknown
+		alive    = remote.LivenessAlive
+		dead     = remote.LivenessDead
+		rebooted = remote.LivenessRebooted
+	)
+	reportless := []remote.PackageResult{{Code: 0, Name: "./internal/cmd"}}
+	for _, tc := range []struct {
+		name string
+		st   remote.RunStatus
+		want runOutcome
+	}{
+		{"no directory", remote.RunStatus{State: "running", Liveness: alive}, outcomeGone},
+		{"no directory, exit code", remote.RunStatus{HasExit: true, State: "finished"}, outcomeGone},
+
+		{"scheduled, alive", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: alive}, outcomeScheduled},
+		{"scheduled, dead", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: dead}, outcomeDead},
+		{"scheduled, rebooted", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: rebooted}, outcomeDead},
+		{"scheduled, unknown", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: unknown}, outcomeUnconfirmed},
+		{"running, alive", remote.RunStatus{DirExists: true, State: "running", Liveness: alive}, outcomeRunning},
+		{"running, dead", remote.RunStatus{DirExists: true, State: "running", Liveness: dead}, outcomeDead},
+		{"running, rebooted", remote.RunStatus{DirExists: true, State: "running", Liveness: rebooted}, outcomeDead},
+		{"running, unknown", remote.RunStatus{DirExists: true, State: "running", Liveness: unknown}, outcomeUnconfirmed},
+		{"finished, no exit code", remote.RunStatus{DirExists: true, State: "finished"}, outcomeUnconfirmed},
+		{"no state", remote.RunStatus{DirExists: true}, outcomeUnconfirmed},
+
+		{"exit 0, dead", remote.RunStatus{DirExists: true, State: "running", HasExit: true, Liveness: dead}, outcomeFinished},
+		{"exit 0, rebooted", remote.RunStatus{DirExists: true, State: "running", HasExit: true, Liveness: rebooted}, outcomeFinished},
+		{"exit 0, still scheduled", remote.RunStatus{DirExists: true, State: "scheduled", HasExit: true, Liveness: alive}, outcomeFinished},
+
+		{"a package failed unreported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true, Packages: threePackages()}, outcomeFailedPackage},
+		{"the same, run still going", remote.RunStatus{DirExists: true, State: "running", Liveness: alive, HasPackages: true, Packages: threePackages()}, outcomeRunning},
+		{"exit 0, no report", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true, Packages: reportless}, outcomeFinished},
+		{"exit 0, no packages", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true}, outcomeFinished},
+		{"exit 3, reported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true,
+			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}}}, outcomeFinished},
+		{"exit 3, one of two reported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true,
+			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}, {Name: "./internal/remote"}}}, outcomeFinished},
+		{"exit 127, no packages", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}, outcomeFailedEmpty},
+		{"exit 3, no report", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true, Packages: reportless}, outcomeFailedEmpty},
+		{"exit 127, earlier dross", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127}, outcomeFinished},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := judgeRun(detachedRun{RunID: "r-1", Host: "helicon"}, tc.st)
+			if got.outcome != tc.want {
+				t.Errorf("outcome = %d (%q), want %d", got.outcome, got.why, tc.want)
+			}
+		})
+	}
+}
+
+// TestStatusReportsADeadRunAsFailed: a run whose process is gone will never
+// finish. It is failed, with the reason, however far it got, and the ETA of a
+// run that will never end is not printed.
+func TestStatusReportsADeadRunAsFailed(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	for _, state := range []string{"scheduled", "running"} {
+		for _, tc := range []struct {
+			live remote.Liveness
+			why  string
+		}{
+			{remote.LivenessDead, "process gone"},
+			{remote.LivenessRebooted, "host rebooted since it started"},
+		} {
+			t.Run(state+" "+tc.live.String(), func(t *testing.T) {
+				etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+				stubStatus(t, remote.RunStatus{DirExists: true, State: state, Liveness: tc.live, HasPackages: true,
+					Started: laptop.Add(-time.Hour), Now: laptop, HasLock: true}, nil)
+
+				out := statusOut(t)
+				if !strings.Contains(out, "state    failed — "+tc.why) {
+					t.Errorf("a dead run is not failed with its reason:\n%s", out)
+				}
+				for _, not := range []string{"ETA", "elapsed", "state    " + state, "not started yet"} {
+					if strings.Contains(out, not) {
+						t.Errorf("a dead run still printed %q:\n%s", not, out)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestStatusNamesPackagesThatFailedUnreported: the run's own exit code is its
+// last command's, so exit 0 beside two failed packages is what a broken run
+// looks like. Each is named with its code.
+func TestStatusNamesPackagesThatFailedUnreported(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 0,
+		HasPackages: true, Packages: threePackages()}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "state    failed — no report from ./internal/cmd (exit 1), ./internal/remote (exit 2)\n") {
+		t.Errorf("status does not name both failed packages with their codes:\n%s", out)
+	}
+	if strings.Contains(out, "finished (exit 0)") {
+		t.Errorf("a run with failed packages read as finished:\n%s", out)
+	}
+	if strings.Contains(out, "./internal/verify") {
+		t.Errorf("a package that reported is named as failed:\n%s", out)
+	}
+}
+
+// TestStatusPackagesThatLeaveARunFinished: a tool that exits non-zero having
+// written its report measured the package, and one that exits 0 without a
+// report found nothing to mutate. Neither is a failure.
+func TestStatusPackagesThatLeaveARunFinished(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 0, HasPackages: true,
+		Packages: []remote.PackageResult{
+			{Code: 1, Reported: true, Name: "./internal/cmd"},
+			{Code: 0, Reported: false, Name: "./internal/remote"},
+		}}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "state    finished (exit 0) — collect with `dross verify results detachcmd`\n") {
+		t.Errorf("a collectable run is not reported finished:\n%s", out)
+	}
+}
+
+// TestStatusKeepsALiveRunRunningPastAFailedPackage: the packages after a
+// failed one still run, so it is not the run's outcome until the run ends.
+func TestStatusKeepsALiveRunRunningPastAFailedPackage(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive,
+		HasPackages: true, Packages: threePackages()}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "state    running\n") || strings.Contains(out, "failed") {
+		t.Errorf("a run still in progress was judged by one package:\n%s", out)
+	}
+}
+
+// TestStatusReportsARunThatMeasuredNothingAsFailed: a job refused by the host
+// lock runs no package and exits non-zero. There is nothing to collect, so
+// status must not offer it.
+func TestStatusReportsARunThatMeasuredNothingAsFailed(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}, nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "state    failed — exited 127 and no package wrote a report\n") {
+		t.Errorf("a run that measured nothing is not failed with its exit code:\n%s", out)
+	}
+	if strings.Contains(out, "collect with") {
+		t.Errorf("status offers to collect a run with no report:\n%s", out)
+	}
+}
+
+// TestStatusExitCodeWinsOverADeadProcess: every finished run's process is gone.
+func TestStatusExitCodeWinsOverADeadProcess(t *testing.T) {
+	statusFixture(t, time.Time{})
+	for _, live := range []remote.Liveness{remote.LivenessDead, remote.LivenessRebooted} {
+		stubStatus(t, remote.RunStatus{DirExists: true, State: "running", HasExit: true, ExitCode: 0, Liveness: live}, nil)
+		out := statusOut(t)
+		if !strings.Contains(out, "state    finished (exit 0)") || strings.Contains(out, "failed") {
+			t.Errorf("%s: a run with an exit code was judged by its process:\n%s", live, out)
+		}
+	}
+}
+
+// TestStatusSaysWhenARunCantBeConfirmed: not enough on the host to tell is
+// neither a live run nor a failed one.
+func TestStatusSaysWhenARunCantBeConfirmed(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	for _, state := range []string{"scheduled", "running"} {
+		etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+		stubStatus(t, remote.RunStatus{DirExists: true, State: state, Liveness: remote.LivenessUnknown, Now: laptop}, nil)
+
+		out := statusOut(t)
+		if !strings.Contains(out, "state    can't be confirmed — last recorded as "+state) {
+			t.Errorf("status does not say the state can't be confirmed, or what it last was:\n%s", out)
+		}
+		if strings.Contains(out, "failed") {
+			t.Errorf("a run nobody can judge was called failed:\n%s", out)
+		}
+		if strings.Contains(out, "ETA") || strings.Contains(out, "elapsed") {
+			t.Errorf("a run nobody can judge printed an ETA:\n%s", out)
+		}
+	}
+}
+
+// TestStatusOfAnEarlierDrossRunIsUnchanged pins the lines a run without a
+// package list has always had: finished with its code, zero or not, running
+// with its ETA, and the recorded state when the host does not answer.
+func TestStatusOfAnEarlierDrossRunIsUnchanged(t *testing.T) {
+	laptop := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	stubStatusNow(t, laptop)
+	for _, tc := range []struct {
+		name string
+		st   remote.RunStatus
+		err  error
+		want string
+	}{
+		{"finished 0", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 0}, nil,
+			"  state    finished (exit 0) — collect with `dross verify results verify-eta`\n"},
+		{"finished 2", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 2}, nil,
+			"  state    finished (exit 2) — collect with `dross verify results verify-eta`\n"},
+		{"live", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive,
+			Started: laptop.Add(-47 * time.Minute), Now: laptop}, nil,
+			"  state    running\n  elapsed 47m of ETA ~1h40m (" + etaBasis + ", stated at dispatch)\n"},
+		{"unreachable", remote.RunStatus{}, errors.New("no route to host"),
+			"  state    scheduled (recorded — helicon did not answer)\n  ETA ~1h40m (" + etaBasis + ", stated at dispatch)\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			etaFixture(t, laptop.Add(-time.Hour), 100, etaBasis)
+			stubStatus(t, tc.st, tc.err)
+			want := "verify-eta  r-eta on helicon  dispatched 2026-11-27T11:00:00Z\n" + tc.want
+			if out := statusOut(t); out != want {
+				t.Errorf("status changed:\n%s\nwant:\n%s", out, want)
+			}
+		})
+	}
+}
+
+// TestStatusWaitingBehindAStaleHolder: the record in the lock file outlived its
+// process, so it is not who the run waits on. That holds for a record with the
+// run's own id too, which a live one would make the job starting up.
+func TestStatusWaitingBehindAStaleHolder(t *testing.T) {
+	statusFixture(t, time.Time{})
+	for _, id := range []string{"r-other", "r-mine"} {
+		h := otherHolder()
+		h.RunID, h.Stale = id, true
+		stubStatus(t, remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive, HasLock: true,
+			Lock: remote.LockStatus{Held: true, Holder: h}}, nil)
+
+		out := statusOut(t)
+		if !strings.Contains(out, "state    scheduled\n  "+remote.WaitLine(h)+"\n") || !strings.Contains(out, "stale record") {
+			t.Errorf("%s: a stale holder is not named as stale:\n%s", id, out)
+		}
+		if strings.Contains(out, "starting (holds the host lock)") || strings.Contains(out, "waiting on proj-b") {
+			t.Errorf("%s: a stale record reads as the current holder:\n%s", id, out)
+		}
 	}
 }
