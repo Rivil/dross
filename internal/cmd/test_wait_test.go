@@ -253,6 +253,70 @@ func TestExpiredWaitSpawnsAnywayNamingTheHolder(t *testing.T) {
 	}
 }
 
+// TestAlongsideLineWording pins the line in full for each kind of holder. A
+// stale one is named as a leftover record and never as still holding the lock.
+func TestAlongsideLineWording(t *testing.T) {
+	stale := recordedHolder()
+	stale.Stale = true
+	for _, tc := range []struct {
+		name  string
+		other remote.Holder
+		want  string
+	}{
+		{"live", recordedHolder(), "still held by dross/remote-host-mutex run r-1 (pid 4242)"},
+		{"not recorded", remote.Holder{}, "still held by another run"},
+		{"stale", stale, "in use by an unrecorded process (stale record: dross/remote-host-mutex run r-1, pid 4242 is gone)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := "warning: waited 1m0s for the host lock on helicon — " + tc.want +
+				"; running alongside it, sharing the host's cores"
+			if got := alongsideLine("helicon", time.Minute, tc.other); got != want {
+				t.Errorf("line = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestStaleHolderReachesTheWarning: both ways a suite ends up alongside, an
+// expired wait and a refusal under --wait 0, carry the host's finding through
+// to the warning. The refusal's own text says stale as well.
+func TestStaleHolderReachesTheWarning(t *testing.T) {
+	stale := recordedHolder()
+	stale.Stale = true
+	busy := &remote.BusyError{Host: "helicon", Holder: stale}
+	said := func(t *testing.T, msg string) {
+		t.Helper()
+		if !strings.Contains(msg, "stale record: dross/remote-host-mutex run r-1") ||
+			strings.Contains(msg, "still held by") || strings.Contains(msg, "held by dross") {
+			t.Errorf("the stale record is not named as one: %q", msg)
+		}
+	}
+	said(t, busy.Error())
+
+	for _, tc := range []struct {
+		name   string
+		answer *suiteHold
+		err    error
+		args   []string
+	}{
+		{"expired wait", &suiteHold{Outcome: remote.Alongside, Other: stale}, nil, nil},
+		{"refused", nil, busy, []string{"--wait", "0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			grantedTestFixture(t, "go test ./...")
+			installSpawnRecorder(t, nil)
+			h := installHoldRecorder(t, tc.answer, tc.err, nil)
+			if err := runCmd(t, Test(), tc.args...); err != nil {
+				t.Fatalf("dross test: %v", err)
+			}
+			if len(h.warnings) != 1 {
+				t.Fatalf("warnings = %q, want exactly one", h.warnings)
+			}
+			said(t, h.warnings[0])
+		})
+	}
+}
+
 // TestTestHoldsAcrossSyncAndSuite: one hold per host, before that host's
 // sync, released after the last lane — on the bare run and on a two-lane
 // run alike.

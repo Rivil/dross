@@ -439,6 +439,74 @@ func TestDoctorNamesTheCurrentHolder(t *testing.T) {
 	}
 }
 
+// hostBusyLine is the one line of doctor's output that says the host is busy.
+func hostBusyLine(t *testing.T, out string) string {
+	t.Helper()
+	var busy []string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, "host busy") {
+			busy = append(busy, l)
+		}
+	}
+	if len(busy) != 1 {
+		t.Fatalf("%d busy lines, want exactly 1:\n%s", len(busy), out)
+	}
+	return busy[0]
+}
+
+// TestDoctorLabelsAStaleHolder: the lock is held but the recorded process is
+// gone. The record is named as stale, never as who holds the lock, and the host
+// is still only busy.
+func TestDoctorLabelsAStaleHolder(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{Cores: 8}, nil
+	})
+	var free string
+	base := doctorIssues(t, &free)
+
+	fakeLockStatus(t, remote.LockStatus{Held: true, Holder: remote.Holder{
+		Project: "dross", Phase: "remote-host-mutex", RunID: "r-20260921-101500",
+		PID: 4242, User: "rivil", Since: time.Date(2026, 9, 21, 10, 15, 0, 0, time.UTC), Stale: true,
+	}}, nil)
+	var out string
+	if got := doctorIssues(t, &out); got != base {
+		t.Errorf("a stale record moved the issue count %d -> %d:\n%s", base, got, out)
+	}
+	want := "  ℹ host busy: the host lock is in use by an unrecorded process " +
+		"(stale record: dross/remote-host-mutex run r-20260921-101500, pid 4242 is gone)"
+	if got := hostBusyLine(t, out); got != want {
+		t.Errorf("busy line = %q, want %q", got, want)
+	}
+	if strings.Contains(out, "held by") {
+		t.Errorf("a stale record is reported as holding the lock:\n%s", out)
+	}
+}
+
+// TestDoctorLiveHolderLine pins the whole line for a live holder, up to the age
+// at its end, so the stale wording cannot leak into it.
+func TestDoctorLiveHolderLine(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{Cores: 8}, nil
+	})
+	fakeLockStatus(t, remote.LockStatus{Held: true, Holder: remote.Holder{
+		Project: "dross", Phase: "remote-host-mutex", RunID: "r-20260921-101500",
+		PID: 4242, User: "rivil", Since: time.Date(2026, 9, 21, 10, 15, 0, 0, time.UTC),
+	}}, nil)
+	var out string
+	doctorIssues(t, &out)
+	got := hostBusyLine(t, out)
+	age, ok := strings.CutPrefix(got, "  ℹ host busy: held by dross/remote-host-mutex run r-20260921-101500 "+
+		"(user rivil, pid 4242) since 2026-09-21T10:15:00Z (")
+	if !ok {
+		t.Fatalf("the live holder's line changed: %q", got)
+	}
+	if _, err := time.ParseDuration(strings.TrimSuffix(age, ")")); err != nil {
+		t.Errorf("the line does not end in an age: %q", got)
+	}
+}
+
 // TestDoctorFreeLockIsOneLine: a free lock is one line, and only one.
 func TestDoctorFreeLockIsOneLine(t *testing.T) {
 	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})

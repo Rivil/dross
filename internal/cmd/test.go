@@ -1101,14 +1101,19 @@ func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait t
 	}
 }
 
-// alongsideLine is the one line an expired wait prints.
+// alongsideLine is the one line an expired wait prints. A stale holder gets its
+// own wording: the run its record names is gone, so that run holds nothing.
 func alongsideLine(host string, wait time.Duration, other remote.Holder) string {
-	who := "another run"
-	if !other.IsZero() {
-		who = other.Name()
+	state := "still held by another run"
+	switch {
+	case other.IsZero():
+	case other.Stale:
+		state = "in use by " + other.Name()
+	default:
+		state = "still held by " + other.Name()
 	}
-	return fmt.Sprintf("warning: waited %s for the host lock on %s — still held by %s; running alongside it, sharing the host's cores",
-		wait, host, who)
+	return fmt.Sprintf("warning: waited %s for the host lock on %s — %s; running alongside it, sharing the host's cores",
+		wait, host, state)
 }
 
 // syncTreeTo pushes the tree at repoDir to the target. The argv builder

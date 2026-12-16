@@ -1552,6 +1552,10 @@ var remoteLockStatusFn = func(t remote.Target, script string) (remote.LockStatus
 // so the person reading doctor knows what a wait they are about to see is
 // waiting on (c-5). A probe that could not be read is a warning for the same
 // reason: it says nothing about this repo's health.
+//
+// A stale record is advisory too: the lock really is held, only not by the run
+// the record names. Its user and since are left out, because they describe that
+// run and not whoever holds the lock now.
 func reportHostLock(t remote.Target) {
 	st, err := remoteLockStatusFn(t, remote.LockStatusScript())
 	switch {
@@ -1565,6 +1569,8 @@ func reportHostLock(t remote.Target) {
 		Printf("  ✓ host lock free\n")
 	case st.Holder.IsZero():
 		Printf("  ℹ host busy: the host lock is held (holder not yet recorded)\n")
+	case st.Holder.Stale:
+		Printf("  ℹ host busy: the host lock is in use by %s\n", st.Holder.Name())
 	default:
 		h := st.Holder
 		Printf("  ℹ host busy: held by %s/%s run %s (user %s, pid %d) since %s (%s)\n",
