@@ -296,7 +296,7 @@ func TestStrykerAllExcludedLaunchesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Run: %v", err)
 		}
-		if got, want := scopeKinds(rec), []string{"hold", "push", "restore", "scope", "release"}; !reflect.DeepEqual(got, want) {
+		if got, want := scopeKinds(rec), []string{"hold", "prepare", "push", "seed", "restore", "scope", "drop", "release"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("sequence = %v, want %v", got, want)
 		}
 		if fh.releases != 1 {
@@ -645,8 +645,8 @@ func TestStrykerScopeFailureIsALegError(t *testing.T) {
 			if took := time.Since(start); took > 10*time.Second {
 				t.Errorf("the hung ssh was not killed at the bound: took %v", took)
 			}
-			if got, want := scopeKinds(rec), []string{"hold", "push", "restore", "scope", "release"}; !reflect.DeepEqual(got, want) {
-				t.Errorf("sequence = %v, want %v — nothing may follow a failed scope but the release", got, want)
+			if got, want := scopeKinds(rec), []string{"hold", "prepare", "push", "seed", "restore", "scope", "drop", "release"}; !reflect.DeepEqual(got, want) {
+				t.Errorf("sequence = %v, want %v — nothing may follow a failed scope but the drop and the release", got, want)
 			}
 			if fh.releases != 1 {
 				t.Errorf("the host lock was released %d times, want 1", fh.releases)
@@ -718,19 +718,19 @@ func TestStrykerRemoteScopeRunsAfterRestoreBeforeTool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	want := []string{"hold", "push", "restore", "scope", "rm", "tool", "fetch", "release"}
+	want := []string{"hold", "prepare", "push", "seed", "restore", "scope", "rm", "tool", "fetch", "drop", "release"}
 	if got := scopeKinds(rec); !reflect.DeepEqual(got, want) {
 		t.Fatalf("sequence = %v, want %v", got, want)
 	}
 	if fh.releases != 1 {
 		t.Errorf("released %d times, want 1", fh.releases)
 	}
-	script := remoteScript(rec[3])
+	script := remoteScript(rec[5])
 	cmdLine, payload, ok := strings.Cut(script, " || exit\n")
 	if !ok {
 		t.Fatalf("the scope script does not end its command line before the payload: %q", script)
 	}
-	if !strings.HasPrefix(cmdLine, "cd '/srv/dross/web' && ") || !strings.HasSuffix(cmdLine, "'node' '-'") {
+	if !strings.HasPrefix(cmdLine, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") || !strings.HasSuffix(cmdLine, "'node' '-'") {
 		t.Errorf("the scope does not exec `node -` in the joined workdir: %q", cmdLine)
 	}
 	if !strings.HasPrefix(payload, `const __dross = {"files":["src/a.ts"]};`+"\n") || !strings.HasSuffix(payload, strykerScopeScript) {

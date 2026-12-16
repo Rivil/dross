@@ -9,6 +9,10 @@ package mutation
 // ORDER that matters, and three near-copies of an ordered sequence is three
 // places for the order to drift. This file is that sequence, written once.
 //
+// A remote leg runs in a tree of its own, never in the granted workdir: a
+// `dross test` may sync other sources into that one while the leg measures. The
+// tree, its seed and where they live are internal/remote/runtree.go's.
+//
 // The adapters hold the remote as a NAMED field (`Remote *remote.Target`) and
 // keep their own `Prefix string`. That shape is deliberate: Go's keyed struct
 // literals do not promote through an embedded field, so folding Prefix into an
@@ -54,6 +58,10 @@ type Launcher struct {
 	// Target is the machine to delegate to. Nil means run locally, and every
 	// remote step below becomes a no-op — a local run's argv is byte-identical
 	// to what it was before this file existed.
+	//
+	// Its Workdir is always the GRANTED one. The leg's own tree is derived from
+	// it (legTree), so the scratch and the free-space probe, which belong to the
+	// grant, cannot end up inside the tree.
 	Target *remote.Target
 	// Adapter is the adapter's Name(), which keys the remote-report table. An
 	// adapter absent from that table cannot run remotely.
@@ -96,6 +104,12 @@ type Launcher struct {
 	// step and a second push mid-run would also overwrite reports fetched from
 	// earlier packages.
 	pushed bool
+	// pushErr is how that one attempt ended. A step that comes after a failed
+	// push gets the same error, not a tree with half the sources in it.
+	pushErr error
+	// hasTree records that this leg's tree may exist on the host, so Close has
+	// something to drop.
+	hasTree bool
 	// restored records the one-shot dependency restore, for the same reason.
 	restored bool
 
@@ -338,29 +352,52 @@ func newLauncher(adapter, prefix string, target *remote.Target, projectRoot, wor
 				adapter)
 		}
 	}
-	return &Launcher{
+	l := &Launcher{
 		Prefix:      prefix,
 		Target:      target,
 		Adapter:     adapter,
 		ProjectRoot: projectRoot,
 		Workdir:     workdir,
 		CacheVars:   append([]string(nil), cacheVars...),
-	}, nil
+	}
+	if l.remoteRun() {
+		// Resolved here only for the refusal: a workdir no tree can sit beside,
+		// or a run id no tree can be named after, is found before the host is
+		// held rather than after.
+		if _, err := l.legTree(); err != nil {
+			return nil, err
+		}
+	}
+	return l, nil
 }
 
 // remoteRun reports whether this launcher delegates.
 func (l *Launcher) remoteRun() bool { return l != nil && l.Target != nil }
 
-// toolTarget is the remote rooted at the directory the TOOL runs in.
+// legID names this leg's tree: the run that holds the host, and the adapter,
+// because every adapter of one run shares the run id.
+func (l *Launcher) legID() string { return l.Target.Lock.Holder.RunID + "-" + l.Adapter }
+
+// legTree is the remote rooted at this leg's own copy of the sources.
+func (l *Launcher) legTree() (remote.Target, error) { return remote.RunTree(*l.Target, l.legID()) }
+
+// toolTarget is the remote rooted at the directory the TOOL runs in, inside
+// this leg's tree.
 func (l *Launcher) toolTarget() (remote.Target, error) {
-	t, err := l.Target.In(l.Workdir)
+	tree, err := l.legTree()
+	if err != nil {
+		return tree, err
+	}
+	t, err := tree.In(l.Workdir)
 	if err != nil {
 		return t, err
 	}
-	// The remote scratch sits under the GRANTED WORKDIR, never the host's
+	// The remote scratch sits beside the GRANTED WORKDIR, never in the host's
 	// default temp (the locked scratch_location decision). helicon's /tmp is a
 	// 32 GB RAM-backed tmpfs shared with a running LLM, so a build cache there
-	// is an outage rather than a slowdown.
+	// is an outage rather than a slowdown. Nor is it derived from t: beside a
+	// tool Workdir is inside the checkout, where FindRoot would walk up into
+	// the repo under test.
 	//
 	// TMPDIR rides along with the declared cache vars because gremlins copies
 	// the whole module via os.MkdirTemp, which honours TMPDIR and not GOTMPDIR
@@ -401,10 +438,10 @@ func (l *Launcher) localCacheEnv() ([]string, error) {
 // runs on a clean finish, an adapter failure and an early return alike; it is
 // idempotent because a deferred call must not fight an explicit one.
 //
-// The host lock is released LAST, after the remote scratch is wiped: the
-// wipe is a command on the host and belongs inside the hold like every other
-// one. A failed wipe never skips the release — a held lock nobody is using
-// is the starvation this phase exists to end.
+// The host lock is released LAST, after the remote scratch is wiped and the
+// leg's tree dropped: both are commands on the host and belong inside the hold
+// like every other one. A failed one never skips the release — a held lock
+// nobody is using is the starvation this phase exists to end.
 func (l *Launcher) Close() error {
 	if l == nil {
 		return nil
@@ -418,6 +455,13 @@ func (l *Launcher) Close() error {
 		errs = append(errs, err)
 	}
 	l.remoteScratchGone = true
+	if err := l.dropTree(); err != nil {
+		// The same policy, for the same reasons. What is left is not lost track
+		// of: the run directory beside it says whose it was.
+		fmt.Fprintf(os.Stderr, "mutation: could not remove this leg's tree (run %s) from %s: %v — a later leg there removes it\n",
+			l.legID(), l.Target.Host, err)
+		errs = append(errs, err)
+	}
 	if l.hold != nil {
 		if l.hold.Lost() {
 			errs = append(errs, l.lockLost())
@@ -484,52 +528,148 @@ func (l *Launcher) reportRel(key string) (string, error) {
 // code rather than by stderr prose — stderr varies by ssh version, locale and
 // remote shell; the code does not.
 func (l *Launcher) runRemote(argv []string, stdin string) error {
-	err := launcherCommand(argv, stdin).Run()
+	return l.classified(argv[0], launcherCommand(argv, stdin).Run())
+}
+
+// runTreeScript runs one of the scripts that make, keep or remove this leg's
+// tree. They start outside any workdir, so they are sent as built.
+//
+// What such a script says goes to the terminal, not into the error: an error
+// ends up in verify.toml and in a PR body, and no host output belongs there.
+func (l *Launcher) runTreeScript(script string) error {
+	argv, err := remote.SSHArgs(*l.Target)
+	if err != nil {
+		return err
+	}
+	cmd := launcherCommand(argv, script)
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	return l.classified(argv[0], cmd.Run())
+}
+
+// classified is the class of a finished remote command's error.
+func (l *Launcher) classified(bin string, err error) error {
 	if err == nil {
 		return nil
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
-		return remote.Classify(argv[0], l.Target.Host, ee.ExitCode())
+		return remote.Classify(bin, l.Target.Host, ee.ExitCode())
 	}
 	// The local ssh/rsync binary is missing or could not start. Nothing ran on
 	// the remote, which is a transport failure by any useful definition.
-	return fmt.Errorf("remote %s on %s: %w: %v", argv[0], l.Target.Host, remote.ErrTransport, err)
+	return fmt.Errorf("remote %s on %s: %w: %v", bin, l.Target.Host, remote.ErrTransport, err)
 }
 
-// ensurePushed syncs the working tree to the remote, exactly once per Run.
+// ensurePushed makes this leg's tree on the remote and syncs the working tree
+// into it, exactly once per Run.
 //
 // It is called at the top of every remote step rather than from one place, so
 // the push cannot be skipped by a step that runs first — the rm is the first
-// remote command in the per-package loop, and an rm against an unsynced workdir
-// would be operating on the previous run's tree.
+// remote command in the per-package loop, and before the push it has no tree to
+// run in.
 func (l *Launcher) ensurePushed() error {
-	if !l.remoteRun() || l.pushed {
+	if !l.remoteRun() {
 		return nil
 	}
-	// The lock first: the df probe and the push are already work on the
-	// host, and a run that pushed a tree and then waited an hour for the
-	// lock would have overwritten the running leg's workdir underneath it.
+	if l.pushed {
+		return l.pushErr
+	}
+	// The lock first: the df probe, the copy that seeds the tree and the push
+	// are already work on the host, and would slow the leg measuring there. The
+	// lock is also what says this leg is alive: the tree of one that does not
+	// hold it is swept.
 	if err := l.ensureHeld(); err != nil {
 		return err
 	}
-	// Before the push, not after. Refusing here costs one df; refusing after
-	// the sync has already written the whole working tree onto the volume the
-	// check exists to protect.
+	// Before the tree, not after. Refusing here costs one df; refusing after
+	// has already written the whole working tree onto the volume the check
+	// exists to protect.
 	if err := l.checkRemoteScratchSpace(); err != nil {
 		return err
 	}
-	argv, cleanup, err := remote.SyncArgs(*l.Target, l.ProjectRoot)
-	if err != nil {
-		return err
-	}
-	// The exclude list is a temp file rsync reads; it must outlive the spawn
-	// and not outlive this call.
-	defer cleanup()
 	// Set before the exec, not after: a failed push must not be retried by the
 	// next step, which would turn one transport failure into one per package.
 	l.pushed = true
-	return l.runRemote(argv, "")
+	l.pushErr = l.pushTree()
+	return l.pushErr
+}
+
+// pushTree makes this leg's tree, pushes the sources into it, and keeps them as
+// the next leg's seed.
+func (l *Launcher) pushTree() error {
+	if err := l.prepareTree(); err != nil {
+		return err
+	}
+	tree, err := l.legTree()
+	if err != nil {
+		return err
+	}
+	// Absolute, because where .git is a file its objects are sent through a link
+	// to them, and a relative path in a link is read from where the link is.
+	root, err := filepath.Abs(l.ProjectRoot)
+	if err != nil {
+		return err
+	}
+	steps, cleanup, err := remote.SyncSteps(tree, root, remote.LegPushRules()...)
+	if err != nil {
+		return err
+	}
+	// The exclude list and a linked worktree's staged .git are temp files rsync
+	// reads; they must outlive every spawn and not outlive this call. Failing to
+	// remove them does not change what the push did, so it is said and not
+	// returned.
+	defer func() {
+		if err := cleanup(); err != nil {
+			fmt.Fprintf(os.Stderr, "mutation: %v\n", err)
+		}
+	}()
+	for _, argv := range steps {
+		if err := l.runRemote(argv, ""); err != nil {
+			return err
+		}
+	}
+	// Here, before the tool has written anything into the tree. The seed only
+	// saves transfer, so a leg whose sources have arrived goes on without it.
+	seed, err := remote.RefreshSeedScript(*l.Target, l.legID())
+	if err != nil {
+		return err
+	}
+	if err := l.runTreeScript(seed); err != nil {
+		fmt.Fprintf(os.Stderr, "mutation: could not keep this leg's sources on %s: %v — the next leg there has more to send\n", l.Target.Host, err)
+	}
+	return nil
+}
+
+// prepareTree makes this leg's tree on the host and fills it with what is there
+// already.
+func (l *Launcher) prepareTree() error {
+	script, err := remote.PrepareTreeScript(*l.Target, l.legID(), remote.AttachedLeg)
+	if err != nil {
+		return err
+	}
+	err = l.runTreeScript(script)
+	// 1 is the script's own refusal. It has taken back what it made by then, and
+	// where the run directory was there already, that is somebody else's. After
+	// any other failure the tree may be there.
+	var ee *remote.ExitError
+	l.hasTree = !errors.As(err, &ee) || ee.Code != 1
+	if err != nil {
+		return fmt.Errorf("make this leg's own tree on %s: %w", l.Target.Host, err)
+	}
+	return nil
+}
+
+// dropTree removes this leg's tree from the host, if it may have one.
+func (l *Launcher) dropTree() error {
+	if !l.hasTree {
+		return nil
+	}
+	l.hasTree = false // idempotent, as the scratch wipe is
+	script, err := remote.DropScript(*l.Target, l.legID())
+	if err != nil {
+		return err
+	}
+	return l.runTreeScript(script)
 }
 
 // toolCmd builds the command that runs the adapter's own argv.
@@ -663,8 +803,9 @@ func (l *Launcher) remoteScratch() string {
 	return remoteScratchDir(l.Target.Workdir)
 }
 
-// checkRemoteScratchSpace refuses a remote run whose host-side scratch volume is
-// already too full, once per run.
+// checkRemoteScratchSpace refuses a remote run whose host-side scratch volume, or
+// the volume its own tree goes on, is already too full, once per run. They are
+// one volume unless remote_scratch_base moved the scratch.
 //
 // This is the half that matters most: the volume that filled was the HOST's,
 // and a check that only ever measured the laptop would have missed the incident
@@ -676,6 +817,9 @@ func (l *Launcher) remoteScratch() string {
 // One cheap `df` before the first mutant, not a campaign. A df that fails for
 // any reason returns nil: an unanswerable check must not become a new way for a
 // run not to happen.
+//
+// A stack that declares no cache is not checked, as before: the floor was
+// measured on a compiler's build cache, and such a run writes none.
 func (l *Launcher) checkRemoteScratchSpace() error {
 	dir := l.remoteScratch()
 	if dir == "" || l.remoteSpaceChecked {
@@ -686,27 +830,65 @@ func (l *Launcher) checkRemoteScratchSpace() error {
 	if floor == 0 {
 		return nil
 	}
-	t, err := l.toolTarget()
+	runs, err := remote.RunsRoot(*l.Target)
 	if err != nil {
-		return nil //nolint:nilerr // an unanswerable check is not a refusal
+		return err
 	}
-	// The base, not the leaf: the leaf does not exist yet, and df on a missing
-	// path answers nothing. Both are on the same volume.
-	base := path.Dir(dir)
-	out, err := remoteSpaceProbe(t, []string{"df", "-Pk", base})
-	if err != nil {
-		return nil //nolint:nilerr // see above
+	// The bases, not the leaves: the leaves do not exist yet, and df on a
+	// missing path answers nothing. Each pair is on the same volume.
+	scratchBase, treeBase := path.Dir(dir), path.Dir(runs)
+	// remote_scratch_base is the way out only for a cache that is alone there.
+	// The tree stays beside the granted workdir whatever that setting says, so
+	// its volume has to have the room.
+	const (
+		moveScratch = "  put the host's scratch elsewhere:   dross local set remote_scratch_base /path/on/a/bigger/volume\n"
+		moveAll     = "  use a workdir on a bigger volume:   dross remote grant <host> <workdir>\n"
+	)
+	if scratchBase == treeBase {
+		return l.refuseFullVolume(scratchBase, "the scratch build cache and this leg's copy of the sources", moveAll, floor)
 	}
-	free, ok := parseDfAvailBytes(out)
+	if err := l.refuseFullVolume(scratchBase, "the scratch build cache", moveScratch, floor); err != nil {
+		return err
+	}
+	return l.refuseFullVolume(treeBase, "this leg's copy of the sources", moveAll, floor)
+}
+
+// refuseFullVolume is the refusal when the host's volume under base has less than
+// floor free. what would be written there, and remedy is the line that says how
+// to put it somewhere else.
+func (l *Launcher) refuseFullVolume(base, what, remedy string, floor uint64) error {
+	free, ok := l.hostFreeBytes(base)
 	if !ok || free >= floor {
 		return nil
 	}
 	return fmt.Errorf(
-		"mutation: refusing to start on %s — the scratch build cache would land on %s, which has %.1f GB free (floor %.0f GB).\n\n"+
-			"A mutation run writes tens of gigabytes there; one measured run used ~60 GB at ~1.3 GB/min and came within minutes of filling the host.\n\n"+
-			"  put the host's scratch elsewhere:  dross local set remote_scratch_base /path/on/a/bigger/volume\n"+
-			"  lower or disable the floor:        %s=<gb>   (0 disables)",
-		t.Host, base, float64(free)/bytesPerGB, float64(floor)/bytesPerGB, ScratchMinFreeEnv)
+		"mutation: refusing to start on %s — %s would land on %s, which has %.1f GB free (floor %.0f GB).\n\n"+
+			"A mutation run writes tens of gigabytes; one measured run used ~60 GB at ~1.3 GB/min and came within minutes of filling the host.\n\n"+
+			"%s"+
+			"  lower or disable the floor:         %s=<gb>   (0 disables)",
+		l.Target.Host, what, base, float64(free)/bytesPerGB, float64(floor)/bytesPerGB, remedy, ScratchMinFreeEnv)
+}
+
+// hostFreeBytes asks the host how much room there is at base, and is not ok when
+// that cannot be told.
+//
+// It asks from the granted workdir. The probe is a `cd` and then df, and this
+// leg's tree, where the tool will run, does not exist yet.
+//
+// base is made by the first leg on a host, so before that one df has nothing to
+// answer for. Its parent is asked then: the directory will be made on that
+// volume.
+func (l *Launcher) hostFreeBytes(base string) (uint64, bool) {
+	for _, dir := range []string{base, path.Dir(base)} {
+		out, err := remoteSpaceProbe(*l.Target, []string{"df", "-Pk", dir})
+		if err == nil {
+			return parseDfAvailBytes(out)
+		}
+		if errors.Is(err, remote.ErrTransport) {
+			return 0, false
+		}
+	}
+	return 0, false
 }
 
 // remoteSpaceProbe is the seam the free-space check spawns through. remote.Exec
@@ -758,15 +940,13 @@ func (l *Launcher) removeRemoteScratch() error {
 	if !filepath.IsAbs(dir) || len(strings.Split(strings.Trim(dir, "/"), "/")) < 3 {
 		return fmt.Errorf("mutation: refusing to remove %q — too close to the filesystem root", dir)
 	}
-	t, err := l.toolTarget()
+	// Run from the granted workdir, not the tool's: after a push that failed
+	// there is no tree to cd into, and the wipe would be lost with it.
+	full, err := remote.SSHArgs(*l.Target)
 	if err != nil {
 		return err
 	}
-	full, err := remote.SSHArgs(t)
-	if err != nil {
-		return err
-	}
-	script, err := remote.Script(t, []string{"rm", "-rf", dir})
+	script, err := remote.Script(*l.Target, []string{"rm", "-rf", dir})
 	if err != nil {
 		return err
 	}
@@ -794,7 +974,7 @@ func (l *Launcher) restoreArgv() ([]string, error) {
 // immediately before the first tool command.
 //
 // It runs in the SAME joined directory the tool will — for a Stryker with
-// Workdir="web", both cd into <remote workdir>/web. Restoring at the repo root
+// Workdir="web", both cd into <this leg's tree>/web. Restoring at the repo root
 // is how a monorepo run installs against the wrong lockfile, or none.
 //
 // A failed restore is fatal and named. A restore that fell through would leave
@@ -833,10 +1013,9 @@ func (l *Launcher) ensureRestored() error {
 
 // clearReport removes the report location on BOTH machines before the tool runs.
 //
-// rsync --delete cannot do the remote half: the locked sync_mechanism filter is
-// `:- .gitignore`, which PROTECTS ignored paths from deletion, and every report
-// location is gitignored. So a stale remote report survives the push, and only
-// this explicit rm removes it.
+// The leg's tree being its own does not cover the remote half. It starts without
+// any other leg's reports, but where a project does not gitignore its report
+// location the push carries in whatever earlier local runs left there.
 //
 // The local half matters for the same reason in reverse. If the remote produces
 // no report this run, the fetch brings nothing back and the adapter would read

@@ -181,8 +181,12 @@ func TestRemoteRestoreRunsInTheJoinedWorkdir(t *testing.T) {
 	if _, err := s.Run([]string{"web/src/a.ts"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	for _, script := range remoteScripts(*rec) {
-		if !strings.HasPrefix(script, "cd '/srv/dross/web' && ") {
+	scripts := legScripts(*rec)
+	if len(scripts) != 3 {
+		t.Fatalf("want the rm, the restore and the tool, got:\n%v", scripts)
+	}
+	for _, script := range scripts {
+		if !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
 			t.Errorf("a remote command did not run in the joined workdir: %q", script)
 		}
 	}
@@ -221,7 +225,7 @@ func TestGremlinsRemoteIssuesNoRestore(t *testing.T) {
 	if _, err := g.Run([]string{"a/x.go"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	for _, script := range remoteScripts(*rec) {
+	for _, script := range legScripts(*rec) {
 		for _, forbidden := range []string{"npm", "pnpm", "yarn", "bun", "dotnet", "restore"} {
 			if strings.Contains(script, forbidden) {
 				t.Errorf("a Go remote run issued %q: %q", forbidden, script)

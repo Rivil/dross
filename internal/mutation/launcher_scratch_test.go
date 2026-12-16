@@ -3,6 +3,7 @@ package mutation
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -265,18 +266,19 @@ func TestRemoteScriptCreatesScratchDir(t *testing.T) {
 	if _, err := l.toolCmd([]string{"gremlins", "unleash"}, localOf); err != nil {
 		t.Fatal(err)
 	}
-	if len(remoteScripts(*rec)) == 0 {
+	if len(legScripts(*rec)) == 0 {
 		t.Fatal("no remote script was built")
 	}
-	script := remoteScripts(*rec)[0]
+	script := legScripts(*rec)[0]
 	dir := remoteScratchDir(target.Workdir)
 
 	mk := strings.Index(script, "mkdir")
-	tool := strings.Index(script, "gremlins")
-	if mk < 0 {
-		t.Fatalf("the script never creates the scratch it exports:\n%s", script)
+	// The command, not the name: the leg's tree is named after the adapter.
+	tool := strings.Index(script, "exec 'gremlins'")
+	if mk < 0 || tool < 0 {
+		t.Fatalf("the script does not both create the scratch it exports and run the tool:\n%s", script)
 	}
-	if tool >= 0 && mk > tool {
+	if mk > tool {
 		t.Errorf("mkdir runs AFTER the tool — TMPDIR is already missing by then:\n%s", script)
 	}
 	if !strings.Contains(script, dir) {
@@ -294,8 +296,11 @@ func TestRemoteRunWithNoCacheVarsCreatesNothing(t *testing.T) {
 	if _, err := l.toolCmd([]string{"gremlins", "unleash"}, localOf); err != nil {
 		t.Fatal(err)
 	}
-	ss := remoteScripts(*rec)
-	if len(ss) > 0 && strings.Contains(ss[0], "mkdir") {
+	ss := legScripts(*rec)
+	if len(ss) != 1 {
+		t.Fatalf("want the tool's script alone, got:\n%v", ss)
+	}
+	if strings.Contains(ss[0], "mkdir") {
 		t.Errorf("a run with no declared cache var still creates a scratch:\n%s", ss[0])
 	}
 }
@@ -403,6 +408,37 @@ func TestScratchIsNotInsideTheTree(t *testing.T) {
 			}
 			if !strings.Contains(dir, filepath.Base(clean)) {
 				t.Errorf("scratch %q is not keyed by the tree name; two repos on one machine would share it", dir)
+			}
+
+			// A remote leg's checkout is a tree of its own. Deriving the scratch
+			// from where the tool runs would, for a tool with a Workdir, put it
+			// back inside the checkout.
+			for _, workdir := range []string{"", "web"} {
+				l, err := newLauncher("stryker", "", helicon(clean), t.TempDir(), workdir, []string{"GOCACHE"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				tt, err := l.toolTarget()
+				if err != nil {
+					t.Fatal(err)
+				}
+				checkout := legDir(clean, "stryker")
+				if want := path.Join(checkout, workdir); tt.Workdir != want {
+					t.Fatalf("the tool runs in %q, want %q", tt.Workdir, want)
+				}
+				seen := 0
+				for _, e := range tt.Env {
+					seen++
+					if strings.HasPrefix(e.Value, checkout+"/") {
+						t.Errorf("%s = %q is inside the leg's checkout %q", e.Name, e.Value, checkout)
+					}
+					if want := path.Dir(clean) + "/.dross-cache/" + path.Base(clean); e.Value != want {
+						t.Errorf("%s = %q, want %q beside the granted workdir", e.Name, e.Value, want)
+					}
+				}
+				if seen != 2 {
+					t.Errorf("the leg exports %d variables, want GOCACHE and TMPDIR", seen)
+				}
 			}
 		})
 	}

@@ -93,7 +93,7 @@ func TestRemoteEnvExportsPrecedeTheCommand(t *testing.T) {
 
 	script := ""
 	for _, entry := range *rec {
-		if s := remoteScript(entry); strings.Contains(s, "gremlins") {
+		if s := remoteScript(entry); strings.Contains(s, "'gremlins'") {
 			script = s
 		}
 	}
@@ -116,7 +116,7 @@ func TestRemoteEnvExportsPrecedeTheCommand(t *testing.T) {
 	}
 	// The cd comes AFTER the exports and carries the command.
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "cd '/srv/dross' && ") || !strings.Contains(last, "'gremlins'") {
+	if !strings.HasPrefix(last, "cd '"+legDir("/srv/dross", "gremlins")+"' && ") || !strings.Contains(last, "'gremlins'") {
 		t.Errorf("the command line is not the cd'd adapter argv: %q", last)
 	}
 }
@@ -164,6 +164,16 @@ func TestNothingIsWrittenToTheRemoteFilesystemToCarryEnv(t *testing.T) {
 	for _, entry := range *rec {
 		script := remoteScript(entry)
 		if script == "" {
+			continue
+		}
+		if step := treeStep(entry); step != "" {
+			// These do write files on the host, so they must know nothing of the
+			// environment at all.
+			for _, forbidden := range []string{"DATABASE_URL", "postgres://", "export "} {
+				if strings.Contains(script, forbidden) {
+					t.Errorf("the %s script carries %q", step, forbidden)
+				}
+			}
 			continue
 		}
 		for _, forbidden := range []string{"> ", ">>", "tee", ".env", ".bashrc", ".profile"} {
