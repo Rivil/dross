@@ -2,5 +2,1132 @@
   "phase": "detached-run-isolation",
   "base": "milestone/v1.10",
   "base_commit": "8764382889c3a14312d12593e1ac0c8fd9328d00",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/remote/liveness.go",
+        "internal/remote/liveness_test.go",
+        "internal/remote/remote.go",
+        "internal/remote/remote_test.go"
+      ],
+      "commit": "d9c797e8",
+      "completed_at": "2026-12-16T08:20:51.047387Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "livenessFunc",
+          "loc": "internal/remote/liveness.go:129",
+          "what": "one shell probe answers alive/dead/rebooted/unknown and StatusScript reads it before state and exit so a finishing run is never reported failed"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/mutation/launcher.go",
+        "internal/mutation/launcher_tree_test.go",
+        "internal/mutation/launcher_test.go",
+        "internal/mutation/launcher_lock_test.go",
+        "internal/mutation/launcher_scratch_test.go",
+        "internal/mutation/scratch_space_test.go",
+        "internal/mutation/restore_test.go",
+        "internal/mutation/remote_env_test.go",
+        "internal/mutation/remote_failure_test.go",
+        "internal/mutation/stryker_partition_test.go"
+      ],
+      "commit": "181d259f",
+      "completed_at": "2026-12-16T12:52:52.94975Z",
+      "landmarks": [
+        {
+          "feature": "mutation leg trees",
+          "symbol": "Launcher.prepareTree",
+          "loc": "internal/mutation/launcher.go:645",
+          "what": "gives each attached remote leg its own source tree on the host; restore and run and fetch all resolve inside it and Close drops it before the host lock is released"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/cmd/survivor_drain.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_detach_tree_test.go",
+        "internal/cmd/verify_inflight_test.go",
+        "internal/cmd/verify_rescore_test.go",
+        "internal/cmd/verify_results_test.go",
+        "internal/cmd/verify_status_test.go",
+        "internal/remote/cancel_test.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_cleanup_test.go"
+      ],
+      "commit": "48b5571e",
+      "completed_at": "2026-12-16T13:15:32.491728Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "dropLeftovers",
+          "loc": "internal/cmd/verify_cleanup.go:92",
+          "what": "removes a run's host directories after a collect or cancel and keeps what the host did not confirm as a leftover for the next attached verify or drain to sweep"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/mutation/deps.go",
+        "internal/mutation/deps_test.go",
+        "internal/mutation/launcher.go",
+        "internal/mutation/launcher_tree_test.go",
+        "internal/mutation/restore_test.go"
+      ],
+      "commit": "705a2df9",
+      "completed_at": "2026-12-16T14:03:24.363188Z",
+      "landmarks": [
+        {
+          "feature": "mutation leg trees",
+          "symbol": "restoreNode",
+          "loc": "internal/mutation/deps.go:408",
+          "what": "reuses the host's kept copy of a Node project's dependencies when nothing they were installed from has changed and reruns the project's own install hooks; otherwise installs and keeps a new copy"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_detach_test.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/cmd/verify_lock_test.go",
+        "internal/cmd/verify_isolation_test.go"
+      ],
+      "commit": "32eb6bec",
+      "completed_at": "2026-12-16T14:39:20.98938Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "dispatchDetachedETA",
+          "loc": "internal/cmd/verify.go:535",
+          "what": "gives a detached run its own source tree on the host and holds a dispatch lock from before the tree exists until the run is recorded so no sweep can take it for an abandoned one"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_replace_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_detach_test.go",
+        "internal/cmd/verify_isolation_test.go",
+        "internal/cmd/verify_outcome.go",
+        "internal/cmd/verify_rescore_test.go",
+        "internal/localstore/store.go",
+        "internal/localstore/detached_test.go"
+      ],
+      "commit": "5bd1858a",
+      "completed_at": "2026-12-16T15:09:21.876824Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "runToReplace",
+          "loc": "internal/cmd/verify_replace.go:41",
+          "what": "lets --detach replace a run that died or failed or cannot be collected and keeps only a dead run's finished package reports"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "README.md",
+        "ARCHITECTURE.md",
+        "assets/prompts/_verify.detached.md",
+        "internal/cmd/options_docs_test.go",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "119d4efd",
+      "completed_at": "2026-12-16T15:26:57.957466Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "_verify.detached.md",
+          "loc": "assets/prompts/_verify.detached.md:1",
+          "what": "tells /dross-verify how to read every detached run state and when --detach replaces a run; its quoted phrases are tested against the real output"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/remote/lock.go",
+        "internal/remote/lock_test.go",
+        "internal/remote/hold.go",
+        "internal/remote/hold_test.go",
+        "internal/remote/remote.go"
+      ],
+      "commit": "12d60061",
+      "completed_at": "2026-12-16T10:18:09.918192Z",
+      "landmarks": [
+        {
+          "feature": "host lock",
+          "symbol": "holderFunc",
+          "loc": "internal/remote/lock.go:312",
+          "what": "a recorded holder whose pid is gone or reused is printed as stale and heartbeats ask the host again who holds the lock"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/remote/gitsync.go",
+        "internal/remote/gitsync_test.go",
+        "internal/cmd/test.go",
+        "internal/cmd/test_remote_test.go",
+        "internal/secretscan/writers.go"
+      ],
+      "commit": "a5bd032f",
+      "completed_at": "2026-12-16T09:46:26.425308Z",
+      "landmarks": [
+        {
+          "feature": "remote sync",
+          "symbol": "SyncSteps",
+          "loc": "internal/remote/gitsync.go:60",
+          "what": "a linked worktree is pushed as ordered rsync steps with a staged real .git at its own HEAD; an ordinary root stays one SyncArgs push"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/remote/runtree.go",
+        "internal/remote/runtree_test.go",
+        "internal/remotetest/fakehost.go",
+        "internal/remotetest/fakehost_test.go",
+        "internal/secretscan/writers.go"
+      ],
+      "commit": "a257c5bc",
+      "completed_at": "2026-12-16T10:40:21.219164Z",
+      "landmarks": [
+        {
+          "feature": "per-leg run trees",
+          "symbol": "PrepareTreeScript",
+          "loc": "internal/remote/runtree.go:154",
+          "what": "claims a run id on the host and fills its own source tree from the seed and the shared workdir so a push sends only what changed"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/localstore/store.go",
+        "internal/localstore/detached_test.go",
+        "internal/gatestate/storelock.go",
+        "internal/gatestate/storelock_test.go",
+        "internal/secretscan/writers.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "9d9b7670",
+      "completed_at": "2026-12-16T11:20:21.713782Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "SweepableLeftovers",
+          "loc": "internal/localstore/store.go:503",
+          "what": "run records carry their own tree and host leftovers are listed for cleanup under one cross-process lock that also protects Save"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/remote/treesweep.go",
+        "internal/remote/treesweep_test.go",
+        "internal/remote/runtree.go"
+      ],
+      "commit": "cc661b3f",
+      "completed_at": "2026-12-16T12:24:29.566695Z",
+      "landmarks": [
+        {
+          "feature": "mutation leg trees",
+          "symbol": "SweepScript",
+          "loc": "internal/remote/treesweep.go:32",
+          "what": "removes the host source trees of runs that are over and keeps a dead run's finished package reports; also runs at the start of every PrepareTreeScript"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/remote/cancel.go",
+        "internal/remote/cancel_test.go"
+      ],
+      "commit": "35e736d8",
+      "completed_at": "2026-12-16T11:34:14.104589Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "CancelScript",
+          "loc": "internal/remote/cancel.go:66",
+          "what": "signals a run's process group only when the liveness probe ties it to the run and removes its directories once the group has ended"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/verify_outcome.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go",
+        "internal/cmd/verify_results_test.go"
+      ],
+      "commit": "7278053a",
+      "completed_at": "2026-12-16T11:50:50.112843Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "judgeRun",
+          "loc": "internal/cmd/verify_outcome.go:65",
+          "what": "decides what a detached run has come to from its record and host status; both verify status and verify results act on its verdict"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/doctor.go",
+        "internal/cmd/test.go",
+        "internal/cmd/doctor_remote_test.go",
+        "internal/cmd/test_wait_test.go"
+      ],
+      "commit": "c3e0b993",
+      "completed_at": "2026-12-16T12:00:26.937703Z",
+      "landmarks": [
+        {
+          "feature": "host lock",
+          "symbol": "reportHostLock",
+          "loc": "internal/cmd/doctor.go:1559",
+          "what": "prints who holds the remote host lock and labels a recorded holder whose process is gone as stale"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "parsePackageResult (internal/remote/liveness.go) passes the package name through protocolToken, which refuses anything over maxProtocolToken = 200 bytes (internal/remote/lock.go:358). ParseStatus then returns an error for the whole status, so one very long package path would make a finished run's state and exit code unreadable. The limit was set for short names such as phases and run ids, not paths. Either bound the name where the packages line is written or allow a longer limit here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "ParseStatus demotes Dead and Rebooted to Unknown when state is empty, on the reasoning that the directory is being removed. The state files are renamed into place without an fsync, so a hard host crash could in principle leave a zero-length state file. That run would then read as unknown rather than rebooted. This errs on the safe side and is rare.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "On a host with no readable boot_id, recordBoot's `cat ... \u003e boot.tmp \u0026\u0026 mv` leaves an empty boot.tmp in the run directory. It is harmless, since nothing reads it and the directory is removed whole.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The SIGKILL, real-zombie, --at sleep and lock-queue tests need setsid, flock and /proc, and skip on macOS. A green local run there does not exercise them; only the fake-/proc verdict tests run on such a host.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "legID is run id + adapter name only, so later legs of the same adapter under one run id reuse it (mutationcfg.go:245 appends Stryker adapters in a loop; survivor_drain.go:164 calls g.Run). If one leg's drop fails, the next leg's prepare skips its own id in the sweep and then refuses with 'run already exists', so a reported-only cleanup failure becomes a hard failure of the next leg. The 'a later leg there removes it' message (launcher.go:461) is also untrue for that leg. No test covers a same-adapter leg after a failed drop.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The new refusal text and comments in checkRemoteScratchSpace (launcher.go:840-845) say remote_scratch_base moves the build cache, but toolTarget (launcher.go:407) still exports the cache vars and TMPDIR from remoteScratchDir(l.Target.Workdir), which ignores Target.ScratchBase. remoteToolScript creates the ScratchBase directory instead, and removeRemoteScratch (launcher.go:937) refuses to wipe it because the paths differ. This mismatch predates the diff, but a user who follows the advice gets a TMPDIR that was never created. The new tests with ScratchBase set only exercise the space probe, so they do not catch it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "hostFreeBytes drops the probe error and reports 'not ok', which refuses nothing. The reason is documented on checkRemoteScratchSpace ('an unanswerable check must not become a new way for a run not to happen'), so this is deliberate, but the old inline comments at the discard sites are gone.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/mutation/stryker_test.go is listed in the task's files but is not changed by the diff; nothing in the contract depends on it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/verify.go:763 - a collect refused through outcomeFailedPackage or outcomeFailedEmpty does not stamp the record uncollectable; only the two refusals after the fetch do. This is defensible because judgeRun re-derives those outcomes from the host, and TestRefusedCollectRemovesNothing pins the package case as 'running'. outcomeFailedEmpty ('no package wrote a report') is still close to 'refused as unmeasurable' and has no row in that table. Make sure the later dispatch task does not rely on the stamp alone.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:906 - if noteLeftovers fails after a board failure, its error replaces finishErr, so the board failure and its exit code are not reported. The ClearDetachedRun error path just below already behaved this way. errors.Join would keep both.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_cleanup_test.go - the 'died' and 'pid reused' rows of TestCancelOnAHost skip on a machine without /proc. There the real-script path is unproven and only the stubbed TestCancelSaysWhatItDid covers those outcomes.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The switch on CancelOutcome handles killed, nothing and not-ours by name. CancelUnconfirmed (defined in internal/remote/cancel.go) falls to a default arm that prints that the run may still be running, so no value is silently dropped.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-12",
+          "text": "Swallowed error, uncommented: internal/mutation/deps.go:167 runs `\"$pm\" config get ignore-scripts \u003c /dev/null 2\u003e /dev/null` inside a `[ ... = true ]` test. If the probe fails, its stderr is dropped, its status is lost, and the result reads as 'scripts are enabled'. A project whose package manager is set to run no scripts then gets its lifecycle scripts executed on a hit, with nothing logged. Surface the failure (report it on stderr, or fall back to the install, as the file header promises for anything in doubt), or state the reason beside it. hookScript at deps.go:217 discards the two `--version` failures the same way, which leaves an empty version in npm_config_user_agent.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-12",
+          "text": "Partial value set: the `case \"$pm\" in npm|pnpm) ... esac` at internal/mutation/deps.go:166-168 decides whether an install would run scripts, but handles only two of the four package managers defined in nodeRestores (internal/mutation/launcher.go:256) and nodeHookOrders (deps.go:63). yarn and bun fall through silently, so `unhooked` is never reported for them and their hooks always run on a hit, even if the project has turned scripts off. Nothing in the code says this is intended. Handle them, or add an arm with a comment saying why they need no check.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "Yarn classic looks mishandled on a hit. internal/cmd/onboard.go:212 maps any yarn.lock to 'yarn', so a v1 project reaches this code. The comment at deps.go:74 says yarn does not run `prepare` on an install, which is true of Berry, but v1 does run the root's `prepare`. yarnWorkspaceRe also matches only Berry's `resolution: \"...@workspace:...\"` lines, so v1 workspace members yield no hooks and no error. If v1 accepts the `--immutable` install (I believe it ignores the unknown flag, not verified here), leg 2 would skip a `prepare` that leg 1 ran. Detecting a lockfile without `__metadata:` and not keeping its dependencies would close this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "A dependency's own lifecycle script can read project sources and write into node_modules, for example @prisma/client's postinstall generating a client from schema.prisma. That output is kept, the key does not cover the source it came from, and only the project's own hooks rerun. A changed schema with an unchanged lockfile would be measured against the old generated client, contrary to the header's claim that a leg taking the copy 'still measures only its own sources'.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The key leaves out package.json, as specified, so a hit also skips the manifest/lockfile consistency check that `--frozen-lockfile` and `npm ci` make. A dependency added to package.json without updating the lockfile fails the leg on a miss but goes ahead on a hit. Install settings held in package.json, such as pnpm.onlyBuiltDependencies, are missed in the same way.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "lockfilePaths (deps.go:269-273) treats any Contain or Stat error as 'no lockfile here'. An unreadable lockfile therefore means a reinstall on every leg with no message. The direction is safe and the file header covers it in general ('Whatever is in doubt is installed'), but separating fs.ErrNotExist from other errors would make the cause visible.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "If takeDeps returns an error after takeScript has started copying (connection cut, or an answer that does not parse), restoreNode installs without removing what was already copied into the tree. Only a copy failure detected inside the script is cleaned up. No test covers an install that starts after such a failure.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The retarget step's unquoted `${body//$old/$tree}` is safe only because workdirRe in internal/remote/remote.go limits paths to [A-Za-z0-9._/-]. With a wider allowlist, glob characters in the path would be read as a pattern.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The tests run the real scripts against a fake host and cover a save killed before the rename, a half-finished restore, pushed node_modules fixtures and hook order for all four package managers.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "internal/mutation/deps.go takeScript: the key hashes only .npmrc, pnpm-workspace.yaml and .yarnrc.yml in the lockfile and tool directories. Other install inputs are ignored: .pnpmfile.cjs, pnpm/yarn patch files, the host user's ~/.npmrc, and environment such as NODE_ENV or npm_config_* sent on the target. A frozen install would reject a changed pnpmfile or patch against the lockfile's checksum, but a hit skips that check. A copy made while the user's config had ignore-scripts=true or omit=dev is still taken after that setting is changed, so dependencies can be left unbuilt or missing. Consider hashing .pnpmfile.cjs and the patch files, and including the effective ignore-scripts answer in the key.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "internal/mutation/deps.go keepScript: the copy is saved after the project's own hooks have run, so whatever a root postinstall wrote inside node_modules (patch-package, for example) is kept. Editing a patch without touching the lockfile reapplies it over an already patched package. That can fail one leg before forgetDeps clears the copy. Deleting a patch leaves the old patched code in place silently until the key changes. The file header describes only project hooks that write outside node_modules, so this limit is undocumented.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/mutation/deps.go parseTaken: one dependency directory whose name fails depsNameRe makes the whole answer an error. Such a project would then copy, take back and reinstall on every leg, and the only message is that something 'is no package name'. Rejecting the name in keepScript, or naming it in the note, would make this diagnosable.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/mutation/deps.go restoreNode: when a hit is dropped because package.json changed outside its scripts, the leg reinstalls without a note. Most other reasons for installing are announced on the terminal.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "leftTrees is keyed on the *remote.Target pointer. mutationcfg.Configured gives every adapter of one command the same pointer, so this works today. A caller that copied the target for each leg would silently lose the protection.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/cmd/verify.go abandonDispatch forgets the leftover whenever cancelOnHost returns no error, even when the outcome is CancelUnconfirmed. If ssh drops while the prepare script is still running on the host (for example waiting up to 600s for treeLock), the cancel finds nothing, removes nothing and succeeds. The prepare can then carry on and create the run directory and tree with nothing noting them. __dross_sweep_one never removes a detached tree that has no state file and is not written off, so it would stay for good. Consider keeping the note when the cause is ErrTransport and the outcome is unconfirmed; the next sweep would then clear it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "forbidMeasuring in internal/cmd/verify_rescore_test.go swaps every host-reaching seam (detachSpawn, detachSync, cleanupScript, remoteProbeFn and others) but not the new detachTreeScript, so a rescore that reached a prepare or seed refresh would not be caught by that guard. skipNoDispatch was updated for the same seam.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A prepare that exits 1 is deliberately not cancelled: the script has undone its own work, and an existing run directory may belong to someone else. This narrows the contract's 'a failure at prepare is cancelled', but its stated reason is a dropped ssh, which does not apply when the host answered. The reason is commented, matches Launcher.prepareTree, and is covered by TestRefusedPrepareCancelsNothing.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The judgeEnded comment in internal/cmd/verify_outcome.go still says the run's exit code is the last package's. The new detachSequence comment says it only shows that the sequence reached its end. The header of verify_cleanup.go also says leftovers are removed by the next attached leg, and a detached dispatch now removes them too.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The end-to-end isolation tests need setsid, a real flock and /proc, so they skip on macOS. A local green run there does not exercise the main c-1 scenarios; the ubuntu-latest CI job is where they should run.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "README.md:230 still says 'One run per phase: a second `--detach` is refused and names the one in flight'. After this change a dead, failed-package, failed-empty or uncollectable run is replaced instead. README.md is not in this task's files, so a later docs task should pick it up if one does not already.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "TestOnlyTheLastDeadRunsReportsAreKept and TestDeadRunsReportsOutliveAFailedReplacement skip where there is no /proc, so on macOS the end-to-end 'two dead runs in a row' line is not exercised. There, only the stubbed TestWhatAReplacedRunLeaves covers the retention logic. The existing cancel tests use the same skip.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "A late cancel of a dead run that a --detach has already replaced still deletes the old run's directory on the host, and the reports now named by the new record's Retained go with it. The new record is left alone as the contract asks, and dropping a missing directory later succeeds, so the only effect is a Retained entry that points at nothing.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ARCHITECTURE.md's detached-run and host-lock entries got fresh line references, but other entries still point at old verify.go lines: printDetachedStatus is cited at verify.go:940 and is at 1152, markVerified at 1358 and is at 1615, refuseOrphanedAcceptances at 1454 and is at 1711, printOverallScore at 1913 and is at 2170.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "No test in the diff pins ARCHITECTURE.md's new prose on stale holders, the single run verdict (judgeRun) and cancel's process check; only the host paths and the dependency-cache lists are guarded there. The test_contract does not ask for more.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-9",
+          "text": "Uncommented quiet fallback in holderFunc, internal/remote/lock.go:300-311. Failures of `cat $proc/$pid/stat`, `awk ... $proc/stat` (btime) and `getconf CLK_TCK` are sent to /dev/null, and the case arm `:*|*::*|*:|*:0|*[!0-9:]*) ;;` at line 309 silently skips the start-time comparison. The record then reads as not stale, so a reused pid is named as the live current holder with nothing logged or surfaced. The function's 'What each step rests on' comment explains hidden /proc/1 and the numeric checks on pid and since, but says nothing about missing ticks, btime or hz. The tests ('no boot time on the host', 'no tick rate on the host', 'stat not readable') show the outcome is intended, so a comment stating the reason at that arm is enough.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "holderFunc now forks roughly a dozen processes (awk, two sed|tail pipelines, cat, awk, getconf) between printing lock=waiting or lock=busy and printing the record. Previously it was one awk. assembleLockEvents gives up after holderLull = 300ms (hold.go:104), and its comment still says the record is printed 'immediately after the line'. On a host saturated by a mutation leg the lull can expire first; the record and its stale line are then dropped and the holder reads as 'not yet recorded'. TestAcquireSeesAStaleHolder could flake the same way. Computing the record before printing the lock= line, or raising the lull, would remove the risk.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The start-time check compares the current btime with a since recorded earlier. Linux's btime moves when the wall clock is stepped, so a forward step of more than about a second after the lock was taken can make a live holder that started just before since look like a reused pid, and it is marked stale. The one-second tolerance only covers rounding. This is rare, but the comment should at least mention it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "askHolder (hold.go:314-321) drops the probe's error. The doc comment and the test_contract both call for naming nobody on failure, so the outcome is right, but a heartbeat after a transport failure looks the same as one where the lock is free or no holder is recorded. Consider saying in the line that the holder could not be read.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "reportHostLock in internal/cmd/doctor.go:1568-1572 formats the holder's fields itself instead of using Name, so doctor still prints a stale record as 'held by ...'. scheduledReason in internal/cmd/verify.go:1069 likewise says 'starting (holds the host lock)' for the run's own stale record. This task's record does not claim either surface; a sibling task needs to.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "remote.go:556 says 'awk for the reason holderLines gives: it always ends its last line', but this diff removed that explanation from holderLines, so the reference now points at nothing.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/cmd/doctor.go:1569-1572 formats the holder itself (project/phase/run/user/pid/since) instead of using Holder.Name(), so doctor still prints a stale record as 'held by \u003cdead run\u003e' and ignores the new Stale field. This task's record does not claim doctor and its file is not listed, so it is not a spec finding here; confirm a sibling task owns it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/cmd/verify.go:1069 tests Holder.RunID == rec.RunID before it reaches WaitLine, so a scheduled run whose own recorded process is gone while a child keeps the lock still reads 'starting (holds the host lock)' even with Holder.Stale set. Outside this task's files; confirm a sibling task covers it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "askHolder (internal/remote/hold.go:310) starts an ssh with no timeout or cancellation. If that probe hangs, no later heartbeat in the same wait can name a holder, and the goroutine and its ssh outlive Acquire. The session outcome is not delayed and heartbeats continue, which TestHeartbeatsSurviveAHungProbe covers.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestHeartbeatNamesWhoHoldsTheLockNow compares every beat exactly at a 50ms interval. If the probe goroutine is not scheduled within one tick on a loaded machine, a 'the host has not said who holds it' beat appears and the test fails spuriously.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestDeadHolderOnARealFlockIsStale and the real pid 1 half of TestAnotherUsersProcessIsNotStale skip where /proc is absent, so on macOS the real-flock contract line is only exercised by the remote gate. The fakeHost tests cover the same judging logic locally.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error at internal/remote/gitsync.go:79: SyncSteps' cleanup calls os.RemoveAll(stage) and drops its error, with no adjacent comment giving a reason. The staging dir holds a copy of the repository's .git/config (which can carry credentials in a remote URL), the index and the refs, so a failed removal leaves them in the OS temp dir with nothing logged. Report the failure, or state next to the call why dropping it is acceptable.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error and quiet fallback at internal/remote/gitsync.go:252 (stageRefs): any failure of `git symbolic-ref HEAD` is treated as a detached HEAD. The error is overwritten by the rev-parse result, with no comment and nothing surfaced. If symbolic-ref fails for another reason and rev-parse then succeeds, the host is silently given a detached HEAD instead of the worktree's branch. internal/gate/pair.go:284-293 (onBranch) already separates the two cases: `symbolic-ref -q HEAD` exiting 1 means detached, and anything else is an error. Do the same here, or comment the discard.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "correctConfig clears core.worktree only from the staged `config`, but stageGit also copies the git dir's `config.worktree` unedited. In a submodule or separate git dir, `git sparse-checkout` moves core.worktree from config into config.worktree, so the host's .git would still name this machine's work tree path and git there would fail or use the wrong directory. SyncSteps' doc lists both root kinds as handled. The separate-git-dir test sets core.worktree only in config, so it does not catch this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "hasGitFile (internal/remote/gitsync.go) returns false for any Lstat error, not only a missing file, so an unreadable .git is treated as an ordinary root. Such a failure will most likely also break the git or rsync calls on the same root, so it should still surface. Returning errors other than fs.ErrNotExist would make that certain.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The 'nothing left behind' checks use `left, _ := os.ReadDir(tmp); len(left) != 0` in TestSyncTreeToHandsItsFiltersToTheTreePush, TestWorktreePushWithAMissingRepositoryIsRefused and TestWorktreePushOnlyReadsTheRepository. A ReadDir failure gives an empty list and the assertion passes without checking anything. Fail the test on the error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Step 3 sends HEAD and packed-refs in one rsync, so a push that dies inside that step can leave HEAD naming a branch the host's refs do not have yet. The SyncSteps comment, that a push dying part-way leaves the host on its previous commit, holds between steps but not within the last one.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "No production caller passes --delete-excluded yet; redProofSyncFilters emits only --exclude= rules. spellOutDeleteExcluded is therefore exercised only by tests in this diff.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:287 and internal/mutation/launcher.go:522 still call remote.SyncArgs directly, so those pushes still send a linked worktree's .git file. This task's record claims only syncTreeTo, so it is not a finding here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/remote/gitsync.go SyncSteps: a linked worktree with a populated submodule still lands broken. Only the root /.git is excluded from the tree step, so \u003csub\u003e/.git (a file pointing into \u003crepo\u003e/.git/worktrees/\u003cx\u003e/modules/\u003csub\u003e) is sent as is and dangles on the host. Git commands inside the submodule fail there, and `git status` in the superproject probably does too, since git dies on an unresolvable gitfile. Nothing stages or rewrites modules/, and no test or comment states the gap.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/remote/gitsync.go step 2 sends the shared objects directory verbatim, including objects/info/alternates. For a worktree of a repository cloned with --shared or --reference, that file names a path on this machine, so the host's HEAD can name objects it does not have. An ordinary sync already has this problem, but the new path claims a working .git and neither detects nor mentions it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/remote/gitsync.go spellOutDeleteExcluded is not in the task description or test_contract, and nothing in the repository outside the new tests passes --delete-excluded. It recognises only three exclude spellings; any other form (e.g. '--filter=- x') passes through and silently keeps the host's copy. The comment documents this, but a future caller gets no error. Consider landing it with the task that needs it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "hasGitFile treats a .git that is a symlink to a directory as an ordinary root, so plain rsync -a sends the link and it dangles on the host. This is unchanged from before and outside the described 'regular file' case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:287 and internal/mutation/launcher.go:522 still call SyncArgs directly, so those syncs from a linked worktree still push the pointer file. This task's record claims only syncTreeTo, so it is not a finding here, but c-8 is not fully met until they move over.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The step-order test runs git fsck, log and rev-parse on the host after every step rather than comparing argv positions, so swapping the objects and HEAD steps would fail it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Uncommented swallowed error at internal/remote/runtree_test.go:684 (TestTreeScriptsTakeTurns): `t.Cleanup(func() { _ = hold.Process.Kill() })` discards Kill's error with no adjacent comment giving the reason. On the success path the process has already been waited for, so os.ErrProcessDone is expected. On an early t.Fatal, a failed Kill leaves the bash loop polling forever for a release file. State the reason beside it, or report any error other than os.ErrProcessDone.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The .runs suffix separates the runs root from this workdir's own build cache, but not from a sibling's. A granted workdir named `\u003crepo\u003e.runs` beside `\u003crepo\u003e` gets `.dross-cache/\u003crepo\u003e.runs` as its build cache (internal/mutation/launcher.go:661), which is exactly RunsRoot for `\u003crepo\u003e`. Its scratch rm -rf would then delete live trees and the seed. This needs an unusual directory name.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestScratchCleanupSparesTheTrees spells out the build cache path itself instead of getting it from the production derivation in internal/mutation. It matches launcher.go:661 today, but would not notice if that derivation moved.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestTreeScriptsTakeTurns is the only test of the per-workdir lock, and it skips where there is no real flock. A stock macOS run therefore does not exercise exclusion; only a host with flock does.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-12",
+          "text": "internal/remote/runtree.go's header says the push compares content, so whatever a prepare put in the tree, the leg measures what was pushed. For a linked worktree that does not hold for .git/objects. SyncSteps (internal/remote/gitsync.go:104) pushes objects with plain -azk and applies the LegPushRules only to the tree step. A seeded object with the right size and mtime but wrong bytes is therefore not corrected, and RefreshSeedScript's --checksum copy carries it on. This is rare and does not touch source files, but the comment should be narrowed or the objects step given --checksum.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestTreeScriptsTakeTurns is the only test that exercises the per-workdir flock, and it skips on a machine without a real flock (stock macOS). The exclusion property is only checked where flock is installed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-12",
+          "text": "TestScratchCleanupSparesTheTrees spells the build-cache path out by hand instead of using the derivation in internal/mutation (Launcher.remoteScratch, remoteScratchDir). The two agree today, but a change to the real derivation would not turn this test red.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "internal/localstore/store.go:827: in Store.write's failed-write branch, `tmp.Close()` discards its error with no adjacent comment giving the reason. The write error itself is returned, so the impact is small, but every uncommented discard is a hit. Add a one-line reason, as the diff does for its other discards (for example the f.Close in storelock.go), or join the close error into the returned one.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "internal/localstore/store.go SweepableLeftovers protects ids that are being dispatched or have a run record, but not a run named by some record's Retained. Its doc comment says it returns directories 'nothing on this machine still needs'. If a dispatch dies after recording its run but before removing its leftover, and that run later dies and is replaced, the stale leftover still names the RunDir that Retained keeps and becomes sweepable. That would delete the reports the dead_run_retention decision keeps. AddLeftover makes this hard to undo: re-adding the run with an empty RunDir keeps the old RunDir. Either skip or blank a RunDir that a Retained entry names, or document that callers must check.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/gatestate/storelock.go: the dispatch file of a killed dispatch is never removed. DispatchHolders only probes it, so .dross/gate/dispatch/ gains one empty file per killed dispatch and every sweep probes them all. This is harmless for correctness.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/localstore/store.go write: when the rename fails with a permission error, the file is rewritten in place, so a lock-free reader can see a partial store in that case. The comment documents this trade-off and TestReadOnlyDirStillTakesAWrite covers the write.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestLockedWritesStayOutOfGit excludes local.toml through .git/info/exclude, so it proves that only the lock, dispatch and temp files stay out of git status. The test comment says so.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/localstore/store.go:878-882: when the rename is refused with ErrPermission, write falls back to an in-place os.WriteFile, which truncates first. The comment says this can happen on Windows while a reader has the file open, and .goreleaser.yaml ships Windows builds. Lock-free readers there can still see an empty or partial store, and a kill mid-write leaves a truncated one. Consider retrying the rename briefly before falling back, or limiting the fallback to a .dross directory that is not writable.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/gatestate/storelock.go HoldDispatch: only the returned release closure keeps the *os.File reachable. If a caller discards release, the garbage collector can close the file and drop the lock while the process is still alive, contrary to the doc comment ('until release is called or the process dies'). Both test helpers discard it (TestDispatchHoldHelper, and the 'dispatch' case of TestLocalStoreHelper). The risk is low in short tests, but a real caller doing this would let a sweep delete a live dispatch's directories. Keep a package-level reference, or document that release must be retained.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestLockedWritesStayOutOfGit excludes .dross/local.toml by hand through .git/info/exclude, so it proves that the lock, dispatch and temp files stay out of git status, not local.toml itself. The test comment says so, and local.toml's visibility predates this task.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Save keeps only runs and leftovers from disk. Grants and settings written between a caller's Load and its Save are still overwritten by the loaded copy, for example when `dross local set` races `dross trust`. The task record does not claim this, and the behaviour predates the diff.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A newly created local.toml is now mode 0600 instead of 0666 less the umask, and a local.toml that is a symlink is replaced by a regular file rather than written through. Neither is mentioned in the task description.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A killed dispatch's file in .dross/gate/dispatch/ is never removed, so these files accumulate, one per killed dispatch. They are git-ignored and an unlocked one is correctly read as meaning nothing.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-6",
+          "text": "Swallowed error and silent catch-all in __dross_owner_over (internal/remote/treesweep.go, the case on the lock= line, about lines 140-144): only free and busy are handled, and `*) return 1` silently takes `lock=error flock \u003ccode\u003e`, `lock=error open`, and no lock line at all (tool=no). The value set is defined in LockStatusScript (internal/remote/lock.go:360-375); ParseLockStatus (lock.go:426-428) prints the error and fails on it. Keeping the tree is right, but nothing is said: the script still exits 0, run() in remote.go discards stderr on success, and ParseSweep returns no note although its doc says notes say what the sweep could not do. On a host where the probe keeps failing, attached trees pile up unexplained. The adjacent comment covers empty, stale and hidden-/proc records but not a failed probe, and the 'the probe fails' test case asserts that nothing is reported. Emit a __dross_say note, once per sweep.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "A dead job can leave its mutation tool running in its process group, which CancelScript documents and checks with __dross_running (internal/remote/cancel.go:59-63). The sweep treats such a run as over and removes the tree under the still-running tool, without checking the group or leaving a note. The tool can recreate files behind the rm. For a written-off run the run directory and the caller's leftover entry also go, so a recreated tree would have nothing left to get it swept.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "A written-off run with no pid file is discarded without looking at its self file. DetachScript starts the job before it writes pid, and the job writes self as its first act, so a dispatch shell cut off between the two leaves a live run with self and no pid. Once written off, its tree would be removed while it runs. The window is tiny and the contract allows removing a written-off run with no pid, but self existing without a pid is evidence that the job did start.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "If a written-off attached leg's owner file is missing or unreadable, kind reads as empty, so it is judged as a detached run with no pid and removed without consulting the host lock. The comment only promises safety for runs that were not written off.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "No test checks that the sweep runs under the runs-root flock. The stub flock in internal/remote/treesweep_test.go always grants fd 8, and TestTreeScriptsTakeTurns in runtree_test.go builds only the prepare and refresh scripts. Dropping treeLock from SweepScript, or moving the sweep ahead of openRunsRoot in PrepareTreeScript, would probably leave the suite green, although the proof that an attached leg is over depends on no tree appearing during the scan. Adding SweepScript to TestTreeScriptsTakeTurns would cover the first case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "__dross_owner_over in internal/remote/treesweep.go accepts a holder pid of any length, while holderFunc in lock.go ignores pids of 11 or more digits and so never marks them stale. A malformed record with such a pid and a different run id would count as a live holder. Only a forged or corrupt lock file can cause this; adding the ???????????* pattern to the pid case would align the two.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "SweepScript goes through openRunsRoot, whose mkdir -p creates \u003cworkdir\u003e/.dross-runs, so a standalone sweep of a host whose workdir is gone recreates it empty. The 'could not enter the workdir' message is then nearly unreachable.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The test_contract line about runtree.go's header comment can only be checked by reading. The new text agrees with SyncSteps in internal/remote/gitsync.go: the objects step has no --checksum, while the tree step (with LegPushRules) and the metadata step do.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "Swallowed error with a quiet fallback at internal/remote/cancel.go:112-113 (__dross_running). The `cat \"$__proc\"/[0-9]*/stat 2\u003e/dev/null | awk ...` pipeline discards its failure, and empty output is read as 'no process of the group is left'. If cat cannot be executed (the /proc glob exceeds ARG_MAX on a host with very many processes, and that message is suppressed too) or awk is missing (livenessFunc can still say alive without awk), the first look after TERM returns 'ended'. __dross_end then succeeds, KILL is never sent, the script prints 'killed', and the directories are removed under a child that may have ignored TERM. The adjacent comment explains the kill's discarded error but not this one. A look that read no stat line at all should count as not confirmed.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "cancel.go:92 decides 'not ours' from /proc/\u003cpid\u003e existing after a dead verdict, but livenessFunc (liveness.go:144) also returns dead for a zombie. On a host or container whose init does not reap, the run's own zombie is reported as 'not ours', i.e. as a pid belonging to another process. No test covers a zombie at probe time; the 'only a zombie is left' case is a zombie only in stat, after an alive verdict.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "If the job's leader shell was killed alone (for example by the OOM killer) while the tool's children live on in its group, the probe says dead, so the cancel prints 'nothing to kill' and removes the directories while those children may still be writing. This follows the task's 'only when the fragment says alive' rule, but the outcome text and the CancelNothing comment overstate what is known.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRealCancelBeforeTheToolStarts (queued=true) waits for a live scheduled run with a self file, but not for lock=waiting in the log as TestRealKilledRunReadsDead does, so the cancel can land just before the job blocks on flock. The lock holder is also not registered with t.Cleanup, so an early Fatal leaves a sleep 300 running.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "No test removes a tree after an actual kill: the fakeHost and realHost kill tests all pass an empty treeDir because their run id r1 does not match legIDRe. Tree removal is covered only on the unknown-liveness path, and the removal code is shared.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "internal/remote/cancel_test.go, TestRealCancelBeforeTheToolStarts (queued=false): the start time is now+2s, and DetachScript truncates it to whole seconds, so the job may sleep only a little over 1s. The dispatch, the status polls and the cancel's own liveness probe must all finish in that window. On a loaded host the run can leave 'scheduled' first, and the test then fails although the cancel is correct. A longer --at would remove the race.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "CancelScript accepts both \u003cruns root\u003e/\u003cid\u003e and \u003cruns root\u003e/\u003cid\u003e/tree as treeDir, and always removes the whole leg directory. That matches RunTree's Workdir and DropScript, and every other path is refused before a script is built.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "No single test covers an unknown-liveness run that has both a run directory and a tree and also asserts the outcome. TestCancelRemovesOneRunExactly checks that both are removed but ignores the outcome; TestCancelSignalsNothingItCannotTie checks the outcome and the missing signal without a tree. Together they cover the contract line, because removal does not depend on the outcome.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "The new failed refusal in internal/cmd/verify.go tells the user to run `dross verify status --cancel` on a run just judged dead or rebooted. detachCancel still goes through cancelLine, which runs `kill -- -$(cat pid)` with no check that the pid still belongs to the run. After a reboot or pid reuse, that could signal an unrelated process group. Wire in the identity-checked cancel before this advice ships.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "Nothing in the tree appends lines to the run's packages file yet: DetachScript only creates it empty, and detachSequence writes only the per-package .exit files. On a real host outcomeFailedPackage therefore cannot occur, and a run with a failed package still reads finished (exit 0) until the writer lands. This task's record does not claim the writer.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "judgeEnded's comment says the run's exit code is the last package's. detachSequence ends each step with a printf that records the tool's code, so the run's code is normally that printf's, i.e. 0. failed-empty in practice covers lock refusals (126/127), not a failing last package.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "The unconfirmed refusal only says to ask again later. A run that can never be confirmed, such as an earlier-dross run with too little recorded, gets no pointer to --cancel as the way to clear its record.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "BusyError for a stale holder still reads 'held by an unrecorded process (stale record: ...)' (internal/remote/hold.go:37), while doctor and alongsideLine now say 'in use by'. It never names the dead run as the holder, so the contract is met; only the verb differs between surfaces.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }

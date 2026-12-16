@@ -46,7 +46,7 @@ test_contract = [
   "a package failure line appended just before exit is always present in a status that reports HasExit",
   "StatusScript contains no mkdir, rm or redirect into the run dir",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -72,7 +72,7 @@ test_contract = [
   "a world-writable record containing its own staleness line cannot set Stale, and a forged pid (a shell command, or -1) runs nothing",
   "holder A leaves and B takes the lock during a wait: the next heartbeat names B, or nobody if the re-probe fails, never A; an expired bounded wait reports the holder from busy, not the one kept from waiting",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-3"
@@ -100,7 +100,7 @@ test_contract = [
   "a failed step stops the rest and the suite line is never spawned; red-proof filters precede the source operand in every step that sends the tree",
   "an ordinary checkout still spawns exactly one rsync, to the shared workdir",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -143,7 +143,7 @@ test_contract = [
   "every new accessor refuses a git-tracked local.toml, and nothing new is reachable through localstore.Keys",
   "dropping TreeDir, the retained run's workdir/run_dir or the leftover's workdir/run_dir/tree_dir from pathfence.Fields fails TestEveryPathShapedFieldIsDeclared",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -165,22 +165,8 @@ since it imports remote.
 """
 covers = ["c-1", "c-6", "c-12"]
 depends_on = ["t-3"]
-test_contract = [
-  "after a shared sync, one local edit and a prepare, a real rsync dry run of the leg's push lists exactly the edited file",
-  "after leg 1 pushes F, refreshes the seed and is dropped, leg 2's push lists nothing for F; the same holds while leg 1 is still live",
-  "with an older F in the seed and a newer F in the shared workdir, the tree gets the newer one",
-  "after the push, a file that exists only in the shared workdir or the seed, git-ignored files included, is not in the tree",
-  "a seeded file with the right size and mtime but different bytes is corrected by the push",
-  "rewriting a file in the shared workdir after prepare, in place or by rename, leaves the leg's copy unchanged; a hard-linked seed fails this",
-  "the tree never contains .dross-runs, reports/, node_modules or tool scratch from the shared workdir; preparing three legs does not nest trees",
-  "RunsRoot for /srv/dross is /srv/.dross-cache/dross.runs: never inside the workdir and never inside .dross-cache/dross, so a scratch rm -rf leaves a live tree, the seed and deps in place",
-  "no script run through the fake host names the production host lock path; dropping the temp redirect fails this before any end-to-end test can block on the lock the remote gate itself holds",
-  "a seed copy that fails part-way, or a source file vanishing mid-copy, does not fail the prepare: the push that follows completes the tree",
-  "preparing an id whose run dir exists exits non-zero and changes nothing in it; prepare works when the workdir does not exist yet",
-  "a drop interrupted after its first removal leaves the run dir, never a tree without one; swapping the order turns this red",
-  "the ssh shim runs a script and returns its exit code, the rsync shim copies into the fake host's root, and no non-test file outside internal/remotetest imports the package",
-]
-status = "pending"
+test_contract = ["after a shared sync, one local edit and a prepare, a real rsync dry run of the leg's push lists exactly the edited file", "after leg 1 pushes F, refreshes the seed and is dropped, leg 2's push lists nothing for F; the same holds while leg 1 is still live", "with an older F in the seed and a newer F in the shared workdir, the tree gets the newer one", "after the push, a file that exists only in the shared workdir or the seed, git-ignored files included, is not in the tree", "a seeded file with the right size and mtime but different bytes is corrected by the push", "rewriting a file in the shared workdir after prepare, in place or by rename, leaves the leg's copy unchanged; a hard-linked seed fails this", "the tree never contains .dross-runs, reports/, node_modules or tool scratch from the shared workdir; preparing three legs does not nest trees", "RunsRoot for /srv/dross is /srv/.dross-cache/dross.runs: never inside the workdir and never inside .dross-cache/dross, so a scratch rm -rf leaves a live tree, the seed and deps in place", "no script run through the fake host names the production host lock path; dropping the temp redirect fails this before any end-to-end test can block on the lock the remote gate itself holds", "a seed copy that fails part-way, or a source file vanishing mid-copy, does not fail the prepare: the push that follows completes the tree", "preparing an id whose run dir exists exits non-zero and changes nothing in it; prepare works when the workdir does not exist yet", "a drop interrupted after its first removal leaves the run dir, never a tree without one; swapping the order turns this red", "the ssh shim runs a script and returns its exit code, the rsync shim copies into the fake host's root, and no non-test file outside internal/remotetest imports the package", "the leg push's removal of excluded host files goes through SyncSteps' filters, never as a raw --delete-excluded to rsync: under macOS openrsync that flag sends no protect rules, and the host loses .git and .dross-runs"]
+status = "done"
 
 [[task]]
 id = "t-7"
@@ -204,7 +190,7 @@ test_contract = [
   "paths with a space and a single quote are removed exactly; a neighbouring run dir, a neighbouring tree, seed and deps survive",
   "a tree path that is not <runs root>/<run id> for the granted workdir is refused before any script is built",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-8"
@@ -229,7 +215,7 @@ test_contract = [
   "a finished earlier-dross run prints exactly today's finished (exit N) line; a live one still prints running with its ETA line; an unreachable host still prints the recorded state",
   "a scheduled run behind a stale holder prints the stale wording; a stale record carrying the run's own id does not print starting (holds the host lock)",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-9"
@@ -247,7 +233,7 @@ test_contract = [
   "doctor with a live holder prints today's line unchanged",
   "alongsideLine and BusyError given a stale holder contain stale and never say still held by that run; given a live one, alongsideLine prints today's line unchanged",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
@@ -264,17 +250,8 @@ which written-off ids it finished with, so the caller can drop them.
 """
 covers = ["c-6", "c-11"]
 depends_on = ["t-1", "t-2", "t-4"]
-test_contract = [
-  "one fake host with scheduled, running, finished-uncollected, dead, finished-and-written-off and unknown runs: a sweep removes the trees of exactly the dead and the written-off ones; the dead one keeps its package reports byte-identical",
-  "a run that writes its exit code during the scan is left alone; removing the re-read of exit after the probe turns the test red",
-  "a report without its exit file (half-written) is not kept",
-  "an attached tree is removed when the lock is free or a live, named, different run holds it; it is kept when its owner holds the lock, and when the holder record is empty or stale",
-  "an attached leg killed without cleanup has its tree removed by the next prepare, while a live sibling's stays",
-  "a run with a tree and no pid (between push and start) is kept unless its id is written off; a written-off id whose process is alive is kept and not signalled",
-  "a tree whose run dir is gone is kept unless its id is written off, since nothing shows the run stopped",
-  "earlier-dross run dirs (no tree) are never touched; only names with the run-id shape are considered, so seed, deps, a symlink or an unexpanded * removes nothing; a tree holding a mode-0555 directory is still removed",
-]
-status = "pending"
+test_contract = ["one fake host with scheduled, running, finished-uncollected, dead, finished-and-written-off and unknown runs: a sweep removes the trees of exactly the dead and the written-off ones; the dead one keeps its package reports byte-identical", "a run that writes its exit code during the scan is left alone; removing the re-read of exit after the probe turns the test red", "a report without its exit file (half-written) is not kept", "an attached tree is removed when the lock is free or a live, named, different run holds it; it is kept when its owner holds the lock, and when the holder record is empty or stale", "an attached leg killed without cleanup has its tree removed by the next prepare, while a live sibling's stays", "a run with a tree and no pid (between push and start) is kept unless its id is written off; a written-off id whose process is alive is kept and not signalled", "a tree whose run dir is gone is kept unless its id is written off, since nothing shows the run stopped", "earlier-dross run dirs (no tree) are never touched; only names with the run-id shape are considered, so seed, deps, a symlink or an unexpanded * removes nothing; a tree holding a mode-0555 directory is still removed", "runtree.go's header comment says what the push compares by content: the tree, but not a linked worktree's .git objects, which SyncSteps sends by size and time"]
+status = "done"
 
 [[task]]
 id = "t-10"
@@ -302,18 +279,8 @@ red if split off.
 """
 covers = ["c-2", "c-6", "c-8", "c-12"]
 depends_on = ["t-3", "t-4", "t-6"]
-test_contract = [
-  "fake host end to end: a fake gremlins blocks while a second sync writes different content to the shared workdir, then reports the source it sees; the report holds the launcher's content, and pointing the tool back at the shared workdir turns it red",
-  "step order is hold, space check, prepare, push, seed refresh, restore, rm, run, fetch, drop, release",
-  "a clean finish, an adapter error, a failed push and a failed restore each leave no tree; a failed drop is reported and does not fail a completed measurement",
-  "two adapters under one run id use different directories",
-  "scratch stays at <granted parent>/.dross-cache/<repo>; deriving it from the tree fails TestScratchIsNotInsideTheTree, because FindRoot would walk up into the checkout",
-  "the df probe cds to the granted workdir; if it cds into the tree, which does not exist yet, the full-volume refusal is silently lost and the test fails",
-  "with remote_scratch_base set, a full volume under the runs root still refuses the leg before anything is pushed; probing only the scratch volume turns this red",
-  "a second leg from an unchanged linked worktree sends no object files",
-  "a local run spawns nothing through the launcher seam",
-]
-status = "pending"
+test_contract = ["fake host end to end: a fake gremlins blocks while a second sync writes different content to the shared workdir, then reports the source it sees; the report holds the launcher's content, and pointing the tool back at the shared workdir turns it red", "step order is hold, space check, prepare, push, seed refresh, restore, rm, run, fetch, drop, release", "a clean finish, an adapter error, a failed push and a failed restore each leave no tree; a failed drop is reported and does not fail a completed measurement", "two adapters under one run id use different directories", "scratch stays at <granted parent>/.dross-cache/<repo>; deriving it from the tree fails TestScratchIsNotInsideTheTree, because FindRoot would walk up into the checkout", "the df probe cds to the granted workdir; if it cds into the tree, which does not exist yet, the full-volume refusal is silently lost and the test fails", "with remote_scratch_base set, a full volume under the runs root still refuses the leg before anything is pushed; probing only the scratch volume turns this red", "a second leg from an unchanged linked worktree sends no object files", "a local run spawns nothing through the launcher seam", "an error from SyncSteps' cleanup is reported and does not fail a leg whose push went through"]
+status = "done"
 
 [[task]]
 id = "t-11"
@@ -346,19 +313,8 @@ moves its recorded test names to internal/remote/cancel_test.go in this same com
 """
 covers = ["c-1", "c-5", "c-6", "c-11"]
 depends_on = ["t-4", "t-5", "t-6", "t-7", "t-8"]
-test_contract = [
-  "with different reports planted in the tree and in the shared workdir, a record with TreeDir scores the tree's and a record without it scores the shared one",
-  "collect drops the host directory only after tests.json and verify.toml are written, a board failure included; a refused collect removes nothing",
-  "a collect whose drop fails still succeeds and records a leftover",
-  "an earlier-dross record collects and cancels, and the shared workdir's own files survive both",
-  "cancel of a dead or reused-pid run says nothing was killed, clears the record and leaves no run dir; cancel of an unconfirmed run removes its run dir, clears the record and prints that it may still be running, not cancelled",
-  "cancel against an unreachable host keeps today's may-still-be-running error and records a leftover",
-  "with a leftover owed to this host, an attached remote verify and a drain each sweep once before the adapter runs; with none owed they contact the host no extra time; --local never sweeps; a leftover for host B is not sent to host A; a failed sweep warns and the verify runs",
-  "a record on host B whose retained run is on host A: collect and cancel each remove the kept reports on A and run no removal of that path on B; if A is unreachable, a leftover for A is recorded",
-  "collecting phase A leaves phase B's kept reports in place; a collect refused by a transport error does not stamp uncollectable",
-  "every recorded TestCancel* name is defined in exactly one package, so TestNoTestLost stays green; dropping TestCancelLineKillsTheProcessGroup or leaving a copy in cmd turns it red",
-]
-status = "pending"
+test_contract = ["with different reports planted in the tree and in the shared workdir, a record with TreeDir scores the tree's and a record without it scores the shared one", "collect drops the host directory only after tests.json and verify.toml are written, a board failure included; a refused collect removes nothing", "a collect whose drop fails still succeeds and records a leftover", "an earlier-dross record collects and cancels, and the shared workdir's own files survive both", "cancel of a dead or reused-pid run says nothing was killed, clears the record and leaves no run dir; cancel of an unconfirmed run removes its run dir, clears the record and prints that it may still be running, not cancelled", "cancel against an unreachable host keeps today's may-still-be-running error and records a leftover", "with a leftover owed to this host, an attached remote verify and a drain each sweep once before the adapter runs; with none owed they contact the host no extra time; --local never sweeps; a leftover for host B is not sent to host A; a failed sweep warns and the verify runs", "a record on host B whose retained run is on host A: collect and cancel each remove the kept reports on A and run no removal of that path on B; if A is unreachable, a leftover for A is recorded", "collecting phase A leaves phase B's kept reports in place; a collect refused by a transport error does not stamp uncollectable", "every recorded TestCancel* name is defined in exactly one package, so TestNoTestLost stays green; dropping TestCancelLineKillsTheProcessGroup or leaving a copy in cmd turns it red", "only leftovers whose host and workdir both match the sweep's target are passed to it: the same run id kept on one host or workdir and sweepable on another is swept only where it is sweepable", "TestRealCancelBeforeTheToolStarts schedules its unqueued run at least 10s ahead and still proves the tool never ran, so a loaded host cannot start the run before the cancel lands", "verify results on a run that cannot be confirmed names verify status --cancel as the way to clear its record, as well as asking again later"]
+status = "done"
 
 [[task]]
 id = "t-12"
@@ -375,18 +331,8 @@ its packages stay in the host's NuGet folder, so it only rewrites per-tree metad
 """
 covers = ["c-12"]
 depends_on = ["t-10"]
-test_contract = [
-  "counting fake pnpm: leg 1 installs once, leg 2 with the same lockfile installs zero times and finds node_modules in its own tree; a shared-workdir sync or a detached Go leg in between does not cause a reinstall",
-  "changing the lockfile, the package manager or the node version reinstalls; editing only package.json's scripts does not; no lockfile found means install, never skip",
-  "for Workdir web, a lockfile at the repo root and one in web/ are each found",
-  "a fake install that writes node_modules/a with an old mtime, a symlink and packages/b/node_modules/c has all three restored into a fresh tree; no pushed source file and no .svelte-kit is in the cache",
-  "a prepare hook that copies a source file into .svelte-kit/x: edit that source, leave the lockfile alone, and leg 2 installs nothing yet finds the new content; skipping the hooks on a hit turns this red",
-  "on a hit the hooks run in the install's own order, a project without hooks runs none, and a failing hook fails the leg by name",
-  "stryker-net runs dotnet restore in its own tree on every leg, and no environment dross sends redirects NUGET_PACKAGES",
-  "a failed install, or a save interrupted before the rename, is never taken for a hit; a copy that fails part-way is removed and falls back to the install",
-  "writing to a restored file leaves the cached copy unchanged; saving a new key removes the previous one for that adapter and workdir",
-]
-status = "pending"
+test_contract = ["counting fake pnpm: leg 1 installs once, leg 2 with the same lockfile installs zero times and finds node_modules in its own tree; a shared-workdir sync or a detached Go leg in between does not cause a reinstall", "changing the lockfile, the package manager or the node version reinstalls; editing only package.json's scripts does not; no lockfile found means install, never skip", "for Workdir web, a lockfile at the repo root and one in web/ are each found", "a fake install that writes node_modules/a with an old mtime, a symlink and packages/b/node_modules/c has all three restored into a fresh tree; no pushed source file and no .svelte-kit is in the cache", "a prepare hook that copies a source file into .svelte-kit/x: edit that source, leave the lockfile alone, and leg 2 installs nothing yet finds the new content; skipping the hooks on a hit turns this red", "on a hit the hooks run in the install's own order, a project without hooks runs none, and a failing hook fails the leg by name", "stryker-net runs dotnet restore in its own tree on every leg, and no environment dross sends redirects NUGET_PACKAGES", "a failed install, or a save interrupted before the rename, is never taken for a hit; a copy that fails part-way is removed and falls back to the install", "writing to a restored file leaves the cached copy unchanged; saving a new key removes the previous one for that adapter and workdir", "a second leg of the same adapter under one run id, after the first one's drop failed, gets a tree of its own and measures; reusing the first leg's id turns this red"]
+status = "done"
 
 [[task]]
 id = "t-13"
@@ -402,26 +348,14 @@ skipNoDispatch must also fail on a prepare.
 """
 covers = ["c-1", "c-7", "c-8", "c-12"]
 depends_on = ["t-3", "t-10", "t-11"]
-test_contract = [
-  "fake host end to end, with the fake tool held at a gate: while the run is scheduled, and again while running, syncTreeTo, a red-proof push, an attached leg and a second phase's dispatch each sync different content; the collected report carries the dispatched content, and the state, pid and exit files are the run's own; pointing any one back at the shared workdir turns its own subtest red",
-  "with dispatch A paused between prepare and push, and again between push and spawn, a second phase's dispatch, an attached verify and a drain from the same checkout each run their sweep: A's tree is intact and its report is complete; releasing the lock before the push turns this red",
-  "a dispatch SIGKILLed between prepare and spawn has its tree removed by the next dispatch from that checkout",
-  "after every run in that scenario is collected, cancelled or closed, the runs root holds only seed and deps, and .dross-runs is empty",
-  "while a run is live and after a leg has refreshed the seed, a walk of the shared workdir finds no second copy of any pushed source file; putting the tree or the seed back under .dross-runs turns this red",
-  "a failed cd into the tree runs no package and exits non-zero; no tool ever starts in the shared workdir",
-  "the sequence under real bash with package 2 of 3 failing yields three packages lines with the tool's own codes and the right report flag, and package 3 still runs",
-  "a failure at prepare, push or spawn records no run and is cancelled by CancelScript at once, since a dropped ssh may have started the job; if that cannot reach the host, one leftover remains for the next sweep",
-  "two ids minted in the same second differ",
-  "the recorded Workdir is the granted workdir, so inFlightRunWarning still matches the run",
-  "source check: no non-test file outside internal/remote calls remote.SyncArgs directly",
-]
-status = "pending"
+test_contract = ["fake host end to end, with the fake tool held at a gate: while the run is scheduled, and again while running, syncTreeTo, a red-proof push, an attached leg and a second phase's dispatch each sync different content; the collected report carries the dispatched content, and the state, pid and exit files are the run's own; pointing any one back at the shared workdir turns its own subtest red", "with dispatch A paused between prepare and push, and again between push and spawn, a second phase's dispatch, an attached verify and a drain from the same checkout each run their sweep: A's tree is intact and its report is complete; releasing the lock before the push turns this red", "a dispatch SIGKILLed between prepare and spawn has its tree removed by the next dispatch from that checkout", "after every run in that scenario is collected, cancelled or closed, the runs root holds only seed and deps, and .dross-runs is empty", "while a run is live and after a leg has refreshed the seed, a walk of the shared workdir finds no second copy of any pushed source file; putting the tree or the seed back under .dross-runs turns this red", "a failed cd into the tree runs no package and exits non-zero; no tool ever starts in the shared workdir", "the sequence under real bash with package 2 of 3 failing yields three packages lines with the tool's own codes and the right report flag, and package 3 still runs", "a failure at prepare, push or spawn records no run and is cancelled by CancelScript at once, since a dropped ssh may have started the job; if that cannot reach the host, one leftover remains for the next sweep", "two ids minted in the same second differ", "the recorded Workdir is the granted workdir, so inFlightRunWarning still matches the run", "source check: no non-test file outside internal/remote calls remote.SyncArgs directly", "a package path longer than remote's 200-byte protocol token limit is shortened where its packages line is written, so the status of the run still parses and names it", "an error from SyncSteps' cleanup is reported and does not fail a dispatch whose push went through", "the dispatch lock is taken before the leftover is added, its release func is kept for the whole dispatch, and it is released only after the run is recorded; letting the release be garbage-collected or releasing before the record turns a test red", "with a real flock held on the runs root, SweepScript and a PrepareTreeScript that has something to sweep each remove nothing until it is released; dropping treeLock from SweepScript or sweeping ahead of openRunsRoot turns this red"]
+status = "done"
 
 [[task]]
 id = "t-14"
 wave = 6
 title = "Replace dead and uncollectable runs"
-files = ["internal/cmd/verify_replace.go", "internal/cmd/verify_replace_test.go", "internal/cmd/verify.go", "internal/cmd/verify_detach_test.go"]
+files = ["internal/cmd/verify_replace.go", "internal/cmd/verify_replace_test.go", "internal/cmd/verify.go", "internal/cmd/verify_detach_test.go", "internal/localstore/store.go", "internal/localstore/detached_test.go", "internal/cmd/verify_rescore_test.go", "internal/cmd/verify_outcome.go", "internal/cmd/verify_cleanup.go", "internal/cmd/verify_isolation_test.go"]
 description = """
 With a record present, --detach asks the recorded host and replaces only on dead,
 failed-package, failed-empty or a record stamped uncollectable. Once the new run has started:
@@ -430,16 +364,8 @@ kept directory on its own host, swap the record, and name the run replaced. Only
 """
 covers = ["c-4", "c-6", "c-11"]
 depends_on = ["t-5", "t-8", "t-11", "t-13"]
-test_contract = [
-  "table over every outcome: dead, rebooted, failed-package, failed-empty and uncollectable dispatch and print the old run id, its host and the reason; scheduled, running, finished-uncollected, unconfirmed, run-dir-gone and unreachable refuse with zero syncs and the record unchanged; gone points at --cancel",
-  "the state is read from the record's host even when today's grant names another",
-  "a dead run on host A replaced by a run on host B keeps its reports on A, and the new record names A, its workdir and the run dir",
-  "a replacement whose push or spawn fails leaves the old record and the old reports in place",
-  "two dead runs in a row: after the third dispatch only the second's package reports remain, with no source tree; collecting or cancelling the third removes them",
-  "replacing a finished-but-uncollectable run deletes its directory and does not displace a dead run's kept reports",
-  "two concurrent replacements of one dead run: one record results; the loser errors naming the winner and its job is cancelled or left as a leftover, never untracked",
-]
-status = "pending"
+test_contract = ["table over every outcome: dead, rebooted, failed-package, failed-empty and uncollectable dispatch and print the old run id, its host and the reason; scheduled, running, finished-uncollected, unconfirmed, run-dir-gone and unreachable refuse with zero syncs and the record unchanged; gone points at --cancel", "the state is read from the record's host even when today's grant names another", "a dead run on host A replaced by a run on host B keeps its reports on A, and the new record names A, its workdir and the run dir", "a replacement whose push or spawn fails leaves the old record and the old reports in place", "two dead runs in a row: after the third dispatch only the second's package reports remain, with no source tree; collecting or cancelling the third removes them", "replacing a finished-but-uncollectable run deletes its directory and does not displace a dead run's kept reports", "two concurrent replacements of one dead run: one record results; the loser errors naming the winner and its job is cancelled or left as a leftover, never untracked", "a replaced dead run's source tree is removed because the run is dead, while its kept reports stay: SweepableLeftovers leaves out a kept run whole, so it never offers that tree", "a cancel or a collect that read the old record, finishing after a --detach has replaced it, leaves the new run's record in place: the clear names the run id it is for, and clearing by phase alone turns this red", "a collect whose board write fails and whose leftover cannot be recorded either reports both errors and keeps the board failure's exit code", "a dispatch whose ssh dropped during prepare, push or spawn, and whose cancel answers could not confirm, keeps its leftover, so a tree the host goes on to make is removed by a later sweep; a cancel that confirmed the run is over still forgets it", "forbidMeasuring in verify_rescore_test.go also fails on a call through detachTreeScript, so a rescore that reaches a prepare or a seed refresh is caught", "the comment on judgeEnded says a run's exit code shows that the sequence reached its end, not the last package's code, and verify_cleanup.go's header says a detached dispatch removes leftovers too"]
+status = "done"
 
 [[task]]
 id = "t-15"
@@ -454,11 +380,5 @@ dependency cache live on the host. Run `make install` afterwards (r-01).
 """
 covers = ["c-3", "c-4", "c-7", "c-9", "c-11"]
 depends_on = ["t-9", "t-12", "t-14"]
-test_contract = [
-  "deleting the partial's statement that exit 12 includes a run whose process died, that 13 includes a run that can't be confirmed, or that --detach replaces a dead run fails the prompt test by name",
-  "status phrases quoted in the partial are compared with the renderer's real output, so rewording either side alone fails",
-  "the README status row documents failed, can't be confirmed, and stale; the results row still enumerates exactly 10-14",
-  "the README no longer says a second --detach is always refused",
-  "the line that there is no stale lock to clear stays, beside the line on a stale recorded holder",
-]
-status = "pending"
+test_contract = ["deleting the partial's statement that exit 12 includes a run whose process died, that 13 includes a run that can't be confirmed, or that --detach replaces a dead run fails the prompt test by name", "status phrases quoted in the partial are compared with the renderer's real output, so rewording either side alone fails", "the README status row documents failed, can't be confirmed, and stale; the results row still enumerates exactly 10-14", "the README no longer says a second --detach is always refused", "the line that there is no stale lock to clear stays, beside the line on a stale recorded holder", "the README doctor row documents a stale recorded holder as well as a live one", "ARCHITECTURE's dependency-cache entry names what always reinstalls (bun, yarn classic, yarn with scripts off, lockfiles with local-directory packages, projects with their own binding.gyp) and the two stale-copy limits: a dependency script that finds the project without its path variables, and an edited or deleted dependency patch under an unchanged lockfile"]
+status = "done"
