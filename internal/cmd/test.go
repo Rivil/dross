@@ -1115,10 +1115,12 @@ func alongsideLine(host string, wait time.Duration, other remote.Holder) string 
 // validates the target and returns an error INSTEAD of an argv, so an unsafe
 // host never reaches a shell.
 //
+// It is one rsync for an ordinary checkout and several for a linked worktree,
+// whose .git has to be built for the host (remote.SyncSteps). The first one to
+// fail ends the push, so the suite never runs on a half-pushed tree.
+//
 // filters are extra rsync filter rules for a tree that is not the working tree
-// (see redProofSyncFilters). They go in ahead of the source and destination,
-// which SyncArgs always places last, so they are read as rules and never as a
-// path. An ordinary sync passes none and its argv is SyncArgs' own.
+// (see redProofSyncFilters). An ordinary sync passes none.
 func syncTreeTo(tr *testRun, t remote.Target, repoDir string, filters ...string) error {
 	root, err := filepath.Abs(repoDir)
 	if err != nil {
@@ -1127,21 +1129,24 @@ func syncTreeTo(tr *testRun, t remote.Target, repoDir string, filters ...string)
 	// The in-flight warning used to live here; it now precedes the host lock
 	// (holdHostForSuite), because it describes the wait that follows and a
 	// warning printed after that wait resolved would be a lie.
-	sync, cleanup, err := remote.SyncArgs(t, root)
+	steps, cleanup, err := remote.SyncSteps(t, root, filters...)
 	if err != nil {
 		return err
 	}
-	if len(filters) > 0 {
-		ends := len(sync) - 2
-		sync = append(append(append([]string{}, sync[:ends]...), filters...), sync[ends:]...)
-	}
-	// The exclude list is a temp file rsync reads; it must outlive the spawn
-	// and not outlive this call.
-	defer cleanup()
-	tr.spawn(strings.Join(sync, " "), true)
-	if err := spawnRemote(sync, "", tr.out, tr.out); err != nil {
-		tr.failed()
-		return remoteFailure("rsync", t.Host, err)
+	// The exclude list and the staged .git are temp files rsync reads; they
+	// must outlive every spawn and not outlive this call. Failing to remove
+	// them does not change what the push did, so it is said and not returned.
+	defer func() {
+		if err := cleanup(); err != nil {
+			suiteWarn("warning: " + err.Error())
+		}
+	}()
+	for _, argv := range steps {
+		tr.spawn(strings.Join(argv, " "), true)
+		if err := spawnRemote(argv, "", tr.out, tr.out); err != nil {
+			tr.failed()
+			return remoteFailure("rsync", t.Host, err)
+		}
 	}
 	return nil
 }

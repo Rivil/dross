@@ -280,6 +280,7 @@ var writers = []Writer{
 	{File: "internal/telemetry/telemetry.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/dross/telemetry.jsonl"}, Why: "append-only user-level telemetry log; never under a repo"}},
 	{File: "internal/update/update.go", OutsideDross: &OutsideDross{Paths: []string{"<bin>/dross"}, Why: "the verified release binary, swapped in beside the running one"}},
 	{File: "internal/remote/remote.go", OutsideDross: &OutsideDross{Paths: []string{"<tmp>/dross-rsync-exclude-*"}, Why: "an rsync exclude list in the OS temp dir, removed after the transfer"}},
+	{File: "internal/remote/gitsync.go", OutsideDross: &OutsideDross{Paths: []string{"<tmp>/dross-gitsync-*/meta/*"}, Why: "a linked worktree's .git staged in the OS temp dir for a push to the granted host, removed after the transfer"}},
 	{File: "internal/gate/override.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/dross/gate-overrides.json"}, Why: "the gates a human lifted with `dross gate off`, user-level and outside every repo so no repo can ship a lifted gate"}},
 	{File: "internal/treefp/treefp.go", OutsideDross: &OutsideDross{Paths: []string{"<tmp>/dross-treefp-*/index"}, Why: "a scratch byte copy of the git index in the OS temp dir, staged into for a tree fingerprint and removed after the call"}},
 	{File: "internal/compilefence/compilefence.go", OutsideDross: &OutsideDross{Paths: []string{"<tmp>/module/*.go"}, Why: "a throwaway build module in t.TempDir for must-not-compile fixtures"}},
