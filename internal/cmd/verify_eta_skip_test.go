@@ -48,10 +48,14 @@ func skipResolve(t *testing.T, err error) {
 	t.Cleanup(func() { configuredAdaptersFn = prev })
 }
 
-// skipNoDispatch makes any push or spawn toward a host fail the test.
+// skipNoDispatch makes any prepare, push or spawn toward a host fail the test.
 func skipNoDispatch(t *testing.T) {
 	t.Helper()
-	prevSpawn, prevSync := detachSpawn, detachSync
+	prevSpawn, prevSync, prevTree := detachSpawn, detachSync, detachTreeScript
+	detachTreeScript = func(remote.Target, string) (string, error) {
+		t.Fatal("--skip-mutation prepared a tree on a host")
+		return "", nil
+	}
 	detachSpawn = func(remote.Target, string) (string, error) {
 		t.Fatal("--skip-mutation spawned a detached run")
 		return "", nil
@@ -60,7 +64,7 @@ func skipNoDispatch(t *testing.T) {
 		t.Fatal("--skip-mutation pushed the tree to a host")
 		return nil
 	}
-	t.Cleanup(func() { detachSpawn, detachSync = prevSpawn, prevSync })
+	t.Cleanup(func() { detachSpawn, detachSync, detachTreeScript = prevSpawn, prevSync, prevTree })
 }
 
 // skipETARun runs `dross verify --skip-mutation` over the detachcmd fixture

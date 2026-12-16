@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -281,16 +285,38 @@ func applyReuseReport(adapters []mutation.Adapter, skip, detach bool) error {
 // tests so "returned without waiting" is asserted rather than assumed.
 var detachSpawn = remote.ExecScript
 
-// detachSync is the tree push, held separately from the spawn so a test can
-// assert the ORDER: a run started against an unsynced tree measures whatever
-// the host had left over from last time and reports it as this phase's.
-var detachSync = func(t remote.Target, localRoot string) error {
-	argv, cleanup, err := remote.SyncArgs(t, localRoot)
+// detachTreeScript runs the scripts that make a run's tree on the host and keep
+// its sources for the next leg, and returns what they printed. Swapped in tests.
+var detachTreeScript = remote.ExecScript
+
+// detachSync is the push into the run's own tree, held separately from the spawn
+// so a test can assert the ORDER: a run started against an unsynced tree
+// measures whatever the host had left over from last time and reports it as this
+// phase's. The rules are the ones every leg's push needs (remote.LegPushRules).
+var detachSync = func(tree remote.Target, localRoot string) error {
+	// Absolute, because where .git is a file its objects are sent through a link
+	// to them, and a relative path in a link is read from where the link is.
+	root, err := filepath.Abs(localRoot)
 	if err != nil {
 		return err
 	}
-	defer cleanup()
-	return runDetachArgv(argv)
+	steps, cleanup, err := remote.SyncSteps(tree, root, remote.LegPushRules()...)
+	if err != nil {
+		return err
+	}
+	// Failing to remove the staged files does not change what the push did, so
+	// it is said and not returned.
+	defer func() {
+		if err := cleanup(); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: %v\n", err)
+		}
+	}()
+	for _, argv := range steps {
+		if err := runDetachArgv(argv); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // runDetachArgv is the transport seam a detached push and collect run their
@@ -318,15 +344,21 @@ func detachRequiresAHost(tuning mutationTuning) error {
 
 // newRunID mints the identity a detached run is found by afterwards.
 //
-// Time-based and second-resolution: it is read by a human in `verify status`
-// hours later, so it has to be legible, and one dispatch per phase per second
-// is not a collision anyone can produce — the one-run-per-phase guard refuses
-// the second one regardless.
+// It starts with the time because a human reads it in `verify status` hours
+// later. The random end is for everyone else who mints one in the same second:
+// the id names directories on a host that other checkouts and machines share.
 func newRunID(now time.Time) string {
-	return "r-" + now.UTC().Format("20060102-150405")
+	var b [4]byte
+	_, _ = rand.Read(b[:]) // never fails: crypto/rand ends the process instead
+	return "r-" + now.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b[:])
 }
 
-// detachSequence renders the per-package steps as one shell line.
+// detachSequence renders the per-package steps as one shell line, run in
+// treeDir. packages is the run's packages file, as an absolute path: it is in the
+// run directory, which is not in the tree.
+//
+// The job starts in the granted workdir. When the cd fails it ends there and
+// then, so no tool is ever let loose on sources somebody else synced.
 //
 // Joined with `;` rather than `&&` deliberately, mirroring the attached loop:
 // a package whose mutation run fails does not stop the packages after it, and
@@ -336,45 +368,158 @@ func newRunID(now time.Time) string {
 //
 // The stale report is removed immediately before its package runs, so a report
 // left by a previous dispatch can never be collected as this one's.
-// Each step records its OWN exit code, immediately after its argv and before
-// anything else can overwrite `$?`. The run as a whole records only one code —
-// the last package's, precisely because of the `;` above — so without a
-// per-package code a package that failed anywhere but last is invisible at
-// collect time, and its absent report reads as "nothing to measure here"
-// rather than "this failed before it measured anything". That is the
-// false-green ReportlessExit refuses, and it needs this line to have a code to
-// refuse on.
-func detachSequence(steps []mutation.PackageStep) string {
-	var parts []string
+// Each step's OWN exit code is taken immediately after its argv and before
+// anything else can overwrite `$?`. The code the run records is this line's, and
+// says only that it got to its end, so without a per-package code a failed
+// package is invisible: its absent report reads as "nothing to measure here"
+// rather than "this failed before it measured anything". That is the false-green
+// ReportlessExit refuses, and it needs a code to refuse on.
+//
+// It is recorded twice. The exit file beside the report is fetched with it at
+// collect. The line in packages is what a status read has, before anything is
+// fetched: the code, whether there is a report, and the package.
+func detachSequence(treeDir, packages string, steps []mutation.PackageStep) string {
+	parts := []string{"cd " + testlane.ShellQuote(treeDir) + " || exit 1", "mkdir -p reports/gremlins"}
 	for _, s := range steps {
-		var b strings.Builder
-		b.WriteString("rm -f " + testlane.ShellQuote(s.ReportRel) + "; ")
+		parts = append(parts, "rm -f "+testlane.ShellQuote(s.ReportRel))
 		if s.ExitRel != "" {
 			// Cleared with the report and for the same reason: a code left by
 			// a previous dispatch would be read as this run's.
-			b.WriteString("rm -f " + testlane.ShellQuote(s.ExitRel) + "; ")
+			parts = append(parts, "rm -f "+testlane.ShellQuote(s.ExitRel))
 		}
+		words := make([]string, len(s.Argv))
 		for i, a := range s.Argv {
-			if i > 0 {
-				b.WriteByte(' ')
-			}
-			b.WriteString(testlane.ShellQuote(a))
+			words[i] = testlane.ShellQuote(a)
 		}
+		parts = append(parts, strings.Join(words, " "), "__c=$?")
 		if s.ExitRel != "" {
-			b.WriteString("; printf '%s\\n' \"$?\" > " + testlane.ShellQuote(s.ExitRel))
+			parts = append(parts, "printf '%s\\n' \"$__c\" > "+testlane.ShellQuote(s.ExitRel))
 		}
-		parts = append(parts, b.String())
+		parts = append(parts,
+			"if [ -s "+testlane.ShellQuote(s.ReportRel)+" ]; then __r=yes; else __r=no; fi",
+			"printf '%s %s %s\\n' \"$__c\" \"$__r\" "+testlane.ShellQuote(packageLabel(s.Package))+" >> "+testlane.ShellQuote(packages))
 	}
-	return "mkdir -p reports/gremlins; " + strings.Join(parts, "; ")
+	return strings.Join(parts, "; ")
+}
+
+// maxPackageLabel is the longest name, in bytes, that remote.ParseStatus takes
+// from a packages line. It refuses the whole status over a longer one, or one
+// with an unprintable character in it, and the run could then never be judged.
+const maxPackageLabel = 200
+
+// packageLabel is pkg as its packages line names it: whole when that can be read
+// back, and otherwise its end, which is the part that tells packages apart.
+func packageLabel(pkg string) string {
+	pkg = strings.Map(func(r rune) rune {
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return '?'
+	}, pkg)
+	if len(pkg) <= maxPackageLabel {
+		return pkg
+	}
+	const cut = "..."
+	end := pkg[len(pkg)-(maxPackageLabel-len(cut)):]
+	for !utf8.RuneStart(end[0]) {
+		end = end[1:]
+	}
+	return cut + end
+}
+
+// sweepableOn is the ids of the leftovers a sweep of t's workdir may remove.
+// Only the entries for this host AND workdir: the script goes by run id alone,
+// and the same id can be one a record still needs elsewhere.
+func sweepableOn(root string, t remote.Target) ([]string, error) {
+	owed, err := localstore.SweepableLeftovers(root, filepath.Dir(root))
+	var ids []string
+	for _, d := range owed {
+		if d.Host == t.Host && d.Workdir == t.Workdir {
+			ids = append(ids, d.RunID)
+		}
+	}
+	return ids, err
+}
+
+// prepareDetachedTree makes runID's tree on the host, filled with what is there
+// already, and removes the trees of runs that are over on the way.
+//
+// What the host says goes to the terminal and not into the error, as for an
+// attached leg. Nothing about the cleanup fails the dispatch: what is still owed
+// stays noted.
+func prepareDetachedTree(root string, t remote.Target, runID string) error {
+	warn := func(err error) {
+		fmt.Fprintf(os.Stderr, "warning: could not clean up after earlier runs on %s: %v\n", t.Host, err)
+	}
+	owed, err := sweepableOn(root, t)
+	if err != nil {
+		warn(err)
+	}
+	script, err := remote.PrepareTreeScript(t, runID, remote.DetachedLeg, owed...)
+	if err != nil {
+		return err
+	}
+	out, err := detachTreeScript(t, script)
+	fmt.Fprint(os.Stderr, out)
+	// Read even when the script failed: what it removed by then is gone.
+	if finished, _ := remote.ParseSweep(out); len(finished) > 0 {
+		if err := localstore.RemoveLeftovers(root, filepath.Dir(root), t.Host, t.Workdir, finished...); err != nil {
+			warn(err)
+		}
+	}
+	return err
+}
+
+// keepAsSeed makes the sources just pushed the next leg's starting point. They
+// only save transfer, so a run whose own have arrived goes on without it.
+func keepAsSeed(t remote.Target, runID string) {
+	script, err := remote.RefreshSeedScript(t, runID)
+	if err == nil {
+		var out string
+		out, err = detachTreeScript(t, script)
+		fmt.Fprint(os.Stderr, out)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not keep this run's sources on %s: %v — the next leg there has more to send\n", t.Host, err)
+	}
+}
+
+// abandonDispatch undoes a dispatch that failed with cause, which it returns.
+//
+// The host is asked to cancel and not just to delete, because a connection that
+// drops while the job is being started says nothing about whether it was. When
+// the host does not answer, the run stays noted as a leftover and the next leg
+// there removes it. started says the job may exist, which is when an outcome the
+// host could not confirm is worth a warning.
+func abandonDispatch(root string, rec localstore.DetachedRun, started bool, cause error) error {
+	own := hostDirsOf(rec)[0]
+	outcome, err := cancelOnHost(rec)
+	if err != nil {
+		warnLeftover(own, err)
+	} else {
+		forgetLeftover(root, own)
+	}
+	if started && (outcome == "" || outcome == remote.CancelUnconfirmed) {
+		fmt.Fprintf(os.Stderr, "warning: run %s may still be running on %s: the host could not confirm that it ended\n", rec.RunID, rec.Host)
+	}
+	return cause
 }
 
 // dispatchDetached starts a phase's mutation run on the granted host and
 // returns without waiting for it.
 //
-// The ORDER here is the contract. The record is written LAST, after the host
-// has accepted the script: a record written first would name a run that never
+// The ORDER here is the contract. The record is written after the host has
+// accepted the script: a record written first would name a run that never
 // started, and the one-run-per-phase guard would then refuse the retry that
-// would have fixed it. A dispatch that fails leaves nothing behind to clean up.
+// would have fixed it.
+//
+// Until then the run's directories on the host are noted as a leftover, so that
+// a dispatch killed half-way leaves something to clean them up by. The dispatch
+// lock is what keeps every other leg from this checkout from doing that while
+// the dispatch is still going. So the lock is taken before the note is written
+// and let go only after the run is recorded: in between, one or the other always
+// says whose the directories are. A dispatch that fails cancels what it may have
+// started (see abandonDispatch).
 //
 // The host lock's holder is stamped HERE, with the run id this dispatch mints,
 // so the identity a waiter sees on the host is the identity `verify status`
@@ -438,43 +583,74 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 		Holder: remote.Holder{Project: projectName, Phase: phaseID, RunID: runID},
 		Wait:   remote.Forever,
 	}
-
-	if err := detachSync(stamped, repoDir); err != nil {
-		return fmt.Errorf("push the tree to %s: %w", target.Host, err)
-	}
-
-	script, err := remote.DetachScript(stamped, runDir,
-		[]string{"bash", "-c", detachSequence(steps)}, notBefore)
+	// The tree is only where the sources are. The run's state stays in the
+	// granted workdir, so every script but the push is for that one.
+	tree, err := remote.RunTree(stamped, runID)
 	if err != nil {
 		return err
 	}
-	if _, err := detachSpawn(stamped, script); err != nil {
-		return fmt.Errorf("start the detached run on %s: %w", target.Host, err)
+	script, err := remote.DetachScript(stamped, runDir, []string{"bash", "-c",
+		detachSequence(tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
+	if err != nil {
+		return err
 	}
-
-	// Every detached run starts as scheduled: the job takes the host lock
-	// before it runs, so "dispatched, not yet started" is the initial state
-	// whether or not there is an --at. The host's state file says when it
-	// actually started.
-	state := "scheduled"
 	rec := localstore.DetachedRun{
-		Phase:          phaseID,
-		RunID:          runID,
-		Host:           target.Host,
-		Workdir:        target.Workdir,
-		RunDir:         runDir,
-		DispatchedAt:   time.Now().UTC(),
-		ScheduledFor:   notBefore,
-		State:          state,
+		Phase:        phaseID,
+		RunID:        runID,
+		Host:         target.Host,
+		Workdir:      target.Workdir,
+		RunDir:       runDir,
+		TreeDir:      tree.Workdir,
+		ScheduledFor: notBefore,
+		// Every detached run starts as scheduled: the job takes the host lock
+		// before it runs, so "dispatched, not yet started" is the initial state
+		// whether or not there is an --at. The host's state file says when it
+		// actually started.
+		State:          "scheduled",
 		MeasuredCommit: measured.Commit,
 		MeasuredTree:   measured.Tree,
 	}
 	if eta != nil {
 		eta.stamp(&rec)
 	}
-	if err := localstore.RecordDetachedRun(root, repoDir, rec); err != nil {
+
+	release, err := gatestate.HoldDispatch(repoDir, runID)
+	if err != nil {
 		return err
 	}
+	defer release()
+	own := hostDirsOf(rec)
+	if err := noteLeftovers(root, own); err != nil {
+		return err
+	}
+
+	if err := prepareDetachedTree(root, stamped, runID); err != nil {
+		err = fmt.Errorf("make the run's own tree on %s: %w", target.Host, err)
+		// 1 is the script's own refusal. It has taken back what it made by then,
+		// and a run directory that was there already is somebody else's, so
+		// there is nothing here to cancel.
+		var ee *remote.ExitError
+		if errors.As(err, &ee) && ee.Code == 1 {
+			forgetLeftover(root, own[0])
+			return err
+		}
+		return abandonDispatch(root, rec, false, err)
+	}
+	if err := detachSync(tree, repoDir); err != nil {
+		return abandonDispatch(root, rec, false, fmt.Errorf("push the tree to %s: %w", target.Host, err))
+	}
+	// Here, before the tool has written anything into the tree.
+	keepAsSeed(stamped, runID)
+	if _, err := detachSpawn(stamped, script); err != nil {
+		return abandonDispatch(root, rec, true, fmt.Errorf("start the detached run on %s: %w", target.Host, err))
+	}
+
+	rec.DispatchedAt = time.Now().UTC()
+	if err := localstore.RecordDetachedRun(root, repoDir, rec); err != nil {
+		// Without a record nothing could collect it, or stop it.
+		return abandonDispatch(root, rec, true, fmt.Errorf("run %s was started on %s but not recorded: %w", runID, target.Host, err))
+	}
+	forgetLeftover(root, own[0])
 
 	Printf("detached: %s dispatched to %s as %s\n", phaseID, target.Host, runID)
 	if !notBefore.IsZero() {

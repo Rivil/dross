@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
@@ -33,19 +34,59 @@ type detachRecorder struct {
 	// standing in for an edit that races the tree crossing.
 	measureErr error
 	onSync     func()
+	// onStep runs at the start of every step, with the name order gives it.
+	onStep func(step string)
+	// prepared are the scripts that made the runs' trees, prepOut what the host
+	// says to them, and trees where each push went.
+	prepared []string
+	prepOut  string
+	prepErr  error
+	seedErr  error
+	trees    []string
+	// cancels are the scripts a failed dispatch sent to undo itself.
+	cancels   []hostCall
+	cancelErr error
+}
+
+func (r *detachRecorder) step(name string) {
+	r.order = append(r.order, name)
+	if r.onStep != nil {
+		r.onStep(name)
+	}
 }
 
 func (r *detachRecorder) install(t *testing.T) {
 	t.Helper()
 	origSpawn, origSync, origProbe, origCapture := detachSpawn, detachSync, remoteProbeFn, captureTreeFn
+	origTree, origCleanup := detachTreeScript, cleanupScript
 	t.Cleanup(func() {
 		detachSpawn, detachSync, remoteProbeFn, captureTreeFn = origSpawn, origSync, origProbe, origCapture
+		detachTreeScript, cleanupScript = origTree, origCleanup
 	})
+	detachTreeScript = func(tg remote.Target, script string) (string, error) {
+		if !strings.Contains(script, "printf 'prepare: ") {
+			r.step("seed")
+			return "", r.seedErr
+		}
+		r.prepared = append(r.prepared, script)
+		r.step("prepare")
+		return r.prepOut, r.prepErr
+	}
+	// A dispatch that fails cancels itself. With nothing on the host to look at,
+	// the host cannot confirm anything.
+	cleanupScript = func(tg remote.Target, script string) (string, error) {
+		r.cancels = append(r.cancels, hostCall{tg, script})
+		r.step("cancel")
+		if r.cancelErr != nil {
+			return "", r.cancelErr
+		}
+		return "cancel: could not confirm\n", nil
+	}
 	// The capture is wrapped, not replaced: it is logged in order, and it
 	// fails on request, but otherwise takes the real tree — a fixture that is
 	// a git repository records a real one.
 	captureTreeFn = func(dir string) (treefp.Measured, error) {
-		r.order = append(r.order, "measure")
+		r.step("measure")
 		if r.measureErr != nil {
 			return treefp.Measured{}, r.measureErr
 		}
@@ -55,18 +96,19 @@ func (r *detachRecorder) install(t *testing.T) {
 	// test that wants a flock-less one sets missing.
 	remoteProbeFn = func(tg remote.Target, tools []string) (remote.Readiness, error) {
 		r.probed = append(r.probed, tools...)
-		r.order = append(r.order, "probe")
+		r.step("probe")
 		return remote.Readiness{Cores: 8, Missing: r.missing}, r.probeErr
 	}
 	detachSpawn = func(tg remote.Target, script string) (string, error) {
 		r.scripts = append(r.scripts, script)
 		r.targets = append(r.targets, tg)
-		r.order = append(r.order, "spawn")
+		r.step("spawn")
 		return "", r.spawnErr
 	}
 	detachSync = func(tg remote.Target, localRoot string) error {
 		r.syncs = append(r.syncs, tg.Host)
-		r.order = append(r.order, "sync")
+		r.trees = append(r.trees, tg.Workdir)
+		r.step("sync")
 		if r.onSync != nil {
 			r.onSync()
 		}
@@ -115,6 +157,9 @@ func TestDispatchReturnsWithoutWaiting(t *testing.T) {
 	}
 }
 
+// dispatchOrder is every step of a dispatch that works.
+const dispatchOrder = "probe measure prepare sync seed spawn"
+
 // TestDispatchPushesBeforeItStarts pins the order. A run started against an
 // unsynced tree measures whatever the host had left from the last dispatch and
 // reports it under this phase's name — a wrong answer that looks exactly like a
@@ -130,9 +175,10 @@ func TestDispatchPushesBeforeItStarts(t *testing.T) {
 	// The lock-tool probe precedes the push: a flock-less host is refused
 	// before the tree crosses.
 	// The tree is measured after the probe and before the push, so the record
-	// names what the host will measure.
-	if got := strings.Join(rec.order, " "); got != "probe measure sync spawn" {
-		t.Errorf("dispatch order = %v, want [probe measure sync spawn]", rec.order)
+	// names what the host will measure. The run's own tree is made before the push
+	// into it, and kept for the next leg before the tool can write in it.
+	if got := strings.Join(rec.order, " "); got != dispatchOrder {
+		t.Errorf("dispatch order = %v, want %s", rec.order, dispatchOrder)
 	}
 }
 
@@ -162,6 +208,16 @@ func TestDispatchRecordsTheHostItDispatchedTo(t *testing.T) {
 	}
 	if got.Workdir != target.Workdir {
 		t.Errorf("recorded workdir %q, dispatched to %q", got.Workdir, target.Workdir)
+	}
+	// The granted workdir, so that a suite about to sync there still finds the run
+	// it will compete with.
+	if w := inFlightRunWarning([]localstore.DetachedRun{*got}, *target, time.Minute); !strings.Contains(w, got.RunID) {
+		t.Errorf("a suite syncing to %s is not told of run %s: %q", target.Workdir, got.RunID, w)
+	}
+	// The sources are beside it, and that is where they were sent.
+	tree := "/var/lib/buildcache/src/.dross-cache/dross.runs/" + got.RunID + "/tree"
+	if got.TreeDir != tree || len(rec.trees) != 1 || rec.trees[0] != tree {
+		t.Errorf("recorded tree %q and pushed to %q, want %q for both", got.TreeDir, rec.trees, tree)
 	}
 	// Scheduled, not running: the job takes the host lock before it starts,
 	// so an immediate dispatch is still "not yet started" until the host
@@ -285,7 +341,7 @@ func TestDetachRefusesWithoutAReachableHost(t *testing.T) {
 // gets from os.Remove, and it cannot be skipped because rsync --delete will not
 // clear it (reports/ is gitignored, and the sync filter protects ignored paths).
 func TestDetachSequenceClearsEachReportBeforeItsPackage(t *testing.T) {
-	seq := detachSequence(detachStepsFixture())
+	seq := detachSequence("/tree", "/packages", detachStepsFixture())
 	for _, s := range detachStepsFixture() {
 		rm := "rm -f '" + s.ReportRel + "'"
 		if !strings.Contains(seq, rm) {
@@ -295,8 +351,8 @@ func TestDetachSequenceClearsEachReportBeforeItsPackage(t *testing.T) {
 			t.Errorf("%s is cleared AFTER its package runs:\n%s", s.ReportRel, seq)
 		}
 	}
-	if !strings.HasPrefix(seq, "mkdir -p reports/gremlins") {
-		t.Errorf("the sequence does not create the report directory first:\n%s", seq)
+	if !strings.HasPrefix(seq, "cd '/tree' || exit 1; mkdir -p reports/gremlins; ") {
+		t.Errorf("the sequence does not create the report directory first, in the tree:\n%s", seq)
 	}
 }
 
@@ -305,7 +361,7 @@ func TestDetachSequenceClearsEachReportBeforeItsPackage(t *testing.T) {
 // packages after it — `&&` would report the remainder as unmeasured when they
 // were simply never attempted.
 func TestDetachSequenceSurvivesAFailingPackage(t *testing.T) {
-	seq := detachSequence(detachStepsFixture())
+	seq := detachSequence("/tree", "/packages", detachStepsFixture())
 	if strings.Contains(seq, "&&") {
 		t.Errorf("the sequence short-circuits on the first failing package:\n%s", seq)
 	}
@@ -315,34 +371,22 @@ func TestDetachSequenceSurvivesAFailingPackage(t *testing.T) {
 // package distinguishable from an empty one at collect time.
 //
 // The run as a whole records ONE code, and because the steps are joined with
-// `;` (see the test above, which is deliberate and must stay), that code is the
-// LAST package's. A package that failed anywhere but last is therefore
+// `;` (see the test above, which is deliberate and must stay), that code says
+// only that the sequence got to its end. A package that failed is therefore
 // invisible in it by construction — its absent report reads as "no covered
 // mutants", which is the false-green ReportlessExit exists to refuse. The
 // refusal needs a per-package code to refuse on, and this line is where it
 // comes from.
 func TestDetachSequenceRecordsEachPackagesOwnExitCode(t *testing.T) {
 	steps := detachStepsFixture()
-	seq := detachSequence(steps)
+	seq := detachSequence("/tree", "/packages", steps)
 
 	for _, s := range steps {
-		record := `printf '%s\n' "$?" > '` + s.ExitRel + `'`
+		record := `'` + s.Package + `'; __c=$?; printf '%s\n' "$__c" > '` + s.ExitRel + `'`
+		// `$?` is whatever ran last, so it is taken immediately after this
+		// package's own argv, which ends with the package.
 		if !strings.Contains(seq, record) {
 			t.Errorf("the sequence does not record %s's exit code:\n%s", s.Package, seq)
-		}
-		// `$?` is whatever ran last, so the record must sit immediately after
-		// this package's own argv — before the next step's `rm` overwrites it.
-		pkgAt := strings.Index(seq, "'"+s.Package+"'")
-		if pkgAt < 0 {
-			t.Fatalf("%s does not appear in the sequence:\n%s", s.Package, seq)
-		}
-		recordAt := strings.Index(seq, record)
-		if recordAt < pkgAt {
-			t.Errorf("%s's exit code is recorded BEFORE it runs:\n%s", s.Package, seq)
-		}
-		if between := seq[pkgAt:recordAt]; strings.Contains(between, "rm -f") {
-			t.Errorf("another command runs between %s and its exit record, so $? is not its code:\n%s",
-				s.Package, seq)
 		}
 	}
 
@@ -371,7 +415,7 @@ func TestDetachSequenceRecordsEachPackagesOwnExitCode(t *testing.T) {
 // quoted twice on its way to the host, and a word that escaped here escapes
 // everywhere downstream.
 func TestDetachSequenceQuotesEveryWord(t *testing.T) {
-	seq := detachSequence([]mutation.PackageStep{{
+	seq := detachSequence("/a 'tree", "/a b/packages", []mutation.PackageStep{{
 		Package:   "./a b;c",
 		ReportRel: "reports/gremlins/a b;c.json",
 		Argv:      []string{"gremlins", "unleash", "./a b;c"},
@@ -381,6 +425,11 @@ func TestDetachSequenceQuotesEveryWord(t *testing.T) {
 	}
 	if !strings.Contains(seq, `'reports/gremlins/a b;c.json'`) {
 		t.Errorf("the report path is not quoted as one word:\n%s", seq)
+	}
+	for _, want := range []string{`cd '/a '\''tree' ||`, `'./a b;c' >> '/a b/packages'`} {
+		if !strings.Contains(seq, want) {
+			t.Errorf("the sequence does not hold %s:\n%s", want, seq)
+		}
 	}
 }
 
@@ -674,8 +723,8 @@ func TestDispatchRefusesAFlocklessHost(t *testing.T) {
 	if err := dispatchDetached(root, "dross", "remote-run-detach", detachStepsFixture(), detachTarget(), time.Time{}); err != nil {
 		t.Fatalf("dispatchDetached: %v", err)
 	}
-	if strings.Join(rec2.order, " ") != "probe measure sync spawn" {
-		t.Errorf("order = %v, want [probe measure sync spawn]", rec2.order)
+	if strings.Join(rec2.order, " ") != dispatchOrder {
+		t.Errorf("order = %v, want %s", rec2.order, dispatchOrder)
 	}
 	if strings.Join(rec2.probed, ",") != "flock" {
 		t.Errorf("probed for %v, want [flock]", rec2.probed)
