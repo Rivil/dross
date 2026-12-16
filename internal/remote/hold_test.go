@@ -3,9 +3,11 @@ package remote
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -46,8 +48,11 @@ const readLoop = "while read -r _; do :; done"
 
 // waitingThen prints a waiting line with the canonical holder record, then
 // the given continuation.
-func waitingThen(rest string) string {
-	return "printf 'lock=waiting\\n'; " +
+func waitingThen(rest string) string { return heldThen("waiting", rest) }
+
+// heldThen does the same for any state a holder record follows.
+func heldThen(state, rest string) string {
+	return "printf 'lock=" + state + "\\n'; " +
 		"printf 'holder.project=dross\\nholder.phase=p\\nholder.run=r-1\\nholder.pid=7\\nholder.user=u\\nholder.since=1700000000\\n'; " + rest
 }
 
@@ -193,6 +198,7 @@ func TestAcquirePrintsTheHolderOnce(t *testing.T) {
 // holder line then a heartbeat every few minutes — and nothing after the
 // lock is ours.
 func TestAcquireHeartbeatsWhileWaiting(t *testing.T) {
+	useProbe(t, heldBy("r-1", 7))
 	useStandIn(t, waitingThen("sleep 0.3; printf 'lock=acquired\\n'; "+readLoop))
 	var log bytes.Buffer
 	h, err := Acquire(lockedTarget(), HoldEvents{Log: &log, HeartbeatEvery: 50 * time.Millisecond})
@@ -241,7 +247,7 @@ func TestAcquireEmptyRecordIsNotBlank(t *testing.T) {
 // stays uniform. Under the zero policy the same answer is a refusal that
 // leaves no process behind.
 func TestAcquireExpiredRunsAlongside(t *testing.T) {
-	s := useStandIn(t, waitingThen("printf 'lock=busy\\n'; "+readLoop))
+	s := useStandIn(t, waitingThen(heldThen("busy", readLoop)))
 	h, err := Acquire(waitTarget(WaitPolicy{Max: time.Second}), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -603,5 +609,253 @@ func TestMalformedHolderYieldsNoHolder(t *testing.T) {
 	}
 	if h, ok, err := ParseHolder("holder.run=r1\nholder.project=My App\nholder.phase=auth\nholder.pid=7"); err != nil || !ok || h.Project != "My App" {
 		t.Errorf("a well-formed record = %+v, %v, %v", h, ok, err)
+	}
+}
+
+// --- who holds the lock by the time it is said ----------------------------------
+
+// useProbe swaps lockProbeFn for one that gives each answer in turn, then the
+// last one for good.
+func useProbe(t *testing.T, answers ...func() (LockStatus, error)) {
+	t.Helper()
+	var mu sync.Mutex
+	n := 0
+	prev := lockProbeFn
+	lockProbeFn = func(Target, string) (LockStatus, error) {
+		mu.Lock()
+		answer := answers[min(n, len(answers)-1)]
+		n++
+		mu.Unlock()
+		return answer()
+	}
+	t.Cleanup(func() { lockProbeFn = prev })
+}
+
+// heldBy is a probe answer naming run, held by pid.
+func heldBy(run string, pid int) func() (LockStatus, error) {
+	return func() (LockStatus, error) {
+		return LockStatus{Held: true, Holder: Holder{Project: "other", Phase: "q", RunID: run, PID: pid}}, nil
+	}
+}
+
+// heartbeats runs a wait that begins behind dross/p run r-1 and returns its
+// "still waiting" lines without their elapsed time.
+func heartbeats(t *testing.T) []string {
+	t.Helper()
+	useStandIn(t, waitingThen("sleep 0.5; printf 'lock=acquired\\n'; "+readLoop))
+	tt := lockedTarget()
+	tt.Lock.Holder.RunID = "r-mine"
+	var log bytes.Buffer
+	h, err := Acquire(tt, HoldEvents{Log: &log, HeartbeatEvery: 50 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	defer h.Release()
+	var beats []string
+	for _, l := range strings.Split(log.String(), "\n") {
+		if strings.HasPrefix(l, "still waiting") {
+			l, _, _ = strings.Cut(l, " — ")
+			beats = append(beats, l)
+		}
+	}
+	if len(beats) < 2 {
+		t.Fatalf("want at least 2 heartbeats, got %d:\n%s", len(beats), log.String())
+	}
+	return beats
+}
+
+// TestHeartbeatNamesWhoHoldsTheLockNow: r-1 held the lock when the wait began
+// and has left. No heartbeat may go on naming it.
+func TestHeartbeatNamesWhoHoldsTheLockNow(t *testing.T) {
+	const (
+		nobody     = "still waiting on helicon for the host lock"
+		unreadable = nobody + " (its holder could not be read: "
+	)
+	fail := func() (LockStatus, error) { return LockStatus{}, ErrTransport }
+	for _, tc := range []struct {
+		name  string
+		probe []func() (LockStatus, error)
+		want  []string // the first beats; later ones repeat the last
+	}{
+		{"the next holder", []func() (LockStatus, error){heldBy("r-2", 8)},
+			[]string{"still waiting on helicon for other/q run r-2 (pid 8)"}},
+		{"nobody when the probe fails", []func() (LockStatus, error){heldBy("r-2", 8), fail},
+			[]string{"still waiting on helicon for other/q run r-2 (pid 8)", unreadable + ErrTransport.Error() + ")"}},
+		{"nobody when the probe fails with a holder", []func() (LockStatus, error){func() (LockStatus, error) {
+			st, _ := heldBy("r-2", 8)()
+			return st, ErrRemoteCommand
+		}}, []string{unreadable + ErrRemoteCommand.Error() + ")"}},
+		{"nobody when the host has lost flock", []func() (LockStatus, error){func() (LockStatus, error) { return LockStatus{ToolMissing: true}, nil }},
+			[]string{unreadable + "the probe found no flock)"}},
+		{"nobody when there is no record yet", []func() (LockStatus, error){func() (LockStatus, error) { return LockStatus{Held: true}, nil }},
+			[]string{nobody + " (holder not yet recorded)"}},
+		{"nobody when the lock is free", []func() (LockStatus, error){func() (LockStatus, error) { return LockStatus{}, nil }},
+			[]string{nobody}},
+		{"not itself", []func() (LockStatus, error){func() (LockStatus, error) {
+			return LockStatus{Held: true, Holder: Holder{Project: "dross", Phase: "p", RunID: "r-mine", PID: 9}}, nil
+		}}, []string{nobody}},
+		{"a stale record as stale", []func() (LockStatus, error){func() (LockStatus, error) {
+			st, _ := heldBy("r-2", 8)()
+			st.Holder.Stale = true
+			return st, nil
+		}}, []string{"still waiting on helicon for an unrecorded process (stale record: other/q run r-2, pid 8 is gone)"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useProbe(t, tc.probe...)
+			for i, got := range heartbeats(t) {
+				if want := tc.want[min(i, len(tc.want)-1)]; got != want {
+					t.Errorf("heartbeat %d = %q, want %q", i+1, got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestHeartbeatsSurviveAHungProbe: a probe that never answers neither silences
+// the heartbeats nor holds up the lock, and no second one is sent after it.
+func TestHeartbeatsSurviveAHungProbe(t *testing.T) {
+	hung := make(chan struct{})
+	t.Cleanup(func() { close(hung) })
+	var mu sync.Mutex
+	asked := 0
+	useProbe(t, func() (LockStatus, error) {
+		mu.Lock()
+		asked++
+		mu.Unlock()
+		<-hung
+		return LockStatus{}, ErrTransport
+	})
+	for i, got := range heartbeats(t) {
+		if want := "still waiting on helicon for the host lock (the host has not said who holds it)"; got != want {
+			t.Errorf("heartbeat %d = %q, want %q", i+1, got, want)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if asked != 1 {
+		t.Errorf("%d probes were sent while the first was out, want 1", asked)
+	}
+}
+
+// TestLockProbeReadsTheHost runs the probe a heartbeat really sends: the status
+// script, over the package's one transport.
+func TestLockProbeReadsTheHost(t *testing.T) {
+	h := heldHost(t, record("99"))
+	prev := commandFn
+	commandFn = func(argv []string, stdin string) *exec.Cmd {
+		cmd := exec.Command(h.bash, "-s")
+		cmd.Env = h.env()
+		cmd.Stdin = strings.NewReader(stdin)
+		return cmd
+	}
+	t.Cleanup(func() { commandFn = prev })
+	st, err := lockProbeFn(target(), LockStatusScript())
+	if err != nil || !st.Held || st.Holder.RunID != "r-1" || !st.Holder.Stale {
+		t.Errorf("probe = %+v, %v, want r-1 held and stale", st, err)
+	}
+	if st, err := lockProbeFn(target(), "exit 255\n"); !errors.Is(err, ErrTransport) || st.Held {
+		t.Errorf("a host that cannot be reached = %+v, %v, want ErrTransport", st, err)
+	}
+}
+
+// TestAcquireSeesAStaleHolder drives the real script against a held host whose
+// recorded holder is gone. The session reports a record the moment its since=
+// arrives, so a verdict printed after that would never be seen. The lock then
+// changes hands while the session waits: an expired wait names the holder it
+// found at the end.
+func TestAcquireSeesAStaleHolder(t *testing.T) {
+	const gone = "an unrecorded process (stale record: dross/p run r-1, pid 99 is gone)"
+	acquire := func(t *testing.T, h *fakeHost, wait WaitPolicy, log io.Writer) (*Hold, error) {
+		t.Helper()
+		prev := holdCommandFn
+		holdCommandFn = func([]string) *exec.Cmd {
+			cmd := exec.Command(h.bash, "-s")
+			cmd.Env = h.env()
+			return cmd
+		}
+		t.Cleanup(func() { holdCommandFn = prev })
+		return Acquire(waitTarget(wait), HoldEvents{Log: log})
+	}
+	t.Run("throughout", func(t *testing.T) {
+		var log bytes.Buffer
+		hold, err := acquire(t, heldHost(t, record("99")), WaitPolicy{Max: time.Second}, &log)
+		if err != nil {
+			t.Fatalf("Acquire = %v", err)
+		}
+		defer hold.Release()
+		if hold.Outcome != Alongside || hold.Other.RunID != "r-1" || !hold.Other.Stale {
+			t.Errorf("Outcome = %v, Other = %+v, want alongside a stale r-1", hold.Outcome, hold.Other)
+		}
+		if want := "waiting on " + gone + "\n"; log.String() != want {
+			t.Errorf("log = %q, want %q", log.String(), want)
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		_, err := acquire(t, heldHost(t, record("99")), WaitPolicy{}, nil)
+		if !errors.Is(err, ErrHostBusy) || !strings.Contains(err.Error(), "held by "+gone) {
+			t.Errorf("Acquire = %v, want a refusal naming the stale record", err)
+		}
+	})
+	// Every program the judging runs takes longer than the session waits for
+	// the record. Any of them run between the lock line and the record loses
+	// the holder.
+	t.Run("on a host too loaded to judge in time", func(t *testing.T) {
+		h := heldHost(t, record("99"))
+		pause := fmt.Sprintf("sleep %.2f", (holderLull + 100*time.Millisecond).Seconds())
+		for _, tool := range []string{"awk", "sed", "tail", "cat", "getconf"} {
+			bin, err := exec.LookPath(tool)
+			if err != nil {
+				t.Skipf("no %s on PATH", tool)
+			}
+			h.put(filepath.Join(h.path, tool), "#!"+h.bash+"\n"+pause+"\nexec "+shellQuote(bin)+" \"$@\"\n")
+		}
+		var log bytes.Buffer
+		hold, err := acquire(t, h, WaitPolicy{Max: time.Second}, &log)
+		if err != nil {
+			t.Fatalf("Acquire = %v", err)
+		}
+		defer hold.Release()
+		if hold.Other.RunID != "r-1" || !hold.Other.Stale {
+			t.Errorf("busy: Other = %+v, want the stale r-1", hold.Other)
+		}
+		if want := "waiting on " + gone + "\n"; log.String() != want {
+			t.Errorf("waiting: log = %q, want %q", log.String(), want)
+		}
+	})
+	t.Run("replaced during the wait", func(t *testing.T) {
+		h := heldHost(t, strings.Replace(record("99"), "run=r-1", "run=r-0", 1))
+		h.startedAt(livePID, "S", -60)
+		// Each flock finds another holder there, whose record is the one to
+		// report: r-0 left before the first of them.
+		next := strings.Replace(record("4242"), "run=r-1", "run=r-2", 1)
+		h.put(filepath.Join(h.path, "flock"), "#!"+h.bash+"\n"+
+			"if [ \"$1\" = -w ]; then rec="+shellQuote(next)+"; else rec="+shellQuote(record("99"))+"; fi\n"+
+			"printf %s \"$rec\" > "+shellQuote(HostLockPath)+"\nexit 75\n")
+		var log bytes.Buffer
+		hold, err := acquire(t, h, WaitPolicy{Max: time.Second}, &log)
+		if err != nil {
+			t.Fatalf("Acquire = %v", err)
+		}
+		defer hold.Release()
+		if hold.Other.RunID != "r-2" || hold.Other.Stale {
+			t.Errorf("Other = %+v, want the live r-2", hold.Other)
+		}
+		if !strings.Contains(log.String(), gone) {
+			t.Errorf("the wait did not begin behind the stale r-1: %q", log.String())
+		}
+	})
+}
+
+// TestExpiredWaitForgetsTheFirstHolder: when the record cannot be read at the
+// end of a wait the holder is unknown, not whoever it was at the beginning.
+func TestExpiredWaitForgetsTheFirstHolder(t *testing.T) {
+	useStandIn(t, waitingThen("printf 'lock=busy\\n'; "+readLoop))
+	h, err := Acquire(waitTarget(WaitPolicy{Max: time.Second}), HoldEvents{})
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	defer h.Release()
+	if h.Outcome != Alongside || !h.Other.IsZero() {
+		t.Errorf("Outcome = %v, Other = %+v, want alongside nobody nameable", h.Outcome, h.Other)
 	}
 }

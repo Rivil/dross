@@ -553,7 +553,8 @@ func StatusScript(t Target, runDir string) (string, error) {
 	cat("exit")
 	packages := q(path.Join(runDir, packagesFile))
 	b.WriteString("\nprintf 'packages=%s\\n' \"$([ -e " + packages + " ] && echo yes || echo no)\"")
-	// awk for the reason holderLines gives: it always ends its last line.
+	// awk rather than cat because awk always ends its last line, so a file
+	// cut off without a newline cannot run into the line printed next.
 	b.WriteString("\nawk '{ print \"package=\" $0 }' " + packages + " 2>/dev/null")
 	cat("started")
 	b.WriteString("\nprintf 'dir=%s\\n' \"$([ -d " + q(runDir) + " ] && echo yes || echo no)\"")
@@ -621,7 +622,7 @@ func ParseStatus(out string) (RunStatus, error) {
 		if !ok {
 			continue
 		}
-		if k == "tool" || k == "lock" || strings.HasPrefix(k, "holder.") {
+		if k == "tool" || k == "lock" || strings.TrimSpace(line) == staleLine || strings.HasPrefix(k, "holder.") {
 			lockLines = append(lockLines, strings.TrimSpace(line))
 			continue
 		}

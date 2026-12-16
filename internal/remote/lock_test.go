@@ -3,11 +3,13 @@ package remote
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -171,7 +173,7 @@ func TestLockPreludeBusyDoesNotExit(t *testing.T) {
 		}
 	}
 	s := prelude(t, WaitPolicy{Max: time.Minute})
-	if !strings.Contains(s, "__lock=busy; printf 'lock=busy\\n'") {
+	if !strings.Contains(s, "__lock=busy; "+heldLines("busy", shellQuote(HostLockPath))) {
 		t.Errorf("bounded prelude does not report busy and leave the outcome in __lock:\n%s", s)
 	}
 }
@@ -394,12 +396,12 @@ func TestLockStatusScriptAbsentFileIsFree(t *testing.T) {
 func TestLockStatusScriptProbesNeverReads(t *testing.T) {
 	p := shellQuote(HostLockPath)
 	s := LockStatusScript()
-	for _, want := range []string{"command -v flock", "flock -n -E 75 9", "printf 'lock=free\\n'", "printf 'lock=busy\\n'", "printf 'tool=no\\n'", "printf 'tool=yes\\n'"} {
+	for _, want := range []string{"command -v flock", "flock -n -E 75 9", "printf 'lock=free\\n'", "printf 'lock=busy\\n", "printf 'tool=no\\n'", "printf 'tool=yes\\n'"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("status script lacks %q:\n%s", want, s)
 		}
 	}
-	if !strings.Contains(s, "-eq 75 ]; then printf 'lock=busy\\n'; "+holderLines(p)) {
+	if !strings.Contains(s, "-eq 75 ]; then "+heldLines("busy", p)) {
 		t.Errorf("holder lines are emitted other than on 75:\n%s", s)
 	}
 	for _, bad := range []string{"chmod", ": > " + p, "> " + p, "cat " + p} {
@@ -654,4 +656,301 @@ func TestRealBoundedWaitRunsAlongside(t *testing.T) {
 		t.Errorf("zero policy first lock line = %q", got)
 	}
 	third.expect(t, "after=busy", time.Second)
+}
+
+// --- a recorded holder whose process is gone -----------------------------------
+
+// lockSince is when the holder in these records took the lock.
+const lockSince = 1700000000
+
+// heldHost is a fakeHost whose lock is held: its flock answers busy, as the
+// real one does while somebody else has it. It says the same on a machine with
+// no flock(1) and no /proc. Its clock ticks at a rate no real host uses, so a
+// script that assumed one gets its sums wrong.
+func heldHost(t *testing.T, record string) *fakeHost {
+	t.Helper()
+	h := newFakeHost(t)
+	h.files(map[string]string{"state": "scheduled"})
+	h.put(HostLockPath, record)
+	h.put(filepath.Join(h.path, "flock"), "#!"+h.bash+"\nexit 75\n")
+	h.put(filepath.Join(h.path, "getconf"), "#!"+h.bash+"\n[ \"$1\" = CLK_TCK ] && echo 250\n")
+	h.put(filepath.Join(h.proc, "stat"), fmt.Sprintf("cpu  1 2 3\nbtime %d\nprocesses 9\n", lockSince-1000))
+	return h
+}
+
+// record is the lock file as a holder with this pid left it.
+func record(pid string) string {
+	return fmt.Sprintf("project=dross\nphase=p\nrun=r-1\npid=%s\nuser=u\nsince=%d\n", pid, lockSince)
+}
+
+// startedAt puts a process in the fake /proc that started after since by the
+// given number of seconds, and most of one more second that rounding drops.
+func (h *fakeHost) startedAt(pid int, state string, after int) {
+	h.t.Helper()
+	dir := filepath.Join(h.proc, strconv.Itoa(pid))
+	h.mkdir(dir)
+	// The name holds what the fields are separated by.
+	h.put(filepath.Join(dir, "stat"), fmt.Sprintf("%d (a) R (b) %s 1 1 1 0 -1 4194304 1 0 0 0 1 1 0 0 20 0 1 0 %d 1 1\n",
+		pid, state, (1000+after)*250+249))
+}
+
+// exec runs a script the way ssh's remote shell would and returns its stdout.
+func (h *fakeHost) exec(script string) string {
+	h.t.Helper()
+	cmd := exec.Command(h.bash, "-s")
+	cmd.Dir = h.work
+	cmd.Stdin = strings.NewReader(script)
+	cmd.Env = h.env()
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil || stderr.Len() > 0 {
+		h.t.Fatalf("script: %v\n%s\n%s", err, stderr.String(), script)
+	}
+	return string(out)
+}
+
+func (h *fakeHost) env() []string {
+	return append(os.Environ(), "PATH="+h.path+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestHolderStaleness judges one record against one /proc, through both of the
+// reads that name a holder: doctor's lock probe and the run status.
+func TestHolderStaleness(t *testing.T) {
+	live := strconv.Itoa(livePID)
+	for _, tc := range []struct {
+		name string
+		rec  string
+		host func(h *fakeHost)
+		want bool
+	}{
+		{"gone", record(live), func(h *fakeHost) {}, true},
+		{"gone, no since to compare", "run=r-1\npid=" + live + "\n", func(h *fakeHost) {}, true},
+		{"zombie", record(live), func(h *fakeHost) { h.startedAt(livePID, "Z", -60) }, true},
+
+		{"started before since", record(live), func(h *fakeHost) { h.startedAt(livePID, "S", -60) }, false},
+		{"started in the same second", record(live), func(h *fakeHost) { h.startedAt(livePID, "S", 0) }, false},
+		{"one second after, through rounding", record(live), func(h *fakeHost) { h.startedAt(livePID, "S", 1) }, false},
+		{"pid reused two seconds after", record(live), func(h *fakeHost) { h.startedAt(livePID, "S", 2) }, true},
+		{"pid reused an hour after", record(live), func(h *fakeHost) { h.startedAt(livePID, "S", 3600) }, true},
+
+		{"hidden processes, pid not visible", record(live), func(h *fakeHost) {
+			h.remove(filepath.Join(h.proc, "1"))
+		}, false},
+		{"hidden processes, pid reused", record(live), func(h *fakeHost) {
+			h.remove(filepath.Join(h.proc, "1"))
+			h.startedAt(livePID, "S", 3600)
+		}, false},
+		{"no /proc", record(live), func(h *fakeHost) { h.remove(h.proc) }, false},
+		{"stat not readable", record(live), func(h *fakeHost) {
+			h.mkdir(filepath.Join(h.proc, live))
+		}, false},
+		{"no boot time on the host", record(live), func(h *fakeHost) {
+			h.startedAt(livePID, "S", 3600)
+			h.remove(filepath.Join(h.proc, "stat"))
+		}, false},
+		{"no tick rate on the host", record(live), func(h *fakeHost) {
+			h.startedAt(livePID, "S", 3600)
+			h.put(filepath.Join(h.path, "getconf"), "#!"+h.bash+"\nexit 1\n")
+		}, false},
+
+		// The file is world-writable: its own lines never pass for a verdict.
+		{"record claims stale", "stale=yes\n" + record(live) + "stale=yes\n", func(h *fakeHost) { h.startedAt(livePID, "S", -60) }, false},
+		{"record claims a prefixed stale", "holder.stale=yes\n" + record(live), func(h *fakeHost) { h.startedAt(livePID, "S", -60) }, false},
+		// ParseHolder takes the last pid, so that is the one to judge.
+		{"two pids, the last alive", "pid=99\n" + record(live), func(h *fakeHost) { h.startedAt(livePID, "S", -60) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := heldHost(t, tc.rec)
+			tc.host(h)
+			st, err := ParseLockStatus(h.exec(LockStatusScript()))
+			if err != nil {
+				t.Fatalf("ParseLockStatus = %v", err)
+			}
+			if !st.Held || st.Holder.RunID != "r-1" || st.Holder.PID != livePID {
+				t.Fatalf("the holder was not read: %+v", st)
+			}
+			if st.Holder.Stale != tc.want {
+				t.Errorf("lock probe: Stale = %v, want %v", st.Holder.Stale, tc.want)
+			}
+			run := h.status()
+			if !run.HasLock || !run.Lock.Held || run.Lock.Holder != st.Holder {
+				t.Errorf("run status: lock = %+v, want the holder the probe read, %+v", run.Lock, st.Holder)
+			}
+		})
+	}
+}
+
+func (h *fakeHost) remove(p string) {
+	h.t.Helper()
+	if err := os.RemoveAll(p); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// TestForgedRecordRunsNothing: whatever is put where a pid or a since belongs
+// is never expanded, and never looked for: an unchecked -1 has no /proc entry
+// and would read as gone.
+func TestForgedRecordRunsNothing(t *testing.T) {
+	for _, bad := range []string{"$(touch pwned)", "`touch pwned`", "1; touch pwned", "x[$(touch pwned)]", "-1", "0", "007",
+		"+4242", "../outside", "*", "", "99999999999999999999"} {
+		t.Run(fmt.Sprintf("%q", bad), func(t *testing.T) {
+			h := heldHost(t, record(bad))
+			if out := h.exec(LockStatusScript()); strings.Contains(out, "\nstale=") || !strings.Contains(out, "\nholder.pid="+bad+"\n") {
+				t.Errorf("a pid of %q reads as:\n%s", bad, out)
+			}
+			h.put(HostLockPath, "run=r-1\npid="+strconv.Itoa(livePID)+"\nsince="+bad+"\n")
+			h.startedAt(livePID, "S", 3600)
+			if out := h.exec(LockStatusScript()); strings.Contains(out, "\nstale=") {
+				t.Errorf("a since of %q reads as:\n%s", bad, out)
+			}
+			if _, err := os.Stat(filepath.Join(h.work, "pwned")); err == nil {
+				t.Errorf("%q ran a command", bad)
+			}
+		})
+	}
+}
+
+// TestStaleVerdictIsAboutTheRecordItPrecedes: the next holder writes its
+// record while the last one's is being judged. Either may be reported; the
+// verdict on one under the name of the other may not.
+func TestStaleVerdictIsAboutTheRecordItPrecedes(t *testing.T) {
+	h := heldHost(t, record("99"))
+	h.startedAt(livePID, "S", -60)
+	next := strings.Replace(record(strconv.Itoa(livePID)), "run=r-1", "run=r-2", 1)
+	h.hook("none", filepath.Base(HostLockPath), "printf %s "+shellQuote(next)+" > "+shellQuote(HostLockPath))
+	st, err := ParseLockStatus(h.exec(LockStatusScript()))
+	h.fired()
+	if err != nil {
+		t.Fatalf("ParseLockStatus = %v", err)
+	}
+	if want := st.Holder.RunID == "r-1"; st.Holder.IsZero() || st.Holder.Stale != want {
+		t.Errorf("holder = %+v: r-1 is gone and r-2 is alive", st.Holder)
+	}
+}
+
+// TestProbeReadsTheHolderAfterTheLock: a holder that left before the probe
+// found the lock held is not the one holding it.
+func TestProbeReadsTheHolderAfterTheLock(t *testing.T) {
+	h := heldHost(t, strings.Replace(record("99"), "run=r-1", "run=r-0", 1))
+	h.put(filepath.Join(h.path, "flock"), "#!"+h.bash+"\nprintf %s "+shellQuote(record("99"))+" > "+shellQuote(HostLockPath)+"\nexit 75\n")
+	st, err := ParseLockStatus(h.exec(LockStatusScript()))
+	if err != nil || st.Holder.RunID != "r-1" {
+		t.Errorf("probe = %+v, %v, want r-1, recorded when the lock was tried", st, err)
+	}
+}
+
+// TestEmptyRecordIsNotStale: a holder that has not written its record yet is
+// still "not yet recorded", whatever a status said about it.
+func TestEmptyRecordIsNotStale(t *testing.T) {
+	h := heldHost(t, "")
+	st, err := ParseLockStatus(h.exec(LockStatusScript()))
+	if err != nil || !st.Held || st.Holder != (Holder{}) {
+		t.Errorf("an empty record parsed as %+v, %v", st, err)
+	}
+	st, err = ParseLockStatus("tool=yes\nlock=busy\nstale=yes\n")
+	if err != nil || !st.Held || st.Holder != (Holder{}) {
+		t.Errorf("a verdict on no record parsed as %+v, %v", st, err)
+	}
+}
+
+// TestAnotherUsersProcessIsNotStale runs the probe against pid 1, which is
+// alive and, unless the suite runs as root, another user's. A signal sent to
+// ask after it fails just as it would for a missing process.
+func TestAnotherUsersProcessIsNotStale(t *testing.T) {
+	for name, s := range map[string]string{"status": LockStatusScript(), "prelude": prelude(t, Forever)} {
+		if strings.Contains(s, "kill") {
+			t.Errorf("the %s script signals the recorded pid:\n%s", name, s)
+		}
+	}
+	if _, err := os.Stat("/proc/1/stat"); err != nil {
+		t.Skip("no /proc/1 to ask about")
+	}
+	h := heldHost(t, fmt.Sprintf("run=r-1\npid=1\nsince=%d\n", time.Now().Unix()))
+	procRoot = "/proc" // heldHost's cleanup puts the old value back
+	h.remove(filepath.Join(h.path, "getconf"))
+	st, err := ParseLockStatus(h.exec(LockStatusScript()))
+	if err != nil || st.Holder.PID != 1 || st.Holder.Stale {
+		t.Errorf("pid 1 read as %+v, %v", st, err)
+	}
+}
+
+// TestHolderNamesAStaleRecord: the name lands after "held by" and "waiting
+// on", so it may not start with the run that is gone.
+func TestHolderNamesAStaleRecord(t *testing.T) {
+	h := Holder{Project: "dross", Phase: "p", RunID: "r-1", PID: 7, Since: time.Unix(lockSince, 0), Stale: true}
+	const name = "an unrecorded process (stale record: dross/p run r-1, pid 7 is gone)"
+	if got := h.Name(); got != name {
+		t.Errorf("Name = %q, want %q", got, name)
+	}
+	if got := WaitLine(h); got != "waiting on "+name {
+		t.Errorf("WaitLine = %q", got)
+	}
+	err := &BusyError{Host: "helicon", Holder: h}
+	if want := "host helicon is busy: held by " + name + ": remote host is busy"; err.Error() != want {
+		t.Errorf("BusyError = %q, want %q", err.Error(), want)
+	}
+	if !errors.Is(err, ErrHostBusy) {
+		t.Error("a stale holder changed what the error is")
+	}
+	h.Stale = false
+	if got, want := WaitLine(h), "waiting on dross/p run r-1 (pid 7) since 2023-11-14T22:13:20Z"; got != want {
+		t.Errorf("WaitLine for a live holder = %q, want %q", got, want)
+	}
+	err = &BusyError{Host: "helicon", Holder: h}
+	if want := "host helicon is busy: held by dross/p run r-1 (pid 7) since 2023-11-14T22:13:20Z: remote host is busy"; err.Error() != want {
+		t.Errorf("BusyError for a live holder = %q, want %q", err.Error(), want)
+	}
+}
+
+// TestDeadHolderOnARealFlockIsStale: the recorded shell is killed, but a child
+// it started inherited fd 9, so the kernel still reports the lock held.
+func TestDeadHolderOnARealFlockIsStale(t *testing.T) {
+	bash := needFlock(t)
+	if _, err := os.Stat("/proc/1/stat"); err != nil {
+		t.Skip("no /proc/1: nothing is judged on this host")
+	}
+	useTempLock(t)
+	probe := func() LockStatus {
+		t.Helper()
+		cmd := exec.Command(bash, "-s")
+		cmd.Stdin = strings.NewReader(LockStatusScript())
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("status script: %v", err)
+		}
+		st, err := ParseLockStatus(string(out))
+		if err != nil {
+			t.Fatalf("ParseLockStatus = %v\n%s", err, out)
+		}
+		return st
+	}
+
+	first := startLockChild(t, bash, prelude(t, Forever)+"sleep 300 >/dev/null 2>&1 & printf 'child=%s\\n' \"$!\"\n")
+	first.expect(t, "lock=acquired", 5*time.Second)
+	child, err := strconv.Atoi(strings.TrimPrefix(first.expect(t, "child=", 5*time.Second), "child="))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := os.FindProcess(child)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Kill() })
+
+	pid := first.cmd.Process.Pid
+	if st := probe(); !st.Held || st.Holder.PID != pid || st.Holder.Stale {
+		t.Fatalf("with the holder alive: %+v, want held by pid %d and not stale", st, pid)
+	}
+	if err := first.cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	first.cmd.Wait()
+	st := probe()
+	if !st.Held || st.Holder.PID != pid || !st.Holder.Stale {
+		t.Fatalf("with the holder killed and its child alive: %+v, want held and pid %d stale", st, pid)
+	}
+	if line := WaitLine(st.Holder); !strings.Contains(line, "stale") || strings.HasPrefix(line, "waiting on dross/p run r-1") {
+		t.Errorf("WaitLine = %q", line)
+	}
 }

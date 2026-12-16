@@ -33,6 +33,9 @@ func (e *BusyError) Error() string {
 	if e.Holder.IsZero() {
 		return fmt.Sprintf("host %s is busy: the host lock is held (holder not yet recorded): %v", e.Host, ErrHostBusy)
 	}
+	if e.Holder.Stale {
+		return fmt.Sprintf("host %s is busy: held by %s: %v", e.Host, e.Holder.Name(), ErrHostBusy)
+	}
 	return fmt.Sprintf("host %s is busy: held by %s since %s: %v",
 		e.Host, e.Holder.Name(), e.Holder.Since.UTC().Format(time.RFC3339), ErrHostBusy)
 }
@@ -66,6 +69,17 @@ type HoldEvents struct {
 // Swapped in tests for a stand-in that speaks the lock protocol.
 var holdCommandFn = func(argv []string) *exec.Cmd { return buildCommand(argv, "") }
 
+// lockProbeFn asks the host who holds its lock now, by running script
+// (LockStatusScript) in a session of its own: the hold session is blocked in
+// flock and can answer nothing until its wait is over. Swapped in tests.
+var lockProbeFn = func(t Target, script string) (LockStatus, error) {
+	out, err := ExecScript(t, script)
+	if err != nil {
+		return LockStatus{}, err
+	}
+	return ParseLockStatus(out)
+}
+
 // beforeScriptFn runs between starting the session and writing its script.
 // A no-op in production; tests hold the write until the session has ended,
 // the ordering a fast ssh refusal produces.
@@ -83,10 +97,10 @@ var holdKeepalive = 30 * time.Second
 const holdLease = 120
 
 // holderLull is how long Acquire waits for a holder record to finish
-// arriving after a `lock=waiting` or `lock=busy` line. The record is
-// printed by the same shell immediately after the line and before it
-// blocks in flock, so the lines arrive together; the lull only bounds the
-// empty-record case, where there is nothing to wait for.
+// arriving after a `lock=waiting` or `lock=busy` line. The record was read
+// before the line was printed and goes out in the same printf (heldLines), so
+// the lines arrive together however loaded the host is; the lull only bounds
+// the empty-record case, where there is nothing to wait for.
 var holderLull = 300 * time.Millisecond
 
 // HoldScript renders what the hold session's shell runs: the lock prelude,
@@ -108,8 +122,12 @@ func HoldScript(t Target) (string, error) {
 	return lock + fmt.Sprintf("while read -t %d -r _; do :; done\n", holdLease), nil
 }
 
-// WaitLine renders the one line a waiter prints about who it waits on.
+// WaitLine renders the one line a waiter prints about who it waits on. A
+// stale holder's since is left out: it says when a run that is over began.
 func WaitLine(h Holder) string {
+	if h.Stale {
+		return "waiting on " + h.Name()
+	}
 	return fmt.Sprintf("waiting on %s since %s", h.Name(), h.Since.UTC().Format(time.RFC3339))
 }
 
@@ -117,8 +135,9 @@ func WaitLine(h Holder) string {
 type Hold struct {
 	// Outcome is Held or Alongside.
 	Outcome HoldOutcome
-	// Other is the holder this session waited on (Held after a wait) or is
-	// running beside (Alongside). Zero when the lock was free at once.
+	// Other is the holder recorded when this session began to wait (Held
+	// after a wait), or the one it is running beside (Alongside). Zero when
+	// the lock was free at once, or when no record could be read.
 	Other Holder
 
 	host     string
@@ -215,22 +234,25 @@ type lockEvent struct {
 
 // assembleLockEvents turns the session's raw stdout lines into events. A
 // waiting or busy line is held back until its holder record has arrived: the
-// record is printed by the same shell immediately after the line and before
-// it blocks in flock, so the lines arrive together, and the lull only bounds
-// the empty-record case, where there is nothing to wait for. Any other line
+// record goes out in the same printf as the line (heldLines), so the lines
+// arrive together, and the lull only bounds the empty-record case, where there
+// is nothing to wait for. Any other line
 // — a login banner, the tool's own chatter — is ignored.
 func assembleLockEvents(raw <-chan string, out chan<- lockEvent) {
 	defer close(out)
 	var pending *lockEvent
 	var rec []string
+	var stale bool
 	var lull <-chan time.Time
 	flush := func() {
 		if pending == nil {
 			return
 		}
 		pending.Holder = parseHolderLines(rec)
+		// With no usable record there is nobody for the verdict to be about.
+		pending.Holder.Stale = stale && !pending.Holder.IsZero()
 		out <- *pending
-		pending, rec, lull = nil, nil, nil
+		pending, rec, stale, lull = nil, nil, false, nil
 	}
 	for {
 		select {
@@ -248,6 +270,10 @@ func assembleLockEvents(raw <-chan string, out chan<- lockEvent) {
 					// rather than after the lull.
 					flush()
 				}
+				continue
+			}
+			if pending != nil && line == staleLine {
+				stale = true
 				continue
 			}
 			k, v, isKV := strings.Cut(line, "=")
@@ -278,7 +304,48 @@ func parseHolderLines(rec []string) Holder {
 	return h
 }
 
+// askHolder probes the lock on t and delivers what a heartbeat says is being
+// waited for (see awaited). The answer arrives on a channel so a slow host
+// cannot keep the session's own outcome waiting.
+func askHolder(t Target) <-chan string {
+	answer := make(chan string, 1)
+	// Read here rather than in the goroutine, which can outlive the Acquire.
+	probe, script := lockProbeFn, LockStatusScript()
+	go func() {
+		st, err := probe(t, script)
+		answer <- awaited(st, err, t.Lock.Holder)
+	}()
+	return answer
+}
+
+// awaited names what own is waiting for, going by one probe of the lock. Only
+// a holder the probe found is named. Why there is none is said where it would
+// otherwise pass for a free lock.
+func awaited(st LockStatus, err error, own Holder) string {
+	h := st.Holder
+	switch {
+	case err != nil:
+		return fmt.Sprintf("the host lock (its holder could not be read: %v)", err)
+	case st.ToolMissing:
+		return "the host lock (its holder could not be read: the probe found no " + LockTool + ")"
+	case !st.Held:
+		// Free, so this session is about to be given it.
+		return "the host lock"
+	case h.IsZero():
+		return "the host lock (holder not yet recorded)"
+	case h.Project == own.Project && h.Phase == own.Phase && h.RunID == own.RunID:
+		// The wait ended after the probe was sent, and the record is already
+		// this session's own.
+		return "the host lock"
+	}
+	return h.Name()
+}
+
 // drive reads protocol events until the session reports an outcome.
+//
+// The holder can change while the session waits, so every heartbeat asks the
+// host again and names whoever holds the lock then, or nobody. The holder
+// read when the wait began is never repeated.
 func (h *Hold) drive(t Target, ev HoldEvents) error {
 	logf := func(format string, args ...any) {
 		if ev.Log != nil {
@@ -287,6 +354,11 @@ func (h *Hold) drive(t Target, ev HoldEvents) error {
 	}
 	var waitingSince time.Time
 	var hb <-chan time.Time
+	var answer <-chan string // non-nil while a heartbeat's probe is out
+	beat := func(who string) {
+		logf("still waiting on %s for %s — %s elapsed", h.host, who,
+			time.Since(waitingSince).Round(time.Second))
+	}
 	for {
 		select {
 		case e, ok := <-h.events:
@@ -314,9 +386,9 @@ func (h *Hold) drive(t Target, ev HoldEvents) error {
 					hb = tk.C
 				}
 			case e.State == "busy":
-				if h.Other.IsZero() {
-					h.Other = e.Holder
-				}
+				// The record read as the wait ended, even when it names
+				// nobody: whoever was there when it began may have left.
+				h.Other = e.Holder
 				if !t.Lock.Wait.Forever && t.Lock.Wait.Max == 0 {
 					return &BusyError{Host: h.host, Holder: h.Other}
 				}
@@ -326,12 +398,16 @@ func (h *Hold) drive(t Target, ev HoldEvents) error {
 				return fmt.Errorf("host lock on %s: %s: %w", h.host, e.State, ErrRemoteCommand)
 			}
 		case <-hb:
-			who := "the host lock"
-			if !h.Other.IsZero() {
-				who = h.Other.Name()
+			if answer != nil {
+				// The last probe is still out. Say the wait goes on, and
+				// do not stack a second session on a host that is slow.
+				beat("the host lock (the host has not said who holds it)")
+				continue
 			}
-			logf("still waiting on %s for %s — %s elapsed", h.host, who,
-				time.Since(waitingSince).Round(time.Second))
+			answer = askHolder(t)
+		case who := <-answer:
+			answer = nil
+			beat(who)
 		}
 	}
 }

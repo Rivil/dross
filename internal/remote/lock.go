@@ -58,6 +58,11 @@ type Holder struct {
 	User string
 	// Since is when the lock was taken, on the host's clock.
 	Since time.Time
+	// Stale means the process that wrote the record no longer exists, although
+	// the lock is held: a child it left behind still has the lock open, or the
+	// run that took the lock next could not write its own record. It is the
+	// host's finding about the record, never a field of it.
+	Stale bool
 }
 
 // IsZero reports whether the holder carries no identity at all — the record
@@ -72,6 +77,10 @@ func (h Holder) IsZero() bool {
 // `<project>/<phase> run <run> (pid N)`, with the phase omitted when there is
 // none. One renderer so a waiter's line, doctor's line and the status line
 // agree on what a holder is called.
+//
+// A stale holder is rendered as the leftover record it is. The name is put
+// straight after "held by" and "waiting on", so it may not open with a run
+// that is holding nothing.
 func (h Holder) Name() string {
 	who := h.Project
 	if h.Phase != "" {
@@ -79,6 +88,9 @@ func (h Holder) Name() string {
 	}
 	if who == "" {
 		who = "(unnamed)"
+	}
+	if h.Stale {
+		return fmt.Sprintf("an unrecorded process (stale record: %s run %s, pid %d is gone)", who, h.RunID, h.PID)
 	}
 	return fmt.Sprintf("%s run %s (pid %d)", who, h.RunID, h.PID)
 }
@@ -137,6 +149,8 @@ func lockPath() string { return shellQuote(HostLockPath) }
 //	lock=acquired           the lock is held by THIS shell on fd 9
 //	lock=busy               a bounded or zero wait expired; holder lines follow
 //	lock=error <why>        the lock could not be taken
+//	stale=yes               the process named by the holder lines that follow
+//	                        is gone; printed only when it is
 //
 // and leaves the outcome in the shell variable `__lock` for the caller's text
 // to branch on. It never exits the shell itself: after `lock=busy` the
@@ -180,6 +194,7 @@ func LockPrelude(spec LockSpec) (string, error) {
 	var b strings.Builder
 	b.WriteString("__lock=\n")
 	b.WriteString("if ! command -v " + LockTool + " >/dev/null 2>&1; then __lock=noflock; printf 'lock=noflock\\n'; else\n")
+	b.WriteString(holderFunc())
 	// Create guard and chmod on ONE line, so a reader can see they travel
 	// together. The stderr redirect covers the race where two first legs both
 	// pass the guard: the second's `: >` fails under protected_regular, and
@@ -231,21 +246,100 @@ func LockPrelude(spec LockSpec) (string, error) {
 // waitingLines announces the wait once — a re-open after an inode check
 // must not announce it again — and names the holder.
 func waitingLines(p string) string {
-	return "if [ \"$__w\" -eq 0 ]; then __w=1; printf 'lock=waiting\\n'; " + holderLines(p) + "; fi\n"
+	return "if [ \"$__w\" -eq 0 ]; then __w=1; " + heldLines("waiting", p) + "; fi\n"
 }
 
 // busyLines is the expired-wait report: the caller's text runs next with
 // nothing held.
 func busyLines(p string) string {
-	return "__lock=busy; printf 'lock=busy\\n'; " + holderLines(p)
+	return "__lock=busy; " + heldLines("busy", p)
 }
 
-// holderLines emits the record as `holder.<k>=<v>` lines. awk rather than
-// sed because awk always terminates its output with a newline, so a record
-// that lost its trailing newline cannot glue itself onto the next protocol
-// line. Bounded, because the file is world-writable and could hold anything.
-func holderLines(p string) string {
-	return "awk 'NR <= 16 { print \"holder.\" $0 }' " + p + " 2>/dev/null"
+// heldLines reports a held lock: `lock=<state>`, then the record as
+// `holder.<k>=<v>` lines, with `stale=yes` ahead of them when the process it
+// names is gone. The script must carry holderFunc.
+//
+// It belongs after the flock that failed, so the record is not one read while
+// an earlier holder still had the lock. The record is read and judged BEFORE
+// anything is printed, and all of it goes out in one printf: the hold session
+// waits only holderLull for the record once it has seen the lock line, and the
+// processes the judging starts can take longer than that on a loaded host.
+func heldLines(state, p string) string {
+	return "__dross_holder " + p + "; printf 'lock=" + state + "\\n%s' \"$__held\""
+}
+
+// holderFunc renders the definition of the shell function behind heldLines:
+// `__dross_holder <lock file>`, which leaves the lines that follow the lock
+// line in __held. It is empty when there is no record: nobody has written one
+// yet, or the file has gone or cannot be read, and all three are reported as a
+// holder not yet recorded.
+//
+// What each step rests on:
+//
+//   - The record is read once and judged from that copy. Read again for the
+//     lines, it could by then be the next holder's, printed under a verdict
+//     about the last one.
+//   - Every line of the record goes out prefixed, so nothing written into the
+//     world-writable file can be the unprefixed `stale=yes`. Only its first 16
+//     lines go out at all.
+//   - stale=yes comes before the record. holder.since= completes a record for
+//     the hold session (assembleLockEvents), and anything after it is too late.
+//   - pid and since are checked to be plain numbers before they become a /proc
+//     path and an operand of shell arithmetic, which expands what it is given.
+//   - Existence is the /proc directory, never a signal, which reports another
+//     user's live process the way it reports a missing one. Where /proc/1 is
+//     hidden, other users' processes are hidden too, and nothing is judged.
+//   - stat is read before the directory is looked for, so a process that exits
+//     in between is seen to be gone.
+//   - The command name in stat may itself hold spaces and parentheses, so the
+//     fields are counted from its last ") ": the state, then 19 further on the
+//     start time, in clock ticks since boot.
+//   - The holder started before it took the lock, so a process that started
+//     after since is another one with the same pid. One second of that is
+//     allowed for: boot time, start time and since are each rounded to seconds.
+//     A clock step is NOT allowed for. The start time is boot time plus ticks,
+//     and the kernel's boot time moves with the wall clock while the recorded
+//     since does not, so stepping the clock forward by more than that second
+//     makes a live holder look like a reused pid until it lets go.
+//   - Anything missing from that comparison — since from the record, the start
+//     ticks, btime or the tick rate from the host — leaves the record not
+//     stale. The pid is in use, which is what a live holder looks like, and
+//     being unable to read when it started is no evidence that it is another
+//     process. The cost is that a reused pid on such a host is named as the
+//     holder; guessing the other way would call every live holder there gone.
+//     The same goes for a pid that is no plain number: there is no process to
+//     ask about.
+func holderFunc() string {
+	return `__dross_holder() {
+local proc=` + shellQuote(procRoot) + ` rec pid since stat ticks btime hz stale=
+__held=
+local -a f
+{ rec=$(awk 'NR <= 16 { print "holder." $0 }' "$1"); } 2>/dev/null
+pid=$(printf '%s\n' "$rec" | sed -n 's/^holder\.pid=//p' | tail -n 1)
+since=$(printf '%s\n' "$rec" | sed -n 's/^holder\.since=//p' | tail -n 1)
+case "$pid" in ''|0*|*[!0-9]*|???????????*) pid= ;; esac
+case "$since" in 0*|*[!0-9]*|???????????*) since= ;; esac
+if [ -n "$pid" ] && [ -d "$proc/1" ]; then
+stat=$(cat "$proc/$pid/stat" 2>/dev/null)
+if [ ! -d "$proc/$pid" ]; then stale=yes; fi
+stat=${stat##*\) }
+f=($stat)
+case "${f[0]}" in Z|X) stale=yes ;; esac
+ticks=${f[19]}
+btime=$(awk '$1 == "btime" { print $2 }' "$proc/stat" 2>/dev/null)
+hz=$(getconf CLK_TCK 2>/dev/null)
+case "$since:$ticks:$btime:$hz" in
+# One of them could not be read. A pid that is gone was settled above; one that
+# is in use, with nothing to say by another process, is left as the holder.
+:*|*::*|*:|*:0|*[!0-9:]*) ;;
+*) if [ "$((btime + ticks / hz))" -gt "$((since + 1))" ]; then stale=yes; fi ;;
+esac
+fi
+if [ -n "$rec" ]; then __held="${stale:+` + staleLine + `
+}$rec
+"; fi
+}
+`
 }
 
 // LockStatusScript renders the fragment that reports the lock's state without
@@ -256,7 +350,8 @@ func holderLines(p string) string {
 // A record is stale the moment its writer dies — that is the whole design —
 // so a status derived from the record alone would report a crashed run as
 // still holding the host. The probe asks the kernel, which is the only thing
-// that knows.
+// that knows. The probe cannot say WHO holds it, though, so a record whose
+// process is gone is marked as such (see holderFunc).
 //
 // An absent file — a host no leg has ever run on — is free, and is said to be
 // before any open is attempted. The probe never creates the file: creation is
@@ -267,17 +362,21 @@ func LockStatusScript() string {
 	var b strings.Builder
 	b.WriteString("if ! command -v " + LockTool + " >/dev/null 2>&1; then printf 'tool=no\\n'; else\n")
 	b.WriteString("printf 'tool=yes\\n'\n")
+	b.WriteString(holderFunc())
 	b.WriteString("if [ -e " + p + " ]; then\n")
 	b.WriteString("if exec 9<" + p + "; then\n")
 	b.WriteString("flock -n -E 75 9; __r=$?\n")
 	b.WriteString("if [ \"$__r\" -eq 0 ]; then printf 'lock=free\\n'; " +
-		"elif [ \"$__r\" -eq 75 ]; then printf 'lock=busy\\n'; " + holderLines(p) + "; " +
+		"elif [ \"$__r\" -eq 75 ]; then " + heldLines("busy", p) + "; " +
 		"else printf 'lock=error flock %s\\n' \"$__r\"; fi\n")
 	b.WriteString("else printf 'lock=error open\\n'; fi\n")
 	b.WriteString("else printf 'lock=free\\n'; fi\n")
 	b.WriteString("fi\n")
 	return b.String()
 }
+
+// staleLine is what holderFunc prints ahead of a record whose process is gone.
+const staleLine = "stale=yes"
 
 // LockStatus is what LockStatusScript reported.
 type LockStatus struct {
@@ -301,7 +400,7 @@ type LockStatus struct {
 // be reporting the absence of an answer as an answer.
 func ParseLockStatus(out string) (LockStatus, error) {
 	var s LockStatus
-	seen := false
+	seen, stale := false, false
 	var record []string
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
@@ -328,6 +427,8 @@ func ParseLockStatus(out string) (LockStatus, error) {
 				fmt.Fprintf(diagStderr, "remote: host lock probe said: %s\n", v)
 				return LockStatus{}, fmt.Errorf("remote: host lock probe failed (its report is printed above): %w", ErrRemoteCommand)
 			}
+		case line == staleLine:
+			stale = true
 		case strings.HasPrefix(k, "holder."):
 			record = append(record, line)
 		}
@@ -339,10 +440,12 @@ func ParseLockStatus(out string) (LockStatus, error) {
 		return LockStatus{ToolMissing: true}, nil
 	}
 	if s.Held {
-		h, _, err := ParseHolder(strings.Join(record, "\n"))
+		h, ok, err := ParseHolder(strings.Join(record, "\n"))
 		if err != nil {
 			return LockStatus{}, err
 		}
+		// With no record there is nobody for the verdict to be about.
+		h.Stale = ok && stale
 		s.Holder = h
 	}
 	return s, nil
