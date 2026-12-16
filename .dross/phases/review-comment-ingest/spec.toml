@@ -98,6 +98,7 @@
   id = "826defc4a0caa1aa"
   text = "The remote host lock records a stale pid: /tmp/dross-host.lock on helicon named FeastAhead run t-20261006-064013 pid 3179219 (no such process) while the real holder was pid 3198398 (bash flock 9 under sshd-session); doctor and the wait heartbeats repeat the wrong pid. The lock works; the attribution does not. (This session also waited 10m per gate on that attribution.)"
   why = "Reported 2026-10-06 by the BarkTime session (dross 0.1.0.0 c0e3c11, phase auth-hardening, remote helicon); log at /private/tmp/claude-501/-Users-rivil-Development-barktime/47fb500d-7134-4a47-a8dc-d3f109bd2072/scratchpad/verify-auth-hardening.log"
+  target = "detached-run-isolation"
 
 [[deferred]]
   id = "bd09456baf509cd7"

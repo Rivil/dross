@@ -1,0 +1,91 @@
+[phase]
+  id = "detached-run-isolation"
+  title = "detached-run-isolation"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "A detached run measures exactly the tree it was dispatched with: a `dross test`, red-proof, attached verify or second phase's dispatch that syncs different content to the same host, while the run is scheduled or running, changes neither its reports nor its run state."
+  deferred = ["9c1f7be59afdc8ac"]
+
+[[criteria]]
+  id = "c-2"
+  text = "An attached mutation leg on a granted host (`dross verify`, survivor drain) measures the tree it pushed, even when a `dross test` stops waiting for the host lock and syncs different content alongside it."
+
+[[criteria]]
+  id = "c-3"
+  text = "When a detached run's process no longer exists and it recorded no exit code, `dross verify status` reports it failed and says why (process gone, or host rebooted since it started), and `dross verify results` exits 12 (failed) instead of 11 (running). This holds for runs that died while scheduled as well as while running."
+
+[[criteria]]
+  id = "c-4"
+  text = "A run that died, or finished but cannot be collected (no measurable report, or a package failed before reporting), never blocks its phase: `dross verify <phase> --detach` replaces that record and dispatches, naming the run it replaced. A run that is scheduled, running or finished-but-uncollected still refuses a second dispatch, and so does one whose host can't be reached."
+
+[[criteria]]
+  id = "c-5"
+  text = "`dross verify status --cancel` never signals a process the run did not start: when the recorded pid is dead, or now belongs to something else after a reboot or pid reuse, it kills nothing, still cleans up the run on the host, and drops the record."
+
+[[criteria]]
+  id = "c-6"
+  text = "Per-run trees don't pile up on the host: a run's tree is gone after a successful collect, a cancel, or the end of an attached leg, and the next dispatch or attached leg for this repo removes any tree whose run is over and no longer needed. It never removes the tree of a scheduled or running run, or of a finished one not yet collected."
+
+[[criteria]]
+  id = "c-7"
+  text = "A finished detached run in which a package failed before writing its report is reported by `dross verify status` as failed, naming each such package and its exit code, and no longer as `finished (exit 0)`."
+
+[[criteria]]
+  id = "c-8"
+  text = "A remote sync from a linked git worktree never leaves the host with a broken `.git`: git commands in the synced tree succeed and resolve to the worktree's own HEAD, and a later sync from the main checkout resolves to that checkout's HEAD."
+  deferred = ["573fa22f74becc03"]
+
+[[criteria]]
+  id = "c-9"
+  text = "Whenever dross names the host lock's holder (wait messages, `verify status`, doctor), a recorded holder whose process no longer exists is shown as stale, never as the current holder."
+  deferred = ["826defc4a0caa1aa"]
+
+[[criteria]]
+  id = "c-10"
+  text = "A run that finishes, or moves from scheduled to running, while its state is being read is never reported failed."
+
+[[criteria]]
+  id = "c-11"
+  text = "A run dispatched by an earlier dross still reports status, collects and cancels from the shared workdir. When there isn't enough recorded to tell whether a run is alive, status says its state can't be confirmed, never failed, and `--detach` and cleanup leave it alone."
+
+[[criteria]]
+  id = "c-12"
+  text = "A leg in its own tree starts from what the host already has: with an unchanged lockfile it reinstalls no dependencies, and a push sends only files that changed since the last sync to that host."
+
+[[decisions]]
+  key = "run_tree_location"
+  choice = "Each mutation leg gets its own tree under `.dross-runs/` inside the granted workdir. `dross test` keeps syncing to the shared workdir."
+  why = "The grant already authorises that path and every sync already shields it from --delete, so no second authorisation is needed."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "dead_run_retention"
+  choice = "Keep the finished package reports of a phase's most recent dead run until that phase collects a run or cancels. Remove its source tree."
+  why = "detached-run-resume will reuse those reports; the sources are the bulk of the space and can be pushed again."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "worktree_git_metadata"
+  choice = "A sync from a linked worktree gives the host a real .git at the worktree's HEAD. It does not refuse."
+  why = "Refusing would leave worktrees with no remote runs at all; the fault is the dangling pointer file, not the worktree."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "concurrency"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-11"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-12"]
