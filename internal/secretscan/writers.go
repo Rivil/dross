@@ -232,7 +232,7 @@ var writers = []Writer{
 	}},
 	{File: "internal/localstore/store.go", MachineLocal: &MachineLocal{
 		Path: "local.toml", IgnoreSeed: ignoreSeed,
-		Why: "host allowlist additions and quick_base; a committed copy would let a repo authorize its own API host",
+		Why: "host allowlist additions, quick_base, and the detached runs and leftover host directories of this machine; a committed copy would let a repo authorize its own API host",
 	}},
 	{File: "internal/gatestate/store.go", MachineLocal: &MachineLocal{
 		Path: "gate/green.json", Also: []string{"gate/scoped.json", "gate/execute.json", "gate/approval.json", "gate/review.json", "gate/quick.json", "gate/review-context.md", "gate/reply.json", "gate/writer.json", "gate/show/<name>"}, IgnoreSeed: GateIgnoreSeed,
@@ -241,6 +241,12 @@ var writers = []Writer{
 	{File: "internal/gatestate/verifymark.go", MachineLocal: &MachineLocal{
 		Path: "gate/verify/<id>", Also: []string{"gate/verify/.probe"}, IgnoreSeed: GateIgnoreSeed,
 		Why: "the foreground-verify marker a running `dross verify` holds a lock on, and the empty lock file that makes marker probes take turns; liveness is the lock, so a committed copy would mean nothing on a clone and only clutter history",
+	}},
+	// The temp file is internal/localstore's: a new local.toml is written here
+	// and renamed into place, so one killed half-way is ignored with the rest.
+	{File: "internal/gatestate/storelock.go", MachineLocal: &MachineLocal{
+		Path: "gate/local.lock", Also: []string{"gate/dispatch/<id>", "gate/.local.toml.<name>.tmp"}, IgnoreSeed: GateIgnoreSeed,
+		Why: "the empty files a writer of local.toml and a running detached dispatch hold locks on, and local.toml's temp file; the locks mean nothing on a clone, and the temp file holds what local.toml does",
 	}},
 	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
 		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,

@@ -134,6 +134,12 @@ func TestRegistryCoversEveryKnownFieldByName(t *testing.T) {
 		// found once the enumeration stopped guessing by directory and tag word
 		"localstore.DetachedRun.RunDir",
 		"localstore.DetachedRun.Workdir",
+		"localstore.DetachedRun.TreeDir",
+		"localstore.RetainedRun.Workdir",
+		"localstore.RetainedRun.RunDir",
+		"localstore.HostLeftover.Workdir",
+		"localstore.HostLeftover.RunDir",
+		"localstore.HostLeftover.TreeDir",
 		"localstore.Store.RemoteWorkdir",
 		"localstore.Store.MutationRemoteWorkdir",
 		"localstore.Store.RemoteScratchBase",

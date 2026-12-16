@@ -1,7 +1,8 @@
 // Package localstore owns .dross/local.toml — machine-local values that must
 // NOT ride cumulative history: the host allowlist additions, every consent
 // grant, the remote-host grant and pool, mutation tuning, the remote env
-// allowlist and the detached runs this machine has in flight.
+// allowlist, the detached runs this machine has in flight, and the host
+// directories it still owes a cleanup.
 //
 // It exists because state.json USED to ride history: state.json was committed
 // and every phase squash-merged it onto the base, so a value written there was
@@ -9,17 +10,24 @@
 // too, but the two stores stay separate — local.toml is typed, hand-editable
 // config for machine-local values, state.json is position data dross owns.
 //
-// Store is the ONE writer of local.toml. Every trust-bearing read goes through
-// consent.RefuseTrackedLocal first, so a committed copy is refused unread.
+// Store is the ONE writer of local.toml. Every write holds one cross-process
+// lock (gatestate.WithLocalStore) and replaces the file by rename, so two dross
+// processes never lose each other's run records and a reader never sees half a
+// file. Every trust-bearing read goes through consent.RefuseTrackedLocal first,
+// so a committed copy is refused unread.
 // internal/cmd holds only the `dross local get|set` command tree over it.
 package localstore
 
 import (
+	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +36,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Rivil/dross/internal/consent"
+	"github.com/Rivil/dross/internal/gatestate"
 	"github.com/Rivil/dross/internal/remote"
 )
 
@@ -181,9 +190,23 @@ type Store struct {
 	// order and a hand-inspected local.toml shows what is outstanding without
 	// the reader having to know the key set.
 	DetachedRuns []DetachedRun `toml:"detached_run,omitempty"`
+
+	// HostLeftovers are the host directories this machine has written off and
+	// not yet cleaned. They are a list of their own, not runs in some finished
+	// state: a run record means a leg is outstanding, and everything that asks
+	// that question — starting a phase, a second dispatch — must not count a
+	// directory nobody is waiting for.
+	//
+	// ABSENT from Keys for a larger reason than the runs are: an entry names
+	// what a later cleanup DELETES on the host.
+	HostLeftovers []HostLeftover `toml:"host_leftover,omitempty"`
 }
 
 // DetachedRun is one dispatched-but-uncollected mutation run.
+//
+// Workdir is always the granted one. TreeDir is where the run's sources are when
+// it was given a tree of its own, and empty when it measures the shared workdir
+// — every run an earlier dross dispatched.
 //
 // RunDir is STORED rather than re-derived from Workdir and RunID at fetch
 // time. The derivation is ours and could change; a run dispatched by an older
@@ -200,6 +223,7 @@ type DetachedRun struct {
 	Host         string    `toml:"host"`
 	Workdir      string    `toml:"workdir"`
 	RunDir       string    `toml:"run_dir"`
+	TreeDir      string    `toml:"tree_dir,omitempty"` // absolute
 	DispatchedAt time.Time `toml:"dispatched_at"`
 	ScheduledFor time.Time `toml:"scheduled_for,omitempty"`
 	State        string    `toml:"state"`
@@ -221,6 +245,53 @@ type DetachedRun struct {
 	ETAMinutes int    `toml:"eta_minutes,omitzero"`
 	ETABasis   string `toml:"eta_basis,omitempty"`
 	Workers    int    `toml:"workers,omitzero"`
+
+	// Retained is the phase's last run that died, whose finished package
+	// reports are kept until the phase collects or cancels; nil when none is.
+	Retained *RetainedRun `toml:"retained,omitempty"`
+}
+
+// RetainedRun is where a dead run's reports are kept. It names its own host:
+// the run that replaced it may be on another one.
+type RetainedRun struct {
+	Host    string `toml:"host"`
+	Workdir string `toml:"workdir"`
+	RunDir  string `toml:"run_dir"`
+}
+
+// HostLeftover is one run's directories on a host, to be removed when that host
+// is next reached.
+type HostLeftover struct {
+	Host    string `toml:"host"`
+	Workdir string `toml:"workdir"`
+	RunDir  string `toml:"run_dir,omitempty"`
+	TreeDir string `toml:"tree_dir,omitempty"`
+	RunID   string `toml:"run_id"`
+}
+
+// sameRun reports whether two leftovers are about one run. The workdir counts:
+// one host can hold two granted workdirs, each with run directories of its own.
+func (h HostLeftover) sameRun(o HostLeftover) bool {
+	return h.Host == o.Host && h.Workdir == o.Workdir && h.RunID == o.RunID
+}
+
+// keptBy reports whether cleaning h would delete the run directory r keeps. The
+// run id counts as well as RunDir: a sweep finds a run's directory by its id.
+func (h HostLeftover) keptBy(r *RetainedRun) bool {
+	if r == nil || h.Host != r.Host || path.Clean(h.Workdir) != path.Clean(r.Workdir) {
+		return false
+	}
+	kept := onHost(r.Workdir, r.RunDir)
+	return h.RunID == path.Base(kept) || (h.RunDir != "" && onHost(h.Workdir, h.RunDir) == kept)
+}
+
+// onHost is a recorded host directory as an absolute path. A run directory is
+// recorded relative to the workdir, and an older record may hold an absolute one.
+func onHost(workdir, dir string) string {
+	if path.IsAbs(dir) {
+		return path.Clean(dir)
+	}
+	return path.Join(workdir, dir)
 }
 
 // Scheduled reports whether this run is waiting for its start time rather than
@@ -282,24 +353,64 @@ func FindDetachedRun(root, repoDir, phaseID string) (*DetachedRun, error) {
 // subcommand that does not exist, and it caught exactly that on the first draft
 // of this function. The caller adds the remediation line, where the verbs are.
 func RecordDetachedRun(root, repoDir string, rec DetachedRun) error {
-	if err := consent.RefuseTrackedLocal(repoDir); err != nil {
-		return err
-	}
-	path := Path(root)
-	l, err := Load(path)
-	if err != nil {
-		return err
-	}
-	for _, existing := range l.DetachedRuns {
-		if existing.Phase == rec.Phase {
-			return fmt.Errorf(
-				"phase %q already has a detached run in flight: %s on %s (dispatched %s)",
-				rec.Phase, existing.RunID, existing.Host,
-				existing.DispatchedAt.Format(time.RFC3339))
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		for _, existing := range l.DetachedRuns {
+			if existing.Phase == rec.Phase {
+				return false, fmt.Errorf(
+					"phase %q already has a detached run in flight: %s on %s (dispatched %s)",
+					rec.Phase, existing.RunID, existing.Host,
+					existing.DispatchedAt.Format(time.RFC3339))
+			}
 		}
+		l.DetachedRuns = append(l.DetachedRuns, rec)
+		return true, nil
+	})
+}
+
+// ReplaceDetachedRun puts rec in the place of its phase's run oldRunID, and
+// refuses, naming the run recorded now, when that is no longer oldRunID.
+//
+// The caller decided to replace a run it looked at earlier, over ssh. Of two
+// callers that both judged the same dead run replaceable, the second would
+// otherwise overwrite the first one's live run and leave it untracked on the
+// host.
+func ReplaceDetachedRun(root, repoDir, oldRunID string, rec DetachedRun) error {
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i, err := l.currentRun(rec.Phase, oldRunID)
+		if err != nil {
+			return false, err
+		}
+		l.DetachedRuns[i] = rec
+		return true, nil
+	})
+}
+
+// SetDetachedRunState changes the recorded state of a phase's run runID. Like
+// ReplaceDetachedRun it refuses when that is no longer the phase's run: a
+// judgement about one run must not land on its replacement.
+func SetDetachedRunState(root, repoDir, phaseID, runID, state string) error {
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i, err := l.currentRun(phaseID, runID)
+		if err != nil {
+			return false, err
+		}
+		l.DetachedRuns[i].State = state
+		return true, nil
+	})
+}
+
+// currentRun is the index of phaseID's run, or an error naming what is recorded
+// instead when that is not runID.
+func (l *Store) currentRun(phaseID, runID string) (int, error) {
+	i := slices.IndexFunc(l.DetachedRuns, func(r DetachedRun) bool { return r.Phase == phaseID })
+	if i < 0 {
+		return 0, fmt.Errorf("phase %q no longer has a detached run recorded (expected %s)", phaseID, runID)
 	}
-	l.DetachedRuns = append(l.DetachedRuns, rec)
-	return l.Save(path)
+	if r := l.DetachedRuns[i]; r.RunID != runID {
+		return 0, fmt.Errorf("phase %q now has detached run %s on %s (dispatched %s), not %s",
+			phaseID, r.RunID, r.Host, r.DispatchedAt.Format(time.RFC3339), runID)
+	}
+	return i, nil
 }
 
 // ClearDetachedRun removes a phase's record, reporting whether there was one.
@@ -309,31 +420,108 @@ func RecordDetachedRun(root, repoDir string, rec DetachedRun) error {
 // nothing" reports both as done, and a user who mistyped a phase id is told
 // the run is cancelled while it keeps running on the host.
 func ClearDetachedRun(root, repoDir, phaseID string) (bool, error) {
-	if err := consent.RefuseTrackedLocal(repoDir); err != nil {
-		return false, err
-	}
-	path := Path(root)
-	l, err := Load(path)
-	if err != nil {
-		return false, err
-	}
-	kept := make([]DetachedRun, 0, len(l.DetachedRuns))
 	found := false
-	for _, r := range l.DetachedRuns {
-		if r.Phase == phaseID {
-			found = true
-			continue
+	err := updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		before := len(l.DetachedRuns)
+		l.DetachedRuns = slices.DeleteFunc(l.DetachedRuns, func(r DetachedRun) bool { return r.Phase == phaseID })
+		found = len(l.DetachedRuns) != before
+		return found, nil
+	})
+	return found && err == nil, err
+}
+
+// ReadLeftovers returns every host directory still to be cleaned. Refused on a
+// tracked store like the run records: an entry says what to delete on a host.
+func ReadLeftovers(root, repoDir string) ([]HostLeftover, error) {
+	if err := consent.RefuseTrackedLocal(repoDir); err != nil {
+		return nil, err
+	}
+	l, err := Load(Path(root))
+	if err != nil {
+		return nil, err
+	}
+	return l.HostLeftovers, nil
+}
+
+// AddLeftover notes a run's host directories for a later cleanup. Adding the
+// same run again keeps one entry: its directories are updated, and one the new
+// entry leaves empty stays as it was, so a caller that knows less cannot make
+// the cleanup forget a directory.
+func AddLeftover(root, repoDir string, h HostLeftover) error {
+	if h.Host == "" || h.Workdir == "" || h.RunID == "" {
+		return fmt.Errorf("a leftover needs its host, workdir and run id, or nothing could ever clean it: %+v", h)
+	}
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i := slices.IndexFunc(l.HostLeftovers, h.sameRun)
+		if i < 0 {
+			l.HostLeftovers = append(l.HostLeftovers, h)
+			return true, nil
 		}
-		kept = append(kept, r)
-	}
-	if !found {
+		had := &l.HostLeftovers[i]
+		had.RunDir = cmp.Or(h.RunDir, had.RunDir)
+		had.TreeDir = cmp.Or(h.TreeDir, had.TreeDir)
+		return true, nil
+	})
+}
+
+// RemoveLeftovers drops the entries for runIDs under one host's workdir, once
+// their directories are gone or a run record has taken them over. An id with no
+// entry is not an error: two sweeps may both have cleaned it.
+func RemoveLeftovers(root, repoDir, host, workdir string, runIDs ...string) error {
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		before := len(l.HostLeftovers)
+		l.HostLeftovers = slices.DeleteFunc(l.HostLeftovers, func(h HostLeftover) bool {
+			return h.Host == host && h.Workdir == workdir && slices.Contains(runIDs, h.RunID)
+		})
+		return len(l.HostLeftovers) != before, nil
+	})
+}
+
+// SweepableLeftovers returns the leftovers, on every host, whose directories
+// nothing on this machine still needs. It leaves out:
+//
+//   - a run that is being dispatched right now: its leftover is there in case
+//     the dispatch is killed.
+//   - a run that has a record, which owns its directories.
+//   - a run whose reports some record's Retained keeps. A dispatch killed after
+//     recording its run leaves such an entry behind, and it would otherwise
+//     delete those reports once the run died and was replaced.
+//
+// The last is left out whole, its source tree included. Host cleanup goes by run
+// id and removes the run directory with the tree, so an entry owing "the tree
+// only" would still cost the reports. The tree of a dead run has to be removed
+// on the grounds that the run is dead, not through this list. The entry comes
+// back once the record that keeps the reports is cleared or replaced.
+//
+// A run id is only judged on the entry's own host and workdir: the same id can
+// be sweepable on one and kept on another. A caller that passes on ids alone
+// must first pick the entries for the host and workdir it is cleaning.
+//
+// Everything is read under the store's lock, which is what makes it agree. A
+// dispatch records its run before it releases its lock, so a run seen here as
+// neither recorded nor being dispatched has no dispatch left to finish it.
+func SweepableLeftovers(root, repoDir string) ([]HostLeftover, error) {
+	var out []HostLeftover
+	err := updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		if len(l.HostLeftovers) == 0 {
+			return false, nil
+		}
+		needed, err := gatestate.DispatchHolders(lockRoot(Path(root)))
+		if err != nil {
+			return false, err
+		}
+		for _, r := range l.DetachedRuns {
+			needed = append(needed, r.RunID)
+		}
+		for _, h := range l.HostLeftovers {
+			kept := slices.ContainsFunc(l.DetachedRuns, func(r DetachedRun) bool { return h.keptBy(r.Retained) })
+			if !kept && !slices.Contains(needed, h.RunID) {
+				out = append(out, h)
+			}
+		}
 		return false, nil
-	}
-	l.DetachedRuns = kept
-	if err := l.Save(path); err != nil {
-		return false, err
-	}
-	return true, nil
+	})
+	return out, err
 }
 
 // Keys maps each key to its accessors, keeping `local get` and
@@ -592,20 +780,108 @@ func Load(path string) (*Store, error) {
 	return &l, nil
 }
 
-// save writes the store, creating it on demand.
+// lockRoot is the repo root whose .dross/gate/ holds the lock for the store at
+// path. It is derived from the path alone, so every writer of one file, whatever
+// it was handed, takes the same lock.
+func lockRoot(path string) string { return filepath.Dir(filepath.Dir(path)) }
+
+// update runs fn on the store as it is on disk now and writes the result back,
+// holding the store's lock from before the load until after the write. The file
+// is left alone when fn fails or reports no change.
+func update(path string, fn func(*Store) (changed bool, err error)) error {
+	return gatestate.WithLocalStore(lockRoot(path), func() error {
+		l, err := Load(path)
+		if err != nil {
+			return err
+		}
+		changed, err := fn(l)
+		if err != nil || !changed {
+			return err
+		}
+		return l.write(path)
+	})
+}
+
+// updateUntracked is update for the records a committed store must never supply.
+func updateUntracked(root, repoDir string, fn func(*Store) (changed bool, err error)) error {
+	if err := consent.RefuseTrackedLocal(repoDir); err != nil {
+		return err
+	}
+	return update(Path(root), fn)
+}
+
+// Save writes the store, creating it on demand.
+//
+// The detached runs and leftovers already on disk are kept, whatever l holds.
+// Its callers load, change one setting and save, and a run that another dross
+// recorded in between must survive that. Runs and leftovers have mutators of
+// their own above, so l's copy is never the newer one; it is written only when
+// there is no file yet.
 func (l *Store) Save(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("mkdir %s: %w", filepath.Dir(path), err)
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", path, err)
-	}
-	defer f.Close()
-	enc := toml.NewEncoder(f)
+	return gatestate.WithLocalStore(lockRoot(path), func() error {
+		out := *l
+		// Any other stat error is left to Load, which meets it again and
+		// reports it.
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			disk, err := Load(path)
+			if err != nil {
+				return err
+			}
+			out.DetachedRuns, out.HostLeftovers = disk.DetachedRuns, disk.HostLeftovers
+		}
+		return out.write(path)
+	})
+}
+
+// write replaces the file at path with l. The caller holds the store's lock.
+//
+// The new file is written whole under another name and renamed over the old
+// one, so a reader, which takes no lock, sees one or the other. That temp file
+// is in .dross/gate/, which ignores itself: a write killed before its rename
+// leaves nothing `git add .dross` could pick up.
+//
+// A read-only .dross refuses the rename and still lets the file in it be
+// written; so can Windows while a reader has it open. The file is then rewritten
+// in place, which a reader can catch half-way: refusing instead would leave a
+// collected run's record behind for good.
+func (l *Store) write(path string) error {
+	var buf bytes.Buffer
+	enc := toml.NewEncoder(&buf)
 	enc.Indent = "  "
 	if err := enc.Encode(l); err != nil {
 		return fmt.Errorf("encode local: %w", err)
+	}
+	// Readable by its owner alone, unless the file being replaced says otherwise.
+	// A file that cannot be stat'ed says nothing, so its error is not reported.
+	mode := fs.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(gatestate.Path(lockRoot(path), File)), "."+File+".*.tmp")
+	if err != nil {
+		return fmt.Errorf("create %s: %w", path, err)
+	}
+	// The error is dropped on purpose: after the rename there is nothing to
+	// remove and this always fails, and before it the temp file is git-ignored
+	// and never read, so one left behind does no harm.
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
+		return fmt.Errorf("write %s: %w", path, errors.Join(err, tmp.Close()))
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	err = os.Rename(tmp.Name(), path)
+	if errors.Is(err, fs.ErrPermission) {
+		// The refused rename is not reported: what counts now is whether the
+		// store was written, which this error alone says.
+		err = os.WriteFile(path, buf.Bytes(), mode)
+	}
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
 }
@@ -626,13 +902,10 @@ func (s grantStore) Load() (*consent.Grants, error) {
 }
 
 func (s grantStore) Save(g *consent.Grants) error {
-	path := Path(s.root)
-	l, err := Load(path)
-	if err != nil {
-		return err
-	}
-	l.Grants = *g
-	return l.Save(path)
+	return update(Path(s.root), func(l *Store) (bool, error) {
+		l.Grants = *g
+		return true, nil
+	})
 }
 
 // GrantStore is the consent.Store for the tree rooted at root (its .dross).

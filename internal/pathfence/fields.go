@@ -326,6 +326,12 @@ var unguessedFields = []Field{
 	// ---- remote-host locations ------------------------------------------
 	remotePath("localstore.DetachedRun", "RunDir", "run_dir", "local.toml", "internal/cmd/verify.go (detached status/collect)"),
 	remotePath("localstore.DetachedRun", "Workdir", "workdir", "local.toml", "internal/cmd/test.go", "internal/cmd/verify.go"),
+	remotePath("localstore.DetachedRun", "TreeDir", "tree_dir", "local.toml", "internal/cmd/verify.go (detached dispatch/collect)"),
+	remotePath("localstore.RetainedRun", "Workdir", "workdir", "local.toml", "internal/cmd/verify.go (detached replace/cleanup)"),
+	remotePath("localstore.RetainedRun", "RunDir", "run_dir", "local.toml", "internal/cmd/verify.go (detached replace/cleanup)"),
+	remotePath("localstore.HostLeftover", "Workdir", "workdir", "local.toml", "internal/localstore/store.go", "internal/cmd/verify.go (detached cleanup)"),
+	remotePath("localstore.HostLeftover", "RunDir", "run_dir", "local.toml", "internal/localstore/store.go", "internal/cmd/verify.go (detached cleanup)"),
+	remotePath("localstore.HostLeftover", "TreeDir", "tree_dir", "local.toml", "internal/localstore/store.go", "internal/cmd/verify.go (detached cleanup)"),
 	remotePath("localstore.Store", "RemoteWorkdir", "remote_workdir", "local.toml", "internal/localstore/store.go", "internal/cmd/remote_grant.go"),
 	remotePath("localstore.Store", "MutationRemoteWorkdir", "mutation_remote_workdir", "local.toml", "internal/localstore/store.go", "internal/cmd/remote_grant.go"),
 	remotePath("localstore.Store", "RemoteScratchBase", "remote_scratch_base", "local.toml", "internal/localstore/store.go"),
