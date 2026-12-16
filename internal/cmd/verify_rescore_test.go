@@ -83,6 +83,7 @@ func forbidMeasuring(t *testing.T) {
 	swap("goListDirs", &goListDirs)
 	swap("drainRunner", &drainRunner)
 	swap("detachSpawn", &detachSpawn)
+	swap("detachTreeScript", &detachTreeScript)
 	swap("detachSync", &detachSync)
 	swap("runDetachArgv", &runDetachArgv)
 	swap("detachStatus", &detachStatus)
@@ -91,6 +92,17 @@ func forbidMeasuring(t *testing.T) {
 	swap("cleanupScript", &cleanupScript)
 	swap("remoteProbeFn", &remoteProbeFn)
 	swap("remoteExecFn", &remoteExecFn)
+}
+
+// TestForbidMeasuringCoversTheTreeScripts: a prepare or a seed refresh reaches a
+// host as surely as a spawn does. Asked of the seam itself, since calling it would
+// fail this test.
+func TestForbidMeasuringCoversTheTreeScripts(t *testing.T) {
+	before := reflect.ValueOf(detachTreeScript).Pointer()
+	forbidMeasuring(t)
+	if reflect.ValueOf(detachTreeScript).Pointer() == before {
+		t.Error("a rescore that reached a prepare or a seed refresh would go unnoticed")
+	}
 }
 
 func loadRun(t *testing.T, root, id string) (*verify.Tests, *verify.Verify) {

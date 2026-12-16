@@ -2,6 +2,7 @@ package localstore
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"io"
 	"os"
@@ -563,6 +564,39 @@ func TestReplaceDetachedRunIsCompareAndSwap(t *testing.T) {
 	}
 }
 
+// TestClearDetachedRunIDSparesAReplacement: whoever finished with one run must not
+// take away the record of the live one that replaced it meanwhile.
+func TestClearDetachedRunIDSparesAReplacement(t *testing.T) {
+	root := storeRoot(t)
+	repoDir := filepath.Dir(root)
+	rec := sampleDetachedRun()
+	mustRecord(t, root, otherPhaseRun(), rec)
+
+	before := mustRead(t, Path(root))
+	removed, err := ClearDetachedRunID(root, repoDir, rec.Phase, "r-replaced")
+	var replaced *RunReplacedError
+	if removed || !errors.As(err, &replaced) {
+		t.Fatalf("clearing a replaced run gave %v, %v, want a RunReplacedError", removed, err)
+	}
+	if replaced.Want != "r-replaced" || replaced.Now.RunID != rec.RunID || !strings.Contains(err.Error(), rec.RunID+" on "+rec.Host) {
+		t.Errorf("the refusal does not say which run is recorded now: %v", err)
+	}
+	if after := mustRead(t, Path(root)); after != before {
+		t.Errorf("a refused clear changed local.toml:\n%s", after)
+	}
+
+	if removed, err := ClearDetachedRunID(root, repoDir, rec.Phase, rec.RunID); err != nil || !removed {
+		t.Errorf("clearing the recorded run gave %v, %v", removed, err)
+	}
+	if got, want := recordedRuns(t, root), []DetachedRun{otherPhaseRun()}; !reflect.DeepEqual(got, want) {
+		t.Errorf("runs after the clear:\n got %+v\nwant %+v", got, want)
+	}
+	// Nothing recorded is not a replacement: there is no other run to name.
+	if removed, err := ClearDetachedRunID(root, repoDir, rec.Phase, rec.RunID); err != nil || removed {
+		t.Errorf("clearing it again gave %v, %v, want false and no error", removed, err)
+	}
+}
+
 // TestSetDetachedRunStateChecksTheRun: the state changes on the judged run
 // alone, and not at all once another run has taken its place.
 func TestSetDetachedRunStateChecksTheRun(t *testing.T) {
@@ -1095,6 +1129,7 @@ func TestRunAndLeftoverAccessorsRefuseATrackedStore(t *testing.T) {
 		"AddLeftover":         func() error { return AddLeftover(root, dir, sampleLeftover("r-2")) },
 		"RemoveLeftovers":     func() error { return RemoveLeftovers(root, dir, "helicon", "/srv/dross", "r-1") },
 		"ReplaceDetachedRun":  func() error { return ReplaceDetachedRun(root, dir, rec.RunID, rec) },
+		"ClearDetachedRunID":  func() error { _, err := ClearDetachedRunID(root, dir, rec.Phase, rec.RunID); return err },
 		"SetDetachedRunState": func() error { return SetDetachedRunState(root, dir, rec.Phase, rec.RunID, "x") },
 	} {
 		if err := call(); err == nil || !strings.Contains(err.Error(), "tracked") {

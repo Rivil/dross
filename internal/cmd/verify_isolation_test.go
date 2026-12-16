@@ -683,6 +683,10 @@ func TestDispatchThatCannotLockNotesNothing(t *testing.T) {
 
 // TestFailedDispatchIsCancelled: a connection lost at any step says nothing about
 // what the host got done, so the run is cancelled there and not just forgotten.
+//
+// A host that can be reached confirms here that the run is over, which is what a
+// real one answers about a job that had started (TestDroppedSpawnIsStopped). One
+// that could not confirm it is TestFailedDispatchIsForgottenOnlyWhenItIsOver's.
 func TestFailedDispatchIsCancelled(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -698,7 +702,7 @@ func TestFailedDispatchIsCancelled(t *testing.T) {
 		for _, reachable := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s reachable=%v", tc.name, reachable), func(t *testing.T) {
 				root := chdirDross(t)
-				rec := &detachRecorder{}
+				rec := &detachRecorder{cancelOut: "cancel: " + string(remote.CancelKilled) + "\n"}
 				tc.fail(rec)
 				if !reachable {
 					rec.cancelErr = errUnreachable
@@ -743,7 +747,8 @@ func TestFailedDispatchIsCancelled(t *testing.T) {
 						t.Errorf("the next sweep may have %+v (%v), want the run", free, err)
 					}
 				}
-				if warned := strings.Contains(errOut, "may still be running on helicon"); warned != tc.mayRun {
+				// A host that confirmed the end leaves nothing to warn of.
+				if warned := strings.Contains(errOut, "may still be running on helicon"); warned != (tc.mayRun && !reachable) {
 					t.Errorf("stderr: %q", errOut)
 				}
 			})
@@ -801,6 +806,64 @@ func TestUnrecordedRunIsCancelled(t *testing.T) {
 	wantLeftovers(t, root)
 }
 
+// cancelOutcomes collects what the host answers to the cancels sent from now on.
+func cancelOutcomes(t *testing.T) *[]remote.CancelOutcome {
+	t.Helper()
+	var got []remote.CancelOutcome
+	send := cleanupScript
+	t.Cleanup(func() { cleanupScript = send })
+	cleanupScript = func(tg remote.Target, script string) (string, error) {
+		out, err := send(tg, script)
+		if strings.Contains(script, "printf 'cancel: ") {
+			outcome, perr := remote.ParseCancel(out)
+			if perr != nil {
+				t.Errorf("the cancel's answer: %v", perr)
+			}
+			got = append(got, outcome)
+		}
+		return out, err
+	}
+	return &got
+}
+
+// TestSpawnThatNeverArrivedStaysNoted: the connection is gone before the host sees
+// the job. The run's directories are there with no process recorded, which looks
+// the same as a job that is about to start, so the host cannot confirm anything.
+func TestSpawnThatNeverArrivedStaysNoted(t *testing.T) {
+	f := newIsoHost(t)
+	root := filepath.Join(detachCmdRepo(t, "isolated", mutationTuning{}), RootDirName)
+	editSources(t, filepath.Dir(root), 3, 0)
+	outcomes := cancelOutcomes(t)
+	spawn := detachSpawn
+	t.Cleanup(func() { detachSpawn = spawn })
+	var id string
+	detachSpawn = func(tg remote.Target, _ string) (string, error) {
+		id = tg.Lock.Holder.RunID
+		return "", errUnreachable
+	}
+	tgt := f.tgt
+	var err error
+	errOut := captureStderr(t, func() {
+		err = dispatchDetached(root, "x", "p", rootSteps(t, filepath.Dir(root)), &tgt, time.Time{})
+	})
+	if !errors.Is(err, remote.ErrTransport) {
+		t.Errorf("dispatch = %v, want the lost connection", err)
+	}
+	if want := []remote.CancelOutcome{remote.CancelUnconfirmed}; !slices.Equal(*outcomes, want) {
+		t.Errorf("the host answered %q, want %q", *outcomes, want)
+	}
+	if !strings.Contains(errOut, "run "+id+" may still be running on "+f.tgt.Host) {
+		t.Errorf("stderr: %q", errOut)
+	}
+	if got := leftoversIn(t, root); len(got) != 1 || got[0].RunID != id {
+		t.Errorf("noted: %+v, want run %s", got, id)
+	}
+	assertRunCleared(t, root, "p")
+
+	sweepOwed(root, &tgt)
+	f.wantNoRuns(root)
+}
+
 // TestDroppedSpawnIsStopped: the job starts, and the connection is gone before the
 // host can say so.
 func TestDroppedSpawnIsStopped(t *testing.T) {
@@ -822,10 +885,22 @@ func TestDroppedSpawnIsStopped(t *testing.T) {
 		f.wantThere(proc)
 		return "", errUnreachable
 	}
+	outcomes := cancelOutcomes(t)
 	tgt := f.tgt
-	if err := dispatchDetached(root, "x", "p", rootSteps(t, filepath.Dir(root)), &tgt, time.Time{}); !errors.Is(err, remote.ErrTransport) {
+	var err error
+	errOut := captureStderr(t, func() {
+		err = dispatchDetached(root, "x", "p", rootSteps(t, filepath.Dir(root)), &tgt, time.Time{})
+	})
+	if !errors.Is(err, remote.ErrTransport) {
 		t.Errorf("dispatch = %v, want the lost connection", err)
 	}
+	if want := []remote.CancelOutcome{remote.CancelKilled}; !slices.Equal(*outcomes, want) {
+		t.Errorf("the host answered %q, want %q", *outcomes, want)
+	}
+	if strings.Contains(errOut, "may still be") {
+		t.Errorf("a run the host saw end is warned about: %q", errOut)
+	}
+	f.wantGone(f.leg(id), f.runDir(id))
 	// What is left of it is a zombie at most, until its parent looks.
 	if stat, err := os.ReadFile(proc + "/status"); err == nil && !strings.Contains(string(stat), "State:\tZ") {
 		t.Errorf("the job is still running:\n%s", stat)

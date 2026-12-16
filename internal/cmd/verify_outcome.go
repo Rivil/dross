@@ -85,8 +85,9 @@ func judgeRun(rec localstore.DetachedRun, st remote.RunStatus) runVerdict {
 	}
 }
 
-// judgeEnded judges a run that recorded an exit code. The code is the last
-// package's, so on its own it says nothing about the packages before it.
+// judgeEnded judges a run that recorded an exit code. The code is not the last
+// package's: 0 shows that the sequence reached its end, whatever its packages came
+// to, and how each of them did is in st.Packages alone.
 func judgeEnded(st remote.RunStatus) runVerdict {
 	var failed []string
 	reported := false

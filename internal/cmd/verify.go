@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -487,16 +488,22 @@ func keepAsSeed(t remote.Target, runID string) {
 // abandonDispatch undoes a dispatch that failed with cause, which it returns.
 //
 // The host is asked to cancel and not just to delete, because a connection that
-// drops while the job is being started says nothing about whether it was. When
-// the host does not answer, the run stays noted as a leftover and the next leg
-// there removes it. started says the job may exist, which is when an outcome the
-// host could not confirm is worth a warning.
+// drops while the job is being started says nothing about whether it was. The run
+// is forgotten only when the host confirmed that it is over. When it could not, or
+// did not answer, the step that was cut off may still be going on there, and make
+// the tree or start the job after the cancel has looked: the run stays noted as a
+// leftover, and the next leg there removes what it finds. started says the job may
+// exist, which is when an outcome the host could not confirm is worth a warning.
 func abandonDispatch(root string, rec localstore.DetachedRun, started bool, cause error) error {
 	own := hostDirsOf(rec)[0]
 	outcome, err := cancelOnHost(rec)
-	if err != nil {
+	switch {
+	case err != nil:
 		warnLeftover(own, err)
-	} else {
+	case outcome == remote.CancelUnconfirmed:
+		// Stays noted. Whether that is worth a word depends on started, below.
+	default:
+		// Killed, already ended, or its pid is somebody else's by now: over.
 		forgetLeftover(root, own)
 	}
 	if started && (outcome == "" || outcome == remote.CancelUnconfirmed) {
@@ -521,6 +528,10 @@ func abandonDispatch(root string, rec localstore.DetachedRun, started bool, caus
 // says whose the directories are. A dispatch that fails cancels what it may have
 // started (see abandonDispatch).
 //
+// A phase whose recorded run is over and cannot be collected has it replaced, and
+// only once the new run is recorded is anything of the old one removed. Any other
+// recorded run is a refusal (see runToReplace).
+//
 // The host lock's holder is stamped HERE, with the run id this dispatch mints,
 // so the identity a waiter sees on the host is the identity `verify status`
 // looks the run up by. Stamping it anywhere else would let the two drift —
@@ -537,16 +548,9 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 
 	// Checked before the push, which is the expensive part: a phase that
 	// already has a run in flight must not rsync a tree to a host first.
-	existing, err := localstore.FindDetachedRun(root, repoDir, phaseID)
+	old, err := runToReplace(root, phaseID)
 	if err != nil {
 		return err
-	}
-	if existing != nil {
-		return fmt.Errorf(
-			"phase %q already has a detached run in flight: %s on %s (dispatched %s).\n"+
-				"Collect it with `dross verify results %s`, or cancel it before dispatching another",
-			phaseID, existing.RunID, existing.Host,
-			existing.DispatchedAt.Format(time.RFC3339), phaseID)
 	}
 
 	// The lock tool is probed before the push, through the same seam doctor
@@ -646,7 +650,8 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 	}
 
 	rec.DispatchedAt = time.Now().UTC()
-	if err := localstore.RecordDetachedRun(root, repoDir, rec); err != nil {
+	owed, err := recordDispatch(root, rec, old)
+	if err != nil {
 		// Without a record nothing could collect it, or stop it.
 		return abandonDispatch(root, rec, true, fmt.Errorf("run %s was started on %s but not recorded: %w", runID, target.Host, err))
 	}
@@ -655,6 +660,10 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 	Printf("detached: %s dispatched to %s as %s\n", phaseID, target.Host, runID)
 	if !notBefore.IsZero() {
 		Printf("  starts:  %s (host clock)\n", notBefore.Format(time.RFC3339))
+	}
+	if old != nil {
+		Printf("  replaces: %s on %s, which %s\n", old.rec.RunID, old.rec.Host, old.why)
+		old.cleanUp(root, rec, owed)
 	}
 	return nil
 }
@@ -943,8 +952,9 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), target, rec.RunDir)
 		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
 			"run %s on %s failed — %s.\n"+
-				"Nothing was collected. Clear it with `dross verify status --cancel %s` and dispatch again",
-			rec.RunID, rec.Host, v.why, phaseID)}
+				"Nothing was collected. Dispatch again with `dross verify %s --detach`, which replaces it, "+
+				"or clear it with `dross verify status --cancel %s`",
+			rec.RunID, rec.Host, v.why, phaseID, phaseID)}
 	default:
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"run %s on %s can't be confirmed — %s.\n"+
@@ -1078,12 +1088,24 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	}
 	// Only now, with the verdict on disk, is there nothing left to need the
 	// host's copy for.
+	//
+	// From here an error is returned beside the board's, never instead of it: the
+	// board's exit code is what tells a caller that the verdict was written.
 	dirs := hostDirsOf(*rec)
 	if err := noteLeftovers(root, dirs); err != nil {
-		return err
+		return errors.Join(finishErr, err)
 	}
-	if _, err := localstore.ClearDetachedRun(root, repoDir, phaseID); err != nil {
-		return err
+	var replaced *localstore.RunReplacedError
+	// Whether there was still a record is not asked: with the verdict written, one
+	// that a cancel took away meanwhile comes to the same as one cleared here.
+	switch _, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID); {
+	case err == nil:
+	case errors.As(err, &replaced):
+		// The reports this run kept are the new run's to keep or let go.
+		dirs = dirs[:1]
+		fmt.Fprintf(os.Stderr, "warning: run %s was replaced while it was being collected: %v — that run is left as it is\n", rec.RunID, replaced)
+	default:
+		return errors.Join(finishErr, err)
 	}
 	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
 	dropLeftovers(root, dirs)
@@ -1301,16 +1323,27 @@ func cancelDetached(phaseID string) error {
 		return fmt.Errorf("run %s was not cancelled: %w", rec.RunID, err)
 	}
 	outcome, cerr := cancelOnHost(*rec)
-
-	removed, err := localstore.ClearDetachedRun(root, repoDir, phaseID)
-	if err != nil {
-		return err
-	}
-	if !removed {
-		return fmt.Errorf("phase %q had a run recorded but it could not be cleared", phaseID)
-	}
 	if cerr == nil {
 		forgetLeftover(root, dirs[0])
+	}
+
+	removed, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID)
+	var replaced *localstore.RunReplacedError
+	if errors.As(err, &replaced) {
+		if cerr != nil {
+			warnLeftover(dirs[0], cerr)
+		}
+		// The reports this run kept are the new run's to keep or let go.
+		return fmt.Errorf("this cancel was for run %s on %s (%s), which a dispatch replaced meanwhile: %w.\n"+
+			"That run was left alone. To cancel it as well, run `dross verify status --cancel %s` again",
+			rec.RunID, rec.Host, cmp.Or(string(outcome), "the host gave no answer"), replaced, phaseID)
+	}
+	// Beside what the host said, if that was an error: the run may still be going.
+	if err != nil {
+		return errors.Join(err, cerr)
+	}
+	if !removed {
+		return errors.Join(fmt.Errorf("phase %q had a run recorded but it could not be cleared", phaseID), cerr)
 	}
 	dropLeftovers(root, dirs[1:])
 	if outcome == "" {

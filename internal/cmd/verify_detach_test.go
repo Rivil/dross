@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -43,9 +45,18 @@ type detachRecorder struct {
 	prepErr  error
 	seedErr  error
 	trees    []string
-	// cancels are the scripts a failed dispatch sent to undo itself.
+	// cancels are the scripts a failed dispatch sent to undo itself, and cancelOut
+	// the host's answer to them: by default, that the job was stopped.
 	cancels   []hostCall
+	cancelOut string
 	cancelErr error
+	// cleanups are the other cleanup scripts: what a replaced run leaves behind.
+	cleanups   []hostCall
+	cleanupErr error
+	// status answers for a run that is recorded already, alive unless set, and
+	// asked is where that was read.
+	status func() (remote.RunStatus, error)
+	asked  []string
 }
 
 func (r *detachRecorder) step(name string) {
@@ -58,11 +69,18 @@ func (r *detachRecorder) step(name string) {
 func (r *detachRecorder) install(t *testing.T) {
 	t.Helper()
 	origSpawn, origSync, origProbe, origCapture := detachSpawn, detachSync, remoteProbeFn, captureTreeFn
-	origTree, origCleanup := detachTreeScript, cleanupScript
+	origTree, origCleanup, origStatus := detachTreeScript, cleanupScript, detachStatus
 	t.Cleanup(func() {
 		detachSpawn, detachSync, remoteProbeFn, captureTreeFn = origSpawn, origSync, origProbe, origCapture
-		detachTreeScript, cleanupScript = origTree, origCleanup
+		detachTreeScript, cleanupScript, detachStatus = origTree, origCleanup, origStatus
 	})
+	detachStatus = func(tg remote.Target, runDir string) (remote.RunStatus, error) {
+		r.asked = append(r.asked, tg.Host+":"+tg.Workdir+"/"+runDir)
+		if r.status != nil {
+			return r.status()
+		}
+		return remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil
+	}
 	detachTreeScript = func(tg remote.Target, script string) (string, error) {
 		if !strings.Contains(script, "printf 'prepare: ") {
 			r.step("seed")
@@ -72,15 +90,19 @@ func (r *detachRecorder) install(t *testing.T) {
 		r.step("prepare")
 		return r.prepOut, r.prepErr
 	}
-	// A dispatch that fails cancels itself. With nothing on the host to look at,
-	// the host cannot confirm anything.
+	// A dispatch that fails cancels itself.
 	cleanupScript = func(tg remote.Target, script string) (string, error) {
+		if !strings.Contains(script, "printf 'cancel: ") {
+			r.cleanups = append(r.cleanups, hostCall{tg, script})
+			r.step("cleanup")
+			return "", r.cleanupErr
+		}
 		r.cancels = append(r.cancels, hostCall{tg, script})
 		r.step("cancel")
 		if r.cancelErr != nil {
 			return "", r.cancelErr
 		}
-		return "cancel: could not confirm\n", nil
+		return cmp.Or(r.cancelOut, "cancel: killed\n"), nil
 	}
 	// The capture is wrapped, not replaced: it is logged in order, and it
 	// fails on request, but otherwise takes the real tree — a fixture that is
@@ -278,6 +300,94 @@ func TestAFailedStartRecordsNothing(t *testing.T) {
 	if got != nil {
 		t.Errorf("a failed dispatch left a record behind: %+v", got)
 	}
+}
+
+// TestFailedDispatchIsForgottenOnlyWhenItIsOver: the connection drops at each
+// step that reaches the host. Whatever was going on there may outlast a cancel
+// that found nothing to go by, and the note is then all that names its tree.
+func TestFailedDispatchIsForgottenOnlyWhenItIsOver(t *testing.T) {
+	for _, step := range []struct {
+		name string
+		fail func(r *detachRecorder)
+	}{
+		{"prepare", func(r *detachRecorder) { r.prepErr = errUnreachable }},
+		{"push", func(r *detachRecorder) { r.syncErr = errUnreachable }},
+		{"spawn", func(r *detachRecorder) { r.spawnErr = errUnreachable }},
+	} {
+		for _, answer := range []struct {
+			outcome remote.CancelOutcome
+			over    bool
+		}{
+			{remote.CancelUnconfirmed, false},
+			{remote.CancelKilled, true},
+			{remote.CancelNothing, true},
+			{remote.CancelNotOurs, true},
+		} {
+			t.Run(fmt.Sprintf("%s/%s", step.name, answer.outcome), func(t *testing.T) {
+				root := chdirDross(t)
+				rec := &detachRecorder{cancelOut: "cancel: " + string(answer.outcome) + "\n"}
+				step.fail(rec)
+				rec.install(t)
+				var err error
+				errOut := captureStderr(t, func() {
+					err = dispatchDetached(root, "dross", "p", detachStepsFixture(), detachTarget(), time.Time{})
+				})
+				if !errors.Is(err, remote.ErrTransport) {
+					t.Errorf("dispatch = %v, want the lost connection", err)
+				}
+				if len(rec.cancels) != 1 {
+					t.Fatalf("%d cancels were sent, want one", len(rec.cancels))
+				}
+				if answer.over {
+					wantLeftovers(t, root)
+				} else if free, err := localstore.SweepableLeftovers(root, filepath.Dir(root)); err != nil || len(free) != 1 ||
+					!strings.Contains(rec.cancels[0].script, free[0].RunID) {
+					t.Errorf("the next sweep may have %+v (%v), want the abandoned run", free, err)
+				}
+				// Only a spawn can have left a job running.
+				if warned := strings.Contains(errOut, "may still be running on helicon"); warned != (step.name == "spawn" && !answer.over) {
+					t.Errorf("stderr: %q", errOut)
+				}
+				assertRunCleared(t, root, "p")
+			})
+		}
+	}
+}
+
+// TestTreeMadeAfterTheCancelIsSwept, with the real scripts: the connection is gone
+// at once, the cancel finds nothing, and only then does the host make the tree.
+func TestTreeMadeAfterTheCancelIsSwept(t *testing.T) {
+	f := newFakeRuns(t)
+	root := chdirDross(t)
+	makeTree, spawn := detachTreeScript, detachSpawn
+	t.Cleanup(func() { detachTreeScript, detachSpawn = makeTree, spawn })
+	detachSpawn = func(remote.Target, string) (string, error) { return "", nil }
+	var late func()
+	detachTreeScript = func(tg remote.Target, script string) (string, error) {
+		late = func() {
+			if out, err := makeTree(tg, script); err != nil {
+				t.Fatalf("the host's own prepare: %v\n%s", err, out)
+			}
+		}
+		return "", errUnreachable
+	}
+	tgt := f.tgt
+	if err := dispatchDetached(root, "x", "p", detachStepsFixture(), &tgt, time.Time{}); !errors.Is(err, remote.ErrTransport) {
+		t.Fatalf("dispatch = %v, want the lost connection", err)
+	}
+	left := leftoversIn(t, root)
+	if len(left) != 1 {
+		t.Fatalf("noted: %+v, want the abandoned run", left)
+	}
+	late()
+	f.wantThere(f.leg(left[0].RunID), f.runDir(left[0].RunID))
+
+	detachTreeScript = makeTree
+	if err := dispatchDetached(root, "x", "p", detachStepsFixture(), &tgt, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	f.wantGone(f.leg(left[0].RunID), f.runDir(left[0].RunID))
+	wantLeftovers(t, root)
 }
 
 // TestScheduledDispatchRecordsItsStartTime is c-4's record half: `verify

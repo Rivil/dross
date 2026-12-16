@@ -399,21 +399,34 @@ func SetDetachedRunState(root, repoDir, phaseID, runID, state string) error {
 	})
 }
 
-// currentRun is the index of phaseID's run, or an error naming what is recorded
-// instead when that is not runID.
+// RunReplacedError says that a phase's recorded run is no longer the one the
+// caller had looked at. Now is the run recorded instead.
+type RunReplacedError struct {
+	Want string
+	Now  DetachedRun
+}
+
+func (e *RunReplacedError) Error() string {
+	return fmt.Sprintf("phase %q now has detached run %s on %s (dispatched %s), not %s",
+		e.Now.Phase, e.Now.RunID, e.Now.Host, e.Now.DispatchedAt.Format(time.RFC3339), e.Want)
+}
+
+// currentRun is the index of phaseID's run, or an error when that is not runID: a
+// *RunReplacedError if another one is recorded.
 func (l *Store) currentRun(phaseID, runID string) (int, error) {
 	i := slices.IndexFunc(l.DetachedRuns, func(r DetachedRun) bool { return r.Phase == phaseID })
 	if i < 0 {
 		return 0, fmt.Errorf("phase %q no longer has a detached run recorded (expected %s)", phaseID, runID)
 	}
 	if r := l.DetachedRuns[i]; r.RunID != runID {
-		return 0, fmt.Errorf("phase %q now has detached run %s on %s (dispatched %s), not %s",
-			phaseID, r.RunID, r.Host, r.DispatchedAt.Format(time.RFC3339), runID)
+		return 0, &RunReplacedError{Want: runID, Now: r}
 	}
 	return i, nil
 }
 
-// ClearDetachedRun removes a phase's record, reporting whether there was one.
+// ClearDetachedRun removes a phase's record, whichever run it is for, reporting
+// whether there was one. A caller that has dealt with one particular run clears it
+// with ClearDetachedRunID.
 //
 // The boolean is what lets a cancel of an unknown phase be an error rather
 // than a silent success: a caller that cannot tell "removed" from "there was
@@ -426,6 +439,29 @@ func ClearDetachedRun(root, repoDir, phaseID string) (bool, error) {
 		l.DetachedRuns = slices.DeleteFunc(l.DetachedRuns, func(r DetachedRun) bool { return r.Phase == phaseID })
 		found = len(l.DetachedRuns) != before
 		return found, nil
+	})
+	return found && err == nil, err
+}
+
+// ClearDetachedRunID removes a phase's record if it is still run runID's,
+// reporting whether there was one to remove.
+//
+// A collect or a cancel takes minutes between reading the record and clearing it,
+// and a dispatch may have replaced the run by then. Its record is the only trace of
+// a live job, so it stays, and the caller gets a *RunReplacedError.
+func ClearDetachedRunID(root, repoDir, phaseID, runID string) (bool, error) {
+	found := false
+	err := updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		if !slices.ContainsFunc(l.DetachedRuns, func(r DetachedRun) bool { return r.Phase == phaseID }) {
+			return false, nil
+		}
+		i, err := l.currentRun(phaseID, runID)
+		if err != nil {
+			return false, err
+		}
+		l.DetachedRuns = slices.Delete(l.DetachedRuns, i, i+1)
+		found = true
+		return true, nil
 	})
 	return found && err == nil, err
 }

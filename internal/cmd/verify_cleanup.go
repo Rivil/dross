@@ -9,7 +9,9 @@ package cmd
 // While the record is there a leftover is not swept (see
 // localstore.SweepableLeftovers), so noting it early puts nothing at risk.
 //
-// What stays noted is removed by the next attached leg on that host (sweepOwed).
+// What stays noted is removed by the next leg on that host: an attached one sweeps
+// ahead of its run (sweepOwed), a detached dispatch as it prepares its own tree
+// (prepareDetachedTree).
 
 import (
 	"fmt"
