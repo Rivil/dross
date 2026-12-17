@@ -1065,7 +1065,7 @@ var suiteWarn = func(msg string) { fmt.Fprintln(os.Stderr, msg) }
 // The in-flight warning is printed first, before the wait it describes.
 func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait time.Duration) (*suiteHold, error) {
 	if runs, rerr := localstore.ReadDetachedRuns(root, repoDir); rerr == nil {
-		if w := inFlightRunWarning(runs, t, wait); w != "" {
+		if w := inFlightRunWarning(runs, t, wait, askRunStatus); w != "" {
 			suiteWarn(w)
 		}
 	}
@@ -1156,35 +1156,77 @@ func syncTreeTo(tr *testRun, t remote.Target, repoDir string, filters ...string)
 	return nil
 }
 
-// inFlightRunWarning names the recorded detached run, if any, that is running
-// or scheduled on the very host and workdir this sync is about to push to.
-// Pure over the record list so the wording is testable without a host; empty
-// when nothing is in flight there.
+// askRunStatus asks a recorded run's own host what has become of it.
+func askRunStatus(r localstore.DetachedRun) (remote.RunStatus, error) {
+	return detachStatus(remote.Target{Host: r.Host, Workdir: r.Workdir}, r.RunDir)
+}
+
+// inFlightRunWarning names the first recorded detached run that this suite will
+// share the host with, and is empty when there is none. Only runs on the very
+// host and workdir this sync is about to push to are looked at.
+//
+// A record is written at dispatch and stays until the run is collected, so it
+// says running long after the run has ended. ask is therefore put to the host,
+// and judgeRun decides as it does for `verify status`.
 //
 // The sync no longer destroys a detached run (SyncArgs protects the host's
 // runs directory), and the suite now waits up to the cap for the leg to
 // release the host before sharing its cores — a mutation leg's per-mutant
 // timeouts are sized from an unloaded baseline. Said once, not refused.
 // Under --wait 0 there is no wait to describe, and the old wording stands.
-func inFlightRunWarning(runs []localstore.DetachedRun, t remote.Target, wait time.Duration) string {
+func inFlightRunWarning(runs []localstore.DetachedRun, t remote.Target, wait time.Duration, ask func(localstore.DetachedRun) (remote.RunStatus, error)) string {
 	for _, r := range runs {
 		if r.Host != t.Host || r.Workdir != t.Workdir {
 			continue
 		}
 		switch r.State {
 		case "running", "scheduled", "":
-			if wait == 0 {
-				return fmt.Sprintf("warning: detached run %s (%s) is %s on %s — the sync leaves it alone, but this suite will compete with it for the host's cores",
-					r.RunID, r.Phase, stateWord(r), t.Host)
-			}
-			return fmt.Sprintf("warning: detached run %s (%s) is %s on %s — the sync leaves it alone, and this suite will wait up to %s for it, then share the host's cores",
-				r.RunID, r.Phase, stateWord(r), t.Host, wait)
+		default:
+			continue
+		}
+		is := inFlightState(r, ask)
+		if is == "" {
+			continue
+		}
+		if wait == 0 {
+			return fmt.Sprintf("warning: detached run %s (%s) %s — the sync leaves it alone, but this suite will compete with it for the host's cores",
+				r.RunID, r.Phase, is)
+		}
+		return fmt.Sprintf("warning: detached run %s (%s) %s — the sync leaves it alone, and this suite will wait up to %s for it, then share the host's cores",
+			r.RunID, r.Phase, is, wait)
+	}
+	return ""
+}
+
+// inFlightState is what a recorded run is doing on its host, as the end of "run
+// <id>", and empty when it is over. What the host could not confirm is given as
+// what was last recorded.
+func inFlightState(r localstore.DetachedRun, ask func(localstore.DetachedRun) (remote.RunStatus, error)) string {
+	st, err := ask(r)
+	if err != nil {
+		return fmt.Sprintf("was last recorded as %s on %s, which could not be asked about it", stateWord(r), r.Host)
+	}
+	switch judgeRun(r, st).outcome {
+	case outcomeScheduled:
+		return "is scheduled on " + r.Host
+	case outcomeRunning:
+		return "is running on " + r.Host
+	case outcomeUnconfirmed:
+		return fmt.Sprintf("was last recorded as %s on %s, which can't confirm that it still is", stateWord(r), r.Host)
+	case outcomeDead:
+		if st.GroupLeft {
+			return "is dead on " + r.Host + ", but left a process running there"
 		}
 	}
 	return ""
 }
 
+// stateWord is the state a run's record holds, told from its planned start where
+// it names none.
 func stateWord(r localstore.DetachedRun) string {
+	if r.State != "" {
+		return r.State
+	}
 	if r.Scheduled() {
 		return "scheduled"
 	}

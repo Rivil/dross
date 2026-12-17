@@ -233,7 +233,9 @@ func TestDispatchRecordsTheHostItDispatchedTo(t *testing.T) {
 	}
 	// The granted workdir, so that a suite about to sync there still finds the run
 	// it will compete with.
-	if w := inFlightRunWarning([]localstore.DetachedRun{*got}, *target, time.Minute); !strings.Contains(w, got.RunID) {
+	if w := inFlightRunWarning([]localstore.DetachedRun{*got}, *target, time.Minute, func(localstore.DetachedRun) (remote.RunStatus, error) {
+		return remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive}, nil
+	}); !strings.Contains(w, got.RunID) {
 		t.Errorf("a suite syncing to %s is not told of run %s: %q", target.Workdir, got.RunID, w)
 	}
 	// The sources are beside it, and that is where they were sent.

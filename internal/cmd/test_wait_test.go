@@ -218,15 +218,39 @@ func TestInFlightWarningPrecedesTheHold(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	asked := stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 	h := installHoldRecorder(t, nil, nil, nil)
 	if err := runCmd(t, Test()); err != nil {
 		t.Fatalf("dross test: %v", err)
+	}
+	if len(*asked) != 1 || (*asked)[0] != "helicon" {
+		t.Errorf("asked %v about the run, want its own host once", *asked)
 	}
 	if got := strings.Join(h.sequence(), " "); got != "warn hold sync ssh release" {
 		t.Errorf("sequence = %v, want [warn hold sync ssh release]", h.sequence())
 	}
 	if len(h.warnings) != 1 || !strings.Contains(h.warnings[0], "r-7") {
 		t.Errorf("warnings = %q", h.warnings)
+	}
+
+	// The same record, and a host that cannot say: still only a warning.
+	stubStatus(t, remote.RunStatus{}, errUnreachable)
+	h = installHoldRecorder(t, nil, nil, nil)
+	if err := runCmd(t, Test()); err != nil {
+		t.Errorf("a status that could not be read stopped the suite: %v", err)
+	}
+	if got := strings.Join(h.sequence(), " "); got != "warn hold sync ssh release" {
+		t.Errorf("sequence = %v, want [warn hold sync ssh release]", h.sequence())
+	}
+
+	// And one where the run has ended.
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true}, nil)
+	h = installHoldRecorder(t, nil, nil, nil)
+	if err := runCmd(t, Test()); err != nil {
+		t.Fatalf("dross test: %v", err)
+	}
+	if len(h.warnings) != 0 {
+		t.Errorf("a run that has ended is warned about: %q", h.warnings)
 	}
 }
 
@@ -407,11 +431,14 @@ func TestMissingFlockWarnsAndRuns(t *testing.T) {
 func TestInFlightWarningSaysWait(t *testing.T) {
 	here := remote.Target{Host: "helicon", Workdir: "/srv/dross"}
 	runs := []detachedRun{{Phase: "p", RunID: "r-4", Host: "helicon", Workdir: "/srv/dross", State: "running"}}
-	w := inFlightRunWarning(runs, here, defaultTestWait)
+	alive := func(detachedRun) (remote.RunStatus, error) {
+		return remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil
+	}
+	w := inFlightRunWarning(runs, here, defaultTestWait, alive)
 	if !strings.Contains(w, "will wait up to 1m0s") || strings.Contains(w, "will compete") {
 		t.Errorf("warning under the default cap: %q", w)
 	}
-	w0 := inFlightRunWarning(runs, here, 0)
+	w0 := inFlightRunWarning(runs, here, 0, alive)
 	if !strings.Contains(w0, "will compete") || strings.Contains(w0, "will wait") {
 		t.Errorf("warning under --wait 0: %q", w0)
 	}

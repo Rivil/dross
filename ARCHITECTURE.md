@@ -1321,6 +1321,7 @@ Two shapes hold it. A **detached** run composes the prelude inside the `setsid` 
 - `mutation.Launcher.ensureHeld` / `checkHeld` (one hold per run before the push; released in `Close`; a lost hold refuses to record) — `internal/mutation/launcher.go:511`
 - `mutationcfg.ResolveTuning` (mints the holder — project, phase, run id — once for verify and the drain) — `internal/mutationcfg/mutationcfg.go:163`
 - `holdHostForSuite` (`dross test`'s bounded wait and the alongside path) — `internal/cmd/test.go:1066`
+- `inFlightRunWarning` (names a recorded detached run the suite will share the host with. The record outlives the run, so the host is asked and `judgeRun` decides, as for `verify status`; where the host cannot say, the state is given as last recorded) — `internal/cmd/test.go:1177`
 - `scheduledReason` (what a scheduled detached run is waiting on, for status and results) — `internal/cmd/verify.go:1273`
 - `reportHostLock` (doctor names the holder, or says the record is stale) — `internal/cmd/doctor.go:1559`
 - `TestRealFlockSerializesAndReleasesOnKill` / `TestAKilledHolderReleasesWithNoCleanup` (the kernel's word, on a temp lock path; skipped where flock is absent) — `internal/remote/lock_test.go`, `internal/remote/hold_test.go`
@@ -1937,7 +1938,7 @@ Stated limit, measured rather than assumed: this buys a **free laptop, not a fas
 
 - `Test` (`dross test [selector...]`, `--files`, `--local`) — `internal/cmd/test.go:227`
 - `runTestRemotely` (sync strictly before run; selector reaches the remote unchanged) — `internal/cmd/test.go:991`
-- `remoteFailure` / `ExitCode` (transport, partial transfer, failed bootstrap and red suite stay distinct to the exit code) — `internal/cmd/test.go:1233`
+- `remoteFailure` / `ExitCode` (transport, partial transfer, failed bootstrap and red suite stay distinct to the exit code) — `internal/cmd/test.go:1285`
 - `runLocalCommand` (streams through `sh -c`; the line is fenced by `shArgv`) — `internal/cmd/test.go:192`
 - `testlane.RunLocal` (the suite, slot, remote and install spawns live in testlane behind cmd's consent checks; cmd holds only seams and forwarders) — `internal/testlane/spawn.go:66`
 - `TestTestStreamsOutput` (streaming proven by write timing, not by inspection) — `internal/cmd/test_test.go:216`

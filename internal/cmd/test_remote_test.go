@@ -275,12 +275,20 @@ func TestInFlightRunWarningNamesTheRunOnThisHost(t *testing.T) {
 		{Phase: "done", RunID: "r-2", Host: "helicon", Workdir: "/srv/dross", State: "finished"},
 		{Phase: "other-tree", RunID: "r-3", Host: "helicon", Workdir: "/srv/else", State: "running"},
 	}
-	if w := inFlightRunWarning(runs, here, defaultTestWait); w != "" {
+	asked := []string{}
+	alive := func(r detachedRun) (remote.RunStatus, error) {
+		asked = append(asked, r.RunID)
+		return remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil
+	}
+	if w := inFlightRunWarning(runs, here, defaultTestWait, alive); w != "" {
 		t.Errorf("warned with nothing in flight on this host+workdir: %q", w)
 	}
 
 	runs = append(runs, detachedRun{Phase: "lossless", RunID: "r-4", Host: "helicon", Workdir: "/srv/dross", State: "running"})
-	w := inFlightRunWarning(runs, here, defaultTestWait)
+	w := inFlightRunWarning(runs, here, defaultTestWait, alive)
+	if len(asked) != 1 || asked[0] != "r-4" {
+		t.Errorf("asked the host about %v, want only the run that may be in the way", asked)
+	}
 	for _, want := range []string{"warning:", "r-4", "lossless", "running", "helicon", "leaves it alone"} {
 		if !strings.Contains(w, want) {
 			t.Errorf("warning %q does not say %q", w, want)
@@ -288,6 +296,59 @@ func TestInFlightRunWarningNamesTheRunOnThisHost(t *testing.T) {
 	}
 	if strings.Contains(w, "r-1") || strings.Contains(w, "r-2") || strings.Contains(w, "r-3") {
 		t.Errorf("warning names a run that is not on this host+workdir: %q", w)
+	}
+}
+
+// TestInFlightRunWarningGoesByTheHost: a record says running until its run is
+// collected, however long ago that run ended.
+func TestInFlightRunWarningGoesByTheHost(t *testing.T) {
+	here := remote.Target{Host: "helicon", Workdir: "/srv/dross"}
+	rec := func(id, state string) detachedRun {
+		return detachedRun{Phase: "p", RunID: id, RunDir: ".dross-runs/" + id, Host: here.Host, Workdir: here.Workdir, State: state}
+	}
+	there := func(st remote.RunStatus) remote.RunStatus { st.DirExists = true; return st }
+	for _, tc := range []struct {
+		name     string
+		recorded string
+		st       remote.RunStatus
+		err      error
+		want     string // how the sentence about the run goes on; "" for no warning
+	}{
+		{"running", "running", there(remote.RunStatus{State: "running", Liveness: remote.LivenessAlive}), nil, "is running on helicon —"},
+		{"started since it was recorded", "scheduled", there(remote.RunStatus{State: "running", Liveness: remote.LivenessAlive}), nil, "is running on helicon —"},
+		{"waiting for its turn", "running", there(remote.RunStatus{State: "scheduled", Liveness: remote.LivenessAlive}), nil, "is scheduled on helicon —"},
+		{"finished", "running", there(remote.RunStatus{State: "finished", HasExit: true}), nil, ""},
+		{"failed", "running", there(remote.RunStatus{State: "finished", HasExit: true, ExitCode: 12, HasPackages: true}), nil, ""},
+		{"dead", "running", there(remote.RunStatus{State: "running", Liveness: remote.LivenessDead}), nil, ""},
+		{"rebooted", "scheduled", there(remote.RunStatus{State: "scheduled", Liveness: remote.LivenessRebooted}), nil, ""},
+		{"gone from the host", "running", remote.RunStatus{}, nil, ""},
+		{"dead, its tool still going", "running", there(remote.RunStatus{State: "running", Liveness: remote.LivenessDead, GroupLeft: true}), nil,
+			"is dead on helicon, but left a process running there —"},
+		{"the host cannot tell", "running", there(remote.RunStatus{State: "running"}), nil,
+			"was last recorded as running on helicon, which can't confirm that it still is —"},
+		{"no state recorded, and the host cannot be asked", "", remote.RunStatus{}, errUnreachable,
+			"was last recorded as running on helicon, which could not be asked about it —"},
+		{"the host cannot be asked", "scheduled", remote.RunStatus{}, errUnreachable,
+			"was last recorded as scheduled on helicon, which could not be asked about it —"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// A second run, alive behind the one in question: no answer about the
+			// first may end the search.
+			runs := []detachedRun{rec("r-1", tc.recorded), rec("r-2", "running")}
+			w := inFlightRunWarning(runs, here, defaultTestWait, func(r detachedRun) (remote.RunStatus, error) {
+				if r.RunID == "r-2" {
+					return there(remote.RunStatus{State: "running", Liveness: remote.LivenessAlive}), nil
+				}
+				return tc.st, tc.err
+			})
+			want := "detached run r-1 (p) " + tc.want
+			if tc.want == "" {
+				want = "detached run r-2 (p) is running on helicon"
+			}
+			if !strings.Contains(w, want) {
+				t.Errorf("warning = %q, want it to say %q", w, want)
+			}
+		})
 	}
 }
 
