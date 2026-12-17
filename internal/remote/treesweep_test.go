@@ -121,7 +121,17 @@ func (s *sweepHost) play(script string, err error) (string, error) {
 	}
 	cmd := exec.Command(s.bash, "-s")
 	cmd.Dir = s.path // not the workdir: ssh starts in the home directory
-	cmd.Stdin = strings.NewReader(script)
+	// ssh hands a script no descriptor of its caller's, but a mutation leg runs
+	// these tests with the host lock open on 9. So 9 is always handed over here,
+	// and closed before the script proper begins.
+	nine, err := os.Open(os.DevNull)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer nine.Close()
+	cmd.ExtraFiles = make([]*os.File, 9-2) // the first is descriptor 3
+	cmd.ExtraFiles[9-3] = nine
+	cmd.Stdin = strings.NewReader("exec 9<&-\n" + script)
 	cmd.Env = s.env()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
