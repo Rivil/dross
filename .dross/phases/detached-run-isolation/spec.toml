@@ -91,3 +91,23 @@ new = ["fakehost.go"]
   class = "adjacency"
   outcome = "covered"
   criteria = ["c-12"]
+
+[[deferred]]
+  id = "5497fbe210e67f01"
+  text = "Worktree syncs with populated submodules: every <sub>/.git is pushed verbatim and points at a path on this machine, so git status and git diff exit 128 in the whole synced tree. Clones made with --shared or --reference have a similar gap: objects/info/alternates names a local path. Give the host a working .git for both, with real-git tests (internal/remote/gitsync.go SyncSteps)."
+  why = "Left weak in detached-run-isolation's c-8. The git failure was observed in a scratch repo on 2026-12-16; ordinary worktrees work."
+
+[[deferred]]
+  id = "ca1369ee98760988"
+  text = "Try mutation-leg dependency reuse on a real pnpm project, then npm and yarn 2+, and decide whether bun, yarn v1, yarn with scripts off, projects with their own binding.gyp and lockfiles with local-directory packages should stop reinstalling every leg. Also name yarn's own files (.pnp.*, .yarn/cache, unplugged, install-state.gz) in a test: dropping them from the kept list turns nothing red today."
+  why = "c-12 judged weak by the user on 2026-12-17, follow up later: every package manager in its tests is a fake."
+
+[[deferred]]
+  id = "ef309db91d076f10"
+  text = "Two older build-cache bugs in internal/mutation/launcher.go: remote_scratch_base is ignored by the exported GOCACHE/TMPDIR (toolTarget uses the default scratch dir, and cleanup then refuses to wipe the configured one), and Launcher.Close wipes the shared scratch even when the leg never got the host lock, which can break another run."
+  why = "Both predate detached-run-isolation, found by its reviews. A refusal message now recommends remote_scratch_base, so the first one misleads."
+
+[[deferred]]
+  id = "bcaadc7d85f302e8"
+  text = "dross test warns that a detached run 'is running' on the host from the recorded state alone (inFlightRunWarning, internal/cmd/test.go), so a run that failed or finished hours ago is still announced as running. Ask the host, or say the state is the recorded one, as verify status does."
+  why = "Seen live on 2026-12-17: yesterday's failed run was announced as running before three suites."

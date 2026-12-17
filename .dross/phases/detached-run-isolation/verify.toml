@@ -1,0 +1,159 @@
+[verify]
+  phase = "detached-run-isolation"
+  generated_at = 2026-12-17T12:22:16.939892Z
+  verdict = "partial"
+  finalized = true
+  finalized_at = 2026-12-17T12:50:28.406226Z
+  measured_commit = "f87f199fbf5406f5d073d178a37fb401a9a7118a"
+  measured_tree = "b32dbba4dbcca658bcf8da858954abd0940d65a8"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9241898148148148
+  mutants_killed = 1597
+  mutants_survived = 131
+  mutants_not_covered = 131
+  mutants_no_block = 125
+  mutants_test_gap = 6
+  mutants_in_scope = 1728
+  unclassified_in_scope = 0
+  criteria_total = 12
+  criteria_covered = 10
+  criteria_uncovered = 2
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1597
+    survived = 131
+    timeout = 0
+    in_scope = 1728
+    score = 0.9241898148148148
+    file_count = 60
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/doctor.go — adapter-lacks-range-runner", "internal/cmd/doctor_remote_test.go — adapter-lacks-range-runner", "internal/cmd/options_docs_test.go — adapter-lacks-range-runner", "internal/cmd/survivor_drain.go — adapter-lacks-range-runner", "internal/cmd/test.go — adapter-lacks-range-runner", "internal/cmd/test_remote_test.go — adapter-lacks-range-runner", "internal/cmd/test_wait_test.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_cleanup.go — adapter-lacks-range-runner", "internal/cmd/verify_cleanup_test.go — adapter-lacks-range-runner", "internal/cmd/verify_detach_test.go — adapter-lacks-range-runner", "internal/cmd/verify_detach_tree_test.go — adapter-lacks-range-runner", "internal/cmd/verify_eta_skip_test.go — adapter-lacks-range-runner", "internal/cmd/verify_inflight_test.go — adapter-lacks-range-runner", "internal/cmd/verify_isolation_test.go — adapter-lacks-range-runner", "internal/cmd/verify_lock_test.go — adapter-lacks-range-runner", "internal/cmd/verify_outcome.go — adapter-lacks-range-runner", "internal/cmd/verify_prompt_test.go — adapter-lacks-range-runner", "internal/cmd/verify_replace.go — adapter-lacks-range-runner", "internal/cmd/verify_replace_test.go — adapter-lacks-range-runner", "internal/cmd/verify_rescore_test.go — adapter-lacks-range-runner", "internal/cmd/verify_results_test.go — adapter-lacks-range-runner", "internal/cmd/verify_status_test.go — adapter-lacks-range-runner", "internal/gatestate/storelock.go — adapter-lacks-range-runner", "internal/gatestate/storelock_test.go — adapter-lacks-range-runner", "internal/localstore/detached_test.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/deps.go — adapter-lacks-range-runner", "internal/mutation/deps_test.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutation/launcher_lock_test.go — adapter-lacks-range-runner", "internal/mutation/launcher_scratch_test.go — adapter-lacks-range-runner", "internal/mutation/launcher_test.go — adapter-lacks-range-runner", "internal/mutation/launcher_tree_test.go — adapter-lacks-range-runner", "internal/mutation/remote_env_test.go — adapter-lacks-range-runner", "internal/mutation/remote_failure_test.go — adapter-lacks-range-runner", "internal/mutation/restore_test.go — adapter-lacks-range-runner", "internal/mutation/scratch_space_test.go — adapter-lacks-range-runner", "internal/mutation/stryker_partition_test.go — adapter-lacks-range-runner", "internal/pathfence/fields.go — adapter-lacks-range-runner", "internal/pathfence/fields_test.go — adapter-lacks-range-runner", "internal/remote/cancel.go — adapter-lacks-range-runner", "internal/remote/cancel_test.go — adapter-lacks-range-runner", "internal/remote/gitsync.go — adapter-lacks-range-runner", "internal/remote/gitsync_test.go — adapter-lacks-range-runner", "internal/remote/hold.go — adapter-lacks-range-runner", "internal/remote/hold_test.go — adapter-lacks-range-runner", "internal/remote/liveness.go — adapter-lacks-range-runner", "internal/remote/liveness_test.go — adapter-lacks-range-runner", "internal/remote/lock.go — adapter-lacks-range-runner", "internal/remote/lock_test.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/remote_test.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/runtree_test.go — adapter-lacks-range-runner", "internal/remote/treesweep.go — adapter-lacks-range-runner", "internal/remote/treesweep_test.go — adapter-lacks-range-runner", "internal/remotetest/fakehost.go — adapter-lacks-range-runner", "internal/remotetest/fakehost_test.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/verify_isolation_test.go:TestDetachedRunMeasuresWhatItDispatched", "internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree", "internal/remote/runtree_test.go:TestLegKeepsItsCopy"]
+  notes = "scheduled and running, each beside a suite sync, a red-proof, an attached leg and a second phase's dispatch: reports, pid and state unchanged. Real scripts, pushes and jobs; runs on Linux only"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/mutation/launcher_tree_test.go:TestLegMeasuresWhatItPushed", "internal/cmd/verify_isolation_test.go:TestDispatchInProgressIsNotSwept"]
+  notes = "different content is synced to the shared workdir while the leg is blocked, and the leg still reports its own. Content is checked at adapter level; for dross verify and the drain the tests check that the tool ran in the leg's tree"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/remote/liveness_test.go:TestRunLivenessVerdicts", "internal/remote/liveness_test.go:TestRealKilledRunReadsDead", "internal/cmd/verify_status_test.go:TestStatusReportsADeadRunAsFailed", "internal/cmd/verify_results_test.go:TestResultsOfADeadRunIsFailedNotRunning"]
+  notes = "gone and rebooted, while scheduled and while running: status text with the reason, and exit 12 with nothing written. A real job is killed on Linux; its status line and exit code are tested from a given RunStatus"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/verify_replace_test.go:TestDetachOverARecordedRun", "internal/cmd/verify_replace_test.go:TestReplacingAnEndedRunSparesKeptReports", "internal/cmd/verify_replace_test.go:TestOnlyTheLastDeadRunsReportsAreKept", "internal/localstore/detached_test.go:TestReplaceRaceHasOneWinner"]
+  notes = "one row per outcome, replaced or refused, the replaced run named. Also seen live: this re-run replaced the failed r-20261216-162717-9ee1da36. By the user's choice on t-18, --detach refuses while a dead run's tool is still running"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/remote/cancel_test.go:TestCancelSignalsNothingItCannotTie", "internal/remote/cancel_test.go:TestRealCancelSparesAStranger", "internal/cmd/verify_cleanup_test.go:TestCancelOnAHost", "internal/cmd/verify_cleanup_test.go:TestCancelSaysWhatItDid"]
+  notes = "dead pid, reboot and pid reuse each signal nothing, remove the run's directories and drop the record; real strangers' processes survive on Linux"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/remote/treesweep_test.go:TestSweepRemovesOnlyWhatIsOver", "internal/remote/treesweep_test.go:TestSweepOfAnAttachedLeg", "internal/mutation/launcher_tree_test.go:TestEveryEndLeavesNoTree", "internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree", "internal/cmd/verify_cleanup_test.go:TestDrainSweepsBeforeItsRun", "internal/cmd/verify_isolation_test.go:TestKilledDispatchIsSweptByTheNext"]
+  notes = "each removal trigger and each never-remove case has a row. Also seen live: both runs' trees and run directories were gone from helicon after the replacement and the collect"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/verify_status_test.go:TestStatusNamesPackagesThatFailedUnreported", "internal/cmd/verify_isolation_test.go:TestSequenceRecordsEveryPackage", "internal/cmd/verify_isolation_test.go:TestAnyPackageNameIsReadBack", "internal/cmd/verify_status_test.go:TestStatusReportsARunCutShortAsFailed", "internal/cmd/verify_results_test.go:TestResultsOfARunCutShort"]
+  notes = "every failed package is named with its code, never finished (exit 0); seen live on the first run. A run cut short between packages is failed too (t-17)"
+
+[[criterion]]
+  id = "c-8"
+  status = "weak"
+  tests = ["internal/remote/gitsync_test.go:TestWorktreePushGivesTheHostItsOwnHEAD", "internal/remote/gitsync_test.go:TestMainCheckoutPushAfterAWorktreeResolvesToMain", "internal/remote/gitsync_test.go:TestRootsWhoseGitIsNotAnOrdinaryDirectory", "internal/mutation/launcher_tree_test.go:TestWorktreeLegsShareWhatWasSent", "internal/cmd/verify_isolation_test.go:TestWorktreeDispatchIsAtItsOwnCommit"]
+  notes = "ordinary worktrees, detached HEAD, bare-repo worktrees and separate git dirs are covered with real git and rsync. Not delivered and not tested: a worktree with populated submodules, where git status and git diff exit 128 in the whole tree, and clones using alternates"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/remote/lock_test.go:TestHolderStaleness", "internal/remote/hold_test.go:TestAcquireSeesAStaleHolder", "internal/cmd/verify_status_test.go:TestStatusWaitingBehindAStaleHolder", "internal/cmd/verify_results_test.go:TestResultsWaitingBehindAStaleHolder", "internal/cmd/doctor_remote_test.go:TestDoctorLabelsAStaleHolder"]
+  notes = "gone, zombie and reused pids are stale on every surface that names a holder: wait messages, status, results and doctor"
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/remote/liveness_test.go:TestStatusOfARunFinishingMidRead", "internal/remote/liveness_test.go:TestRealFinishedRunLeavesWholeFiles", "internal/cmd/verify_status_test.go:TestStatusExitCodeWinsOverADeadProcess"]
+  notes = "the run is finished between two reads of one status call; moving the exit read ahead of the process check turns it red"
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/remote/liveness_test.go:TestStatusOfAnEarlierFinishedRun", "internal/cmd/verify_status_test.go:TestStatusOfAnEarlierDrossRunIsUnchanged", "internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree", "internal/cmd/verify_cleanup_test.go:TestCancelOnAHost", "internal/cmd/verify_results_test.go:TestResultsOfAnUnconfirmedRunIsNotAVerdict", "internal/cmd/verify_replace_test.go:TestDetachOverARecordedRun", "internal/remote/treesweep_test.go:TestSweepRemovesOnlyWhatIsOver"]
+  notes = "status, collect, cancel of a finished one, can't be confirmed, --detach refusing and the sweep leaving it alone each have a test. Cancelling one that is still running does not: see the FLAG"
+
+[[criterion]]
+  id = "c-12"
+  status = "weak"
+  tests = ["internal/mutation/deps_test.go:TestUnchangedLockfileInstallsOnce", "internal/mutation/deps_test.go:TestWhatReinstalls", "internal/mutation/deps_test.go:TestHooksRunInTheInstallsOrder", "internal/remote/runtree_test.go:TestFirstLegSendsOnlyWhatChanged", "internal/remote/runtree_test.go:TestNextLegSendsNothingTheLastOneSent"]
+  notes = "the push half is covered for attached legs with real rsync. Reuse works for npm, pnpm and yarn 2+, tested with fakes only; bun, yarn v1, yarn with scripts off, own binding.gyp and local-directory lockfiles always reinstall. The user judged this weak, to follow up later, on 2026-12-17"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-8: a worktree with populated submodules still leaves a broken .git on the host. Every <sub>/.git is pushed as is and dangles, and with one of those git status and git diff exit 128 for the whole tree (observed in a scratch repo, not in a real sync). Clones made with --shared or --reference push an alternates path that only exists here. Neither has a test. Filed as deferred"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-12: dependency reuse has never run with a real package manager, and bun, yarn v1, yarn with scripts off, projects with their own binding.gyp and lockfiles with local-directory packages reinstall every leg. No test names yarn's own kept files or lists what a detached push sends. Filed as deferred"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-11: no test cancels an earlier dross's run that is still running. cancel_test.go's live run has self and boot files, so a cancel that came to require them would go unnoticed"
+
+[[finding]]
+  severity = "FLAG"
+  text = "two build-cache bugs older than this phase: remote_scratch_base is ignored by the exported GOCACHE/TMPDIR, and Launcher.Close wipes the shared scratch even when the leg never got the host lock. Filed as deferred"
+
+[[finding]]
+  severity = "NOTE"
+  text = "gremlins ran whole-file (adapter-lacks-range-runner) over 60 files: 0.92 over 1728 in-scope mutants. All 131 survivors are NOT COVERED and none is a covered mutant that lived: 125 have no go-cover block and 6 sit in blocks no test ran; efficacy over the 1603 reachable is 1.00. All are accepted; 229 out-of-scope survivors filtered"
+
+[[finding]]
+  severity = "NOTE"
+  text = "the 30 survivors accepted in this run were each applied by hand with go test -overlay: 25 switch-case conditions were killed by existing tests, and 5 string concatenations do not compile"
+
+[[finding]]
+  severity = "NOTE"
+  text = "the first run, r-20261216-162717-9ee1da36, failed: TestPrepareSweepsFirst broke inside any mutation leg, which holds the host lock on descriptor 9. Fixed in t-16; no result of that run is used here"
+
+[[finding]]
+  severity = "NOTE"
+  text = "t-16, t-17 and t-18 were approved by the user task by task and passed the full suite, but had no cold reviewer, unlike t-1 to t-15"
+
+[[finding]]
+  severity = "NOTE"
+  text = "dross test announces a detached run as running from the record alone, so a failed or finished run is still called running. Seen live; filed as deferred"
+
+[[finding]]
+  severity = "NOTE"
+  text = "verify status still offers to collect a finished run already stamped uncollectable; --detach replaces it all the same"
+
+[[finding]]
+  severity = "NOTE"
+  text = "a finished run whose checkout was deleted keeps its tree on the host: nothing there shows that it is no longer needed, so no sweep removes it"
+
+[[finding]]
+  severity = "NOTE"
+  text = "on a host that hides other users' processes (hidepid) a dead lock holder is still shown as current; lock_test.go pins this as intended"
+
+[[finding]]
+  severity = "NOTE"
+  text = "the review FLAGs from t-2, t-8, t-13 and t-14 about doctor's holder line, the scheduled own-run case, cancel's identity check, abandonDispatch's leftover, forbidMeasuring and the README's one-run rule were closed by later tasks (t-7 to t-9, t-11, t-14, t-15)"
