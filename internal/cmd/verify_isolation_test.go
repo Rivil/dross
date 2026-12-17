@@ -953,6 +953,51 @@ func TestFailedSeedDoesNotFailTheDispatch(t *testing.T) {
 	assertRecordKept(t, root, "p")
 }
 
+// TestDispatchSendsOnlyWhatChanged: a run's tree starts from what the last one was
+// sent, so a dispatch sends the files that differ from it and no others.
+func TestDispatchSendsOnlyWhatChanged(t *testing.T) {
+	f := newIsoHost(t)
+	dir := detachCmdRepo(t, "p1", mutationTuning{})
+	root := filepath.Join(dir, RootDirName)
+	mustWrite(t, filepath.Join(dir, "a.go"), "package a\n")
+	mustWrite(t, filepath.Join(dir, "b.go"), "package a // b\n")
+	spawn, push := detachSpawn, runDetachArgv
+	t.Cleanup(func() { detachSpawn, runDetachArgv = spawn, push })
+	detachSpawn = func(remote.Target, string) (string, error) { return "", nil }
+	var sent []string
+	runDetachArgv = func(argv []string) error {
+		out, err := exec.Command(argv[0], append([]string{"--itemize-changes"}, argv[1:]...)...).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%v: %w\n%s", argv, err, out)
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			if what, name, ok := strings.Cut(line, " "); ok && (strings.HasPrefix(what, "<f") || strings.HasPrefix(what, ">f")) {
+				sent = append(sent, strings.TrimSpace(name))
+			}
+		}
+		return nil
+	}
+	dispatch := func(phaseID string) []string {
+		t.Helper()
+		sent = nil
+		f.dispatch(root, phaseID)
+		return sent
+	}
+	if got := dispatch("p1"); !slices.Contains(got, "a.go") || !slices.Contains(got, "b.go") {
+		t.Fatalf("the first dispatch lists %v as sent, so the next ones listing less proves nothing", got)
+	}
+	if got := dispatch("p2"); len(got) != 0 {
+		t.Errorf("a dispatch with nothing changed sent %v", got)
+	}
+	mustWrite(t, filepath.Join(dir, "a.go"), "package a // edited\n")
+	// The dispatch notes the tree it measures as git objects, so an edit makes new
+	// ones, and those are sent too.
+	got := slices.DeleteFunc(dispatch("p3"), func(name string) bool { return strings.HasPrefix(name, ".git/objects/") })
+	if !slices.Equal(got, []string{"a.go"}) {
+		t.Errorf("a dispatch after an edit to a.go sent %v", got)
+	}
+}
+
 // TestWorktreeDispatchIsAtItsOwnCommit: git works in the run's tree, at the
 // worktree's HEAD. The staged .git cannot be removed afterwards, which is said,
 // because it can hold credentials, and fails nothing.

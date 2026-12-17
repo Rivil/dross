@@ -441,7 +441,8 @@ A remote Node mutation leg takes its `node_modules` from what an earlier leg ins
 - `keepScript` (keeps only what the install added, renamed into place once whole) — `internal/mutation/deps.go:273`
 - `readProject` (the project's scripts in the package manager's own order, and a digest of the rest of `package.json`) — `internal/mutation/deps.go:726`
 - `TestWhatReinstalls` (one row per change to the project or the host, and whether it installs again) — `internal/mutation/deps_test.go:199`
-- `TestDependenciesThatReadTheProjectAreRebuilt` (a dependency whose script names a path variable is run again) — `internal/mutation/deps_test.go:569`
+- `TestDependenciesThatReadTheProjectAreRebuilt` (a dependency whose script names a path variable is run again) — `internal/mutation/deps_test.go:594`
+- `TestRealPackageManagersInstallOnce` (the same legs with the real pnpm and npm, installing from a registry inside the test; it skips where either is missing. yarn is only ever tested with a fake) — `internal/mutation/deps_real_test.go:284`
 
 _introduced detached-run-isolation · 705a2df9_
 

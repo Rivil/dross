@@ -353,6 +353,31 @@ echo made > .svelte-kit/made`)
 	}
 }
 
+// TestYarnsOwnFilesAreKept: these are what yarn installs beside node_modules, or
+// in its place.
+func TestYarnsOwnFilesAreKept(t *testing.T) {
+	d := newDepsLegs(t)
+	d.pm = "yarn"
+	d.write(d.src, "yarn.lock", "__metadata:\n  version: 8\n")
+	d.write(d.src, ".gitignore", ".pnp.*\n.yarn/*\n!.yarn/releases\n")
+	d.write(d.src, ".yarn/releases/yarn.cjs", "pushed\n")
+	files := []string{".pnp.cjs", ".pnp.loader.mjs", ".yarn/cache/a.zip", ".yarn/unplugged/a/index.js",
+		".yarn/install-state.gz", ".yarn/build-state.yml"}
+	d.install("mkdir -p .yarn/cache .yarn/unplugged/a\nfor f in " + strings.Join(files, " ") + `; do echo "$f" > "$f"; done`)
+	d.tool(`rm -rf '` + d.file("seen") + `' && cp -a . '` + d.file("seen") + `'`)
+	d.mustLeg()
+	if err := os.RemoveAll(d.file("seen")); err != nil {
+		t.Fatal(err)
+	}
+	d.mustLeg()
+	d.wantInstalls(1)
+	for _, f := range files {
+		if b, err := os.ReadFile(filepath.Join(d.file("seen"), f)); err != nil || string(b) != f+"\n" {
+			t.Errorf("the second leg's %s reads %q, %v", f, b, err)
+		}
+	}
+}
+
 // TestPushedNodeModulesAreNotDependencies: a fixture's node_modules is source, and
 // a later leg has to see what was pushed and not what was there when the
 // dependencies were kept.
