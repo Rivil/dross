@@ -59,7 +59,7 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 	switch v := judgeRun(*rec, st); v.outcome {
 	case outcomeDead:
 		return &replacedRun{rec: *rec, why: "failed — " + v.why, dead: true}, nil
-	case outcomeFailedPackage, outcomeFailedEmpty:
+	case outcomeFailedPackage, outcomeFailedEarly:
 		return &replacedRun{rec: *rec, why: "failed — " + v.why}, nil
 	case outcomeFinished:
 		if rec.State == stateUncollectable {

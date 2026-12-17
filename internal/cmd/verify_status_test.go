@@ -659,11 +659,12 @@ func TestJudgeRunTable(t *testing.T) {
 		{"exit 0, no report", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true, Packages: reportless}, outcomeFinished},
 		{"exit 0, no packages", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true}, outcomeFinished},
 		{"exit 3, reported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true,
-			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}}}, outcomeFinished},
+			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}}}, outcomeFailedEarly},
 		{"exit 3, one of two reported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true,
-			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}, {Name: "./internal/remote"}}}, outcomeFinished},
-		{"exit 127, no packages", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}, outcomeFailedEmpty},
-		{"exit 3, no report", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true, Packages: reportless}, outcomeFailedEmpty},
+			Packages: []remote.PackageResult{{Code: 3, Reported: true, Name: "./internal/cmd"}, {Name: "./internal/remote"}}}, outcomeFailedEarly},
+		{"exit 127, no packages", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}, outcomeFailedEarly},
+		{"exit 3, no report", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 3, HasPackages: true, Packages: reportless}, outcomeFailedEarly},
+		{"exit 137, a package failed unreported", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 137, HasPackages: true, Packages: threePackages()}, outcomeFailedPackage},
 		{"exit 127, earlier dross", remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 127}, outcomeFinished},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -771,6 +772,33 @@ func TestStatusReportsARunThatMeasuredNothingAsFailed(t *testing.T) {
 	}
 	if strings.Contains(out, "collect with") {
 		t.Errorf("status offers to collect a run with no report:\n%s", out)
+	}
+}
+
+// cutShort is a run whose package sequence was killed during its second package:
+// the first has its line and its report, and the second has neither.
+func cutShort() remote.RunStatus {
+	return remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 137, HasPackages: true,
+		Packages: []remote.PackageResult{{Code: 0, Reported: true, Name: "./internal/cmd"}}}
+}
+
+const cutShortReason = "exited 137 before all its packages had run (1 had)"
+
+// TestStatusReportsARunCutShortAsFailed: nothing names the package it was killed
+// in, so the reason is how far it got. Offering to collect it would offer a score
+// over one package as the run's.
+func TestStatusReportsARunCutShortAsFailed(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, cutShort(), nil)
+
+	out := statusOut(t)
+	if !strings.Contains(out, "state    failed — "+cutShortReason+"\n") {
+		t.Errorf("a run cut short is not failed with how far it got:\n%s", out)
+	}
+	for _, not := range []string{"finished", "collect with"} {
+		if strings.Contains(out, not) {
+			t.Errorf("a run cut short still printed %q:\n%s", not, out)
+		}
 	}
 }
 

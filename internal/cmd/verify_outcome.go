@@ -29,8 +29,9 @@ const (
 	outcomeFinished
 	// outcomeFailedPackage: ended, and a package failed before its report.
 	outcomeFailedPackage
-	// outcomeFailedEmpty: ended non-zero, and no package wrote a report.
-	outcomeFailedEmpty
+	// outcomeFailedEarly: ended before its packages had all run. Any reports it
+	// left cover only a part of what it was dispatched to measure.
+	outcomeFailedEarly
 	// outcomeDead: the process is gone and left no exit code.
 	outcomeDead
 	// outcomeGone: the run's directory is no longer on the host.
@@ -87,7 +88,9 @@ func judgeRun(rec localstore.DetachedRun, st remote.RunStatus) runVerdict {
 
 // judgeEnded judges a run that recorded an exit code. The code is not the last
 // package's: 0 shows that the sequence reached its end, whatever its packages came
-// to, and how each of them did is in st.Packages alone.
+// to, and how each of them did is in st.Packages alone. Any other code shows that
+// it did not, so what the packages before that point reported is not the run's
+// result, and collecting it would score a part as the whole.
 func judgeEnded(st remote.RunStatus) runVerdict {
 	var failed []string
 	reported := false
@@ -104,8 +107,10 @@ func judgeEnded(st remote.RunStatus) runVerdict {
 	switch {
 	case len(failed) > 0:
 		return runVerdict{outcomeFailedPackage, "no report from " + strings.Join(failed, ", ")}
-	case st.HasPackages && !reported && st.ExitCode != 0:
-		return runVerdict{outcomeFailedEmpty, fmt.Sprintf("exited %d and no package wrote a report", st.ExitCode)}
+	case st.HasPackages && st.ExitCode != 0 && !reported:
+		return runVerdict{outcomeFailedEarly, fmt.Sprintf("exited %d and no package wrote a report", st.ExitCode)}
+	case st.HasPackages && st.ExitCode != 0:
+		return runVerdict{outcomeFailedEarly, fmt.Sprintf("exited %d before all its packages had run (%d had)", st.ExitCode, len(st.Packages))}
 	default:
 		return runVerdict{outcome: outcomeFinished}
 	}

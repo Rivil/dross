@@ -37,20 +37,21 @@ one.
 
 **A non-finished result is not a verdict about the code.** `verify results` exits
 `10` scheduled, `11` running, `12` the run produced nothing measurable, `13` the
-host was unreachable, `14` the run is gone. `12` includes a run whose process died
-and one where a package failed before its report. `13` includes a run that can't
-be confirmed: the host answered, but holds too little to tell whether the run is
-alive. Only `12`, `13` and `14` need action, and none of them is a red suite — a
-run that **did not report** says nothing about the tests. On `10` or `11` the run
-is alive and fine: wait and collect again. Never fill in verify.toml from a run
-you did not collect.
+host was unreachable, `14` the run is gone. `12` includes a run whose process died,
+one where a package failed before its report, and one that was cut short before
+all its packages had run. `13` includes a run that can't be confirmed: the host
+answered, but holds too little to tell whether the run is alive. Only `12`, `13`
+and `14` need action, and none of them is a red suite — a run that **did not
+report** says nothing about the tests. On `10` or `11` the run is alive and fine:
+wait and collect again. Never fill in verify.toml from a run you did not collect.
 
 What to do about each, with the state `verify status` prints for it:
 
 - `12`: `failed — process gone, and it recorded no exit code`,
-  `failed — host rebooted since it started`, or
-  `failed — no report from <package> (exit <n>)`. `verify results` pulls the
-  host's log and prints its path: read there why a package failed. Then dispatch
+  `failed — host rebooted since it started`,
+  `failed — no report from <package> (exit <n>)`, or
+  `failed — exited <n> before all its packages had run (<n> had)`. `verify results`
+  pulls the host's log and prints its path: read there what went wrong. Then dispatch
   again, with no cancel first: `--detach` replaces a run that died or failed, and
   names the run it replaced.
 - `13`: the host did not answer, or the state is `can't be confirmed`. The run may

@@ -945,7 +945,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		return &ExitCodeError{Code: exitResultsRunning, Err: fmt.Errorf(
 			"run %s on %s is still running (dispatched %s)",
 			rec.RunID, rec.Host, rec.DispatchedAt.Format(time.RFC3339))}
-	case outcomeFailedPackage, outcomeFailedEmpty, outcomeDead:
+	case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 		// The reports are not fetched, but the host's log is: it is where the
 		// tool said what went wrong. The record stays, since it is what
 		// --cancel finds the run by.
@@ -1184,7 +1184,7 @@ func printDetachedStatus() error {
 			Printf("  state    gone (the run directory is no longer on %s)\n", r.Host)
 		case outcomeFinished:
 			Printf("  state    finished (exit %d) — collect with `dross verify results %s`\n", st.ExitCode, r.Phase)
-		case outcomeFailedPackage, outcomeFailedEmpty, outcomeDead:
+		case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 			Printf("  state    failed — %s\n", v.why)
 		case outcomeScheduled:
 			Printf("  state    scheduled\n")

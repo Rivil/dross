@@ -77,6 +77,7 @@ func TestDetachOverARecordedRun(t *testing.T) {
 		{"rebooted", "running", st(remote.RunStatus{State: "running", Liveness: remote.LivenessRebooted}), "host rebooted", nil},
 		{"failed package", "running", failedStatus, "no report from ./internal/cmd (exit 1), ./internal/remote (exit 2)", nil},
 		{"failed, empty", "running", st(remote.RunStatus{State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}), "no package wrote a report", nil},
+		{"cut short", "running", st(cutShort()), cutShortReason, nil},
 		{"uncollectable", stateUncollectable, finishedStatus, "a collect found its reports missing or empty", nil},
 
 		{"scheduled", "scheduled", st(remote.RunStatus{State: "scheduled", Liveness: remote.LivenessAlive}), "has not started yet", []string{collect, cancel}},
@@ -583,6 +584,7 @@ func TestReplacingAnEndedRunSparesKeptReports(t *testing.T) {
 	}{
 		{"failed package", "running", "0\n", "0 yes ./a\n2 no ./b\n"},
 		{"failed, empty", "running", "1\n", ""},
+		{"cut short", "running", "137\n", "0 yes ./a\n"},
 		{"uncollectable", stateUncollectable, "0\n", "0 no ./a\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

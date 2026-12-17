@@ -1184,6 +1184,28 @@ func TestResultsOfARunThatMeasuredNothing(t *testing.T) {
 	assertRecordKept(t, root, id)
 }
 
+// TestResultsOfARunCutShort runs on a fixture whose fetch would succeed, so a
+// collect that took the run for finished writes a verdict over the one package
+// that reported.
+func TestResultsOfARunCutShort(t *testing.T) {
+	const id = "collect"
+	dir := collectRepo(t, id)
+	root := filepath.Join(dir, RootDirName)
+	stubHostLog(t)
+	stubStatus(t, cutShort(), nil)
+
+	var err error
+	captureStdout(t, func() { err = collectDetached(id) })
+	if got := exitCodeOf(err); got != exitResultsFailed {
+		t.Fatalf("exit code = %d, want %d (failed): %v", got, exitResultsFailed, err)
+	}
+	if !strings.Contains(err.Error(), cutShortReason) {
+		t.Errorf("the refusal does not say how far the run got: %v", err)
+	}
+	assertNoArtefacts(t, root, id)
+	assertRecordKept(t, root, id)
+}
+
 // TestResultsCollectsWhatCanBeCollected: none of these is a failure, and each
 // must still produce its verdict — a package that exited non-zero with its
 // report, one that exited 0 with nothing to mutate, and a finished run whose

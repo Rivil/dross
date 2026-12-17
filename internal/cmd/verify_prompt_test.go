@@ -885,6 +885,9 @@ func quotedStatuses() []quotedStatus {
 		{"package failed", "failed — no report from <package> (exit <n>)", state,
 			remote.RunStatus{DirExists: true, State: "finished", HasExit: true, HasPackages: true,
 				Packages: []remote.PackageResult{{Code: 1, Name: "./internal/cmd"}}}},
+		{"cut short", "failed — exited <n> before all its packages had run (<n> had)", state,
+			remote.RunStatus{DirExists: true, State: "finished", HasExit: true, ExitCode: 1, HasPackages: true,
+				Packages: []remote.PackageResult{{Reported: true, Name: "./internal/cmd"}}}},
 		{"unconfirmed", quotedUnconfirmed, state,
 			remote.RunStatus{DirExists: true, State: "running"}},
 		{"stale holder", "waiting on " + quotedStaleHolder, "  ",
@@ -925,7 +928,8 @@ func TestVerifyDetachedExplainsRunsThatCameToNothing(t *testing.T) {
 	partial := detachedPartial(t)
 	for _, c := range []struct{ name, want string }{
 		{"exit 12 includes a run whose process died", fmt.Sprintf("`%d` includes a run whose process died", exitResultsFailed)},
-		{"exit 12 includes a failed package", "whose process died and one where a package failed before its report"},
+		{"exit 12 includes a failed package", "whose process died, one where a package failed before its report"},
+		{"exit 12 includes a run cut short", "and one that was cut short before all its packages had run"},
 		{"exit 13 includes a run that can't be confirmed", fmt.Sprintf("`%d` includes a run that can't be confirmed", exitResultsUnreachable)},
 		{"--detach replaces a dead run", "`--detach` replaces a run that died or failed"},
 		{"--detach refuses over any other run", "`--detach` still refuses while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone, or on a host that does not answer"},
