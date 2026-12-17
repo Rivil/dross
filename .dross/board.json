@@ -1987,6 +1987,21 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "detached-run-isolation/t-16": {
+      "issue": "DRO-2032",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-17": {
+      "issue": "DRO-2033",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-18": {
+      "issue": "DRO-2034",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "detached-run-isolation/t-2": {
       "issue": "DRO-2019",
       "plan_status": "done",

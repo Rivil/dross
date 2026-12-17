@@ -150,6 +150,69 @@
         }
       ]
     },
+    "t-16": {
+      "files": [
+        "internal/remote/treesweep_test.go"
+      ],
+      "commit": "7f27aa4b",
+      "completed_at": "2026-12-17T06:40:30.896392Z",
+      "landmarks": [
+        {
+          "feature": "remote run trees",
+          "symbol": "sweepHost.play",
+          "loc": "internal/remote/treesweep_test.go:114",
+          "what": "sweep scripts run in tests without the host lock's descriptor so the package can be measured inside a mutation leg"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "internal/cmd/verify_outcome.go",
+        "internal/cmd/verify_status_test.go",
+        "internal/cmd/verify_results_test.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_replace_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_prompt_test.go",
+        "assets/prompts/_verify.detached.md",
+        "README.md"
+      ],
+      "commit": "5fa41a57",
+      "completed_at": "2026-12-17T06:50:06.276356Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "judgeEnded",
+          "loc": "internal/cmd/verify_outcome.go:94",
+          "what": "a run whose package sequence was cut short is failed and never scored as the whole run"
+        }
+      ]
+    },
+    "t-18": {
+      "files": [
+        "internal/remote/remote.go",
+        "internal/remote/liveness.go",
+        "internal/remote/treesweep.go",
+        "internal/remote/liveness_test.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_replace_test.go",
+        "internal/cmd/verify_status_test.go",
+        "internal/cmd/verify_prompt_test.go",
+        "assets/prompts/_verify.detached.md",
+        "README.md",
+        "ARCHITECTURE.md"
+      ],
+      "commit": "1f33933d",
+      "completed_at": "2026-12-17T07:01:19.636625Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "RunStatus.GroupLeft",
+          "loc": "internal/remote/remote.go:594",
+          "what": "a status read says when a dead run left a process running and --detach refuses to replace it until that has ended"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/remote/lock.go",

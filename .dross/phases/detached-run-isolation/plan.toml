@@ -1,3 +1,4 @@
+task_seq = 18
 [phase]
 id = "detached-run-isolation"
 
@@ -382,3 +383,36 @@ covers = ["c-3", "c-4", "c-7", "c-9", "c-11"]
 depends_on = ["t-9", "t-12", "t-14"]
 test_contract = ["deleting the partial's statement that exit 12 includes a run whose process died, that 13 includes a run that can't be confirmed, or that --detach replaces a dead run fails the prompt test by name", "status phrases quoted in the partial are compared with the renderer's real output, so rewording either side alone fails", "the README status row documents failed, can't be confirmed, and stale; the results row still enumerates exactly 10-14", "the README no longer says a second --detach is always refused", "the line that there is no stale lock to clear stays, beside the line on a stale recorded holder", "the README doctor row documents a stale recorded holder as well as a live one", "ARCHITECTURE's dependency-cache entry names what always reinstalls (bun, yarn classic, yarn with scripts off, lockfiles with local-directory packages, projects with their own binding.gyp) and the two stale-copy limits: a dependency script that finds the project without its path variables, and an edited or deleted dependency patch under an unchanged lockfile"]
 status = "done"
+
+[[task]]
+id = "t-16"
+wave = 8
+title = "Run the sweep tests inside a mutation leg"
+files = ["internal/remote/treesweep_test.go"]
+description = "TestPrepareSweepsFirst fails whenever the test process inherited descriptor 9, which every mutation leg holds for the host lock, so internal/remote can never be measured. A script the sweep tests run must start without the caller's descriptor 9, as it does over ssh."
+covers = ["c-6"]
+test_contract = ["TestPrepareSweepsFirst passes when the script's launcher was handed an open descriptor 9, and fails if the harness stops closing it", "a prepare that leaves the host lock open for its copies still turns TestPrepareSweepsFirst red"]
+status = "done"
+depends_on = ["t-15"]
+
+[[task]]
+id = "t-17"
+wave = 9
+title = "Fail a run cut short between packages"
+files = ["internal/cmd/verify_outcome.go", "internal/cmd/verify_status_test.go", "internal/cmd/verify_results_test.go", "internal/cmd/verify_replace.go", "internal/cmd/verify_replace_test.go", "internal/cmd/verify.go", "internal/cmd/verify_prompt_test.go", "assets/prompts/_verify.detached.md", "README.md"]
+description = "The package sequence ends in a printf, so a run that keeps a package list and exited non-zero never reached its end. judgeEnded calls it finished once any package has reported, and a collect then scores only those packages. It is failed, whatever reported."
+covers = ["c-4", "c-7"]
+test_contract = ["a run with a package list, a non-zero exit and one package reported is failed: status says so with the exit code and how many packages it got through, and never 'finished (exit 137)'", "verify results on that run exits 12, writes neither tests.json nor verify.toml and keeps the record", "--detach replaces that run and names it", "a package that failed without a report is still named ahead of the cut-short reason, an exit 0 run still finishes, and a run from an earlier dross with no package list still reads finished with its exit code", "the detached prompt partial's exit 12 entry names the cut-short state, compared with the renderer's real output"]
+status = "done"
+depends_on = ["t-16"]
+
+[[task]]
+id = "t-18"
+wave = 10
+title = "Do not replace a run whose tool still runs"
+files = ["internal/remote/remote.go", "internal/remote/liveness.go", "internal/remote/treesweep.go", "internal/remote/liveness_test.go", "internal/remote/lock_test.go", "internal/cmd/verify_replace.go", "internal/cmd/verify_replace_test.go", "internal/cmd/verify_status_test.go", "internal/cmd/verify_prompt_test.go", "assets/prompts/_verify.detached.md", "README.md", "ARCHITECTURE.md"]
+description = "When only the lead process of a run dies, its mutation tool can live on in the process group. Cancel and the sweep look for that; a status read does not, so --detach replaces the run. A status read reports a group that is left, by the sweep's own check, and --detach takes it into account."
+covers = ["c-4", "c-6"]
+test_contract = ["a status read of a dead run with a live group member reports it; a zombie member, a reused pid, a run that left nothing and a run from an earlier dross do not", "--detach over a dead or failed run whose group still runs does not dispatch, names what is still running and the way out, and leaves the record unchanged; once the group has ended it replaces the run", "verify status still reports that run failed with its reason", "ARCHITECTURE's entry on judging a run says that any non-zero exit beside a package list is a failure, and that --detach waits for what a failed run left running"]
+status = "done"
+depends_on = ["t-17"]
