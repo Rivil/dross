@@ -213,6 +213,23 @@
         }
       ]
     },
+    "t-19": {
+      "files": [
+        "internal/remote/gitsync.go",
+        "internal/remote/gitsync_test.go",
+        "ARCHITECTURE.md"
+      ],
+      "commit": "fad3e3db",
+      "completed_at": "2026-12-17T13:29:04.744857Z",
+      "landmarks": [
+        {
+          "feature": "remote sync",
+          "symbol": "SyncSteps",
+          "loc": "internal/remote/gitsync.go:73",
+          "what": "a synced worktree's submodules and a shared clone's borrowed objects get a real .git on the host"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/remote/lock.go",
@@ -229,6 +246,77 @@
           "symbol": "holderFunc",
           "loc": "internal/remote/lock.go:312",
           "what": "a recorded holder whose pid is gone or reused is printed as stale and heartbeats ask the host again who holds the lock"
+        }
+      ]
+    },
+    "t-20": {
+      "files": [
+        "internal/mutation/deps_real_test.go",
+        "internal/mutation/deps_test.go",
+        "internal/cmd/verify_isolation_test.go",
+        "ARCHITECTURE.md"
+      ],
+      "commit": "34ee19c4",
+      "completed_at": "2026-12-17T14:04:37.069803Z",
+      "landmarks": [
+        {
+          "feature": "kept Node dependencies",
+          "symbol": "TestRealPackageManagersInstallOnce",
+          "loc": "internal/mutation/deps_real_test.go:284",
+          "what": "dependency reuse is proven with the real pnpm and npm against an in-test registry"
+        }
+      ]
+    },
+    "t-21": {
+      "files": [
+        "internal/remote/cancel_test.go"
+      ],
+      "commit": "e663d175",
+      "completed_at": "2026-12-17T14:30:54.567418Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "TestRealCancelStopsAnEarlierDrossRun",
+          "loc": "internal/remote/cancel_test.go:572",
+          "what": "cancelling a live run from an earlier dross is proven to end its whole group"
+        }
+      ]
+    },
+    "t-22": {
+      "files": [
+        "internal/mutation/launcher.go",
+        "internal/mutation/scratch.go",
+        "internal/mutation/launcher_scratch_test.go",
+        "internal/mutation/scratch_space_test.go",
+        "ARCHITECTURE.md"
+      ],
+      "commit": "20b29ab4",
+      "completed_at": "2026-12-17T15:25:11.577847Z",
+      "landmarks": [
+        {
+          "feature": "scratch build cache",
+          "symbol": "Launcher.closeRemoteScratch",
+          "loc": "internal/mutation/launcher.go:843",
+          "what": "the host cache follows remote_scratch_base throughout and only the run holding the host lock wipes it"
+        }
+      ]
+    },
+    "t-23": {
+      "files": [
+        "internal/cmd/test.go",
+        "internal/cmd/test_remote_test.go",
+        "internal/cmd/test_wait_test.go",
+        "internal/cmd/verify_detach_test.go",
+        "ARCHITECTURE.md"
+      ],
+      "commit": "e9f9766b",
+      "completed_at": "2026-12-17T15:33:30.242074Z",
+      "landmarks": [
+        {
+          "feature": "test suite runner",
+          "symbol": "inFlightRunWarning",
+          "loc": "internal/cmd/test.go:1177",
+          "what": "dross test asks the host before warning about a detached run so an ended one is not announced"
         }
       ]
     },

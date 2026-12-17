@@ -2006,8 +2006,33 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "detached-run-isolation/t-19": {
+      "issue": "DRO-2039",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "detached-run-isolation/t-2": {
       "issue": "DRO-2019",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-20": {
+      "issue": "DRO-2040",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-21": {
+      "issue": "DRO-2041",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-22": {
+      "issue": "DRO-2042",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-23": {
+      "issue": "DRO-2043",
       "plan_status": "done",
       "board_state": "task-in-review"
     },

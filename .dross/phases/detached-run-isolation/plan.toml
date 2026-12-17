@@ -1,4 +1,4 @@
-task_seq = 18
+task_seq = 23
 [phase]
 id = "detached-run-isolation"
 
@@ -416,3 +416,58 @@ covers = ["c-4", "c-6"]
 test_contract = ["a status read of a dead run with a live group member reports it; a zombie member, a reused pid, a run that left nothing and a run from an earlier dross do not", "--detach over a dead or failed run whose group still runs does not dispatch, names what is still running and the way out, and leaves the record unchanged; once the group has ended it replaces the run", "verify status still reports that run failed with its reason", "ARCHITECTURE's entry on judging a run says that any non-zero exit beside a package list is a failure, and that --detach waits for what a failed run left running"]
 status = "done"
 depends_on = ["t-17"]
+
+[[task]]
+id = "t-19"
+wave = 11
+title = "Give submodules and borrowed objects a real .git"
+files = ["internal/remote/gitsync.go", "internal/remote/gitsync_test.go", "ARCHITECTURE.md"]
+description = "From a linked worktree, every populated submodule's .git file is pushed as is and points at a path on this machine, so git status fails in the whole synced tree. A repository cloned with --shared or --reference borrows objects through a path that only exists here. The host gets a real .git for each populated submodule, nested ones included, and the borrowed objects themselves."
+covers = ["c-8"]
+test_contract = ["from a worktree with a populated submodule, git status --porcelain and git diff in the synced tree match the source's, and rev-parse HEAD inside the submodule is the submodule's own; a nested submodule too", "a submodule that is registered but not populated is left as it is in the source", "from a worktree of a clone made with --shared, and of one made with --reference, git fsck passes in the synced tree with the source repository out of reach, and no alternates file names a path on this machine", "a later sync from the main checkout resolves to that checkout's HEAD and its submodule's, and a second worktree sync with nothing changed sends no files", "a submodule whose repository cannot be opened refuses the push and names the submodule"]
+status = "done"
+depends_on = ["t-18"]
+
+[[task]]
+id = "t-20"
+wave = 11
+title = "Prove dependency reuse with real package managers"
+files = ["internal/mutation/deps_real_test.go", "internal/mutation/deps_test.go", "internal/mutation/deps.go", "internal/cmd/verify_isolation_test.go", "ARCHITECTURE.md"]
+description = "Every package manager in the dependency-reuse tests is a fake. Run the real scripts with the real pnpm and npm against a small project that needs no network, and name the two things no test covers: yarn's own kept files, and what a detached push sends."
+covers = ["c-12"]
+test_contract = ["with the real pnpm, and with the real npm, a second leg on an unchanged lockfile runs no install, its dependencies resolve from its own tree after the first tree is gone, and the project's own prepare runs again; skips by name where the tool is missing", "a changed lockfile reinstalls with the real tool", "dropping any of yarn's own files (.pnp.*, .yarn/cache, unplugged, install-state.gz, build-state.yml) from the kept list turns a test red", "a detached dispatch after one changed file sends exactly that file, and one with nothing changed sends none"]
+status = "done"
+depends_on = ["t-18"]
+
+[[task]]
+id = "t-21"
+wave = 11
+title = "Cancel a live run from an earlier dross"
+files = ["internal/remote/cancel_test.go"]
+description = "No test cancels a run that an earlier dross dispatched, which has no self, boot or owner file, while it is still running."
+covers = ["c-11"]
+test_contract = ["cancelling a live run with only pid and state signals its group, removes its directory and reports it killed; a cancel that requires the self or boot file turns this red"]
+status = "done"
+depends_on = ["t-18"]
+
+[[task]]
+id = "t-22"
+wave = 11
+title = "Use and wipe the build cache that was configured"
+files = ["internal/mutation/launcher.go", "internal/mutation/scratch.go", "internal/mutation/launcher_scratch_test.go", "internal/mutation/scratch_space_test.go", "ARCHITECTURE.md"]
+description = "remote_scratch_base moves the directory that is created and probed for space, while the exported cache variables and TMPDIR still name the default one, and cleanup refuses to wipe the configured one. Close also wipes the shared scratch when the leg never took the host lock, which can delete the cache of the run that holds it."
+covers = ["c-2"]
+test_contract = ["with remote_scratch_base set, the exported cache variables and TMPDIR, the directory created, the one probed and the one wiped are the same", "a leg that never took the host lock, refused or failed before it, wipes nothing on the host when it closes; one that held it still wipes its scratch", "a wipe aimed anywhere but this target's own scratch, or too close to the filesystem root, is still refused", "DROSS_SCRATCH_BASE on this machine moves nothing on the host"]
+status = "done"
+depends_on = ["t-18"]
+
+[[task]]
+id = "t-23"
+wave = 11
+title = "Do not call an ended run running in dross test"
+files = ["internal/cmd/test.go", "internal/cmd/test_wait_test.go", "internal/cmd/test_remote_test.go", "internal/cmd/verify_detach_test.go", "ARCHITECTURE.md"]
+description = "dross test warns that a detached run is running on the host going by the saved record alone, so a run that failed or finished hours ago is still announced. Judge it by the host's answer, as verify status does."
+covers = ["c-9"]
+test_contract = ["no warning for a run the host says has finished, failed or is gone; a scheduled or running one is still named with its state", "when the host cannot say, the warning gives the state as recorded, not as observed, and the suite still runs", "a dead run whose tool still runs is named as that, because the suite still shares the host with it"]
+status = "done"
+depends_on = ["t-18"]
