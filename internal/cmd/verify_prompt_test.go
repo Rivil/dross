@@ -933,6 +933,7 @@ func TestVerifyDetachedExplainsRunsThatCameToNothing(t *testing.T) {
 		{"exit 13 includes a run that can't be confirmed", fmt.Sprintf("`%d` includes a run that can't be confirmed", exitResultsUnreachable)},
 		{"--detach replaces a dead run", "`--detach` replaces a run that died or failed"},
 		{"--detach refuses over any other run", "`--detach` still refuses while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone, or on a host that does not answer"},
+		{"--detach waits for what a failed run left", "It also refuses while something a failed run started is still running on the host"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if !strings.Contains(partial, c.want) {

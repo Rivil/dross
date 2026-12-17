@@ -84,7 +84,7 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 		"__self=" + q(t.Lock.Holder.RunID) + "\n__skip=" + q(preparing) + "\n" +
 		// The ids are checked above to hold nothing a shell would split or expand.
 		"__off=" + q(" "+strings.Join(ids, " ")+" ") + "\n" +
-		livenessFunc() + removeFunc +
+		livenessFunc() + groupLeftFunc + removeFunc +
 		"__dross_host_lock() {\n" + LockStatusScript() + "}\n" +
 		sweepFuncs +
 		// The probe is handed the run directory as the job's own script spells it.
@@ -103,12 +103,6 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 // probed once, and only if there is an attached tree to judge. The probe runs in
 // a subshell, which lets go of the lock as it ends. A probe that got no answer
 // keeps every such tree, and is reported: they pile up for as long as it fails.
-//
-// `__dross_group_left` succeeds while anything in the process group the probed
-// run led can still run, or when no process could be looked at: it is
-// __dross_running of cancelFuncs, for a job the probe has found dead. A pid in
-// use again needs no look, because the kernel does not hand one out while a
-// group still has its number. The job's own zombie is not such a use.
 //
 // `__dross_keep <leg dir> <run dir>` moves a dead run's finished package reports
 // into its run directory. The tool's exit code is written after its report, so a
@@ -165,15 +159,6 @@ pid=$(printf '%s\n' "$__host" | sed -n 's/^holder\.pid=//p')
 case "$run" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
 case "$pid" in ''|0*|*[!0-9]*) return 1 ;; esac
 [ -d "$__proc/1" ] && [ "$run" != "$1" ]
-}
-__dross_group_left() {
-if [ -d "$__proc/$__pid" ]; then
-case "$(awk '/^State:/ { print $2; exit }' "$__proc/$__pid/status" 2>/dev/null)" in Z|X) ;; *) return 1 ;; esac
-fi
-[ "$(cat "$__proc"/[0-9]*/stat 2>/dev/null | awk -v g="$__pid" '
-{ sub(/^.*\) /, "") }
-$3 == g && $1 != "Z" && $1 != "X" { found = 1; exit }
-END { if (NR && !found) print "ended" }')" != ended ]
 }
 __dross_keep() {
 local code report to="$2/reports/gremlins"

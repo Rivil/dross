@@ -626,6 +626,77 @@ func TestRealKilledRunReadsDead(t *testing.T) {
 	}
 }
 
+// TestStatusSaysWhatADeadRunLeftRunning: only a process that can still run, in the
+// group of a job that is gone, counts.
+func TestStatusSaysWhatADeadRunLeftRunning(t *testing.T) {
+	const pid = 101
+	tool := func(h *fakeHost) { h.member(pid+1, "R", pid) }
+	for _, tc := range []struct {
+		name string
+		host func(h *fakeHost)
+		live Liveness
+		left bool
+	}{
+		{"its tool", tool, LivenessDead, true},
+		{"its tool, beside its own zombie", func(h *fakeHost) {
+			h.process(pid, "Z (zombie)")
+			h.member(pid, "Z", pid)
+			tool(h)
+		}, LivenessDead, true},
+		{"its tool, after an exit code", func(h *fakeHost) {
+			h.files(map[string]string{"state": "finished", "exit": "137\n"})
+			tool(h)
+		}, LivenessUnknown, true},
+		{"nothing", func(h *fakeHost) {}, LivenessDead, false},
+		{"a zombie", func(h *fakeHost) { h.member(pid+1, "Z", pid) }, LivenessDead, false},
+		{"another group's process", func(h *fakeHost) { h.member(pid+1, "R", pid+1) }, LivenessDead, false},
+		{"its pid in use again", func(h *fakeHost) {
+			h.process(pid, "S (sleeping)", "somebody", "else")
+			h.member(pid, "S", pid)
+			tool(h)
+		}, LivenessDead, false},
+		{"a reboot", func(h *fakeHost) { h.files(map[string]string{bootFile: bootOld + "\n"}); tool(h) }, LivenessRebooted, false},
+		{"still alive", func(h *fakeHost) { h.liveRun(pid); tool(h) }, LivenessAlive, false},
+		{"an earlier dross, its pid in use", func(h *fakeHost) {
+			for _, f := range []string{selfFile, bootFile} {
+				if err := os.Remove(filepath.Join(h.work, h.run, f)); err != nil {
+					h.t.Fatal(err)
+				}
+			}
+			h.process(pid, "S (sleeping)", "somebody", "else")
+			h.member(pid, "S", pid)
+		}, LivenessUnknown, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newFakeHost(t)
+			h.files(map[string]string{"pid": strconv.Itoa(pid) + "\n", "state": "running", selfFile: "x", bootFile: bootNow + "\n"})
+			h.member(7, "S", 7) // a host always has some other process
+			tc.host(h)
+			if st := h.status(); st.Liveness != tc.live || st.GroupLeft != tc.left {
+				t.Errorf("Liveness = %v, GroupLeft = %v; want %v, %v", st.Liveness, st.GroupLeft, tc.live, tc.left)
+			}
+		})
+	}
+}
+
+// TestRealToolOutlivesItsRun kills only the job's own process.
+func TestRealToolOutlivesItsRun(t *testing.T) {
+	h := newRealHost(t)
+	pid := h.dispatch([]string{"sleep", "300"}, time.Time{})
+	h.until("a live tool", func(st RunStatus) bool {
+		out, _ := exec.Command("pgrep", "-g", strconv.Itoa(pid), "-x", "sleep").Output()
+		return st.Liveness == LivenessAlive && st.State == "running" && len(out) > 0
+	})
+	if err := exec.Command("kill", "-KILL", strconv.Itoa(pid)).Run(); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.until("the job leave", func(st RunStatus) bool { return st.Liveness != LivenessAlive }); st.Liveness != LivenessDead || !st.GroupLeft {
+		t.Errorf("with its tool still running the run = %+v, want dead with something left", st)
+	}
+	killGroup(pid)
+	h.until("the tool leave", func(st RunStatus) bool { return st.Liveness == LivenessDead && !st.GroupLeft })
+}
+
 // TestRealFinishedRunLeavesWholeFiles follows a job to its end: never dead on
 // the way, its exit code at the end, and no half-written file left beside it.
 func TestRealFinishedRunLeavesWholeFiles(t *testing.T) {

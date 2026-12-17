@@ -156,6 +156,22 @@ esac
 `
 }
 
+// `__dross_group_left` succeeds while anything in the process group the probed
+// run led can still run, or when no process could be looked at: it is
+// __dross_running of cancelFuncs, for a job the probe has found dead. A pid in
+// use again needs no look, because the kernel does not hand one out while a
+// group still has its number. The job's own zombie is not such a use.
+const groupLeftFunc = `__dross_group_left() {
+if [ -d "$__proc/$__pid" ]; then
+case "$(awk '/^State:/ { print $2; exit }' "$__proc/$__pid/status" 2>/dev/null)" in Z|X) ;; *) return 1 ;; esac
+fi
+[ "$(cat "$__proc"/[0-9]*/stat 2>/dev/null | awk -v g="$__pid" '
+{ sub(/^.*\) /, "") }
+$3 == g && $1 != "Z" && $1 != "X" { found = 1; exit }
+END { if (NR && !found) print "ended" }')" != ended ]
+}
+`
+
 // recordBoot renders the dispatch-side write of the boot id. A host that has
 // none to offer records nothing, and is then never judged to have rebooted.
 func recordBoot(runDir string) string {

@@ -56,15 +56,24 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 		return refuse(fmt.Errorf("its state could not be read: %w", err),
 			"It may still be running. Dispatch again once "+rec.Host+" answers, or give the run up with "+cancel)
 	}
+	// A run is not over while a tool it started still works in its tree, whatever
+	// became of the run itself.
+	replace := func(why string, dead bool) (*replacedRun, error) {
+		if st.GroupLeft {
+			return refuse(fmt.Errorf("something it started is still running there, though it %s", why),
+				"Dispatch again once that has ended, or give the run up with "+cancel+
+					", which does not stop it: a new run may then have to wait for it")
+		}
+		return &replacedRun{rec: *rec, why: why, dead: dead}, nil
+	}
 	switch v := judgeRun(*rec, st); v.outcome {
 	case outcomeDead:
-		return &replacedRun{rec: *rec, why: "failed — " + v.why, dead: true}, nil
+		return replace("failed — "+v.why, true)
 	case outcomeFailedPackage, outcomeFailedEarly:
-		return &replacedRun{rec: *rec, why: "failed — " + v.why}, nil
+		return replace("failed — "+v.why, false)
 	case outcomeFinished:
 		if rec.State == stateUncollectable {
-			return &replacedRun{rec: *rec, why: fmt.Sprintf(
-				"finished (exit %d), but a collect found its reports missing or empty", st.ExitCode)}, nil
+			return replace(fmt.Sprintf("finished (exit %d), but a collect found its reports missing or empty", st.ExitCode), false)
 		}
 		return refuse(fmt.Errorf("it finished (exit %d) and has not been collected", st.ExitCode),
 			"Collect it with "+collect+", or give it up with "+cancel)

@@ -61,8 +61,10 @@ What to do about each, with the state `verify status` prints for it:
   dispatch again.
 
 `--detach` still refuses while the recorded run is scheduled, running, finished
-but not collected, unconfirmed, gone, or on a host that does not answer. The
-refusal names the way out.
+but not collected, unconfirmed, gone, or on a host that does not answer. It also
+refuses while something a failed run started is still running on the host, as a
+mutation tool can be after the shell around it was killed. The refusal names the
+way out.
 
 **Judge a running run by `dross verify status`, not by the clock.** It prints
 `elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`: compare elapsed against

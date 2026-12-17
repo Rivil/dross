@@ -775,6 +775,16 @@ func TestStatusReportsARunThatMeasuredNothingAsFailed(t *testing.T) {
 	}
 }
 
+// TestStatusOfADeadRunWhoseToolLivesOn: the run will still never finish, so it
+// reads as any dead run does.
+func TestStatusOfADeadRunWhoseToolLivesOn(t *testing.T) {
+	statusFixture(t, time.Time{})
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead, GroupLeft: true}, nil)
+	if out := statusOut(t); !strings.Contains(out, "state    failed — process gone, and it recorded no exit code\n") {
+		t.Errorf("a dead run with something left running is not failed with its reason:\n%s", out)
+	}
+}
+
 // cutShort is a run whose package sequence was killed during its second package:
 // the first has its line and its report, and the second has neither.
 func cutShort() remote.RunStatus {

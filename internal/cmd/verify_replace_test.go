@@ -41,6 +41,13 @@ func finishedStatus() (remote.RunStatus, error) {
 	return remote.RunStatus{DirExists: true, State: "finished", HasExit: true}, nil
 }
 
+// leftRunning is a status with a process of the run's group still there.
+func leftRunning(status func() (remote.RunStatus, error)) remote.RunStatus {
+	st, _ := status()
+	st.GroupLeft = true
+	return st
+}
+
 // redispatch dispatches phase p to helicon.
 func redispatch(root string) error {
 	return dispatchDetached(root, "dross", "p", detachStepsFixture(), detachTarget(), time.Time{})
@@ -83,6 +90,10 @@ func TestDetachOverARecordedRun(t *testing.T) {
 		{"scheduled", "scheduled", st(remote.RunStatus{State: "scheduled", Liveness: remote.LivenessAlive}), "has not started yet", []string{collect, cancel}},
 		{"running", "running", st(remote.RunStatus{State: "running", Liveness: remote.LivenessAlive}), "still running", []string{collect, cancel}},
 		{"finished, uncollected", "running", finishedStatus, "has not been collected", []string{collect, cancel}},
+		{"dead, its tool still running", "running", st(leftRunning(deadStatus)), "still running there, though it failed — process gone", []string{cancel}},
+		{"failed package, its tool still running", "running", st(leftRunning(failedStatus)), "still running there, though it failed — no report from", []string{cancel}},
+		{"cut short, its tool still running", "running", st(leftRunning(st(cutShort()))), "still running there, though it failed — " + cutShortReason, []string{cancel}},
+		{"uncollectable, its tool still running", stateUncollectable, st(leftRunning(finishedStatus)), "still running there, though it finished", []string{cancel}},
 		{"unconfirmed", "running", st(remote.RunStatus{State: "running"}), "can't be confirmed", []string{cancel}},
 		{"directory gone", "running", func() (remote.RunStatus, error) { return remote.RunStatus{}, nil }, "no longer there", []string{cancel}},
 		{"unreachable", "running", func() (remote.RunStatus, error) { return remote.RunStatus{}, errUnreachable }, "could not be read", []string{cancel}},

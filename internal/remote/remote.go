@@ -542,8 +542,9 @@ func StatusScript(t Target, runDir string) (string, error) {
 	var b strings.Builder
 	writePreamble(&b, t)
 	b.WriteByte('\n')
-	b.WriteString(livenessFunc())
+	b.WriteString(livenessFunc() + groupLeftFunc)
 	b.WriteString("__dross_live " + q(runDir) + "\n")
+	b.WriteString("if [ \"$__live\" = dead ] && __dross_group_left; then echo left=yes; fi\n")
 	b.WriteString("printf 'live=%s\\npid=%s\\n' \"$__live\" \"$__pid\"")
 	cat := func(f string) {
 		b.WriteString("\nprintf '" + f + "=%s\\n' \"$(cat " +
@@ -587,6 +588,10 @@ type RunStatus struct {
 	// here however the process probe came out, so a reader can act on the two
 	// without re-checking the fields above.
 	Liveness Liveness
+	// GroupLeft is whether something the run started outlived its process, as a
+	// tool does when only the shell around it is killed. It is reported beside an
+	// exit code too.
+	GroupLeft bool
 	// Packages is what each package the run has been through came to, in the
 	// order they ran.
 	Packages []PackageResult
@@ -654,6 +659,8 @@ func ParseStatus(out string) (RunStatus, error) {
 			}
 		case "live":
 			s.Liveness = parseLiveness(v)
+		case "left":
+			s.GroupLeft = v == "yes"
 		case "packages":
 			s.HasPackages = v == "yes"
 		case "package":
