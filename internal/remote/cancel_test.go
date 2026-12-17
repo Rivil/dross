@@ -254,6 +254,36 @@ func TestCancelSignalsNothingItCannotTie(t *testing.T) {
 	}
 }
 
+// earlierJob is the command line of a job as dross dispatched it before 1.10.5,
+// with its wait for the host lock left out. What ties it to its run is the paths
+// it writes to.
+func earlierJob(runDir, tool string) []string {
+	at := func(name string) string { return shellQuote(runDir + "/" + name) }
+	return []string{"bash", "-c", "date +%s > " + at("started") + "; printf '%s' running > " + at("state") + "; " + tool +
+		"; __c=$?; printf '%s\\n' \"$__c\" > " + at("exit") + "; printf '%s' finished > " + at("state")}
+}
+
+// TestCancelSignalsAnEarlierDrossRun. It left no self, boot or packages file, and
+// its command line alone says the process is the run.
+func TestCancelSignalsAnEarlierDrossRun(t *testing.T) {
+	for _, state := range []string{"scheduled", "running"} {
+		t.Run(state, func(t *testing.T) {
+			h := newFakeHost(t)
+			h.files(map[string]string{"pid": strconv.Itoa(livePID) + "\n", "state": state})
+			h.process(livePID, "S (sleeping)", earlierJob(h.run, "gremlins unleash")...)
+			h.member(livePID, "S", livePID)
+			h.member(7, "S", 7)
+			if got := h.cancel("rm -rf " + shellQuote(filepath.Join(h.proc, strconv.Itoa(livePID)))); got != CancelKilled {
+				t.Errorf("cancel = %q, want killed", got)
+			}
+			if got, want := h.signalled(), fmt.Sprintf("-TERM -- -%d", livePID); len(got) != 1 || got[0] != want {
+				t.Errorf("signalled %q, want %q once", got, want)
+			}
+			h.wantGone()
+		})
+	}
+}
+
 // TestCancelNeverSignalsAnUnsafePid. `kill -- -1` is every process the user
 // has, so pid 1 is refused even where the probe says it is this run.
 func TestCancelNeverSignalsAnUnsafePid(t *testing.T) {
@@ -535,6 +565,35 @@ func TestRealCancelSparesAStranger(t *testing.T) {
 				t.Errorf("the run directory survived: %v", err)
 			}
 		})
+	}
+}
+
+// TestRealCancelStopsAnEarlierDrossRun: the job and the tool it started both end.
+func TestRealCancelStopsAnEarlierDrossRun(t *testing.T) {
+	h := newRealHost(t)
+	putFile(t, h.path("state"))
+	cmd := exec.Command("setsid", append([]string{"nohup"}, earlierJob(realRun, "sleep 300")...)...)
+	cmd.Dir = h.work
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }() // ends by a signal, always an error
+	t.Cleanup(func() { killGroup(pid); <-ended })
+	if err := os.WriteFile(h.path("pid"), []byte(strconv.Itoa(pid)+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.until("the job running", func(st RunStatus) bool { return st.State == "running" && st.Liveness == LivenessAlive })
+
+	if got := h.cancel(""); got != CancelKilled {
+		t.Errorf("cancel = %q, want killed", got)
+	}
+	if groupRunning(t, pid) {
+		t.Error("a process of the run survived the cancel")
+	}
+	if _, err := os.Lstat(h.path("")); !os.IsNotExist(err) {
+		t.Errorf("the run directory survived: %v", err)
 	}
 }
 
