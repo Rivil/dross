@@ -993,6 +993,7 @@ A run compiles into a **scratch build cache it then throws away**, rather than i
 
 - `stack.MutationCache` (the per-profile declaration; names validated at load) — `internal/stack/profile.go:53`
 - `scratch` / `scratchDirFor` (run-private cache beside the tree, wiped on every exit path) — `internal/mutation/scratch.go:28`
+- `Launcher.remoteScratch` / `closeRemoteScratch` (the host's: beside the granted workdir, or on the volume `remote_scratch_base` names. Every run on a workdir shares it, so only one that still holds the [host lock](#host-lock) wipes it; one that lost the lock leaves it and says so) — `internal/mutation/launcher.go:843`
 - `Launcher.localCacheEnv` (the one construction point both transports redirect at) — `internal/mutation/launcher.go:382`
 - `profileCacheVars` (recorded profile first, detection as the fallback that keeps it from being dead config) — `internal/cmd/verify.go:1634`
 - `TestScratchIsNotInsideTheTree` (the placement the first live run corrected) — `internal/mutation/launcher_scratch_test.go:393`

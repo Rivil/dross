@@ -288,3 +288,19 @@ func TestRemoteScratchBaseMovesTheHostCache(t *testing.T) {
 		t.Errorf("remote scratch = %q, want %q", got, want)
 	}
 }
+
+// TestScratchBaseOfThisMachineMovesNothingOnTheHost: the variable names a volume
+// here, and the host may have nothing at that path.
+func TestScratchBaseOfThisMachineMovesNothingOnTheHost(t *testing.T) {
+	t.Setenv(ScratchBaseEnv, "/Volumes/here")
+	l := &Launcher{
+		Target:    &remote.Target{Host: "h", Workdir: "/home/u/dross", Lock: testLock()},
+		CacheVars: []string{"GOCACHE"},
+	}
+	if got, want := l.remoteScratch(), "/home/u/.dross-cache/dross"; got != want {
+		t.Errorf("remote scratch = %q, want %q", got, want)
+	}
+	if got, want := scratchDirFor("/src/dross"), "/Volumes/here/.dross-cache/dross"; got != want {
+		t.Errorf("local scratch = %q, want %q", got, want)
+	}
+}

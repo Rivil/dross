@@ -419,8 +419,9 @@ func (l *Launcher) toolTarget() (remote.Target, error) {
 	if err != nil {
 		return t, err
 	}
-	// The remote scratch sits beside the GRANTED WORKDIR, never in the host's
-	// default temp (the locked scratch_location decision). helicon's /tmp is a
+	// The remote scratch sits beside the GRANTED WORKDIR, or on the volume
+	// remote_scratch_base names, never in the host's default temp (the locked
+	// scratch_location decision). helicon's /tmp is a
 	// 32 GB RAM-backed tmpfs shared with a running LLM, so a build cache there
 	// is an outage rather than a slowdown. Nor is it derived from t: beside a
 	// tool Workdir is inside the checkout, where FindRoot would walk up into
@@ -430,8 +431,7 @@ func (l *Launcher) toolTarget() (remote.Target, error) {
 	// the whole module via os.MkdirTemp, which honours TMPDIR and not GOTMPDIR
 	// — pointing the Go toolchain at a big volume covers the compiler and not
 	// the harness wrapping it.
-	if len(l.CacheVars) > 0 {
-		dir := remoteScratchDir(l.Target.Workdir)
+	if dir := l.remoteScratch(); dir != "" {
 		for _, a := range remoteAssignments(dir, append(append([]string(nil), l.CacheVars...), "TMPDIR")) {
 			name, value, _ := strings.Cut(a, "=")
 			t.Env = append(t.Env, remote.EnvVar{Name: name, Value: value})
@@ -474,7 +474,7 @@ func (l *Launcher) Close() error {
 		return nil
 	}
 	var errs []error
-	if err := l.removeRemoteScratch(); err != nil {
+	if err := l.closeRemoteScratch(); err != nil {
 		// Same policy as the local wipe (locked wipe_policy): reported, never
 		// fatal. A completed measurement must not be lost to a cleanup error,
 		// and a leak nobody sees is what filled the disk in the first place.
@@ -836,6 +836,25 @@ func (l *Launcher) remoteScratch() string {
 	return remoteScratchDir(l.Target.Workdir)
 }
 
+// closeRemoteScratch wipes the host-side scratch if this run still holds the
+// host. Every run on this workdir has the same one, and only the lock says whose
+// it is: one that was refused the host, or lost it, would be deleting the cache
+// another run may be compiling into.
+func (l *Launcher) closeRemoteScratch() error {
+	dir := l.remoteScratch()
+	if dir == "" || l.remoteScratchGone {
+		return nil
+	}
+	if l.hold != nil && !l.hold.Lost() {
+		return l.removeRemoteScratch()
+	}
+	if !l.heldAt.IsZero() {
+		fmt.Fprintf(os.Stderr, "mutation: left the scratch build cache at %s on %s, because this run no longer holds the host — the next leg there removes it\n",
+			dir, l.Target.Host)
+	}
+	return nil
+}
+
 // checkRemoteScratchSpace refuses a remote run whose host-side scratch volume, or
 // the volume its own tree goes on, is already too full, once per run. They are
 // one volume unless remote_scratch_base moved the scratch.
@@ -952,26 +971,14 @@ func parseDfAvailBytes(out string) (uint64, bool) {
 
 // removeRemoteScratch wipes the host-side scratch.
 //
-// The path is derived, never supplied, and is checked against that derivation
-// before an `rm -rf` is built from it: a removal command assembled from a value
-// this function did not compute is the one shape worth being paranoid about,
-// even though Target.Validate already constrains the workdir.
+// It builds an `rm -rf`, so on top of Target.Validate, which SSHArgs asks, the
+// path has to look like a scratch: a name of its own directly below a
+// .dross-cache, and at least three deep. A workdir or a base at the filesystem
+// root gives neither, and is refused.
 func (l *Launcher) removeRemoteScratch() error {
 	dir := l.remoteScratch()
-	if dir == "" || l.remoteScratchGone {
-		return nil
-	}
-	// Two independent checks, because this builds an `rm -rf`. The first is the
-	// real one: the path must be exactly what scratchDirFor derives from the
-	// granted workdir, so a Target swapped underneath this launcher cannot aim
-	// the removal somewhere else. The second is a floor on depth — no removal
-	// of "/", "/home" or any two-segment path — which costs nothing and bounds
-	// the damage if the derivation itself is ever changed carelessly.
-	if dir != remoteScratchDir(l.Target.Workdir) {
-		return fmt.Errorf("mutation: refusing to remove %q — not this run's scratch for %q", dir, l.Target.Workdir)
-	}
-	if !filepath.IsAbs(dir) || len(strings.Split(strings.Trim(dir, "/"), "/")) < 3 {
-		return fmt.Errorf("mutation: refusing to remove %q — too close to the filesystem root", dir)
+	if path.Base(path.Dir(dir)) != ".dross-cache" || strings.Count(dir, "/") < 3 {
+		return fmt.Errorf("mutation: refusing to remove %q — not a scratch directory, or too close to the filesystem root", dir)
 	}
 	// Run from the granted workdir, not the tool's: after a push that failed
 	// there is no tree to cd into, and the wipe would be lost with it.
