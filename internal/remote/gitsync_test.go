@@ -383,6 +383,347 @@ func TestRootsWhoseGitIsNotAnOrdinaryDirectory(t *testing.T) {
 	})
 }
 
+// submodules gives the main checkout a submodule at deps/mid that holds another
+// at inner, both populated.
+func (g *gitPush) submodules() {
+	g.t.Helper()
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		g.t.Setenv("GIT_"+who+"_NAME", "t")
+		g.t.Setenv("GIT_"+who+"_EMAIL", "t@t")
+	}
+	up := g.t.TempDir()
+	inner, mid := filepath.Join(up, "inner"), filepath.Join(up, "mid")
+	for _, dir := range []string{inner, mid} {
+		g.git(up, "init", "-q", "-b", "main", dir)
+		g.write(dir, "f.txt", filepath.Base(dir)+"\n")
+		g.commit(dir, "init")
+	}
+	g.submodule(mid, "add", "-q", inner, "inner")
+	g.commit(mid, "add inner")
+	g.submodule(g.main, "add", "-q", mid, "deps/mid")
+	g.commit(g.main, "add mid")
+	g.submodule(g.main, "update", "-q", "--init", "--recursive")
+}
+
+// submodule runs a git submodule command that may clone from a local path.
+func (g *gitPush) submodule(dir string, args ...string) {
+	g.t.Helper()
+	g.git(dir, append([]string{"-c", "protocol.file.allow=always", "submodule"}, args...)...)
+}
+
+// outOfReach renames directories the host's tree must not depend on. The host is
+// on this machine too, so a path left pointing at one would otherwise still work.
+func (g *gitPush) outOfReach(dirs ...string) {
+	g.t.Helper()
+	for _, dir := range dirs {
+		if err := os.Rename(dir, dir+".away"); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+}
+
+// answers is what git says in the tree at root and in each submodule named.
+func (g *gitPush) answers(root string, subs ...string) map[string]string {
+	g.t.Helper()
+	out := map[string]string{}
+	for _, at := range append([]string{"."}, subs...) {
+		for _, args := range [][]string{{"rev-parse", "HEAD"}, {"rev-parse", "--abbrev-ref", "HEAD"}, {"status", "--porcelain"}, {"diff"}, {"diff", "--cached"}} {
+			out[at+": git "+strings.Join(args, " ")] = g.git(filepath.Join(root, at), args...)
+		}
+	}
+	return out
+}
+
+func wantAnswers(t *testing.T, got, want map[string]string) {
+	t.Helper()
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s on the host =\n%s\nwant\n%s", k, got[k], w)
+		}
+	}
+}
+
+// TestWorktreePushGivesSubmodulesTheirOwnGit: a worktree's submodules keep their
+// repositories below the main checkout's .git, so a pointer to one is dead on the
+// host and fails git status for the whole tree. Judged with every repository the
+// tree came from out of reach.
+func TestWorktreePushGivesSubmodulesTheirOwnGit(t *testing.T) {
+	subs := []string{"deps/mid", "deps/mid/inner"}
+	for _, how := range []string{"cloned", "borrowing objects"} {
+		t.Run(how, func(t *testing.T) {
+			g := newGitPush(t)
+			g.submodules()
+			wt := g.worktree("feat")
+			args := []string{"update", "-q", "--init", "--recursive"}
+			if how == "borrowing objects" {
+				args = append(args, "--reference", filepath.Join(g.main, ".git", "modules", "deps", "mid"))
+			}
+			g.submodule(wt, args...)
+			mid, inner := filepath.Join(wt, subs[0]), filepath.Join(wt, subs[1])
+			// One of each: a commit the superproject does not have yet, and work
+			// that is not committed.
+			g.write(mid, "only-here.txt", "new\n")
+			g.commit(mid, "ahead")
+			g.write(inner, "f.txt", "edited\n")
+			want := g.answers(wt, subs...)
+			if st := want[".: git status --porcelain"]; !strings.Contains(st, " M deps/mid") {
+				t.Fatalf("the submodule's new commit does not show in status, so the comparison proves little:\n%s", st)
+			}
+
+			g.push(wt)
+			for i, listing := range g.push(wt) {
+				if sent := sentFiles(listing); len(sent) != 0 {
+					t.Errorf("step %d of an unchanged push sent %v", i+1, sent)
+				}
+			}
+			g.outOfReach(wt, g.main)
+			wantAnswers(t, g.answers(g.host, subs...), want)
+			for _, sub := range append(subs, ".") {
+				g.git(filepath.Join(g.host, sub), "fsck", "--no-dangling")
+			}
+		})
+	}
+}
+
+// TestSubmodulesFollowWhicheverCheckoutWasPushed: the main checkout sends pointer
+// files that work on the host, a worktree sends directories, and each replaces
+// the other's.
+func TestSubmodulesFollowWhicheverCheckoutWasPushed(t *testing.T) {
+	subs := []string{"deps/mid", "deps/mid/inner"}
+	g := newGitPush(t)
+	g.submodules()
+	wt := g.worktree("feat")
+	g.submodule(wt, "update", "-q", "--init", "--recursive")
+	mid := filepath.Join(wt, subs[0])
+	g.write(mid, "only-here.txt", "new\n")
+	g.commit(mid, "ahead")
+	main, feat := g.answers(g.main, subs...), g.answers(wt, subs...)
+	if k := "deps/mid: git rev-parse HEAD"; main[k] == feat[k] {
+		t.Fatal("both checkouts have the submodule at one commit, so neither can be told from the other")
+	}
+	for i, root := range []string{g.main, wt, g.main, wt} {
+		want := main
+		if root == wt {
+			want = feat
+		}
+		g.push(root)
+		wantAnswers(t, g.answers(g.host, subs...), want)
+		if t.Failed() {
+			t.Fatalf("after push %d, from %s", i+1, root)
+		}
+	}
+}
+
+// TestASubmoduleThatIsNotThereIsLeftAlone: nothing is built for one that was
+// never populated, or that something else has replaced, and what an earlier push
+// put there goes.
+func TestASubmoduleThatIsNotThereIsLeftAlone(t *testing.T) {
+	for _, now := range []string{"not populated", "deleted", "a file", "a symlink"} {
+		t.Run(now, func(t *testing.T) {
+			g := newGitPush(t)
+			g.submodules()
+			g.push(g.main)
+			wt := g.worktree("feat")
+			at := filepath.Join(wt, "deps", "mid")
+			if now != "not populated" {
+				if err := os.Remove(at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch now {
+			case "a file":
+				g.write(wt, "deps/mid", "not a directory\n")
+			case "a symlink":
+				if err := os.Symlink("../sub", at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			g.push(wt)
+			// Git has no status for a symlink in a submodule's place, at the
+			// source either.
+			if now != "a symlink" {
+				g.wantSameCheckout(wt)
+			}
+			here, errHere := os.Lstat(at)
+			there, errThere := os.Lstat(filepath.Join(g.host, "deps", "mid"))
+			if os.IsNotExist(errHere) != os.IsNotExist(errThere) || errHere == nil && here.Mode().Type() != there.Mode().Type() {
+				t.Errorf("deps/mid on the host is %v (%v), want %v (%v)", there, errThere, here, errHere)
+			}
+			if now == "not populated" {
+				if left := entries(t, filepath.Join(g.host, "deps", "mid")); len(left) != 0 {
+					t.Errorf("the submodule's directory on the host holds %v", left)
+				}
+			}
+		})
+	}
+}
+
+// TestASubmoduleWithAWholeGitTravelsWithTheTree, and one inside it whose pointer
+// leads into that .git does too.
+func TestASubmoduleWithAWholeGitTravelsWithTheTree(t *testing.T) {
+	g := newGitPush(t)
+	g.submodules()
+	wt := g.worktree("feat")
+	g.git(wt, "-c", "protocol.file.allow=always", "clone", "-q", filepath.Join(g.main, "deps", "mid"), "deps/mid")
+	mid := filepath.Join(wt, "deps", "mid")
+	g.git(mid, "config", "submodule.inner.url", filepath.Join(g.main, "deps", "mid", "inner"))
+	g.submodule(mid, "update", "-q", "--init")
+	if info, err := os.Stat(filepath.Join(mid, ".git")); err != nil || !info.IsDir() {
+		t.Fatalf("the submodule's .git is not a directory: %v", err)
+	}
+	subs := []string{"deps/mid", "deps/mid/inner"}
+	want := g.answers(wt, subs...)
+	reflog := g.git(mid, "reflog")
+	if reflog == "" {
+		t.Fatal("the submodule has no reflog, which is what tells a whole .git from a built one")
+	}
+	g.push(wt)
+	g.outOfReach(wt, g.main)
+	wantAnswers(t, g.answers(g.host, subs...), want)
+	if got := g.git(filepath.Join(g.host, "deps", "mid"), "reflog"); got != reflog {
+		t.Errorf("the submodule's reflog on the host is %q, want %q", got, reflog)
+	}
+}
+
+// TestASubmoduleThatCannotBeSentRefusesThePush and says which one it is. Pushed
+// anyway it would break git for the whole tree on the host.
+func TestASubmoduleThatCannotBeSentRefusesThePush(t *testing.T) {
+	refused := func(t *testing.T, root string, want ...string) {
+		t.Helper()
+		tmp := t.TempDir()
+		t.Setenv("TMPDIR", tmp)
+		steps, _, err := SyncSteps(target(), root)
+		if err == nil || steps != nil {
+			t.Fatalf("SyncSteps = %v, %v, want a refusal", steps, err)
+		}
+		for _, w := range want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("the refusal does not say %q: %v", w, err)
+			}
+		}
+		if left := entries(t, tmp); len(left) != 0 {
+			t.Errorf("the refusal left %v behind", left)
+		}
+	}
+	t.Run("its repository is gone", func(t *testing.T) {
+		g := newGitPush(t)
+		g.submodules()
+		wt := g.worktree("feat")
+		g.submodule(wt, "update", "-q", "--init", "--recursive")
+		g.write(wt, "deps/mid/inner/.git", "gitdir: /nowhere/modules/inner\n")
+		refused(t, wt, "submodule deps/mid/inner", "git submodule update --init")
+	})
+	t.Run("its path is not plain", func(t *testing.T) {
+		g := newGitPush(t)
+		g.submodules()
+		g.git(g.main, "mv", "deps/mid", "deps/my mid")
+		g.commit(g.main, "rename")
+		wt := g.worktree("feat")
+		g.push(wt) // not populated, so there is nothing to name
+		g.submodule(wt, "update", "-q", "--init")
+		refused(t, wt, "submodule deps/my mid")
+	})
+}
+
+// TestBorrowedObjectsReachTheHost: a clone that borrows objects names their
+// directory by a path on this machine. The host gets the objects, and with the
+// repository they came from out of reach git finds every one.
+func TestBorrowedObjectsReachTheHost(t *testing.T) {
+	clones := map[string]func(g *gitPush, to string) []string{
+		"--shared": func(g *gitPush, to string) []string {
+			g.git(g.main, "clone", "-q", "--shared", g.main, to)
+			return []string{g.main}
+		},
+		"--reference": func(g *gitPush, to string) []string {
+			bare := filepath.Join(g.t.TempDir(), "upstream.git")
+			g.git(g.main, "clone", "-q", "--bare", g.main, bare)
+			g.git(g.main, "clone", "-q", "--reference", g.main, "file://"+bare, to)
+			return []string{g.main, bare}
+		},
+		"--shared, from another": func(g *gitPush, to string) []string {
+			between := filepath.Join(g.t.TempDir(), "between")
+			g.git(g.main, "clone", "-q", "--shared", g.main, between)
+			g.git(g.main, "clone", "-q", "--shared", between, to)
+			return []string{g.main, between}
+		},
+	}
+	for name, clone := range clones {
+		for _, from := range []string{"a worktree", "the main checkout"} {
+			t.Run(name+", "+from, func(t *testing.T) {
+				g := newGitPush(t)
+				// Files that describe one store as a whole, and would not be
+				// true of the host's.
+				g.git(g.main, "repack", "-q", "-a", "-d")
+				g.git(g.main, "multi-pack-index", "write")
+				g.git(g.main, "commit-graph", "write", "--reachable")
+				src := filepath.Join(t.TempDir(), "clone")
+				sources := clone(g, src)
+				if g.read(filepath.Join(src, ".git", "objects", "info", "alternates")) == "" {
+					t.Fatal("the clone borrows nothing")
+				}
+				g.git(src, "config", "user.email", "t@t")
+				g.git(src, "config", "user.name", "t")
+				g.write(src, "own.txt", "the clone's own\n")
+				g.commit(src, "own")
+				g.git(src, "repack", "-q", "-a", "-d", "-l")
+				g.git(src, "commit-graph", "write", "--reachable")
+				root := src
+				if from == "a worktree" {
+					root = filepath.Join(t.TempDir(), "wt")
+					g.git(src, "worktree", "add", "-q", "-b", "feat", root)
+				}
+				g.write(root, "a.txt", "edited\n")
+				want := g.answers(root)
+				// What an older dross left there.
+				g.write(g.host, ".git/objects/info/alternates", "/nowhere/objects\n")
+
+				g.push(root)
+				for i, listing := range g.push(root) {
+					if sent := sentFiles(listing); len(sent) != 0 {
+						t.Errorf("step %d of an unchanged push sent %v", i+1, sent)
+					}
+				}
+				g.outOfReach(append(sources, src)...)
+				if from == "a worktree" {
+					g.outOfReach(root)
+				}
+				wantAnswers(t, g.answers(g.host), want)
+				g.git(g.host, "fsck", "--full", "--no-dangling")
+				if got := g.read(filepath.Join(g.host, ".git", "objects", "info", "alternates")); got != "" {
+					t.Errorf("the host's alternates file names %q", got)
+				}
+			})
+		}
+	}
+}
+
+// TestObjectStoresReadsAlternatesAsGitDoes.
+func TestObjectStoresReadsAlternatesAsGitDoes(t *testing.T) {
+	base := t.TempDir()
+	dir := func(name, alternates string) string {
+		p := filepath.Join(base, name)
+		if err := os.MkdirAll(filepath.Join(p, "info"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(p, "info", "alternates"), []byte(alternates), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	far := dir("far", "../start\n") // and back round to where it began
+	near := dir("near", "../far\n")
+	odd := dir("odd\tname", "")
+	start := dir("start", "# a comment\n\n"+near+"\n\""+base+"/odd\\tname\"\n/nowhere/objects\n")
+	got, err := objectStores(start)
+	if want := []string{start, near, odd, far}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("objectStores = %q, %v, want %q", got, err, want)
+	}
+	bad := dir("bad", "\"never closed\n")
+	if got, err := objectStores(bad); err == nil || !strings.Contains(err.Error(), filepath.Join(bad, "info", "alternates")) {
+		t.Errorf("objectStores = %q, %v, want an error naming the file", got, err)
+	}
+}
+
 // TestWorktreePushWithAMissingRepositoryIsRefused: with nothing behind the
 // pointer there is no HEAD to give the host, and sending the pointer is the
 // defect. Nothing is staged, so nothing is left behind.

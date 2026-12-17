@@ -1274,6 +1274,7 @@ One authorization — "run this repo's code on that machine" — serving every c
 - `probeRemotePool` (probes every granted candidate for the lane toolchain union and returns each reachable host's own readiness, stopping early once every probed tool is covered) — `internal/cmd/remote_pool.go:136`
 - `remote.Target` / `Validate` (host + workdir allowlists, refused before any argv exists) — `internal/remote/remote.go:56`
 - `remote.SyncArgs` / `SSHArgs` / `Script` (the argv builders; they return an error INSTEAD of an argv) — `internal/remote/remote.go:684`
+- `remote.SyncSteps` (a whole sync: one rsync for an ordinary checkout; a linked worktree, its populated submodules and a `--shared`/`--reference` clone each also get a `.git` built for the host, objects before the `HEAD` that names them. A submodule whose repository cannot be opened, or whose path is not plain, refuses the sync) — `internal/remote/gitsync.go:73`
 - `remote.ScriptAll` (the piped script: exports, `cd`, `&&`-chained commands, `exec` on the last) — `internal/remote/remote.go:254`
 - `localstore.ResolveRemoteEnv` (`mutation_remote_env` forwards variable NAMES; values are read at run time and stored nowhere) — `internal/localstore/store.go:510`
 - `TestBothVerbsWriteTheSameKeys` (the alias cannot become a second implementation) — `internal/cmd/remote_grant_test.go:83`
