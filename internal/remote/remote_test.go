@@ -514,6 +514,49 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	}
 }
 
+// TestProbeNeedsNoCommandProgram runs the real probe script on a host whose only
+// `command` is the shell's builtin, as on Debian and Ubuntu.
+func TestProbeNeedsNoCommandProgram(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not on PATH")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh is not on PATH")
+	}
+	bin := t.TempDir()
+	for name, real := range map[string]string{"bash": bash, "sh": sh} {
+		if err := os.Symlink(real, filepath.Join(bin, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, body := range map[string]string{
+		"ssh":     `shift; exec "$@"`,
+		"getconf": "echo 8",
+		"flock":   "exit 0",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!"+bash+"\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	if p, err := exec.LookPath("command"); err == nil {
+		t.Fatalf("this host has a command program at %s, so the test shows nothing", p)
+	}
+
+	r, err := Probe(Target{Host: "debian", Workdir: t.TempDir()}, []string{"flock", "nosuchtool"})
+	if err != nil {
+		t.Fatalf("Probe = %v", err)
+	}
+	if r.Cores != 8 {
+		t.Errorf("Cores = %d, want 8", r.Cores)
+	}
+	if len(r.Missing) != 1 || r.Missing[0] != "nosuchtool" {
+		t.Errorf("Missing = %v, want [nosuchtool]", r.Missing)
+	}
+}
+
 func TestExecRefusesAnUnsafeTargetBeforeSpawning(t *testing.T) {
 	calls := fakeExec(t, func([]string) (string, int) { return "", 0 })
 	if _, err := Exec(Target{Host: "-oProxyCommand=id", Workdir: "/srv/x"}, []string{"go", "version"}); err == nil {
