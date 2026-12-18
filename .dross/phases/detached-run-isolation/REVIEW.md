@@ -1,0 +1,45 @@
+# Plan Review — detached-run-isolation
+
+Reviewed: 2026-12-16
+Plan: 15 tasks across 7 waves
+
+## BLOCKING
+- [locked-intent / c-1] An in-flight dispatch can have its tree deleted mid-push by another dross command in the same checkout. t-13 records the new run id as a leftover *before* prepare and push. t-6 removes the tree of "a run with a tree and no pid (between push and start)" when its id is written off. A second phase's dispatch passes every written-off id to its prepare (t-13), and an attached verify or drain sweeps leftovers owed to its host (t-11). So for the whole prepare-to-spawn window, both commands treat the live dispatch as abandoned. The `rm -rf` races the rsync, and the run then starts on a missing or partial tree, possibly scoring with files absent. t-6's contract pins this behaviour as correct, and t-13's end-to-end test only starts its interference once the run is scheduled, so nothing catches it.
+  Suggestion: make a dispatch in progress distinguishable from a written-off one (in t-5's leftover record or t-6's rule), and add a contract where a second prepare/sweep runs between the first dispatch's prepare and spawn.
+
+## FLAG
+- [wave-order] t-7 needs t-4 but does not declare it. Its contract refuses "a tree path that is not <runs root>/<run id> for the granted workdir", and the runs root is derived by t-4's `RunsRoot` in `internal/remote/runtree.go`. Both are wave 2 and t-7 depends only on t-1.
+  Suggestion: add t-4 to t-7's `depends_on` and move t-7 to wave 3. t-11 (wave 4) is unaffected.
+- [spec-fidelity / dead_run_retention] `RetainedRunDir` (t-5) is a path with no host or workdir. t-14 reads the old run's state "from the record's host even when today's grant names another", so the replacement can run on host B while the kept reports are on host A. Collect and cancel (t-11, t-7) would then remove that path on B. The reports on A are never cleaned up, and detached-run-resume cannot find them. `HostLeftover` already carries host and workdir; this field does not.
+  Suggestion: record where the retained directory lives, and add a t-14 or t-11 contract for a replacement on a different host.
+- [test-contract / c-9] Nothing proves that a stale holder reaches `verify status` through the real parser. `ParseStatus` in `internal/remote/remote.go` forwards only `tool=`, `lock=` and `holder.*` lines to the lock parser. t-2's marker must not be forgeable from the record, whose lines are all emitted as `holder.*`, so a new prefix is the obvious choice, and `ParseStatus` would silently drop it. t-2 does not list remote.go and tests only `LockStatusScript`. t-8's stale case can pass with a hand-built `RunStatus`.
+  Suggestion: add a contract that runs StatusScript output with a stale holder through `ParseStatus`, and list remote.go if the marker needs it.
+- [antipattern: import cycle] All three existing test files in `internal/remote` are `package remote`. t-4's `internal/remotetest` must import `internal/remote` to set `HostLockPath`, so an in-package `runtree_test.go` that imports it fails with "import cycle not allowed in test". The same applies to t-6 and t-7 if they use the fake host.
+  Suggestion: state in t-4 that fake-host tests are `package remote_test` and use only exported names.
+- [missing file] t-4 adds `internal/remotetest/fakehost.go`, a non-test package, with no test file of its own. Gremlins measures each package with that package's own tests, so its mutants will read as not covered at verify. `compilefence`, the precedent t-4 cites, has in-package tests for exactly this reason (see the `recorder` comment in compilefence_test.go).
+  Suggestion: add `internal/remotetest/fakehost_test.go` to t-4, and put the import guard there, as compilefence does.
+- [spec-fidelity / c-2] t-12's cache can restore stale generated files. It saves everything the install created, "including files outside node_modules" (`.svelte-kit/x`), keyed on lockfile, package manager, workdir and Node version. A `prepare` script such as `svelte-kit sync` generates those files from the *source tree*, for example svelte.config.js and routes. Edit those with the lockfile unchanged and the leg gets the previous tree's output. Today the install runs on every leg, so this is a regression. The contract that a package.json scripts edit does not reinstall makes it worse.
+  Suggestion: decide how lifecycle-script output is handled on a hit, and add a contract where a source file feeding a `prepare` script changes and the lockfile does not.
+- [spec-fidelity / c-12] t-12 says "dotnet restore always runs", but c-12 says a leg with an unchanged lockfile "reinstalls no dependencies", with no exception for .NET. No contract covers stryker-net.
+  Suggestion: state why an always-run restore satisfies c-12 (for example, packages come from the host's NuGet cache) and pin it with a contract, or get the exception into the spec.
+- [spec-fidelity / c-6] A tree whose run directory is gone has no defined outcome, so it can leak forever. t-6 reads each run's state from `.dross-runs/<id>`. t-4's DropScript and t-7's CancelScript remove the run dir and the tree without pinning the order, so an interruption after the run dir goes leaves an unclassifiable tree. The unconfirmed cancel has the same hole: t-7 and t-11 say its run dir is removed and the record cleared, but not what happens to the tree.
+  Suggestion: pin tree-before-run-dir in t-4 and t-7, give t-6 a contract for a tree with no run dir, and say what an unconfirmed cancel does with the tree.
+- [test-contract / c-9] t-2 may mark a live holder stale. `since` is whole wall-clock seconds written just after the holder's shell starts, while a process start time from /proc is boot time plus ticks. Rounding can put the start one second after `since`, and a forward clock step after the lock is taken shifts it further. The contracts cover only clear before and after cases.
+  Suggestion: add a contract for a live holder that started in the same second as `since`, and state the tolerance.
+- [concurrency] t-5 locks only the detached-run and leftover mutators, but other code does load-modify-save on the same local.toml: `grantStore.Save`, `internal/cmd/local.go:68`, and `internal/cmd/remote_grant.go:58` and `:81`. A `dross trust` or `dross local set` that overlaps a dispatch can write back an old copy and lose the run record or leftover, orphaning the run. `Store.Save` also truncates in place, so an unlocked reader can see an empty store and report no runs.
+  Suggestion: put every local.toml writer under the lock and save by rename, or record the gap as accepted.
+- [granularity] t-11 touches 13 files and carries four separable changes: collect from TreeDir and drop, cancel through CancelScript with the recorded-test move, leftovers plus the sweep before attached verify/drain, and the `uncollectable` stamp. t-5 (8 files) pairs new record fields with a new cross-process lock. t-10 (11 files) and t-13 (6 files) also exceed the limit, but t-10's reason for staying whole is stated and holds.
+  Suggestion: split t-11, with the cancel migration the cleanest cut; consider separating t-5's lock from its schema.
+
+## NOTE
+- [coverage] All 12 criteria appear in at least one task's `covers`. No task contradicts a locked decision as written, no rules.toml violation was found, and no gate is stated only in prose: "Lands before t-13" in t-11 is enforced by t-13's `depends_on`.
+- [c-4] t-14 refuses when the run dir is gone and points at `--cancel`. c-4's list of states that still refuse does not include "gone", and such a run can never be collected. Confirm the refusal is intended.
+- [disk space] Trees, seed and deps go under the granted parent, and `RunsRoot` ignores `remote_scratch_base`. The free-space check still measures only the scratch volume, so where that override is set, the volume receiving full tree copies is unchecked.
+- [test guard] `skipNoDispatch` in `internal/cmd/verify_eta_skip_test.go` fails the test on any push or spawn. If t-13 adds a separate seam for prepare, this guard will not see it, and the file is not in t-13's list.
+- [wording] t-3 says SyncArgs "stays exported until t-10 and t-13 move over", but no task unexports it, and `internal/runlog/runlog_test.go` calls it from outside the package. t-13's source check already covers the intent.
+- [strength] Contracts name the mutation that must turn them red: moving the exit read ahead of the probe (t-1), hard-linking the seed (t-4), taking the lock after the load (t-5), pointing the tool back at the shared workdir (t-10).
+- [strength] Ordering protects every intermediate commit: collect and cancel understand TreeDir (t-11) before anything dispatches into a tree (t-13).
+- [strength] The plan handles repo-specific traps up front: the secretscan writer registry, not_paths.txt, TestNoTestLost's one-package rule, and the production host lock that the remote gate itself holds.
+
+## Summary
+The decomposition and contracts are strong, but the leftover-before-push design lets a concurrent command delete a dispatch's tree mid-push; fix that, t-7's missing dependency and the host-less `RetainedRunDir` before executing.

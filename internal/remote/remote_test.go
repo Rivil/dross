@@ -964,7 +964,7 @@ func TestDetachScriptRecordsTheExitCode(t *testing.T) {
 	// in the escaped form single-quoting produces ('\'' around each quote) —
 	// asserting the bare form here would be asserting that the inner script was
 	// never quoted at all.
-	if !strings.Contains(script, `> '\''.dross-runs/r1/exit'\''`) {
+	if !strings.Contains(script, `"$__c" > '\''.dross-runs/r1/exit.tmp'\'' && mv -f '\''.dross-runs/r1/exit.tmp'\'' '\''.dross-runs/r1/exit'\''`) {
 		t.Errorf("the script does not record the tool's exit code:\n%s", script)
 	}
 	if !strings.Contains(script, `"$__c"`) {
@@ -972,7 +972,7 @@ func TestDetachScriptRecordsTheExitCode(t *testing.T) {
 	}
 	// The pid write is in the OUTER script, after the `&`, which is the only
 	// place $! still names the backgrounded job.
-	if !strings.Contains(script, `> '.dross-runs/r1/pid'`) {
+	if !strings.Contains(script, `"$!" > '.dross-runs/r1/pid.tmp' && mv -f '.dross-runs/r1/pid.tmp' '.dross-runs/r1/pid'`) {
 		t.Errorf("the script does not record the pid a cancel would signal:\n%s", script)
 	}
 }
@@ -1324,7 +1324,7 @@ func TestDetachedRunStartsScheduled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DetachScript = %v", err)
 	}
-	if !strings.Contains(script, "printf '%s' 'scheduled' > '.dross-runs/r1/state'") {
+	if !strings.Contains(script, "printf '%s' 'scheduled' > '.dross-runs/r1/state.tmp' && mv -f '.dross-runs/r1/state.tmp' '.dross-runs/r1/state'") {
 		t.Errorf("the outer initial state is not scheduled:\n%s", script)
 	}
 }
@@ -1339,8 +1339,8 @@ func TestDetachedNoflockFinishesWith127(t *testing.T) {
 	}
 	inner := detachInner(t, script)
 	noflock := strings.Index(inner, `if [ "$__lock" = noflock ]; then`)
-	exit127 := strings.Index(inner, "printf '%s\\n' 127 > '.dross-runs/r1/exit'")
-	finished := strings.Index(inner, "printf '%s' finished > '.dross-runs/r1/state'")
+	exit127 := strings.Index(inner, "printf '%s\\n' 127 > '.dross-runs/r1/exit.tmp' && mv -f '.dross-runs/r1/exit.tmp' '.dross-runs/r1/exit'")
+	finished := strings.Index(inner, "printf '%s' finished > '.dross-runs/r1/state.tmp' && mv -f '.dross-runs/r1/state.tmp' '.dross-runs/r1/state'")
 	tool := strings.Index(inner, "'gremlins'")
 	if noflock < 0 || exit127 < 0 || finished < 0 || tool < 0 {
 		t.Fatalf("inner script is missing a landmark (noflock %d, 127 %d, finished %d, tool %d):\n%s", noflock, exit127, finished, tool, inner)
@@ -1352,7 +1352,8 @@ func TestDetachedNoflockFinishesWith127(t *testing.T) {
 		t.Errorf("the noflock log line does not name flock and dross doctor:\n%s", inner)
 	}
 	// The tool runs ONLY in the acquired branch.
-	if !strings.Contains(inner, "else\ndate +%s > '.dross-runs/r1/started'; printf '%s' running > '.dross-runs/r1/state'; 'gremlins' 'unleash'; __c=$?") {
+	if !strings.Contains(inner, "else\ndate +%s > '.dross-runs/r1/started.tmp' && mv -f '.dross-runs/r1/started.tmp' '.dross-runs/r1/started'; "+
+		"printf '%s' running > '.dross-runs/r1/state.tmp' && mv -f '.dross-runs/r1/state.tmp' '.dross-runs/r1/state'; 'gremlins' 'unleash'; __c=$?") {
 		t.Errorf("the tool is not confined to the acquired branch:\n%s", inner)
 	}
 }
@@ -1431,7 +1432,7 @@ func TestParseStatusWithoutLockLinesIsUnchanged(t *testing.T) {
 		t.Fatalf("ParseStatus = %v", err)
 	}
 	want := RunStatus{DirExists: true, State: "finished", ExitCode: 0, HasExit: true, PID: 7}
-	if st != want {
+	if !reflect.DeepEqual(st, want) {
 		t.Errorf("ParseStatus = %+v, want %+v", st, want)
 	}
 	if st.HasLock {
@@ -1456,7 +1457,7 @@ func TestDetachScriptStampsStartedInTheAcquiredBranch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DetachScript = %v", err)
 	}
-	stamp := "date +%s > '.dross-runs/r1/started'"
+	stamp := "date +%s > '.dross-runs/r1/started.tmp' && mv -f '.dross-runs/r1/started.tmp' '.dross-runs/r1/started'"
 	// unquoted blanks every quoted span, the whole job included, so what is
 	// left is the outer chain alone: it must not stamp at dispatch.
 	if strings.Contains(unquoted(script), "started") {

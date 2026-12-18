@@ -24,6 +24,12 @@ import (
 // runs under the production lock, that is a deadlock rather than a slow test.
 // Tests about the lock install their own recording fake over this one.
 //
+// launcherCommand itself is parked on a command that fails. Close removes
+// directories from the host, and a Close that a test's cleanup makes after its
+// own fake is gone would send that to a real machine. The free-space probe is an
+// ssh beside it, and is parked on "cannot say", which refuses nothing. Tests
+// that run against a fake host put both back (newFakeLegs).
+//
 // The Stryker scope seam is parked the same way, on keep-everything: the real
 // one runs `node -` through the very build seam the adapter tests fake to
 // stand in for stryker, and every one of those fakes would have to learn to
@@ -34,14 +40,20 @@ func TestMain(m *testing.M) {
 	prodStrykerScope = strykerScope
 	prodStrykerScopeTimeout = strykerScopeTimeout
 	launcherHold = func(remote.Target, remote.HoldEvents) (hostHold, error) { return &fakeHold{}, nil }
+	prodLauncherCommand = launcherCommand
+	launcherCommand = func([]string, string) *exec.Cmd { return exec.Command("false") }
+	prodSpaceProbe = remoteSpaceProbe
+	remoteSpaceProbe = func(remote.Target, []string) (string, error) { return "", errors.New("no host to ask") }
 	launcherLog = io.Discard
 	strykerScope = keepEveryScope
 	os.Exit(m.Run())
 }
 
-// prodStrykerScope and prodStrykerScopeTimeout are the production values of
-// the scope seam and its bound, as they stood before TestMain touched them.
+// The production values of the seams, as they stood before TestMain touched
+// them.
 var (
+	prodLauncherCommand     func([]string, string) *exec.Cmd
+	prodSpaceProbe          func(remote.Target, []string) (string, error)
 	prodStrykerScope        func(*Stryker, *Launcher, []string) ([]string, []Exclusion, error)
 	prodStrykerScopeTimeout time.Duration
 )
@@ -114,7 +126,7 @@ func TestRemoteRunHoldsOnceAcrossEveryPackage(t *testing.T) {
 	if fh.releases != 1 {
 		t.Errorf("released %d times, want 1", fh.releases)
 	}
-	want := []string{"hold", "push", "rm", "run", "fetch", "rm", "run", "fetch", "release"}
+	want := []string{"hold", "prepare", "push", "seed", "rm", "run", "fetch", "rm", "run", "fetch", "drop", "release"}
 	if got := kinds(*rec); !reflect.DeepEqual(got, want) {
 		t.Errorf("sequence = %v, want %v", got, want)
 	}
@@ -306,7 +318,7 @@ func TestLostHoldRefusesToRecord(t *testing.T) {
 	launcherCommand = func(argv []string, stdin string) *exec.Cmd {
 		cp := append(append([]string(nil), argv...), stdin)
 		rec = append(rec, cp)
-		if argv[0] == "ssh" && !strings.Contains(stdin, "'rm' '-rf'") {
+		if matchesLeg(cp, "tool") {
 			runs++
 			if runs == 1 {
 				// The session dies while package 1's tool is running.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -68,7 +69,9 @@ func matchesLeg(argv []string, key string) bool {
 	case "rm":
 		return argv[0] == "ssh" && strings.Contains(argv[len(argv)-1], "'rm' '-rf'")
 	case "tool":
-		return argv[0] == "ssh" && !strings.Contains(argv[len(argv)-1], "'rm' '-rf'")
+		return argv[0] == "ssh" && !strings.Contains(argv[len(argv)-1], "'rm' '-rf'") && treeStep(argv) == ""
+	case "prepare", "seed", "drop":
+		return treeStep(argv) == key
 	}
 	return false
 }
@@ -117,8 +120,9 @@ func TestRemotePushFailureIsFatalAndSpawnsNothing(t *testing.T) {
 	if !errors.Is(err, remote.ErrTransport) {
 		t.Errorf("a 255 push is not classified as a transport failure: %v", err)
 	}
-	if n := countLeg(*rec, "tool") + countLeg(*rec, "rm"); n != 0 {
-		t.Errorf("a failed push still issued %d ssh command(s): %v", n, *rec)
+	// Nothing is kept as the seed either: it would hand the next leg half a tree.
+	if got, want := kinds(*rec), []string{"prepare", "push", "drop"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a failed push was followed by work: %v, want %v", got, want)
 	}
 }
 
@@ -130,6 +134,7 @@ func TestRemotePushFailureIsFatalAndSpawnsNothing(t *testing.T) {
 // rather than silently producing a report measured on the wrong machine.
 func TestRemoteTransportFailureNeverDegradesToLocal(t *testing.T) {
 	for _, tc := range []struct{ name, leg string }{
+		{"prepare", "prepare"},
 		{"push", "push"},
 		{"remote rm", "rm"},
 		{"tool run", "tool"},

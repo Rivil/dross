@@ -46,6 +46,7 @@
     "deferred-triage-gaps": "DRO-1491",
     "deferred-unroute-command": "DRO-1496",
     "dependency-update-automation": "DRO-620",
+    "detached-run-isolation": "DRO-2016",
     "dross-quality": "DRO-1498",
     "dross-repair": "DRO-1508",
     "dross-secure": "DRO-1516",
@@ -209,7 +210,6 @@
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
-    "slug:detached-run-isolation": "DRO-1287",
     "slug:detached-run-resume": "DRO-1289",
     "slug:lane-host-pinning": "DRO-1292",
     "slug:multi-host-fanout": "DRO-1293",
@@ -333,6 +333,7 @@
     "someday:id:5d07e2bfde8b5284": "DRO-908",
     "someday:id:5dab5fae441290c5": "DRO-569",
     "someday:id:5eb60ec16b7a84fb": "DRO-521",
+    "someday:id:6068696cbe773bdb": "DRO-2044",
     "someday:id:6144f7eecebde5c0": "DRO-403",
     "someday:id:61f8ee8221eaeb27": "DRO-439",
     "someday:id:62841da45ed858fe": "DRO-267",
@@ -1950,6 +1951,121 @@
       "issue": "DRO-625",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "detached-run-isolation/t-1": {
+      "issue": "DRO-2017",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-10": {
+      "issue": "DRO-2026",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-11": {
+      "issue": "DRO-2027",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-12": {
+      "issue": "DRO-2028",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-13": {
+      "issue": "DRO-2029",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-14": {
+      "issue": "DRO-2030",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-15": {
+      "issue": "DRO-2031",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-16": {
+      "issue": "DRO-2032",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-17": {
+      "issue": "DRO-2033",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-18": {
+      "issue": "DRO-2034",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-19": {
+      "issue": "DRO-2039",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-2": {
+      "issue": "DRO-2019",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-20": {
+      "issue": "DRO-2040",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-21": {
+      "issue": "DRO-2041",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-22": {
+      "issue": "DRO-2042",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-23": {
+      "issue": "DRO-2043",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-3": {
+      "issue": "DRO-2018",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-4": {
+      "issue": "DRO-2020",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-5": {
+      "issue": "DRO-2021",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-6": {
+      "issue": "DRO-2025",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-7": {
+      "issue": "DRO-2022",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-8": {
+      "issue": "DRO-2023",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-isolation/t-9": {
+      "issue": "DRO-2024",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "dross-quality/t-1": {
       "issue": "DRO-1499",

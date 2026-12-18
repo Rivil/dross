@@ -70,6 +70,10 @@
   name = "windows-only-build"
   reason = "The file carries a windows build constraint and the suite runs only on linux (helicon, CI) and darwin, so the line is never compiled into a test binary and gremlins can never build its mutant. TestVerifyMarkBuildsForWindows type-checks it with GOOS=windows; the unix twin's identical probe arms are driven by the verifymark tests. Add a Windows test job and these lines become reachable and owe tests rather than this reason."
 
+[[category]]
+  name = "hand-killed-switch-case"
+  reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -1241,15 +1245,6 @@
   accepted_in = "remote-run-detach"
 
 [[accepted]]
-  key = "1356a6e766535468"
-  file = "internal/cmd/verify.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case serr != nil:"
-  line = 621
-  reason = "The gremlins switch-case attribution ceiling, proven live on this exact line rather than by analogy. The line is 'case serr != nil:' in verifyStatus's status switch, and a go test -coverprofile ./internal/cmd run on 2026-08-31 reports count 1 for the block spanning 621-625 — the arm executes — while the gremlins report for the same tree marks it NOT COVERED and therefore never builds a mutant for it. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block. The arm is directly asserted by TestStatusLabelsARecordedStateAsRecorded in internal/cmd/verify_status_test.go, which stubs detachStatus to return a transport error and requires the printed line to carry both 'recorded' and 'did not answer' — the whole point being that an unverified state is never printed as though it were observed. Adding tests cannot kill this mutant, because a test already runs the line. See the gremlins-attribution-ceiling category and TestAttributionCeilingIsReal for the general proof."
-  accepted_in = "remote-run-detach"
-
-[[accepted]]
   key = "fa6e99b07880ba83"
   file = "internal/cmd/lane_preview.go"
   op = "CONDITIONALS_NEGATION"
@@ -2248,15 +2243,6 @@
   line = 88
   category = "const-initializer-arithmetic"
   accepted_in = "secret-detection"
-
-[[accepted]]
-  key = "4300a33f7652e936"
-  file = "internal/cmd/verify.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "case st.State == \"scheduled\":"
-  line = 877
-  category = "host-lock-switch-case"
-  accepted_in = "remote-host-mutex"
 
 [[accepted]]
   key = "442e63bee38d48c1"
@@ -6738,4 +6724,220 @@
   text = "return in, \"local \" + c.branch + \"'s roadmap can't be read\""
   line = 274
   accepted_in = "status-truth"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "251f3a2cb11c8653"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.Liveness == remote.LivenessRebooted:"
+  line = 72
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "07c867200b4de6f6"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(failed) > 0:"
+  line = 108
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "52de95f938f17b10"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.Liveness == remote.LivenessDead:"
+  line = 74
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "08f21983068adee6"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.State != \"scheduled\" && st.State != \"running\":"
+  line = 76
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "11a68ba38cc1da6d"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.Liveness != remote.LivenessAlive:"
+  line = 79
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "86ac99c8422e18f4"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.State == \"scheduled\":"
+  line = 82
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "4a0259e02b696131"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Code != 0:"
+  line = 101
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "2959a04b2110982a"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(failed) > 0:"
+  line = 108
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "4a205b9dc2732686"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.HasPackages && st.ExitCode != 0 && !reported:"
+  line = 110
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "e8284f133db43c09"
+  file = "internal/cmd/verify_outcome.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case st.HasPackages && st.ExitCode != 0:"
+  line = 112
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "87190c8d52667c21"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 501
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "3dfa61bebc7d31da"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case outcome == remote.CancelUnconfirmed:"
+  line = 503
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "4f41d1ca9dd45790"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 1102
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "055c0c89bb966b20"
+  file = "internal/mutation/deps.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 389
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "82cb0a82b7a59fc8"
+  file = "internal/mutation/deps.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line == \"importers:\":"
+  line = 819
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "10b26322fa6338f1"
+  file = "internal/mutation/deps.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line != \"\" && line[0] != ' ':"
+  line = 821
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "0d201676b5a50908"
+  file = "internal/remote/gitsync.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case o == flag:"
+  line = 143
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "dcf2a75fedcbd94a"
+  file = "internal/remote/gitsync.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case o == gitignoreMergeRule:"
+  line = 144
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "63a670b24a501b01"
+  file = "internal/remote/lock.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line == staleLine:"
+  line = 430
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "10de67c68f37ffa4"
+  file = "internal/remote/hold.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 327
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "b88a7b6c67f495a6"
+  file = "internal/remote/hold.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case h.Project == own.Project && h.Phase == own.Phase && h.RunID == own.RunID:"
+  line = 336
+  accepted_in = "detached-run-isolation"
+  category = "hand-killed-switch-case"
+
+[[accepted]]
+  key = "4a11fd752df0a0bf"
+  file = "internal/remote/cancel.go"
+  op = "ARITHMETIC_BASE"
+  text = "while [ \"$i\" -lt ` + strconv.Itoa(cancelWaitTries) + ` ]; do"
+  line = 140
+  accepted_in = "detached-run-isolation"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "5d3f694aa90e779b"
+  file = "internal/remote/runtree.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"--exclude=/\" + RunsDirName,"
+  line = 140
+  accepted_in = "detached-run-isolation"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "481403e447b63270"
+  file = "internal/remotetest/fakehost.go"
+  op = "ARITHMETIC_BASE"
+  text = "h.Tool(t, remote.LockTool, \"#!\"+tools[\"bash\"]+\"\\nexit 0\\n\")"
+  line = 75
+  accepted_in = "detached-run-isolation"
   category = "nonviable-string-concat"

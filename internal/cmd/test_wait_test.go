@@ -218,15 +218,39 @@ func TestInFlightWarningPrecedesTheHold(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	asked := stubStatus(t, remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil)
 	h := installHoldRecorder(t, nil, nil, nil)
 	if err := runCmd(t, Test()); err != nil {
 		t.Fatalf("dross test: %v", err)
+	}
+	if len(*asked) != 1 || (*asked)[0] != "helicon" {
+		t.Errorf("asked %v about the run, want its own host once", *asked)
 	}
 	if got := strings.Join(h.sequence(), " "); got != "warn hold sync ssh release" {
 		t.Errorf("sequence = %v, want [warn hold sync ssh release]", h.sequence())
 	}
 	if len(h.warnings) != 1 || !strings.Contains(h.warnings[0], "r-7") {
 		t.Errorf("warnings = %q", h.warnings)
+	}
+
+	// The same record, and a host that cannot say: still only a warning.
+	stubStatus(t, remote.RunStatus{}, errUnreachable)
+	h = installHoldRecorder(t, nil, nil, nil)
+	if err := runCmd(t, Test()); err != nil {
+		t.Errorf("a status that could not be read stopped the suite: %v", err)
+	}
+	if got := strings.Join(h.sequence(), " "); got != "warn hold sync ssh release" {
+		t.Errorf("sequence = %v, want [warn hold sync ssh release]", h.sequence())
+	}
+
+	// And one where the run has ended.
+	stubStatus(t, remote.RunStatus{DirExists: true, State: "finished", HasExit: true}, nil)
+	h = installHoldRecorder(t, nil, nil, nil)
+	if err := runCmd(t, Test()); err != nil {
+		t.Fatalf("dross test: %v", err)
+	}
+	if len(h.warnings) != 0 {
+		t.Errorf("a run that has ended is warned about: %q", h.warnings)
 	}
 }
 
@@ -250,6 +274,70 @@ func TestExpiredWaitSpawnsAnywayNamingTheHolder(t *testing.T) {
 		if !strings.Contains(h.warnings[0], want) {
 			t.Errorf("the alongside line lacks %q: %s", want, h.warnings[0])
 		}
+	}
+}
+
+// TestAlongsideLineWording pins the line in full for each kind of holder. A
+// stale one is named as a leftover record and never as still holding the lock.
+func TestAlongsideLineWording(t *testing.T) {
+	stale := recordedHolder()
+	stale.Stale = true
+	for _, tc := range []struct {
+		name  string
+		other remote.Holder
+		want  string
+	}{
+		{"live", recordedHolder(), "still held by dross/remote-host-mutex run r-1 (pid 4242)"},
+		{"not recorded", remote.Holder{}, "still held by another run"},
+		{"stale", stale, "in use by an unrecorded process (stale record: dross/remote-host-mutex run r-1, pid 4242 is gone)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := "warning: waited 1m0s for the host lock on helicon — " + tc.want +
+				"; running alongside it, sharing the host's cores"
+			if got := alongsideLine("helicon", time.Minute, tc.other); got != want {
+				t.Errorf("line = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestStaleHolderReachesTheWarning: both ways a suite ends up alongside, an
+// expired wait and a refusal under --wait 0, carry the host's finding through
+// to the warning. The refusal's own text says stale as well.
+func TestStaleHolderReachesTheWarning(t *testing.T) {
+	stale := recordedHolder()
+	stale.Stale = true
+	busy := &remote.BusyError{Host: "helicon", Holder: stale}
+	said := func(t *testing.T, msg string) {
+		t.Helper()
+		if !strings.Contains(msg, "stale record: dross/remote-host-mutex run r-1") ||
+			strings.Contains(msg, "still held by") || strings.Contains(msg, "held by dross") {
+			t.Errorf("the stale record is not named as one: %q", msg)
+		}
+	}
+	said(t, busy.Error())
+
+	for _, tc := range []struct {
+		name   string
+		answer *suiteHold
+		err    error
+		args   []string
+	}{
+		{"expired wait", &suiteHold{Outcome: remote.Alongside, Other: stale}, nil, nil},
+		{"refused", nil, busy, []string{"--wait", "0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			grantedTestFixture(t, "go test ./...")
+			installSpawnRecorder(t, nil)
+			h := installHoldRecorder(t, tc.answer, tc.err, nil)
+			if err := runCmd(t, Test(), tc.args...); err != nil {
+				t.Fatalf("dross test: %v", err)
+			}
+			if len(h.warnings) != 1 {
+				t.Fatalf("warnings = %q, want exactly one", h.warnings)
+			}
+			said(t, h.warnings[0])
+		})
 	}
 }
 
@@ -343,11 +431,14 @@ func TestMissingFlockWarnsAndRuns(t *testing.T) {
 func TestInFlightWarningSaysWait(t *testing.T) {
 	here := remote.Target{Host: "helicon", Workdir: "/srv/dross"}
 	runs := []detachedRun{{Phase: "p", RunID: "r-4", Host: "helicon", Workdir: "/srv/dross", State: "running"}}
-	w := inFlightRunWarning(runs, here, defaultTestWait)
+	alive := func(detachedRun) (remote.RunStatus, error) {
+		return remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil
+	}
+	w := inFlightRunWarning(runs, here, defaultTestWait, alive)
 	if !strings.Contains(w, "will wait up to 1m0s") || strings.Contains(w, "will compete") {
 		t.Errorf("warning under the default cap: %q", w)
 	}
-	w0 := inFlightRunWarning(runs, here, 0)
+	w0 := inFlightRunWarning(runs, here, 0, alive)
 	if !strings.Contains(w0, "will compete") || strings.Contains(w0, "will wait") {
 		t.Errorf("warning under --wait 0: %q", w0)
 	}

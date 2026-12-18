@@ -3,11 +3,13 @@ package mutation
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/stack"
 )
 
 // c-7, executed: a remote run restores the language's dependencies on the
@@ -181,8 +183,12 @@ func TestRemoteRestoreRunsInTheJoinedWorkdir(t *testing.T) {
 	if _, err := s.Run([]string{"web/src/a.ts"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	for _, script := range remoteScripts(*rec) {
-		if !strings.HasPrefix(script, "cd '/srv/dross/web' && ") {
+	scripts := legScripts(*rec)
+	if len(scripts) != 3 {
+		t.Fatalf("want the rm, the restore and the tool, got:\n%v", scripts)
+	}
+	for _, script := range scripts {
+		if !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
 			t.Errorf("a remote command did not run in the joined workdir: %q", script)
 		}
 	}
@@ -211,6 +217,51 @@ func TestStrykerNetRemoteRestoresBeforeStryker(t *testing.T) {
 	}
 }
 
+// TestStrykerNetRestoresForEveryLeg: `dotnet restore` writes the metadata a build
+// needs into the tree, so each leg's own has to have it. What it saves on is the
+// host's NuGet folder, which holds only as long as nothing points it elsewhere.
+func TestStrykerNetRestoresForEveryLeg(t *testing.T) {
+	profiles, err := stack.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cacheVars []string
+	for _, p := range profiles {
+		if p.ID == "csharp" {
+			cacheVars = p.MutationCache.Vars
+		}
+		for _, v := range p.MutationCache.Vars {
+			if v == "NUGET_PACKAGES" {
+				t.Errorf("the %s profile moves NuGet's folder into a scratch that is wiped", p.ID)
+			}
+		}
+	}
+
+	l := newFakeLegs(t)
+	t.Setenv("NUGET_PACKAGES", "the hosts own")
+	l.host.Tool(t, "dotnet", `#!/bin/sh
+if [ "$1" = restore ]; then echo "$PWD=$NUGET_PACKAGES" >> '`+l.file("restores")+`'; fi
+`)
+	l.before = func(_ []string, stdin string) *exec.Cmd {
+		if strings.Contains(stdin, "NUGET_PACKAGES") {
+			t.Errorf("dross sends NUGET_PACKAGES: %q", stdin)
+		}
+		return nil
+	}
+	var want []string
+	for _, run := range []string{"r-1", "r-2"} {
+		l.tgt.Lock.Holder.RunID = run
+		s := &StrykerNet{ProjectRoot: l.src, Remote: l.tgt, CacheVars: cacheVars}
+		// No report is written, so Run ends in an error, after the restore.
+		_, _, _ = captureStderr(t, func() (*Report, error) { return s.Run([]string{"src/A.cs"}) })
+		want = append(want, filepath.Join(l.runsRoot(), run+"-stryker-net", "tree")+"=the hosts own")
+	}
+	if got := strings.Split(strings.TrimSpace(l.read(l.file("restores"))), "\n"); !reflect.DeepEqual(got, want) {
+		t.Errorf("dotnet restore ran as\n%q\nwant\n%q", got, want)
+	}
+	l.wantNoTree()
+}
+
 // TestGremlinsRemoteIssuesNoRestore: Go builds from the synced source, and a
 // spurious install would be both slow and a lie about what the run needs.
 func TestGremlinsRemoteIssuesNoRestore(t *testing.T) {
@@ -221,7 +272,7 @@ func TestGremlinsRemoteIssuesNoRestore(t *testing.T) {
 	if _, err := g.Run([]string{"a/x.go"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	for _, script := range remoteScripts(*rec) {
+	for _, script := range legScripts(*rec) {
 		for _, forbidden := range []string{"npm", "pnpm", "yarn", "bun", "dotnet", "restore"} {
 			if strings.Contains(script, forbidden) {
 				t.Errorf("a Go remote run issued %q: %q", forbidden, script)

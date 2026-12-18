@@ -2,8 +2,10 @@ package mutation
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -136,8 +138,105 @@ func TestRemoteScratchSpaceRefusesAFullHost(t *testing.T) {
 	if err == nil {
 		t.Fatal("a nearly-full host must refuse the run")
 	}
-	if !strings.Contains(err.Error(), "h") || !strings.Contains(err.Error(), "remote_scratch_base") {
-		t.Errorf("the refusal must name the host and the way to move the cache:\n%v", err)
+	if !strings.Contains(err.Error(), "refusing to start on h ") || !strings.Contains(err.Error(), "dross remote grant") {
+		t.Errorf("the refusal must name the host and the way to move the run:\n%v", err)
+	}
+	// Moving the cache alone would run into the same refusal: the leg's tree
+	// stays on this volume.
+	if strings.Contains(err.Error(), "remote_scratch_base") {
+		t.Errorf("the refusal advises moving only the cache:\n%v", err)
+	}
+}
+
+// hostVolumes fakes a host's df: kb is what is free at each directory there, and
+// any other directory does not exist. It returns what was asked, as
+// "<directory it was asked from> <directory>".
+func hostVolumes(t *testing.T, kb map[string]int) *[]string {
+	t.Helper()
+	t.Setenv(ScratchMinFreeEnv, "20")
+	t.Setenv(ScratchBaseEnv, "")
+	var asked []string
+	orig := remoteSpaceProbe
+	remoteSpaceProbe = func(tgt remote.Target, argv []string) (string, error) {
+		dir := argv[len(argv)-1]
+		asked = append(asked, tgt.Workdir+" "+dir)
+		free, ok := kb[dir]
+		if !ok {
+			return "", remote.Classify("ssh", tgt.Host, 1)
+		}
+		return fmt.Sprintf("Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 9 9 %d 9%% /\n", free), nil
+	}
+	t.Cleanup(func() { remoteSpaceProbe = orig })
+	return &asked
+}
+
+// TestRemoteSpaceCoversTheScratchAndTheTree: remote_scratch_base moves the build
+// cache and nothing else, so the volume the leg's tree goes on is asked about
+// too, and each refusal names the setting that helps. A host no leg has run on
+// has no .dross-cache yet, and the directory it will be made in answers for it.
+func TestRemoteSpaceCoversTheScratchAndTheTree(t *testing.T) {
+	const full, roomy = 1024, 900 << 20
+	const tree, scratch = "/home/u/.dross-cache", "/big/.dross-cache"
+	for _, tc := range []struct {
+		name        string
+		scratchBase string
+		kb          map[string]int
+		asked       []string
+		refusal     []string // in the error; none means the run starts
+	}{
+		{"room on both", "/big", map[string]int{scratch: roomy, tree: roomy}, []string{scratch, tree}, nil},
+		{"the scratch volume is full", "/big", map[string]int{scratch: full, tree: roomy}, []string{scratch},
+			[]string{scratch, "the scratch build cache would", "remote_scratch_base"}},
+		{"the tree's volume is full", "/big", map[string]int{scratch: roomy, tree: full}, []string{scratch, tree},
+			[]string{tree, "copy of the sources", "dross remote grant"}},
+		{"first leg, the tree's volume is full", "/big", map[string]int{scratch: roomy, "/home/u": full}, []string{scratch, tree, "/home/u"},
+			[]string{tree, "copy of the sources", "dross remote grant"}},
+		{"first leg, one full volume for both", "", map[string]int{"/home/u": full}, []string{tree, "/home/u"},
+			[]string{tree, "the scratch build cache and this leg's copy of the sources"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			asked := hostVolumes(t, tc.kb)
+			l, err := newLauncher("stryker", "",
+				&remote.Target{Host: "h", Workdir: "/home/u/dross", ScratchBase: tc.scratchBase, Lock: testLock()},
+				t.TempDir(), "web", []string{"GOCACHE"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = l.checkRemoteScratchSpace()
+			if (err != nil) != (tc.refusal != nil) {
+				t.Fatalf("the check answered %v, want a refusal: %v", err, tc.refusal != nil)
+			}
+			for _, want := range tc.refusal {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("the refusal does not say %q:\n%v", want, err)
+				}
+			}
+			var want []string
+			for _, dir := range tc.asked {
+				want = append(want, "/home/u/dross "+dir)
+			}
+			if !reflect.DeepEqual(*asked, want) {
+				t.Errorf("asked %q, want %q — always from the granted workdir", *asked, want)
+			}
+		})
+	}
+}
+
+// TestRemoteSpaceStopsAtALostConnection: the second directory is for a first one
+// that is not there, not for a host that does not answer.
+func TestRemoteSpaceStopsAtALostConnection(t *testing.T) {
+	asked := hostVolumes(t, nil)
+	inner := remoteSpaceProbe
+	remoteSpaceProbe = func(tgt remote.Target, argv []string) (string, error) {
+		_, _ = inner(tgt, argv)
+		return "", remote.Classify("ssh", tgt.Host, 255)
+	}
+	l := &Launcher{Target: &remote.Target{Host: "h", Workdir: "/home/u/dross", Lock: testLock()}, CacheVars: []string{"GOCACHE"}}
+	if err := l.checkRemoteScratchSpace(); err != nil {
+		t.Errorf("a host that did not answer was read as full: %v", err)
+	}
+	if len(*asked) != 1 {
+		t.Errorf("an unreachable host was asked %d times: %q", len(*asked), *asked)
 	}
 }
 
@@ -187,5 +286,21 @@ func TestRemoteScratchBaseMovesTheHostCache(t *testing.T) {
 	}
 	if got, want := l.remoteScratch(), "/var/lib/buildcache/.dross-cache/dross"; got != want {
 		t.Errorf("remote scratch = %q, want %q", got, want)
+	}
+}
+
+// TestScratchBaseOfThisMachineMovesNothingOnTheHost: the variable names a volume
+// here, and the host may have nothing at that path.
+func TestScratchBaseOfThisMachineMovesNothingOnTheHost(t *testing.T) {
+	t.Setenv(ScratchBaseEnv, "/Volumes/here")
+	l := &Launcher{
+		Target:    &remote.Target{Host: "h", Workdir: "/home/u/dross", Lock: testLock()},
+		CacheVars: []string{"GOCACHE"},
+	}
+	if got, want := l.remoteScratch(), "/home/u/.dross-cache/dross"; got != want {
+		t.Errorf("remote scratch = %q, want %q", got, want)
+	}
+	if got, want := scratchDirFor("/src/dross"), "/Volumes/here/.dross-cache/dross"; got != want {
+		t.Errorf("local scratch = %q, want %q", got, want)
 	}
 }

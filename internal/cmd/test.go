@@ -1065,7 +1065,7 @@ var suiteWarn = func(msg string) { fmt.Fprintln(os.Stderr, msg) }
 // The in-flight warning is printed first, before the wait it describes.
 func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait time.Duration) (*suiteHold, error) {
 	if runs, rerr := localstore.ReadDetachedRuns(root, repoDir); rerr == nil {
-		if w := inFlightRunWarning(runs, t, wait); w != "" {
+		if w := inFlightRunWarning(runs, t, wait, askRunStatus); w != "" {
 			suiteWarn(w)
 		}
 	}
@@ -1101,24 +1101,31 @@ func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait t
 	}
 }
 
-// alongsideLine is the one line an expired wait prints.
+// alongsideLine is the one line an expired wait prints. A stale holder gets its
+// own wording: the run its record names is gone, so that run holds nothing.
 func alongsideLine(host string, wait time.Duration, other remote.Holder) string {
-	who := "another run"
-	if !other.IsZero() {
-		who = other.Name()
+	state := "still held by another run"
+	switch {
+	case other.IsZero():
+	case other.Stale:
+		state = "in use by " + other.Name()
+	default:
+		state = "still held by " + other.Name()
 	}
-	return fmt.Sprintf("warning: waited %s for the host lock on %s — still held by %s; running alongside it, sharing the host's cores",
-		wait, host, who)
+	return fmt.Sprintf("warning: waited %s for the host lock on %s — %s; running alongside it, sharing the host's cores",
+		wait, host, state)
 }
 
 // syncTreeTo pushes the tree at repoDir to the target. The argv builder
 // validates the target and returns an error INSTEAD of an argv, so an unsafe
 // host never reaches a shell.
 //
+// It is one rsync for an ordinary checkout and several for a linked worktree,
+// whose .git has to be built for the host (remote.SyncSteps). The first one to
+// fail ends the push, so the suite never runs on a half-pushed tree.
+//
 // filters are extra rsync filter rules for a tree that is not the working tree
-// (see redProofSyncFilters). They go in ahead of the source and destination,
-// which SyncArgs always places last, so they are read as rules and never as a
-// path. An ordinary sync passes none and its argv is SyncArgs' own.
+// (see redProofSyncFilters). An ordinary sync passes none.
 func syncTreeTo(tr *testRun, t remote.Target, repoDir string, filters ...string) error {
 	root, err := filepath.Abs(repoDir)
 	if err != nil {
@@ -1127,54 +1134,99 @@ func syncTreeTo(tr *testRun, t remote.Target, repoDir string, filters ...string)
 	// The in-flight warning used to live here; it now precedes the host lock
 	// (holdHostForSuite), because it describes the wait that follows and a
 	// warning printed after that wait resolved would be a lie.
-	sync, cleanup, err := remote.SyncArgs(t, root)
+	steps, cleanup, err := remote.SyncSteps(t, root, filters...)
 	if err != nil {
 		return err
 	}
-	if len(filters) > 0 {
-		ends := len(sync) - 2
-		sync = append(append(append([]string{}, sync[:ends]...), filters...), sync[ends:]...)
-	}
-	// The exclude list is a temp file rsync reads; it must outlive the spawn
-	// and not outlive this call.
-	defer cleanup()
-	tr.spawn(strings.Join(sync, " "), true)
-	if err := spawnRemote(sync, "", tr.out, tr.out); err != nil {
-		tr.failed()
-		return remoteFailure("rsync", t.Host, err)
+	// The exclude list and the staged .git are temp files rsync reads; they
+	// must outlive every spawn and not outlive this call. Failing to remove
+	// them does not change what the push did, so it is said and not returned.
+	defer func() {
+		if err := cleanup(); err != nil {
+			suiteWarn("warning: " + err.Error())
+		}
+	}()
+	for _, argv := range steps {
+		tr.spawn(strings.Join(argv, " "), true)
+		if err := spawnRemote(argv, "", tr.out, tr.out); err != nil {
+			tr.failed()
+			return remoteFailure("rsync", t.Host, err)
+		}
 	}
 	return nil
 }
 
-// inFlightRunWarning names the recorded detached run, if any, that is running
-// or scheduled on the very host and workdir this sync is about to push to.
-// Pure over the record list so the wording is testable without a host; empty
-// when nothing is in flight there.
+// askRunStatus asks a recorded run's own host what has become of it.
+func askRunStatus(r localstore.DetachedRun) (remote.RunStatus, error) {
+	return detachStatus(remote.Target{Host: r.Host, Workdir: r.Workdir}, r.RunDir)
+}
+
+// inFlightRunWarning names the first recorded detached run that this suite will
+// share the host with, and is empty when there is none. Only runs on the very
+// host and workdir this sync is about to push to are looked at.
+//
+// A record is written at dispatch and stays until the run is collected, so it
+// says running long after the run has ended. ask is therefore put to the host,
+// and judgeRun decides as it does for `verify status`.
 //
 // The sync no longer destroys a detached run (SyncArgs protects the host's
 // runs directory), and the suite now waits up to the cap for the leg to
 // release the host before sharing its cores — a mutation leg's per-mutant
 // timeouts are sized from an unloaded baseline. Said once, not refused.
 // Under --wait 0 there is no wait to describe, and the old wording stands.
-func inFlightRunWarning(runs []localstore.DetachedRun, t remote.Target, wait time.Duration) string {
+func inFlightRunWarning(runs []localstore.DetachedRun, t remote.Target, wait time.Duration, ask func(localstore.DetachedRun) (remote.RunStatus, error)) string {
 	for _, r := range runs {
 		if r.Host != t.Host || r.Workdir != t.Workdir {
 			continue
 		}
 		switch r.State {
 		case "running", "scheduled", "":
-			if wait == 0 {
-				return fmt.Sprintf("warning: detached run %s (%s) is %s on %s — the sync leaves it alone, but this suite will compete with it for the host's cores",
-					r.RunID, r.Phase, stateWord(r), t.Host)
-			}
-			return fmt.Sprintf("warning: detached run %s (%s) is %s on %s — the sync leaves it alone, and this suite will wait up to %s for it, then share the host's cores",
-				r.RunID, r.Phase, stateWord(r), t.Host, wait)
+		default:
+			continue
+		}
+		is := inFlightState(r, ask)
+		if is == "" {
+			continue
+		}
+		if wait == 0 {
+			return fmt.Sprintf("warning: detached run %s (%s) %s — the sync leaves it alone, but this suite will compete with it for the host's cores",
+				r.RunID, r.Phase, is)
+		}
+		return fmt.Sprintf("warning: detached run %s (%s) %s — the sync leaves it alone, and this suite will wait up to %s for it, then share the host's cores",
+			r.RunID, r.Phase, is, wait)
+	}
+	return ""
+}
+
+// inFlightState is what a recorded run is doing on its host, as the end of "run
+// <id>", and empty when it is over. What the host could not confirm is given as
+// what was last recorded.
+func inFlightState(r localstore.DetachedRun, ask func(localstore.DetachedRun) (remote.RunStatus, error)) string {
+	st, err := ask(r)
+	if err != nil {
+		return fmt.Sprintf("was last recorded as %s on %s, which could not be asked about it", stateWord(r), r.Host)
+	}
+	switch judgeRun(r, st).outcome {
+	case outcomeScheduled:
+		return "is scheduled on " + r.Host
+	case outcomeRunning:
+		return "is running on " + r.Host
+	case outcomeUnconfirmed:
+		return fmt.Sprintf("was last recorded as %s on %s, which can't confirm that it still is", stateWord(r), r.Host)
+	case outcomeDead:
+		if st.GroupLeft {
+			return "is dead on " + r.Host + ", but left a process running there"
 		}
 	}
 	return ""
 }
 
+// stateWord is the state a run's record holds, told from its planned start where
+// it names none.
 func stateWord(r localstore.DetachedRun) string {
+	if r.State != "" {
+		return r.State
+	}
 	if r.Scheduled() {
 		return "scheduled"
 	}

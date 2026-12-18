@@ -123,6 +123,7 @@
   id = "573fa22f74becc03"
   text = "A remote `dross test` from a git worktree must refuse (or sync real git metadata): the worktree's `.git` is a gitfile pointing at the main checkout's .git/worktrees/<name>, so rsyncing it to the remote workdir leaves a .git that resolves nowhere — every git call in the remote suite fails (exit 128), and the shared workdir's git state stays broken for anything else reading it until the next run from a real checkout."
   why = "2026-10-04: the routed-backlog hotfix ran `dross test` from worktree /Users/rivil/Development/dross-hotfix; three git-dependent tests failed remotely, and feastahead's mutation leg (which reads /var/lib/buildcache/src/dross on helicon) saw a failed git merge-base during that window and aborted. Workaround used: `dross test --local` in the worktree."
+  target = "detached-run-isolation"
 
 [[deferred]]
   id = "366fb4244e1b525a"

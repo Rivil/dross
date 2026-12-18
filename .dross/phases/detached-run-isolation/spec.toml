@@ -1,0 +1,122 @@
+new = ["fakehost.go"]
+
+[phase]
+  id = "detached-run-isolation"
+  title = "detached-run-isolation"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "A detached run measures exactly the tree it was dispatched with: a `dross test`, red-proof, attached verify or second phase's dispatch that syncs different content to the same host, while the run is scheduled or running, changes neither its reports nor its run state."
+  deferred = ["9c1f7be59afdc8ac"]
+
+[[criteria]]
+  id = "c-2"
+  text = "An attached mutation leg on a granted host (`dross verify`, survivor drain) measures the tree it pushed, even when a `dross test` stops waiting for the host lock and syncs different content alongside it."
+
+[[criteria]]
+  id = "c-3"
+  text = "When a detached run's process no longer exists and it recorded no exit code, `dross verify status` reports it failed and says why (process gone, or host rebooted since it started), and `dross verify results` exits 12 (failed) instead of 11 (running). This holds for runs that died while scheduled as well as while running."
+
+[[criteria]]
+  id = "c-4"
+  text = "A run that died, or finished but cannot be collected (no measurable report, or a package failed before reporting), never blocks its phase: `dross verify <phase> --detach` replaces that record and dispatches, naming the run it replaced. A run that is scheduled, running or finished-but-uncollected still refuses a second dispatch, and so does one whose host can't be reached."
+
+[[criteria]]
+  id = "c-5"
+  text = "`dross verify status --cancel` never signals a process the run did not start: when the recorded pid is dead, or now belongs to something else after a reboot or pid reuse, it kills nothing, still cleans up the run on the host, and drops the record."
+
+[[criteria]]
+  id = "c-6"
+  text = "Per-run trees don't pile up on the host: a run's tree is gone after a successful collect, a cancel, or the end of an attached leg, and the next dispatch or attached leg for this repo removes any tree whose run is over and no longer needed. It never removes the tree of a scheduled or running run, or of a finished one not yet collected."
+
+[[criteria]]
+  id = "c-7"
+  text = "A finished detached run in which a package failed before writing its report is reported by `dross verify status` as failed, naming each such package and its exit code, and no longer as `finished (exit 0)`."
+
+[[criteria]]
+  id = "c-8"
+  text = "A remote sync from a linked git worktree never leaves the host with a broken `.git`: git commands in the synced tree succeed and resolve to the worktree's own HEAD, and a later sync from the main checkout resolves to that checkout's HEAD."
+  deferred = ["573fa22f74becc03"]
+
+[[criteria]]
+  id = "c-9"
+  text = "Whenever dross names the host lock's holder (wait messages, `verify status`, doctor), a recorded holder whose process no longer exists is shown as stale, never as the current holder."
+  deferred = ["826defc4a0caa1aa"]
+
+[[criteria]]
+  id = "c-10"
+  text = "A run that finishes, or moves from scheduled to running, while its state is being read is never reported failed."
+
+[[criteria]]
+  id = "c-11"
+  text = "A run dispatched by an earlier dross still reports status, collects and cancels from the shared workdir. When there isn't enough recorded to tell whether a run is alive, status says its state can't be confirmed, never failed, and `--detach` and cleanup leave it alone."
+
+[[criteria]]
+  id = "c-12"
+  text = "A leg in its own tree starts from what the host already has: with an unchanged lockfile it reinstalls no dependencies, and a push sends only files that changed since the last sync to that host."
+
+[[decisions]]
+  key = "run_tree_location"
+  choice = "Each mutation leg gets its own tree beside the granted workdir, under `<granted parent>/.dross-cache/<repo>.runs/`. Run state stays under `.dross-runs/` inside the workdir. `dross test` keeps syncing to the shared workdir."
+  why = "A source copy inside the workdir is walked by any repo-wide test a `dross test` runs there (the plan review reproduced two failures in this repo). Mutation scratch already lives under `<granted parent>/.dross-cache/`, so no new kind of authorisation is needed."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "dead_run_retention"
+  choice = "Keep the finished package reports of a phase's most recent dead run until that phase collects a run or cancels. Remove its source tree."
+  why = "detached-run-resume will reuse those reports; the sources are the bulk of the space and can be pushed again."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "worktree_git_metadata"
+  choice = "A sync from a linked worktree gives the host a real .git at the worktree's HEAD. It does not refuse."
+  why = "Refusing would leave worktrees with no remote runs at all; the fault is the dangling pointer file, not the worktree."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "concurrency"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-11"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-12"]
+
+[[deferred]]
+  id = "5497fbe210e67f01"
+  text = "Worktree syncs with populated submodules: every <sub>/.git is pushed verbatim and points at a path on this machine, so git status and git diff exit 128 in the whole synced tree. Clones made with --shared or --reference have a similar gap: objects/info/alternates names a local path. Give the host a working .git for both, with real-git tests (internal/remote/gitsync.go SyncSteps)."
+  why = "Left weak in detached-run-isolation's c-8. The git failure was observed in a scratch repo on 2026-12-16; ordinary worktrees work."
+  dismissed = true
+
+[[deferred]]
+  id = "ca1369ee98760988"
+  text = "Try mutation-leg dependency reuse on a real pnpm project, then npm and yarn 2+, and decide whether bun, yarn v1, yarn with scripts off, projects with their own binding.gyp and lockfiles with local-directory packages should stop reinstalling every leg. Also name yarn's own files (.pnp.*, .yarn/cache, unplugged, install-state.gz) in a test: dropping them from the kept list turns nothing red today."
+  why = "c-12 judged weak by the user on 2026-12-17, follow up later: every package manager in its tests is a fake."
+  dismissed = true
+
+[[deferred]]
+  id = "ef309db91d076f10"
+  text = "Two older build-cache bugs in internal/mutation/launcher.go: remote_scratch_base is ignored by the exported GOCACHE/TMPDIR (toolTarget uses the default scratch dir, and cleanup then refuses to wipe the configured one), and Launcher.Close wipes the shared scratch even when the leg never got the host lock, which can break another run."
+  why = "Both predate detached-run-isolation, found by its reviews. A refusal message now recommends remote_scratch_base, so the first one misleads."
+  dismissed = true
+
+[[deferred]]
+  id = "bcaadc7d85f302e8"
+  text = "dross test warns that a detached run 'is running' on the host from the recorded state alone (inFlightRunWarning, internal/cmd/test.go), so a run that failed or finished hours ago is still announced as running. Ask the host, or say the state is the recorded one, as verify status does."
+  why = "Seen live on 2026-12-17: yesterday's failed run was announced as running before three suites."
+  dismissed = true
+
+[[deferred]]
+  id = "6068696cbe773bdb"
+  text = "Speed up internal/cmd's tests. In CI under -race the package takes 390s to over 600s depending on the runner, against the 300s budget cmd-test-duration set and met. Start from the slowest-tests table in the CI step summary; bring the test job's -timeout back down if it gets well under."
+  why = "It reached go test's 10m default twice on PR #299 on 2026-12-18 with no test at fault, so the limit went to 20m. That buys room but does not make the suite faster."

@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -93,12 +94,46 @@ func remoteScript(argv []string) string {
 	return argv[len(argv)-1]
 }
 
+// legDir is the tree a leg of adapter runs in on a helicon target granted
+// workdir, spelled out rather than asked of the code under test.
+func legDir(workdir, adapter string) string {
+	return path.Dir(workdir) + "/.dross-cache/" + path.Base(workdir) + ".runs/r-1-" + adapter + "/tree"
+}
+
+// treeStep names the script that makes, keeps or removes a leg's tree, or is ""
+// for any other command.
+func treeStep(argv []string) string {
+	switch script := remoteScript(argv); {
+	case strings.Contains(script, "printf 'prepare: "):
+		return "prepare"
+	case strings.Contains(script, "printf 'seed: "):
+		return "seed"
+	case strings.Contains(script, "\n__dross_remove '"):
+		return "drop"
+	}
+	return ""
+}
+
+// legScripts are the remote scripts that run inside the leg's tree: every one
+// but those that make, keep or remove it.
+func legScripts(rec [][]string) []string {
+	var out []string
+	for _, argv := range rec {
+		if s := remoteScript(argv); s != "" && treeStep(argv) == "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // kinds renders a recorded sequence as short tags, so an order mismatch reports
 // what actually happened rather than four screens of argv.
 func kinds(rec [][]string) []string {
 	out := make([]string, 0, len(rec))
 	for _, argv := range rec {
 		switch {
+		case treeStep(argv) != "":
+			out = append(out, treeStep(argv))
 		case isPush(argv):
 			out = append(out, "push")
 		case isFetch(argv):
@@ -107,7 +142,7 @@ func kinds(rec [][]string) []string {
 			out = append(out, "rm")
 		case argv[0] == "ssh":
 			out = append(out, "run")
-		case argv[0] == "hold" || argv[0] == "release":
+		case argv[0] == "hold" || argv[0] == "release" || argv[0] == "space":
 			out = append(out, argv[0])
 		default:
 			out = append(out, "?"+argv[0])
@@ -160,7 +195,7 @@ func TestGremlinsRemoteRunOrderAndArgv(t *testing.T) {
 			t.Fatalf("a remote run spawned %q locally — c-1 requires argv[0] in {ssh, rsync}: %v", argv[0], argv)
 		}
 	}
-	if got, want := kinds(*rec), []string{"hold", "push", "rm", "run", "fetch", "release"}; !reflect.DeepEqual(got, want) {
+	if got, want := kinds(*rec), []string{"hold", "prepare", "push", "seed", "rm", "run", "fetch", "drop", "release"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
 	}
 
@@ -171,19 +206,26 @@ func TestGremlinsRemoteRunOrderAndArgv(t *testing.T) {
 	// appends: rsync's source and destination are always its last two real
 	// arguments, whereas their offset from the front moves whenever a flag is
 	// added or removed — which is exactly what dropping --exclude=.git did.
-	push := (*rec)[1] // [0] is the hold
+	//
+	// The destination is the leg's own tree. The granted workdir is whoever's
+	// synced into it last.
+	tree := legDir("/srv/dross", "gremlins")
+	push := (*rec)[2] // after the hold and the prepare
 	src, dst := push[len(push)-3], push[len(push)-2]
 	if src != root+"/" {
 		t.Errorf("rsync source = %q, want %q (the adapter's ProjectRoot)", src, root+"/")
 	}
-	if dst != "helicon:/srv/dross" {
-		t.Errorf("rsync destination = %q, want helicon:/srv/dross", dst)
+	if dst != "helicon:"+tree {
+		t.Errorf("rsync destination = %q, want helicon:%s", dst, tree)
 	}
 
 	// The tool argv reached the remote as the ssh payload, not as a local argv[0].
-	if script := remoteScript((*rec)[3]); !strings.Contains(script, "'gremlins' 'unleash'") ||
-		!strings.HasPrefix(script, "cd '/srv/dross' && ") {
+	if script := remoteScript((*rec)[5]); !strings.Contains(script, "'gremlins' 'unleash'") ||
+		!strings.HasPrefix(script, "cd '"+tree+"' && ") {
 		t.Errorf("the gremlins invocation did not reach the remote as a cd'd script: %q", script)
+	}
+	if fetch := (*rec)[6]; !strings.HasPrefix(fetch[2], "helicon:"+tree+"/reports/gremlins/") {
+		t.Errorf("the report is fetched from %q, not from the leg's tree", fetch[2])
 	}
 
 	// The report resolves at the path THIS adapter reads it from.
@@ -227,7 +269,7 @@ func TestGremlinsRemotePushesOnceAndFetchesPerPackage(t *testing.T) {
 
 	// One hold before the push, one release after the last fetch: the lock
 	// spans every package (locked lock_granularity).
-	want := []string{"hold", "push", "rm", "run", "fetch", "rm", "run", "fetch", "release"}
+	want := []string{"hold", "prepare", "push", "seed", "rm", "run", "fetch", "rm", "run", "fetch", "drop", "release"}
 	if got := kinds(*rec); !reflect.DeepEqual(got, want) {
 		t.Fatalf("recorded order = %v, want %v", got, want)
 	}
@@ -268,15 +310,15 @@ func TestStrykerRemoteRunCdsIntoTheJoinedWorkdir(t *testing.T) {
 
 	// The middle "run" is the dependency restore, which a remote Node run needs
 	// before stryker can resolve anything — see restore_test.go.
-	if got, want := kinds(*rec), []string{"push", "rm", "run", "run", "fetch"}; !reflect.DeepEqual(got, want) {
+	if got, want := kinds(*rec), []string{"prepare", "push", "seed", "rm", "run", "run", "fetch", "drop"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
 	}
-	for _, i := range []int{1, 2, 3} {
-		if script := remoteScript((*rec)[i]); !strings.HasPrefix(script, "cd '/srv/dross/web' && ") {
+	for _, i := range []int{3, 4, 5} {
+		if script := remoteScript((*rec)[i]); !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
 			t.Errorf("command %d does not cd into the joined workdir: %q", i, script)
 		}
 	}
-	if script := remoteScript((*rec)[1]); !strings.Contains(script, "'rm' '-rf' 'reports/mutation/mutation.json'") {
+	if script := remoteScript((*rec)[3]); !strings.Contains(script, "'rm' '-rf' 'reports/mutation/mutation.json'") {
 		t.Errorf("the rm does not clear stryker's remote report: %q", script)
 	}
 	// The fetch lands at the path Run reads from — reportPath(), which carries
@@ -319,10 +361,10 @@ func TestStrykerNetRemoteRunClearsTheWholeOutputTree(t *testing.T) {
 		t.Errorf("the previous run's report survived, stat err = %v", serr)
 	}
 	// The middle "run" is `dotnet restore` — see restore_test.go.
-	if got, want := kinds(*rec), []string{"push", "rm", "run", "run", "fetch"}; !reflect.DeepEqual(got, want) {
+	if got, want := kinds(*rec), []string{"prepare", "push", "seed", "rm", "run", "run", "fetch", "drop"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
 	}
-	if script := remoteScript((*rec)[1]); !strings.Contains(script, "'rm' '-rf' 'StrykerOutput'") {
+	if script := remoteScript((*rec)[3]); !strings.Contains(script, "'rm' '-rf' 'StrykerOutput'") {
 		t.Errorf("the rm does not clear the whole output tree: %q", script)
 	}
 }
@@ -601,10 +643,10 @@ func TestRemoteReportDirIsCreatedInTheSameCommandAsTheRm(t *testing.T) {
 	if _, err := g.Run([]string{"a/x.go"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got, want := kinds(*rec), []string{"push", "rm", "run", "fetch"}; !reflect.DeepEqual(got, want) {
+	if got, want := kinds(*rec), []string{"prepare", "push", "seed", "rm", "run", "fetch", "drop"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the mkdir added a remote leg: %v, want %v", got, want)
 	}
-	script := remoteScript((*rec)[1])
+	script := remoteScript((*rec)[3])
 	if !strings.Contains(script, "'rm' '-rf'") || !strings.Contains(script, "'mkdir' '-p'") {
 		t.Errorf("the rm and the mkdir are not one command: %q", script)
 	}
@@ -717,7 +759,7 @@ func TestLauncherStdinPayloadFollowsTheExecLine(t *testing.T) {
 	if !strings.Contains(execLine, "exec 'node' '-'") {
 		t.Errorf("the line before the payload does not exec node: %q", execLine)
 	}
-	if !strings.HasPrefix(execLine, "cd '/srv/dross' && ") {
+	if !strings.HasPrefix(execLine, "cd '"+legDir("/srv/dross", "stryker")+"' && ") {
 		t.Errorf("the helper does not run in the tool's workdir: %q", execLine)
 	}
 	if strings.Count(stdin, "exec 'node' '-'") != 1 {
@@ -750,9 +792,12 @@ func TestLauncherStdinPayloadReachesTheExecdProcess(t *testing.T) {
 	}
 
 	t.Run("exec'd", func(t *testing.T) {
-		// "/" because the workdir must exist here and pass Target.Validate,
-		// which a t.TempDir() under macOS's underscored TMPDIR does not.
-		out, err := runBash(t, helperRemoteStdin(t, "/"))
+		// The script cds into the leg's tree, which has to exist on this machine.
+		granted := filepath.Join(t.TempDir(), "dross")
+		if err := os.MkdirAll(legDir(granted, "stryker"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out, err := runBash(t, helperRemoteStdin(t, granted))
 		if err != nil {
 			t.Fatalf("bash -s: %v", err)
 		}
@@ -811,11 +856,11 @@ func TestLauncherStdinCallSharesPushAndRestore(t *testing.T) {
 			got = append(got, kinds([][]string{argv})...)
 		}
 	}
-	want := []string{"hold", "push", "restore", "helper", "tool", "release"}
+	want := []string{"hold", "prepare", "push", "seed", "restore", "helper", "tool", "drop", "release"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
 	}
-	if strings.Contains(remoteScript((*rec)[4]), stdinPayload) {
+	if strings.Contains(remoteScript((*rec)[6]), stdinPayload) {
 		t.Error("the tool call's stdin carries the helper payload")
 	}
 }

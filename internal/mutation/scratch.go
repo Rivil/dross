@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -177,10 +178,13 @@ func ScratchBaseOverride() string {
 	return filepath.Clean(base)
 }
 
-// remoteScratchDir is scratchDirFor for a path on another machine. Named
-// separately because the remote path is never created by this process and never
-// resolved against this filesystem.
-func remoteScratchDir(workdir string) string { return scratchDirFor(workdir) }
+// remoteScratchDir is where the scratch for a workdir on another machine goes
+// unless remote_scratch_base says otherwise. It is not scratchDirFor: that one
+// also goes by DROSS_SCRATCH_BASE, which names a volume of this machine.
+func remoteScratchDir(workdir string) string {
+	workdir = path.Clean(workdir)
+	return path.Join(path.Dir(workdir), ".dross-cache", path.Base(workdir))
+}
 
 // parentOf is filepath.Dir, named so scratch_space.go's walk reads as intent
 // rather than as path manipulation.

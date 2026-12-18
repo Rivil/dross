@@ -1,8 +1,11 @@
 package mutation
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -265,18 +268,19 @@ func TestRemoteScriptCreatesScratchDir(t *testing.T) {
 	if _, err := l.toolCmd([]string{"gremlins", "unleash"}, localOf); err != nil {
 		t.Fatal(err)
 	}
-	if len(remoteScripts(*rec)) == 0 {
+	if len(legScripts(*rec)) == 0 {
 		t.Fatal("no remote script was built")
 	}
-	script := remoteScripts(*rec)[0]
+	script := legScripts(*rec)[0]
 	dir := remoteScratchDir(target.Workdir)
 
 	mk := strings.Index(script, "mkdir")
-	tool := strings.Index(script, "gremlins")
-	if mk < 0 {
-		t.Fatalf("the script never creates the scratch it exports:\n%s", script)
+	// The command, not the name: the leg's tree is named after the adapter.
+	tool := strings.Index(script, "exec 'gremlins'")
+	if mk < 0 || tool < 0 {
+		t.Fatalf("the script does not both create the scratch it exports and run the tool:\n%s", script)
 	}
-	if tool >= 0 && mk > tool {
+	if mk > tool {
 		t.Errorf("mkdir runs AFTER the tool — TMPDIR is already missing by then:\n%s", script)
 	}
 	if !strings.Contains(script, dir) {
@@ -294,8 +298,11 @@ func TestRemoteRunWithNoCacheVarsCreatesNothing(t *testing.T) {
 	if _, err := l.toolCmd([]string{"gremlins", "unleash"}, localOf); err != nil {
 		t.Fatal(err)
 	}
-	ss := remoteScripts(*rec)
-	if len(ss) > 0 && strings.Contains(ss[0], "mkdir") {
+	ss := legScripts(*rec)
+	if len(ss) != 1 {
+		t.Fatalf("want the tool's script alone, got:\n%v", ss)
+	}
+	if strings.Contains(ss[0], "mkdir") {
 		t.Errorf("a run with no declared cache var still creates a scratch:\n%s", ss[0])
 	}
 }
@@ -311,6 +318,9 @@ func TestRemoteCloseWipesScratch(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := recordRemote(t, nil)
+	if err := l.ensureHeld(); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := l.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -339,27 +349,148 @@ func TestRemoteCloseWipesScratch(t *testing.T) {
 	}
 }
 
-// TestRemoteWipeRefusesForeignPath: an `rm -rf` is the one command worth being
-// paranoid about. It is built only from a path this code derived itself.
-func TestRemoteWipeRefusesForeignPath(t *testing.T) {
+// TestCloseWithoutTheHostWipesNothing: every run on a workdir has the same
+// scratch, so one that does not hold the host may be looking at another run's.
+func TestCloseWithoutTheHostWipesNothing(t *testing.T) {
+	lost := func(l *Launcher) error {
+		if err := l.ensureHeld(); err != nil {
+			return err
+		}
+		l.hold.(*fakeHold).lost = true
+		return nil
+	}
+	for _, tc := range []struct {
+		name string
+		run  func(l *Launcher) error
+		says bool // whether a scratch may be left, and this run was the one to know
+	}{
+		{"never asked for it", func(*Launcher) error { return nil }, false},
+		{"was refused it", func(l *Launcher) error {
+			launcherHold = func(remote.Target, remote.HoldEvents) (hostHold, error) { return nil, remote.ErrHostBusy }
+			if err := l.ensurePushed(); !errors.Is(err, remote.ErrHostBusy) {
+				return fmt.Errorf("the push went ahead: %v", err)
+			}
+			return nil
+		}, false},
+		{"lost it", lost, true},
+		{"lost it and noticed", func(l *Launcher) error {
+			if err := lost(l); err != nil {
+				return err
+			}
+			if l.checkHeld() == nil {
+				return errors.New("the loss was not noticed")
+			}
+			return nil
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			orig := launcherHold
+			t.Cleanup(func() { launcherHold = orig })
+			l, err := newLauncher("gremlins", "", helicon("/home/rivil/dross"), t.TempDir(), "", []string{"GOCACHE"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := recordRemote(t, nil)
+			if err := tc.run(l); err != nil {
+				t.Fatal(err)
+			}
+			said, _, _ := captureStderr(t, func() (*Report, error) {
+				_ = l.Close() // a lost lock is an error, and not what is asked here
+				_ = l.Close() // a deferred one says nothing twice
+				return nil, nil
+			})
+			for _, s := range remoteScripts(*rec) {
+				if strings.Contains(s, "'rm'") {
+					t.Errorf("the scratch was removed:\n%s", s)
+				}
+			}
+			want := 0
+			if tc.says {
+				want = 1
+			}
+			if got := strings.Count(said, "left the scratch build cache at /home/rivil/.dross-cache/dross on helicon"); got != want {
+				t.Errorf("the scratch left behind is named %d times, want %d:\n%s", got, want, said)
+			}
+		})
+	}
+}
+
+// TestRemoteScratchBaseIsUsedThroughout: the directory the host is asked about is
+// the one that is made, compiled into and removed. One that is made and not
+// exported would leave the build on the volume the setting is there to spare.
+func TestRemoteScratchBaseIsUsedThroughout(t *testing.T) {
+	const want, beside = "/mnt/big/.dross-cache/dross", "/home/rivil/.dross-cache/dross"
 	target := helicon("/home/rivil/dross")
-	root := t.TempDir()
-	l, err := newLauncher("gremlins", "", target, root, "", []string{"GOCACHE"})
+	target.ScratchBase = "/mnt/big"
+	asked := hostVolumes(t, map[string]int{"/mnt/big/.dross-cache": 500 << 20, "/home/rivil/.dross-cache": 500 << 20})
+	rec := recordRemote(t, nil)
+	l, err := newLauncher("gremlins", "", target, t.TempDir(), "", []string{"GOCACHE"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := recordRemote(t, nil)
-
-	// A workdir swapped underneath the launcher after the scratch was derived.
-	// Both guards must hold: the path no longer matches the derivation, and it
-	// is far too close to the filesystem root to remove.
-	l.Target = helicon("/")
-	if err := l.removeRemoteScratch(); err == nil {
-		t.Fatal("a scratch path outside the granted workdir was removed")
+	if _, err := l.toolCmd([]string{"gremlins"}, localOf); err != nil {
+		t.Fatal(err)
 	}
+	tool, err := l.toolTarget()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, script, err := l.remoteToolScript([]string{"gremlins"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(*asked) == 0 || (*asked)[0] != target.Workdir+" "+path.Dir(want) {
+		t.Errorf("asked how full %v is, want %s first", *asked, path.Dir(want))
+	}
+	if !strings.Contains(script, "'mkdir' '-p' '"+want+"'") {
+		t.Errorf("the script does not make %s:\n%s", want, script)
+	}
+	for _, e := range tool.Env {
+		if e.Value != want && !strings.HasPrefix(e.Value, want+"/") {
+			t.Errorf("%s is exported as %s, want it in %s", e.Name, e.Value, want)
+		}
+	}
+	if len(tool.Env) != 2 {
+		t.Errorf("exported %v, want GOCACHE and TMPDIR", tool.Env)
+	}
+	removed := false
 	for _, s := range remoteScripts(*rec) {
-		if strings.Contains(s, "'rm'") {
-			t.Errorf("a removal was issued despite the refusal:\n%s", s)
+		removed = removed || strings.Contains(s, "'rm' '-rf' '"+want+"'")
+		if strings.Contains(s, "'"+beside+"'") || strings.Contains(s, beside+"/") {
+			t.Errorf("a script names the directory the setting replaces:\n%s", s)
+		}
+	}
+	if !removed {
+		t.Errorf("%s was not removed", want)
+	}
+}
+
+// TestRemoteWipeRefusesForeignPath: an `rm -rf` is the one command worth being
+// paranoid about. Only a directory of its own below a .dross-cache is removed,
+// and never one near the filesystem root.
+func TestRemoteWipeRefusesForeignPath(t *testing.T) {
+	for _, tc := range []struct{ workdir, base string }{
+		{"/", ""}, {"/dross", ""}, {"/", "/mnt/big"}, {"/srv/dross", "/"}, {"a/relative/one/dross", ""},
+	} {
+		l, err := newLauncher("gremlins", "", helicon("/home/rivil/dross"), t.TempDir(), "", []string{"GOCACHE"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := recordRemote(t, nil)
+		// Swapped underneath the launcher, past the checks a grant goes through.
+		l.Target = helicon(tc.workdir)
+		l.Target.ScratchBase = tc.base
+		if err := l.removeRemoteScratch(); err == nil {
+			t.Errorf("workdir %q, base %q: %s was removed", tc.workdir, tc.base, l.remoteScratch())
+		}
+		for _, s := range remoteScripts(*rec) {
+			if strings.Contains(s, "'rm'") {
+				t.Errorf("a removal was issued despite the refusal:\n%s", s)
+			}
 		}
 	}
 }
@@ -403,6 +534,37 @@ func TestScratchIsNotInsideTheTree(t *testing.T) {
 			}
 			if !strings.Contains(dir, filepath.Base(clean)) {
 				t.Errorf("scratch %q is not keyed by the tree name; two repos on one machine would share it", dir)
+			}
+
+			// A remote leg's checkout is a tree of its own. Deriving the scratch
+			// from where the tool runs would, for a tool with a Workdir, put it
+			// back inside the checkout.
+			for _, workdir := range []string{"", "web"} {
+				l, err := newLauncher("stryker", "", helicon(clean), t.TempDir(), workdir, []string{"GOCACHE"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				tt, err := l.toolTarget()
+				if err != nil {
+					t.Fatal(err)
+				}
+				checkout := legDir(clean, "stryker")
+				if want := path.Join(checkout, workdir); tt.Workdir != want {
+					t.Fatalf("the tool runs in %q, want %q", tt.Workdir, want)
+				}
+				seen := 0
+				for _, e := range tt.Env {
+					seen++
+					if strings.HasPrefix(e.Value, checkout+"/") {
+						t.Errorf("%s = %q is inside the leg's checkout %q", e.Name, e.Value, checkout)
+					}
+					if want := path.Dir(clean) + "/.dross-cache/" + path.Base(clean); e.Value != want {
+						t.Errorf("%s = %q, want %q beside the granted workdir", e.Name, e.Value, want)
+					}
+				}
+				if seen != 2 {
+					t.Errorf("the leg exports %d variables, want GOCACHE and TMPDIR", seen)
+				}
 			}
 		})
 	}

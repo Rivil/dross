@@ -370,6 +370,13 @@ func RunDir(runID string) (string, error) {
 // killer, someone's `pkill` — leaves no exit file, which is what makes
 // "finished with failures" distinguishable from "never finished" at fetch time.
 //
+// Beside it go the records that let a later read say WHY there is no exit file:
+// the host's boot id, taken before the job starts, and `self`, which the job
+// writes as its first act — before any --at sleep, so a run killed while it
+// waits is as recognisable as one killed while it runs (see livenessFunc).
+// Every state file is written whole and renamed into place; a status read can
+// land at any moment.
+//
 // The host lock is taken INSIDE the detached job, after any --at sleep and
 // before the state file says running. Inside, because a lock taken by the
 // outer chain belongs to the ssh session and is released the moment ssh
@@ -410,16 +417,19 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	}
 
 	q := func(s string) string { return shellQuote(s) }
-	statePath := q(path.Join(runDir, "state"))
-	exitPath := q(path.Join(runDir, "exit"))
-	pidPath := q(path.Join(runDir, "pid"))
 	logPath := q(path.Join(runDir, "log"))
-	startedPath := q(path.Join(runDir, "started"))
+	setState := func(word string) string {
+		return writeWhole("printf '%s' "+word, path.Join(runDir, "state"))
+	}
+	setExit := func(code string) string {
+		return writeWhole("printf '%s\\n' "+code, path.Join(runDir, "exit"))
+	}
 
 	// The inner script is what the detached shell runs. Built as text and
 	// single-quoted into `bash -c` as one argument, so nothing in it is
 	// re-parsed by the outer shell.
 	var inner strings.Builder
+	inner.WriteString(writeWhole("printf '%s\\n' \"$$\"", path.Join(runDir, selfFile)) + "\n")
 	if !notBefore.IsZero() {
 		fmt.Fprintf(&inner, "__t=%d; __n=$(date +%%s); "+
 			"if [ \"$__t\" -gt \"$__n\" ]; then sleep $((__t - __n)); fi\n",
@@ -432,10 +442,10 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// prelude printed above are already in the log, naming the reason.
 	inner.WriteString("if [ \"$__lock\" = noflock ]; then " +
 		"printf '%s\\n' 'flock is not installed on this host — the host lock needs it and the run did not start; run dross doctor'; " +
-		"printf '%s\\n' 127 > " + exitPath + "; printf '%s' finished > " + statePath + "; " +
+		setExit("127") + "; " + setState("finished") + "; " +
 		"elif [ \"$__lock\" != acquired ]; then " +
 		"printf '%s\\n' 'the host lock could not be taken and the run did not start; see the lock= line above'; " +
-		"printf '%s\\n' 126 > " + exitPath + "; printf '%s' finished > " + statePath + "; " +
+		setExit("126") + "; " + setState("finished") + "; " +
 		"else\n")
 	// Written after the sleep AND the lock, so a run reads as scheduled until
 	// it actually starts rather than from the moment it was dispatched.
@@ -447,8 +457,8 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// reader that sees running always finds the stamp beside it; the reverse
 	// order would leave a window where a running run had nothing to measure
 	// from and fell back to timing from dispatch.
-	inner.WriteString("date +%s > " + startedPath + "; ")
-	inner.WriteString("printf '%s' running > " + statePath + "; ")
+	inner.WriteString(writeWhole("date +%s", path.Join(runDir, "started")) + "; ")
+	inner.WriteString(setState("running") + "; ")
 	for i, a := range argv {
 		if i > 0 {
 			inner.WriteByte(' ')
@@ -460,8 +470,7 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// reader that saw finished with no exit file would have to guess. fd 9
 	// stays open across the tool and is released when this shell exits: no
 	// unlock is written here, on purpose (see LockPrelude).
-	inner.WriteString("; __c=$?; printf '%s\\n' \"$__c\" > " + exitPath +
-		"; printf '%s' finished > " + statePath + "; fi")
+	inner.WriteString("; __c=$?; " + setExit("\"$__c\"") + "; " + setState("finished") + "; fi")
 
 	initial := "scheduled"
 
@@ -480,13 +489,17 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// nothing to signal.
 	b.WriteString(" || exit 1\n")
 	b.WriteString("mkdir -p " + q(runDir) + " || exit 1\n")
-	b.WriteString("printf '%s' " + q(initial) + " > " + statePath + " || exit 1\n")
+	b.WriteString(setState(q(initial)) + " || exit 1\n")
+	b.WriteString(": > " + q(path.Join(runDir, packagesFile)) + " || exit 1\n")
+	// Unguarded: a host with no boot id still runs the job. It only loses the
+	// ability to say afterwards that a reboot is what ended it.
+	b.WriteString(recordBoot(runDir) + "\n")
 	b.WriteString("setsid nohup bash -c " + q(inner.String()) +
 		" > " + logPath + " 2>&1 < /dev/null &\n")
 	// `$!` is the detached job's pid, recorded so a cancel has a process group
 	// to signal. It is only that pid on the line immediately after the `&`, and
 	// only because the `&` now applies to that single command.
-	b.WriteString("printf '%s\\n' \"$!\" > " + pidPath + "\n")
+	b.WriteString(writeWhole("printf '%s\\n' \"$!\"", path.Join(runDir, "pid")) + "\n")
 	return b.String(), nil
 }
 
@@ -499,6 +512,19 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 // has not written anything yet" and "the run directory is gone" is the
 // difference between waiting and reporting a lost run — c-6's distinction, and
 // one that three empty values on their own cannot express.
+//
+// The ORDER of the reads is what keeps a run that moves underneath them from
+// being called failed:
+//
+//   - The process is asked about first, the exit code after it. A process that
+//     was already gone had written its exit code, if it ever would, before the
+//     code is looked for. Asked the other way round, a run finishing between
+//     the two reads has no code yet and then no process either.
+//   - packages is read after exit, so a status carrying an exit code carries
+//     every package line written before it.
+//   - dir is read last. A collect or cancel elsewhere removes the directory,
+//     and only a reading taken after all the others says whether they were
+//     read from a run that was still there.
 //
 // The host lock's state rides along in the same round trip (see
 // LockStatusScript): a run that reads as scheduled is either waiting for its
@@ -515,11 +541,24 @@ func StatusScript(t Target, runDir string) (string, error) {
 	q := func(s string) string { return shellQuote(s) }
 	var b strings.Builder
 	writePreamble(&b, t)
-	b.WriteString("\nprintf 'dir=%s\\n' \"$([ -d " + q(runDir) + " ] && echo yes || echo no)\"")
-	for _, f := range []string{"state", "exit", "pid", "started"} {
+	b.WriteByte('\n')
+	b.WriteString(livenessFunc() + groupLeftFunc)
+	b.WriteString("__dross_live " + q(runDir) + "\n")
+	b.WriteString("if [ \"$__live\" = dead ] && __dross_group_left; then echo left=yes; fi\n")
+	b.WriteString("printf 'live=%s\\npid=%s\\n' \"$__live\" \"$__pid\"")
+	cat := func(f string) {
 		b.WriteString("\nprintf '" + f + "=%s\\n' \"$(cat " +
 			q(path.Join(runDir, f)) + " 2>/dev/null)\"")
 	}
+	cat("state")
+	cat("exit")
+	packages := q(path.Join(runDir, packagesFile))
+	b.WriteString("\nprintf 'packages=%s\\n' \"$([ -e " + packages + " ] && echo yes || echo no)\"")
+	// awk rather than cat because awk always ends its last line, so a file
+	// cut off without a newline cannot run into the line printed next.
+	b.WriteString("\nawk '{ print \"package=\" $0 }' " + packages + " 2>/dev/null")
+	cat("started")
+	b.WriteString("\nprintf 'dir=%s\\n' \"$([ -d " + q(runDir) + " ] && echo yes || echo no)\"")
 	// The host's now, from the same round trip as started: elapsed is the
 	// difference of two readings of ONE clock, never the laptop's against
 	// the host's.
@@ -540,7 +579,26 @@ type RunStatus struct {
 	State     string
 	ExitCode  int
 	HasExit   bool
-	PID       int
+	// PID is the recorded process, zero when the file held nothing that can
+	// be one.
+	PID int
+	// Liveness is whether that process is still this run. Dead and Rebooted
+	// are only ever reported for a run that really ended without finishing:
+	// a run with an exit code, or whose directory is gone, reads as unknown
+	// here however the process probe came out, so a reader can act on the two
+	// without re-checking the fields above.
+	Liveness Liveness
+	// GroupLeft is whether something the run started outlived its process, as a
+	// tool does when only the shell around it is killed. It is reported beside an
+	// exit code too.
+	GroupLeft bool
+	// Packages is what each package the run has been through came to, in the
+	// order they ran.
+	Packages []PackageResult
+	// HasPackages reports whether the run keeps that list at all. False is a
+	// run dispatched by an earlier dross, whose failed packages cannot be
+	// told from the list being empty.
+	HasPackages bool
 	// Lock is the host lock's state as the same round trip probed it. Zero
 	// when the output carried no lock lines at all — an older script, or a
 	// probe that never ran — which readers treat as "unknown", never as free.
@@ -569,7 +627,7 @@ func ParseStatus(out string) (RunStatus, error) {
 		if !ok {
 			continue
 		}
-		if k == "tool" || k == "lock" || strings.HasPrefix(k, "holder.") {
+		if k == "tool" || k == "lock" || strings.TrimSpace(line) == staleLine || strings.HasPrefix(k, "holder.") {
 			lockLines = append(lockLines, strings.TrimSpace(line))
 			continue
 		}
@@ -599,6 +657,18 @@ func ParseStatus(out string) (RunStatus, error) {
 				}
 				s.PID = n
 			}
+		case "live":
+			s.Liveness = parseLiveness(v)
+		case "left":
+			s.GroupLeft = v == "yes"
+		case "packages":
+			s.HasPackages = v == "yes"
+		case "package":
+			p, err := parsePackageResult(v)
+			if err != nil {
+				return RunStatus{}, err
+			}
+			s.Packages = append(s.Packages, p)
 		case "started":
 			if v != "" {
 				n, err := strconv.ParseInt(v, 10, 64)
@@ -621,6 +691,16 @@ func ParseStatus(out string) (RunStatus, error) {
 	}
 	if !seen {
 		return RunStatus{}, fmt.Errorf("remote: no status lines in output")
+	}
+	if s.Liveness == LivenessDead || s.Liveness == LivenessRebooted {
+		// A job records its exit code before it says finished, so finished
+		// with no code — or no state at all — is a directory being removed
+		// file by file, not a run that died. Only a state the job never got
+		// past counts.
+		unfinished := s.State == "scheduled" || s.State == "running"
+		if s.HasExit || !s.DirExists || !unfinished {
+			s.Liveness = LivenessUnknown
+		}
 	}
 	if len(lockLines) > 0 {
 		ls, err := ParseLockStatus(strings.Join(lockLines, "\n"))

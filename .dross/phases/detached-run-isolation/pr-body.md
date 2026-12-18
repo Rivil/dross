@@ -1,0 +1,60 @@
+# detached-run-isolation
+
+## Summary
+
+A mutation run on a remote host now works in its own copy of the sources, so another sync to the same host can't change what it measures.
+
+- **Isolation:** every detached run and attached leg gets its own source tree on the host. It starts from what is already there, so only changed files are sent, and Node dependencies are reused while the lockfile is unchanged.
+- **Dead runs:** a run whose process is gone, whose host rebooted or which was cut short reads as failed, with the reason. `--detach` can then replace it.
+- **Cancel:** only a process that can be tied to the run is signalled.
+- **Cleanup:** a run's tree is removed on collect, on cancel or at the end of the leg, and the next run sweeps what a killed one left behind.
+- **Worktrees:** a sync from a linked worktree gives the host a working `.git` at the worktree's own HEAD, submodules included.
+- **Host lock:** a recorded holder whose process is gone is shown as stale.
+
+## Acceptance criteria
+
+| ID | Criterion | Status | Tests |
+|---|---|---|---|
+| `c-1` | A detached run measures exactly the tree it was dispatched with: a `dross test`, red-proof, attached verify or second phase's dispatch that syncs different content to the same host, while the run is scheduled or running, changes neither its reports nor its run state. | covered | internal/cmd/verify_isolation_test.go:TestDetachedRunMeasuresWhatItDispatched, internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree, internal/remote/runtree_test.go:TestLegKeepsItsCopy |
+| `c-2` | An attached mutation leg on a granted host (`dross verify`, survivor drain) measures the tree it pushed, even when a `dross test` stops waiting for the host lock and syncs different content alongside it. | covered | internal/mutation/launcher_tree_test.go:TestLegMeasuresWhatItPushed, internal/cmd/verify_isolation_test.go:TestDispatchInProgressIsNotSwept |
+| `c-3` | When a detached run's process no longer exists and it recorded no exit code, `dross verify status` reports it failed and says why (process gone, or host rebooted since it started), and `dross verify results` exits 12 (failed) instead of 11 (running). This holds for runs that died while scheduled as well as while running. | covered | internal/remote/liveness_test.go:TestRunLivenessVerdicts, internal/remote/liveness_test.go:TestRealKilledRunReadsDead, internal/cmd/verify_status_test.go:TestStatusReportsADeadRunAsFailed, internal/cmd/verify_results_test.go:TestResultsOfADeadRunIsFailedNotRunning |
+| `c-4` | A run that died, or finished but cannot be collected (no measurable report, or a package failed before reporting), never blocks its phase: `dross verify <phase> --detach` replaces that record and dispatches, naming the run it replaced. A run that is scheduled, running or finished-but-uncollected still refuses a second dispatch, and so does one whose host can't be reached. | covered | internal/cmd/verify_replace_test.go:TestDetachOverARecordedRun, internal/cmd/verify_replace_test.go:TestReplacingAnEndedRunSparesKeptReports, internal/cmd/verify_replace_test.go:TestOnlyTheLastDeadRunsReportsAreKept, internal/localstore/detached_test.go:TestReplaceRaceHasOneWinner |
+| `c-5` | `dross verify status --cancel` never signals a process the run did not start: when the recorded pid is dead, or now belongs to something else after a reboot or pid reuse, it kills nothing, still cleans up the run on the host, and drops the record. | covered | internal/remote/cancel_test.go:TestCancelSignalsNothingItCannotTie, internal/remote/cancel_test.go:TestRealCancelSparesAStranger, internal/cmd/verify_cleanup_test.go:TestCancelOnAHost, internal/cmd/verify_cleanup_test.go:TestCancelSaysWhatItDid |
+| `c-6` | Per-run trees don't pile up on the host: a run's tree is gone after a successful collect, a cancel, or the end of an attached leg, and the next dispatch or attached leg for this repo removes any tree whose run is over and no longer needed. It never removes the tree of a scheduled or running run, or of a finished one not yet collected. | covered | internal/remote/treesweep_test.go:TestSweepRemovesOnlyWhatIsOver, internal/remote/treesweep_test.go:TestSweepOfAnAttachedLeg, internal/mutation/launcher_tree_test.go:TestEveryEndLeavesNoTree, internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree, internal/cmd/verify_cleanup_test.go:TestDrainSweepsBeforeItsRun, internal/cmd/verify_isolation_test.go:TestKilledDispatchIsSweptByTheNext |
+| `c-7` | A finished detached run in which a package failed before writing its report is reported by `dross verify status` as failed, naming each such package and its exit code, and no longer as `finished (exit 0)`. | covered | internal/cmd/verify_status_test.go:TestStatusNamesPackagesThatFailedUnreported, internal/cmd/verify_isolation_test.go:TestSequenceRecordsEveryPackage, internal/cmd/verify_isolation_test.go:TestAnyPackageNameIsReadBack, internal/cmd/verify_status_test.go:TestStatusReportsARunCutShortAsFailed, internal/cmd/verify_results_test.go:TestResultsOfARunCutShort |
+| `c-8` | A remote sync from a linked git worktree never leaves the host with a broken `.git`: git commands in the synced tree succeed and resolve to the worktree's own HEAD, and a later sync from the main checkout resolves to that checkout's HEAD. | covered | internal/remote/gitsync_test.go:TestWorktreePushGivesTheHostItsOwnHEAD, internal/remote/gitsync_test.go:TestMainCheckoutPushAfterAWorktreeResolvesToMain, internal/remote/gitsync_test.go:TestWorktreePushGivesSubmodulesTheirOwnGit, internal/remote/gitsync_test.go:TestSubmodulesFollowWhicheverCheckoutWasPushed, internal/remote/gitsync_test.go:TestBorrowedObjectsReachTheHost, internal/remote/gitsync_test.go:TestASubmoduleThatCannotBeSentRefusesThePush, internal/remote/gitsync_test.go:TestRootsWhoseGitIsNotAnOrdinaryDirectory, internal/cmd/verify_isolation_test.go:TestWorktreeDispatchIsAtItsOwnCommit |
+| `c-9` | Whenever dross names the host lock's holder (wait messages, `verify status`, doctor), a recorded holder whose process no longer exists is shown as stale, never as the current holder. | covered | internal/remote/lock_test.go:TestHolderStaleness, internal/remote/hold_test.go:TestAcquireSeesAStaleHolder, internal/cmd/verify_status_test.go:TestStatusWaitingBehindAStaleHolder, internal/cmd/verify_results_test.go:TestResultsWaitingBehindAStaleHolder, internal/cmd/doctor_remote_test.go:TestDoctorLabelsAStaleHolder |
+| `c-10` | A run that finishes, or moves from scheduled to running, while its state is being read is never reported failed. | covered | internal/remote/liveness_test.go:TestStatusOfARunFinishingMidRead, internal/remote/liveness_test.go:TestRealFinishedRunLeavesWholeFiles, internal/cmd/verify_status_test.go:TestStatusExitCodeWinsOverADeadProcess |
+| `c-11` | A run dispatched by an earlier dross still reports status, collects and cancels from the shared workdir. When there isn't enough recorded to tell whether a run is alive, status says its state can't be confirmed, never failed, and `--detach` and cleanup leave it alone. | covered | internal/remote/liveness_test.go:TestStatusOfAnEarlierFinishedRun, internal/cmd/verify_status_test.go:TestStatusOfAnEarlierDrossRunIsUnchanged, internal/cmd/verify_cleanup_test.go:TestCollectScoresTheRunsOwnTree, internal/remote/cancel_test.go:TestRealCancelStopsAnEarlierDrossRun, internal/remote/cancel_test.go:TestCancelSignalsAnEarlierDrossRun, internal/cmd/verify_cleanup_test.go:TestCancelOnAHost, internal/cmd/verify_results_test.go:TestResultsOfAnUnconfirmedRunIsNotAVerdict, internal/cmd/verify_replace_test.go:TestDetachOverARecordedRun, internal/remote/treesweep_test.go:TestSweepRemovesOnlyWhatIsOver |
+| `c-12` | A leg in its own tree starts from what the host already has: with an unchanged lockfile it reinstalls no dependencies, and a push sends only files that changed since the last sync to that host. | covered | internal/mutation/deps_real_test.go:TestRealPackageManagersInstallOnce, internal/mutation/deps_test.go:TestUnchangedLockfileInstallsOnce, internal/mutation/deps_test.go:TestWhatReinstalls, internal/mutation/deps_test.go:TestHooksRunInTheInstallsOrder, internal/mutation/deps_test.go:TestYarnsOwnFilesAreKept, internal/remote/runtree_test.go:TestFirstLegSendsOnlyWhatChanged, internal/remote/runtree_test.go:TestNextLegSendsNothingTheLastOneSent, internal/cmd/verify_isolation_test.go:TestDispatchSendsOnlyWhatChanged |
+
+## Decisions locked
+
+- **run_tree_location** 🔒 **[reversible]** — Each mutation leg gets its own tree beside the granted workdir, under `<granted parent>/.dross-cache/<repo>.runs/`. Run state stays under `.dross-runs/` inside the workdir. `dross test` keeps syncing to the shared workdir. *(A source copy inside the workdir is walked by any repo-wide test a `dross test` runs there (the plan review reproduced two failures in this repo). Mutation scratch already lives under `<granted parent>/.dross-cache/`, so no new kind of authorisation is needed.)*
+- **dead_run_retention** 🔒 **[reversible]** — Keep the finished package reports of a phase's most recent dead run until that phase collects a run or cancels. Remove its source tree. *(detached-run-resume will reuse those reports; the sources are the bulk of the space and can be pushed again.)*
+- **worktree_git_metadata** 🔒 **[reversible]** — A sync from a linked worktree gives the host a real .git at the worktree's HEAD. It does not refuse. *(Refusing would leave worktrees with no remote runs at all; the fault is the dangling pointer file, not the worktree.)*
+
+## Efficacy
+
+- Mutation score: **92.7%** (1657 killed / 131 survived)
+- Criteria coverage: **12/12** covered, 0 uncovered
+- Verdict: **PASS**
+
+## Findings
+
+- **NOTE**: gremlins ran whole-file (adapter-lacks-range-runner) over 62 files: 0.93 over 1788 in-scope mutants. All 131 survivors are NOT COVERED and none is a covered mutant that lived: 125 have no go-cover block and 6 sit in blocks no test ran; efficacy over the 1663 reachable is 1.00. All are accepted; 229 out-of-scope survivors filtered
+- **NOTE**: this replaces the partial verdict of 2026-12-17 12:50 (r-20261217-070129-dd7ac914, c-8 and c-12 weak). t-19 to t-23 closed its four FLAGs
+- **NOTE**: c-8: in an ordinary main checkout, a submodule that itself borrows objects is still sent with an alternates path that only exists here. Pushed from a worktree or a borrowing clone the same submodule is handled
+- **NOTE**: c-8: a populated submodule whose path has spaces or unusual characters now refuses a push from a worktree or a borrowing clone. It used to arrive with a broken .git
+- **NOTE**: t-16 to t-23 were approved by the user task by task and passed the full suite, but had no cold reviewer, unlike t-1 to t-15. For t-19 to t-23 each behaviour was also broken on purpose and the tests failed
+- **NOTE**: the detached ETA read ~4h55m and the run took about 5h30m: it goes by per-package history, so tests that became slower are not in it yet
+- **NOTE**: verify status still offers to collect a finished run already stamped uncollectable; --detach replaces it all the same
+- **NOTE**: a finished run whose checkout was deleted keeps its tree on the host: nothing there shows that it is no longer needed, so no sweep removes it
+- **NOTE**: on a host that hides other users' processes (hidepid) a dead lock holder is still shown as current; lock_test.go pins this as intended
+- **NOTE**: the review FLAGs from t-2, t-8, t-13 and t-14 about doctor's holder line, the scheduled own-run case, cancel's identity check, abandonDispatch's leftover, forbidMeasuring and the README's one-run rule were closed by later tasks (t-7 to t-9, t-11, t-14, t-15)
+
+## Review
+
+`t-1` to `t-15` each passed a cold review, and all 9 blocking findings were fixed. The full log is in `.dross/phases/detached-run-isolation/changes.json`. Some findings it lists as left were fixed by later tasks, such as submodules and borrowed objects (`t-19`) and the ignored `remote_scratch_base` (`t-22`).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

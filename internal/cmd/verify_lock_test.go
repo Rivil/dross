@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/project"
@@ -76,8 +77,8 @@ func TestVerifyStampsTheHolderIdentity(t *testing.T) {
 	if h.Phase != "remote-host-mutex" {
 		t.Errorf("holder phase = %q", h.Phase)
 	}
-	if !regexp.MustCompile(`^r-\d{8}-\d{6}$`).MatchString(h.RunID) {
-		t.Errorf("holder run id = %q, want r-YYYYMMDD-HHMMSS", h.RunID)
+	if !regexp.MustCompile(`^r-\d{8}-\d{6}-[0-9a-f]{8}$`).MatchString(h.RunID) {
+		t.Errorf("holder run id = %q, want r-YYYYMMDD-HHMMSS and a random end", h.RunID)
 	}
 	if !mt.Target.Lock.Wait.Forever {
 		t.Errorf("wait = %+v, want Forever", mt.Target.Lock.Wait)
@@ -90,6 +91,22 @@ func TestVerifyStampsTheHolderIdentity(t *testing.T) {
 	g := adapterByName(t, adapters, "gremlins").(*mutation.Gremlins)
 	if g.Remote == nil || g.Remote.Lock.Holder.Phase != "remote-host-mutex" || g.Remote.Lock.Holder.RunID == "" {
 		t.Errorf("the gremlins adapter's target lacks the holder: %+v", g.Remote)
+	}
+}
+
+// TestRunIDsOfOneSecondDiffer: a run id names directories on a host that other
+// checkouts and machines use too.
+func TestRunIDsOfOneSecondDiffer(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	a, b := newRunID(now), newRunID(now)
+	if a == b {
+		t.Errorf("two run ids minted in one second are both %s", a)
+	}
+	if !strings.HasPrefix(a, "r-20261216-120000-") {
+		t.Errorf("run id %q does not start with the time it was minted", a)
+	}
+	if _, err := remote.RunTree(*detachTarget(), a); err != nil {
+		t.Errorf("no tree can be named after run id %q: %v", a, err)
 	}
 }
 
