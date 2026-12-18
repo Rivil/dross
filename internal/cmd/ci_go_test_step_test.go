@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Every CI `go test` pipes its -json stream through cmd/testsummary (phase
@@ -225,6 +226,23 @@ func hasFlag(args []string, flag string) bool {
 	return false
 }
 
+// testJobTimeout is the test job's per-package limit. cmd/testsummary's
+// capSeconds is the same limit in seconds.
+const testJobTimeout = "20m"
+
+// flagValue is what flag is set to, as `-flag v` or `-flag=v`, or "".
+func flagValue(args []string, flag string) string {
+	for i, a := range args {
+		if v, ok := strings.CutPrefix(a, flag+"="); ok {
+			return v
+		}
+		if a == flag && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
 // goTestStepProblems reports every way one go test invocation breaks the
 // summary wiring — and, in the test job, the coverage_preserved decision.
 func goTestStepProblems(inv goTestInvocation) []string {
@@ -239,8 +257,10 @@ func goTestStepProblems(inv goTestInvocation) []string {
 	if !strings.HasPrefix(pipedTo, "go run ./cmd/testsummary") {
 		problems = append(problems, fmt.Sprintf("go test pipes into %q, not `go run ./cmd/testsummary` — no plain log, no timing table", pipedTo))
 	}
-	if hasFlag(args, "-timeout") {
-		problems = append(problems, "go test carries -timeout — timeout_ceiling: go test's 10m default is the wall, and the 300s budget warning shows regrowth before it")
+	if got := flagValue(args, "-timeout"); inv.job == "test" && got != testJobTimeout {
+		problems = append(problems, fmt.Sprintf("the test job's go test has -timeout %q, want %s — go test's 10m default fails a slow runner, and testsummary's capSeconds assumes this one", got, testJobTimeout))
+	} else if inv.job != "test" && hasFlag(args, "-timeout") {
+		problems = append(problems, "go test carries -timeout outside the test job — go test's 10m default is the wall there")
 	}
 	if inv.job == "test" {
 		for _, f := range []string{"-short", "-skip", "-run"} {
@@ -290,10 +310,12 @@ func TestCIGoTestStepsLive(t *testing.T) {
 	if len(jobs) != 2 || jobs["test"] != 1 || jobs["mutation-ts"] != 1 {
 		t.Errorf("go test invocations by job = %v, want exactly one in test and one in mutation-ts", jobs)
 	}
-	for _, stale := range []string{"Headroom only", "timeout 20m"} {
-		if strings.Contains(readRepoFile(t, ".github/workflows/ci.yml"), stale) {
-			t.Errorf(".github/workflows/ci.yml still carries %q — the -timeout 20m stopgap and its comment are gone (c-2)", stale)
-		}
+	limit, err := time.ParseDuration(testJobTimeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("const capSeconds = %.0f\n", limit.Seconds()); !strings.Contains(readRepoFile(t, "cmd/testsummary/history.go"), want) {
+		t.Errorf("cmd/testsummary/history.go does not say %q — its cap warning must go by the test job's -timeout %s", want, testJobTimeout)
 	}
 	if src := readRepoFile(t, "cmd/testsummary/main.go"); !strings.Contains(src, "package main") || !strings.Contains(src, "func main()") {
 		t.Error("cmd/testsummary/main.go is not a main package — every CI go test pipes into it")
@@ -390,7 +412,8 @@ func TestGoTestStepProblems(t *testing.T) {
 		pipefail = "without `set -o pipefail` or `shell: bash`"
 		noJSON   = "lacks -json"
 		noPipe   = "not `go run ./cmd/testsummary`"
-		timeout  = "carries -timeout"
+		badLimit = "want 20m"
+		timeout  = "carries -timeout outside the test job"
 		short    = "carries -short"
 		skip     = "carries -skip"
 		runFlag  = "carries -run"
@@ -405,27 +428,28 @@ func TestGoTestStepProblems(t *testing.T) {
 		}
 		return s + "        run: " + run + "\n"
 	}
-	const good = "set -o pipefail; go test -race -count=1 -json ./... | go run ./cmd/testsummary"
+	const good = "set -o pipefail; go test -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"
 	for _, tc := range []struct {
 		name, wf string
 		want     []string
 	}{
 		{"the real test-job shape", step("test", "bash", good), nil},
 		{"pipefail alone is enough", step("test", "", good), nil},
-		{"shell: bash alone is enough", step("test", "bash", "go test -race -count=1 -json ./... | go run ./cmd/testsummary"), nil},
+		{"shell: bash alone is enough", step("test", "bash", "go test -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), nil},
 		{"a narrowed run outside the test job", step("mutation-ts", "", "set -o pipefail; go test -count=1 -json -run 'TestX|TestY' ./internal/mutation/ | go run ./cmd/testsummary"), nil},
 		{"-p 1 over two packages outside the test job", step("mutation-ts", "", "set -o pipefail; go test -p 1 -count=1 -json -run 'TestX' ./internal/mutation/ ./internal/verify/ | go run ./cmd/testsummary"), nil},
-		{"no pipefail", step("test", "", "go test -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{pipefail}},
-		{"no -json", step("test", "bash", "set -o pipefail; go test -race -count=1 ./... | go run ./cmd/testsummary"), []string{noJSON}},
-		{"not piped", step("test", "bash", "go test -race -count=1 -json ./..."), []string{noPipe}},
-		{"piped elsewhere", step("test", "bash", "go test -race -count=1 -json ./... | tee out.json"), []string{noPipe}},
-		{"-timeout 20m", step("test", "bash", "set -o pipefail; go test -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), []string{timeout}},
-		{"-timeout=20m", step("test", "bash", "set -o pipefail; go test -race -count=1 -timeout=20m -json ./... | go run ./cmd/testsummary"), []string{timeout}},
+		{"no pipefail", step("test", "", "go test -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), []string{pipefail}},
+		{"no -json", step("test", "bash", "set -o pipefail; go test -race -count=1 -timeout 20m ./... | go run ./cmd/testsummary"), []string{noJSON}},
+		{"not piped", step("test", "bash", "go test -race -count=1 -timeout 20m -json ./..."), []string{noPipe}},
+		{"piped elsewhere", step("test", "bash", "go test -race -count=1 -timeout 20m -json ./... | tee out.json"), []string{noPipe}},
+		{"-timeout=20m", step("test", "bash", "set -o pipefail; go test -race -count=1 -timeout=20m -json ./... | go run ./cmd/testsummary"), nil},
+		{"no -timeout", step("test", "bash", "set -o pipefail; go test -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{badLimit}},
+		{"-timeout 0", step("test", "bash", "set -o pipefail; go test -race -count=1 -timeout 0 -json ./... | go run ./cmd/testsummary"), []string{badLimit}},
 		{"-timeout 0 outside the test job", step("mutation-ts", "", "set -o pipefail; go test -count=1 -timeout 0 -json -run 'TestX' ./internal/mutation/ | go run ./cmd/testsummary"), []string{timeout}},
-		{"-short", step("test", "bash", "go test -short -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{short}},
-		{"-skip=", step("test", "bash", "go test -skip=TestSlow -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{skip}},
-		{"-run", step("test", "bash", "go test -run TestA -race -count=1 -json ./... | go run ./cmd/testsummary"), []string{runFlag}},
-		{"lost -race, -count=1 and ./...", step("test", "bash", "go test -json ./internal/... | go run ./cmd/testsummary"), []string{noRace, noCount, noAll}},
+		{"-short", step("test", "bash", "go test -short -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), []string{short}},
+		{"-skip=", step("test", "bash", "go test -skip=TestSlow -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), []string{skip}},
+		{"-run", step("test", "bash", "go test -run TestA -race -count=1 -timeout 20m -json ./... | go run ./cmd/testsummary"), []string{runFlag}},
+		{"lost -race, -count=1 and ./...", step("test", "bash", "go test -timeout 20m -json ./internal/... | go run ./cmd/testsummary"), []string{noRace, noCount, noAll}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invs := goTestSteps(tc.wf)
