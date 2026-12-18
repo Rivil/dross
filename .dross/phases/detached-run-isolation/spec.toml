@@ -115,3 +115,8 @@ new = ["fakehost.go"]
   text = "dross test warns that a detached run 'is running' on the host from the recorded state alone (inFlightRunWarning, internal/cmd/test.go), so a run that failed or finished hours ago is still announced as running. Ask the host, or say the state is the recorded one, as verify status does."
   why = "Seen live on 2026-12-17: yesterday's failed run was announced as running before three suites."
   dismissed = true
+
+[[deferred]]
+  id = "6068696cbe773bdb"
+  text = "Speed up internal/cmd's tests. In CI under -race the package takes 390s to over 600s depending on the runner, against the 300s budget cmd-test-duration set and met. Start from the slowest-tests table in the CI step summary; bring the test job's -timeout back down if it gets well under."
+  why = "It reached go test's 10m default twice on PR #299 on 2026-12-18 with no test at fault, so the limit went to 20m. That buys room but does not make the suite faster."
