@@ -243,32 +243,32 @@ func pkgStream(pkg string, s float64) string {
 }
 
 // TestCapWarning (c-2, decision cap_source): a package at or over 90% of the
-// 600s cap draws one cap warning; the 300s budget warning is unchanged.
+// 1200s cap draws one cap warning; the 300s budget warning is unchanged.
 func TestCapWarning(t *testing.T) {
-	out, _ := reduce(t, pkgStream("example.com/edge", 540.0))
+	out, _ := reduce(t, pkgStream("example.com/edge", 1080.0))
 	ws := warningsTitled(out, "test cap")
-	if len(ws) != 1 || !strings.Contains(ws[0], "example.com/edge") || !strings.Contains(ws[0], "540.0") || !strings.Contains(ws[0], "600s") {
-		t.Errorf("a package at exactly 540.0s: want one cap warning naming it, 540.0 and the 600s cap, got %q", ws)
+	if len(ws) != 1 || !strings.Contains(ws[0], "example.com/edge") || !strings.Contains(ws[0], "1080.0") || !strings.Contains(ws[0], "1200s") {
+		t.Errorf("a package at exactly 1080.0s: want one cap warning naming it, 1080.0 and the 1200s cap, got %q", ws)
 	}
 
-	out, _ = reduce(t, pkgStream("example.com/under", 539.9))
+	out, _ = reduce(t, pkgStream("example.com/under", 1079.9))
 	if ws := warningsTitled(out, "test cap"); len(ws) != 0 {
-		t.Errorf("a package at 539.9s drew a cap warning: %q", ws)
+		t.Errorf("a package at 1079.9s drew a cap warning: %q", ws)
 	}
 
-	out, code := reduce(t, pkgStream("example.com/big", 541))
+	out, code := reduce(t, pkgStream("example.com/big", 1081))
 	if code != 0 {
 		t.Errorf("exit = %d for an all-pass stream over the cap line, want 0", code)
 	}
 	if ws := warningsTitled(out, "test cap"); len(ws) != 1 {
-		t.Errorf("a 541s package: want one cap warning, got %q", ws)
+		t.Errorf("a 1081s package: want one cap warning, got %q", ws)
 	}
 	budget := warningsTitled(out, "test budget")
-	if want := "::warning title=test budget::example.com/big took 541.0s, over the 300s per-package budget"; len(budget) != 1 || budget[0] != want {
+	if want := "::warning title=test budget::example.com/big took 1081.0s, over the 300s per-package budget"; len(budget) != 1 || budget[0] != want {
 		t.Errorf("budget warning = %q, want exactly %q", budget, want)
 	}
-	if capSeconds != 600 {
-		t.Errorf("capSeconds = %d, want 600 (go test's default timeout)", capSeconds)
+	if capSeconds != 1200 {
+		t.Errorf("capSeconds = %d, want 1200 (ci.yml's -timeout 20m)", capSeconds)
 	}
 }
 
@@ -276,21 +276,21 @@ func TestCapWarning(t *testing.T) {
 // toward it draws a trend warning; one already at the line draws the cap
 // warning instead, never both.
 func TestTrendWarning(t *testing.T) {
-	rising := series(400, 410, 420, 430, 440) // trends to exactly 540
+	rising := series(940, 950, 960, 970, 980) // trends to exactly 1080
 	at := func(s float64) []result { return []result{{Package: "p", Action: "pass", Elapsed: s}} }
 
-	ws := capWarnings(at(545), rising, "")
+	ws := capWarnings(at(1085), rising, "")
 	if len(ws) != 1 || !strings.HasPrefix(ws[0], "::warning title=test cap::p ") {
-		t.Errorf("545s with a rising history: want the cap warning only, got %q", ws)
+		t.Errorf("1085s with a rising history: want the cap warning only, got %q", ws)
 	}
-	ws = capWarnings(at(400), rising, "")
-	if len(ws) != 1 || !strings.HasPrefix(ws[0], "::warning title=test trend::p ") || !strings.Contains(ws[0], "540s") {
-		t.Errorf("400s with a rising history: want one trend warning naming p and 540s, got %q", ws)
+	ws = capWarnings(at(940), rising, "")
+	if len(ws) != 1 || !strings.HasPrefix(ws[0], "::warning title=test trend::p ") || !strings.Contains(ws[0], "1080s") {
+		t.Errorf("940s with a rising history: want one trend warning naming p and 1080s, got %q", ws)
 	}
-	if ws := capWarnings(at(400), series(400, 400, 400, 400, 400), ""); len(ws) != 0 {
-		t.Errorf("400s with a flat history: want no warning, got %q", ws)
+	if ws := capWarnings(at(940), series(940, 940, 940, 940, 940), ""); len(ws) != 0 {
+		t.Errorf("940s with a flat history: want no warning, got %q", ws)
 	}
-	testRow := []result{{Package: "p", Test: "TestSlow", Action: "pass", Elapsed: 900}}
+	testRow := []result{{Package: "p", Test: "TestSlow", Action: "pass", Elapsed: 1800}}
 	if ws := capWarnings(testRow, rising, ""); len(ws) != 0 {
 		t.Errorf("a test row (not a package) drew %q", ws)
 	}

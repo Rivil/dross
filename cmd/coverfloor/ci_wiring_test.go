@@ -146,7 +146,7 @@ jobs:
     steps:
       - name: go test
         shell: bash
-        run: set -o pipefail; go test -race -count=1 -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
+        run: set -o pipefail; go test -race -count=1 -timeout 20m -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
       - name: coverage floor
         run: go run ./cmd/coverfloor "$RUNNER_TEMP/cover.out"
   other:
@@ -193,7 +193,7 @@ jobs:
         run: go run ./cmd/coverfloor "$RUNNER_TEMP/cover.out"
       - name: go test
         shell: bash
-        run: set -o pipefail; go test -race -count=1 -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
+        run: set -o pipefail; go test -race -count=1 -timeout 20m -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
   other:
     steps:
       - run: go run ./cmd/coverfloor "$RUNNER_TEMP/cover.out"

@@ -73,11 +73,12 @@ jobs:
       # -json through cmd/testsummary: the log reads as plain go test output
       # (failures only), and the step summary gets the 20 slowest tests,
       # per-package totals, and a warning for any package over 300s. pipefail
-      # keeps go test's own exit status in the verdict. No -timeout: go test's
-      # 10m default is the wall, and the 300s warning shows regrowth long
-      # before it (decision timeout_ceiling). TestCIGoTestStepsLive pins this
-      # line. -coverprofile is plain per-package (no -coverpkg) and feeds the
-      # coverage floor step below.
+      # keeps go test's own exit status in the verdict. -timeout 20m, not go
+      # test's 10m default: on a slow runner internal/cmd under -race reached
+      # that one with no test at fault. The 300s warning still shows regrowth
+      # long before the wall. testsummary's capSeconds is the same limit, and
+      # TestCIGoTestStepsLive pins both. -coverprofile is plain per-package (no
+      # -coverpkg) and feeds the coverage floor step below.
       #
       # Timing history (phase ci-timing-trend, locked decision history_store):
       # testsummary reads per-package totals of past main runs from
@@ -98,7 +99,7 @@ jobs:
         shell: bash
         env:
           TESTSUMMARY_HISTORY: ${{ runner.temp }}/test-timing/history.json
-        run: set -o pipefail; go test -race -count=1 -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
+        run: set -o pipefail; go test -race -count=1 -timeout 20m -json -coverprofile="$RUNNER_TEMP/cover.out" ./... | go run ./cmd/testsummary
 
       # always(): a red run's timings are still real timings. Main pushes only,
       # and first attempts only: a cache key is immutable, so a re-run's save

@@ -147,12 +147,12 @@ func TestRunHistoryUnset(t *testing.T) {
 // code, either way.
 func TestRunWarningsKeepVerdict(t *testing.T) {
 	rising := history{}
-	for i, s := range []float64{400, 410, 420, 430, 440} {
+	for i, s := range []float64{940, 950, 960, 970, 980} {
 		rising.Entries = append(rising.Entries, historyEntry{SHA: string(rune('a' + i)), Packages: map[string]float64{
 			"example.com/trend": s, "example.com/cap": s,
 		}})
 	}
-	pass := pkgStream("example.com/trend", 400) + pkgStream("example.com/cap", 545)
+	pass := pkgStream("example.com/trend", 940) + pkgStream("example.com/cap", 1085)
 	fail := pass + timed("start", "example.com/bad", "", 0) + timed("fail", "example.com/bad", "", 1)
 	for _, c := range []struct {
 		stream string

@@ -13,7 +13,7 @@ import (
 // -coverprofile. The self-test below runs the fixture with exactly these, so
 // what it proves about the real toolchain is what CI's profile holds; the CI
 // wiring test pins the workflow's go test line to this same list.
-var fixtureCoverFlags = []string{"-race", "-count=1", "-json"}
+var fixtureCoverFlags = []string{"-race", "-count=1", "-timeout", "20m", "-json"}
 
 // fixtureModulePath is the self-test's throwaway module. Its sources live here,
 // inline, and are written to a temp dir, so no tracked package ever sits below
