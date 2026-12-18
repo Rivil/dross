@@ -1046,7 +1046,10 @@ func Probe(t Target, tools []string) (Readiness, error) {
 	}
 	r := Readiness{Cores: cores}
 	for _, tool := range tools {
-		if _, err := Exec(t, []string{"command", "-v", tool}); err != nil {
+		// Through sh, because Exec ends in `exec` and `command` is a shell
+		// builtin. Fedora and macOS also ship it as a program, Debian and Ubuntu
+		// do not, and there every tool would read as missing.
+		if _, err := Exec(t, []string{"sh", "-c", `command -v "$1"`, "sh", tool}); err != nil {
 			if errors.Is(err, ErrRemoteCommand) {
 				r.Missing = append(r.Missing, tool)
 				continue
