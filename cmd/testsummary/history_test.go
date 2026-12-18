@@ -135,16 +135,16 @@ func TestBaselineMedian(t *testing.T) {
 }
 
 // TestTrend (decision trend_rule, c-3): a least-squares line over the last
-// 10 entries, >= 5 points, rising, reaching 540s within 10 more runs.
+// 10 entries, >= 5 points, rising, reaching 1080s within 10 more runs.
 func TestTrend(t *testing.T) {
-	// 80, 130, …, 530 then ten runs flat at 530: the last ten are flat, while
+	// 620, 670, …, 1070 then ten runs flat at 1070: the last ten are flat, while
 	// a fit over all twenty — or over the first ten — would warn.
 	var riseThenFlat []float64
 	for i := 0; i < 10; i++ {
-		riseThenFlat = append(riseThenFlat, 80+50*float64(i))
+		riseThenFlat = append(riseThenFlat, 620+50*float64(i))
 	}
 	for i := 0; i < 10; i++ {
-		riseThenFlat = append(riseThenFlat, 530)
+		riseThenFlat = append(riseThenFlat, 1070)
 	}
 
 	cases := []struct {
@@ -152,15 +152,15 @@ func TestTrend(t *testing.T) {
 		h    history
 		want bool
 	}{
-		{"4 rising points", series(500, 520, 540, 560), false},
+		{"4 rising points", series(1040, 1060, 1080, 1100), false},
 		{"5 flat", series(100, 100, 100, 100, 100), false},
 		{"5 falling", series(500, 400, 300, 200, 100), false},
-		{"flat above the line", series(545, 545, 545, 545, 545), false},
-		{"falling above the line", series(600, 586.25, 572.5, 558.75, 545), false},
-		// fit at x=14 is exactly 540.0 (x=13 → 530, x=15 → 550)
-		{"reaches 540.0", series(400, 410, 420, 430, 440), true},
-		// fit at x=14 is 539.5 (x=15 → 549.5)
-		{"reaches 539.5", series(399.5, 409.5, 419.5, 429.5, 439.5), false},
+		{"flat above the line", series(1085, 1085, 1085, 1085, 1085), false},
+		{"falling above the line", series(1140, 1126.25, 1112.5, 1098.75, 1085), false},
+		// fit at x=14 is exactly 1080.0 (x=13 → 1070, x=15 → 1090)
+		{"reaches 1080.0", series(940, 950, 960, 970, 980), true},
+		// fit at x=14 is 1079.5 (x=15 → 1089.5)
+		{"reaches 1079.5", series(939.5, 949.5, 959.5, 969.5, 979.5), false},
 		{"rise confined to the first ten", series(riseThenFlat...), false},
 	}
 	for _, c := range cases {
@@ -168,8 +168,8 @@ func TestTrend(t *testing.T) {
 			t.Errorf("%s: trend = %v, want %v", c.name, got, c.want)
 		}
 	}
-	if trendWindow != 10 || trendMinPoints != 5 || trendHorizon != 10 || capWarnSeconds != 540 {
-		t.Errorf("trend constants = %d/%d/%d/%d, want 10/5/10/540 (decision trend_rule)",
+	if trendWindow != 10 || trendMinPoints != 5 || trendHorizon != 10 || capWarnSeconds != 1080 {
+		t.Errorf("trend constants = %d/%d/%d/%d, want 10/5/10/1080 (decision trend_rule)",
 			trendWindow, trendMinPoints, trendHorizon, capWarnSeconds)
 	}
 }
@@ -181,7 +181,7 @@ func TestTrendExcludesSHA(t *testing.T) {
 	// hold another package; the newest entry is the excluded sha. Dropping it
 	// first leaves all five points in the window; windowing first would leave
 	// four.
-	h := series(400, 410, 420, 430, 440)
+	h := series(940, 950, 960, 970, 980)
 	for i := 5; i < 10; i++ {
 		h.Entries = append(h.Entries, historyEntry{SHA: fmt.Sprintf("s%d", i), Packages: map[string]float64{"q": 1}})
 	}
@@ -190,11 +190,11 @@ func TestTrendExcludesSHA(t *testing.T) {
 		t.Error("excluded newest entry: trend = false, want the five earlier points to warn")
 	}
 
-	// A flat history whose newest entry — the excluded sha — spikes to 1000s:
+	// A flat history whose newest entry — the excluded sha — spikes to 1500s:
 	// the spike would warn if it counted.
-	h = series(300, 300, 300, 300, 300, 300, 300, 300, 300, 1000)
+	h = series(300, 300, 300, 300, 300, 300, 300, 300, 300, 1500)
 	if h.trend("p", "s9") {
-		t.Error("excluded 1000s self-entry: trend = true, want it ignored")
+		t.Error("excluded 1500s self-entry: trend = true, want it ignored")
 	}
 	if !h.trend("p", "") {
 		t.Error("control: the same history with nothing excluded should warn")

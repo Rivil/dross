@@ -10,8 +10,8 @@ import (
 
 // budgetSeconds is the per-package budget (locked decision timeout_ceiling). A
 // package over it earns a warning annotation, never a failure: a warning
-// cannot flake CI on a slow runner, and go test's own 10m default stays the
-// only hard wall.
+// cannot flake CI on a slow runner, and go test's -timeout stays the only hard
+// wall.
 const budgetSeconds = 300
 
 // slowestRows is how many tests the timing table lists (locked decision
@@ -82,7 +82,7 @@ func budgetWarnings(results []result) []string {
 }
 
 // capWarnings is the cap and trend `::warning`s for this run's packages. A
-// package at or over capWarnSeconds (90% of go test's 10m wall) draws a cap
+// package at or over capWarnSeconds (90% of go test's 20m wall) draws a cap
 // warning; one under it whose history — minus the entry for excludeSHA, so a
 // re-run never trends against itself — is heading for that line draws a trend
 // warning instead. Neither ever changes the exit code.
@@ -92,7 +92,7 @@ func capWarnings(results []result, h history, excludeSHA string) []string {
 		switch {
 		case r.Test != "":
 		case r.Elapsed >= capWarnSeconds:
-			out = append(out, fmt.Sprintf("::warning title=test cap::%s took %.1fs, at or over 90%% of the %ds cap (go test's default timeout)\n",
+			out = append(out, fmt.Sprintf("::warning title=test cap::%s took %.1fs, at or over 90%% of the %ds cap (ci.yml's go test -timeout)\n",
 				escapeData(r.Package), r.Elapsed, capSeconds))
 		case h.trend(r.Package, excludeSHA):
 			out = append(out, fmt.Sprintf("::warning title=test trend::%s took %.1fs and its timing history is on course to reach %ds (90%% of the %ds cap) within %d runs\n",

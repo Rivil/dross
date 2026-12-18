@@ -13,7 +13,7 @@
 // With $TESTSUMMARY_HISTORY set it also keeps a timing history in that file
 // (CI persists it through actions/cache): the package totals table gains each
 // package's baseline — the median of its history — and this run's delta; a
-// package at or over 90% of go test's 10m cap draws a cap `::warning`, and one
+// package at or over 90% of go test's 20m cap draws a cap `::warning`, and one
 // under it whose history is heading there draws a trend `::warning`. The
 // entry for $GITHUB_SHA is left out of both, so a re-run never compares
 // against itself, and this run's totals are then saved under $GITHUB_SHA,

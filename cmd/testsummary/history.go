@@ -10,10 +10,10 @@ import (
 	"sort"
 )
 
-// capSeconds is the per-package hard wall: go test's own 10m default timeout
-// (locked decision cap_source). CI passes no -timeout, so this is the cap a
-// package actually dies at.
-const capSeconds = 600
+// capSeconds is the per-package hard wall: the -timeout 20m ci.yml gives the
+// test job's go test, so the cap a package actually dies at. The two change
+// together (TestCIGoTestStepsLive).
+const capSeconds = 1200
 
 // capWarnSeconds is the line a package draws a cap warning at, and the line a
 // trend warns about reaching: 90% of the cap.
