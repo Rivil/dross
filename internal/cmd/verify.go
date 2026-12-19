@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -187,7 +188,7 @@ func Verify() *cobra.Command {
 					return err
 				}
 				if len(steps) == 0 {
-					return fmt.Errorf("nothing to mutate for phase %s — no Go packages in scope", phaseID)
+					return fmt.Errorf("nothing to mutate for phase %s — no Go files in scope besides tests and fixtures", phaseID)
 				}
 				eta := announceGremlinsETA(filepath.Dir(root), files, adapters)
 				return dispatchDetachedETA(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore, eta)
@@ -617,6 +618,9 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 		State:          "scheduled",
 		MeasuredCommit: measured.Commit,
 		MeasuredTree:   measured.Tree,
+		// Read off the steps dispatched, so it cannot disagree with the report
+		// names they write to.
+		FileScoped: slices.ContainsFunc(steps, func(s mutation.PackageStep) bool { return isScopedReport(s.ReportRel) }),
 	}
 	if eta != nil {
 		eta.stamp(&rec)
@@ -1000,6 +1004,13 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		return err
 	}
 	files, gone := mutationCandidates(candidates)
+	measured := treefp.Measured{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree}
+	deleted, gone, err := deletedSinceDispatch(openMeasuredSource(repoDir, measured), gone)
+	if err != nil {
+		return err
+	}
+	files = append(files, deleted...)
+	slices.Sort(files)
 
 	adapters, _, err := configuredAdaptersFn(proj, root, false, phaseID, remote.Forever)
 	if err != nil {
@@ -1009,6 +1020,9 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	if err != nil {
 		return err
 	}
+	// As it was dispatched, whatever the project's gremlins config says today: it
+	// decides which report names to look for.
+	g.FileScoped = rec.FileScoped
 	steps, err := g.DetachSteps(files)
 	if err != nil {
 		return err
@@ -1022,7 +1036,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	}
 	collectHostLog(repoDir, phaseID, g.Name(), target, rec.RunDir)
 
-	useMeasuredSource([]mutation.Adapter{g}, repoDir, treefp.Measured{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree})
+	useMeasuredSource([]mutation.Adapter{g}, repoDir, measured)
 
 	// rec.Host, not the grant: Collect names the machine that MEASURED these
 	// reports when it refuses one, and c-5 turns on that being the recorded
@@ -1116,6 +1130,27 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
 	dropLeftovers(root, dirs)
 	return finishErr
+}
+
+// deletedSinceDispatch splits gone, the in-scope files missing from the work
+// tree, into those that were there when src's run was dispatched and the rest.
+// The run measured the first kind, and their package's report is collected even
+// when the whole package has been deleted here since. The rest were deleted by
+// the phase before the dispatch, and the run never had them. Without a measured
+// tree to look in, every file is taken for one of those.
+func deletedSinceDispatch(src *measuredSource, gone []string) (deleted, rest []string, err error) {
+	for _, f := range gone {
+		_, err := src.Read(f)
+		if errors.Is(err, survivor.ErrSubjectGone) {
+			rest = append(rest, f)
+			continue
+		}
+		if err != nil {
+			return nil, nil, fmt.Errorf("could not tell whether %s was there when the run was dispatched: %w", f, err)
+		}
+		deleted = append(deleted, f)
+	}
+	return deleted, rest, nil
 }
 
 // verifyStatus registers `dross verify status`.

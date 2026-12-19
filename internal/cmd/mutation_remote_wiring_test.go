@@ -178,13 +178,23 @@ func TestBothSitesBuildTheSameGremlins(t *testing.T) {
 	fromDrain := mt.Gremlins(fromVerify.ProjectRoot, p, nil)
 
 	// Each site mints its own run id on the host lock (a second-resolution
-	// stamp), which is the one field the two are MEANT to differ on; the
-	// holder's project and wait must still agree.
+	// stamp), so the two are MEANT to differ there; the holder's project and
+	// wait must still agree.
 	if fromVerify.Remote.Lock.Holder.RunID == "" || fromDrain.Remote.Lock.Holder.RunID == "" {
 		t.Errorf("a site built a remote target with no lock holder: verify=%+v drain=%+v",
 			fromVerify.Remote.Lock, fromDrain.Remote.Lock)
 	}
 	fromVerify.Remote.Lock.Holder.RunID, fromDrain.Remote.Lock.Holder.RunID = "", ""
+
+	// What is measured is the other difference: verify's leg is held to the
+	// phase's files, and the drain's covers whole packages.
+	if !fromVerify.FileScoped || !fromVerify.KeepUncovered {
+		t.Errorf("verify's gremlins: FileScoped %v, KeepUncovered %v; want both on", fromVerify.FileScoped, fromVerify.KeepUncovered)
+	}
+	if fromDrain.FileScoped || fromDrain.KeepUncovered {
+		t.Errorf("the drain's gremlins: FileScoped %v, KeepUncovered %v; want both off", fromDrain.FileScoped, fromDrain.KeepUncovered)
+	}
+	fromVerify.FileScoped, fromVerify.KeepUncovered = false, false
 	if !reflect.DeepEqual(fromVerify, fromDrain) {
 		t.Errorf("the two construction sites disagree:\n verify: %+v\n drain:  %+v", fromVerify, fromDrain)
 	}

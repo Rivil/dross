@@ -246,6 +246,13 @@ type DetachedRun struct {
 	ETABasis   string `toml:"eta_basis,omitempty"`
 	Workers    int    `toml:"workers,omitzero"`
 
+	// FileScoped says the run was held to the phase's files, which puts its
+	// reports under names of their own (mutation.GremlinsScopedSuffix). Collect
+	// reads it here because the project's gremlins config, which decides it, can
+	// change in between. False for a run dispatched before there was a choice,
+	// and those all ran over whole packages.
+	FileScoped bool `toml:"file_scoped,omitempty"`
+
 	// Retained is the phase's last run that died, whose finished package
 	// reports are kept until the phase collects or cancels; nil when none is.
 	Retained *RetainedRun `toml:"retained,omitempty"`

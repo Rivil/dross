@@ -2,6 +2,7 @@ package mutationcfg
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -225,8 +226,9 @@ func TestResolveTuningFallsBackWhenUnreached(t *testing.T) {
 }
 
 // TestDrainAndVerifyBuildTheSameGremlins: constructing via Configured and via
-// Tuning.Gremlins with identical inputs yields deep-equal *mutation.Gremlins —
-// the drain's classification and verify's measurement share one constructor.
+// Tuning.Gremlins with identical inputs yields the same *mutation.Gremlins but
+// for the two switches that hold verify's to the phase's files — the drain's
+// classification and verify's measurement share one constructor.
 func TestDrainAndVerifyBuildTheSameGremlins(t *testing.T) {
 	p := &project.Project{}
 	p.Mutation.Adapters = []string{"gremlins"}
@@ -254,6 +256,14 @@ func TestDrainAndVerifyBuildTheSameGremlins(t *testing.T) {
 		t.Fatalf("adapter is %T, want *mutation.Gremlins", adapters[0])
 	}
 	fromDrain := mt.Gremlins(filepath.Dir(root), p, src.CacheVars(p, filepath.Dir(root)))
+	if !fromVerify.FileScoped || !fromVerify.KeepUncovered {
+		t.Errorf("verify's gremlins: FileScoped %v, KeepUncovered %v; want both on", fromVerify.FileScoped, fromVerify.KeepUncovered)
+	}
+	if fromDrain.FileScoped || fromDrain.KeepUncovered {
+		t.Errorf("the drain's gremlins: FileScoped %v, KeepUncovered %v; want both off", fromDrain.FileScoped, fromDrain.KeepUncovered)
+	}
+	// What is measured is the one thing the two are meant to differ on.
+	fromVerify.FileScoped, fromVerify.KeepUncovered = false, false
 	if !reflect.DeepEqual(fromVerify, fromDrain) {
 		t.Errorf("the two construction sites disagree:\n verify: %+v\n drain:  %+v", fromVerify, fromDrain)
 	}
@@ -294,4 +304,69 @@ func TestConfiguredThreadsCacheVars(t *testing.T) {
 	if _, _, err := Configured(p, "", false, Source{}); err != nil {
 		t.Errorf("an empty Source failed: %v", err)
 	}
+}
+
+// TestProjectExclusionsTurnFileScopingOff: a file-scoped run would replace the
+// project's own exclude-files, so a config that sets it keeps whole packages. The
+// uncovered survivors are kept either way.
+func TestProjectExclusionsTurnFileScopingOff(t *testing.T) {
+	const name = ".gremlins.yaml"
+	const excludes = "unleash:\n  exclude-files: [gen]\n"
+	for _, tc := range []struct {
+		what   string
+		files  map[string]string
+		scoped bool
+	}{
+		{"no config", nil, true},
+		{"nothing excluded", map[string]string{name: "unleash:\n  tags: e2e\n  workers: 2\n"}, true},
+		{"a comment about it", map[string]string{name: "unleash:\n  # exclude-files: [gen]\n  tags: e2e\n"}, true},
+		{"an unrelated file", map[string]string{"notes.yaml": excludes}, true},
+		{"a list", map[string]string{name: "unleash:\n  exclude-files:\n    - gen\n"}, false},
+		{"flow style, after other keys", map[string]string{name: "unleash: {tags: e2e, exclude-files: [gen]}\n"}, false},
+		{"another letter case", map[string]string{name: "Unleash:\n  Exclude-Files: [gen]\n"}, false},
+		{".gremlins.yml", map[string]string{".gremlins.yml": excludes}, false},
+		{".gremlins.toml", map[string]string{".gremlins.toml": "[unleash]\nexclude-files = [\"gen\"]\n"}, false},
+		{".gremlins.json", map[string]string{".gremlins.json": `{"unleash": {"exclude-files": ["gen"]}}`}, false},
+		{".gremlins", map[string]string{".gremlins": excludes}, false},
+		{"the second of two configs", map[string]string{name: "silent: true\n", ".gremlins.yml": excludes}, false},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			repo := t.TempDir()
+			for f, body := range tc.files {
+				if err := os.WriteFile(filepath.Join(repo, f), []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if g := configuredGremlins(t, repo); g.FileScoped != tc.scoped || !g.KeepUncovered {
+				t.Errorf("FileScoped %v, KeepUncovered %v; want %v and true", g.FileScoped, g.KeepUncovered, tc.scoped)
+			}
+			if why := WholePackagesWhy(repo); (why == "") != tc.scoped || (!tc.scoped && !strings.Contains(why, "exclude-files")) {
+				t.Errorf("reason = %q, for FileScoped %v", why, tc.scoped)
+			}
+		})
+	}
+	t.Run("a config that cannot be read", func(t *testing.T) {
+		repo := t.TempDir()
+		if err := os.Mkdir(filepath.Join(repo, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if g := configuredGremlins(t, repo); g.FileScoped || !g.KeepUncovered {
+			t.Errorf("FileScoped %v, KeepUncovered %v; want whole packages, uncovered kept", g.FileScoped, g.KeepUncovered)
+		}
+		if why := WholePackagesWhy(repo); !strings.Contains(why, name+" could not be read") || strings.Contains(why, repo) {
+			t.Errorf("reason = %q, want %s could not be read, without the absolute path", why, name)
+		}
+	})
+}
+
+// configuredGremlins is verify's gremlins adapter for the project at repo.
+func configuredGremlins(t *testing.T, repo string) *mutation.Gremlins {
+	t.Helper()
+	p := &project.Project{}
+	p.Mutation.Adapters = []string{"gremlins"}
+	as, _, err := Configured(p, filepath.Join(repo, ".dross"), false, Source{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return as[0].(*mutation.Gremlins)
 }

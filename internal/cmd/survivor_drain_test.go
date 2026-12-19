@@ -399,6 +399,51 @@ func TestDrainReadsRecordedReport(t *testing.T) {
 	}
 }
 
+// TestDrainRefusesAScopedReport: a report of some of a package's files, with no
+// survivor in them, is not a package without survivors.
+func TestDrainRefusesAScopedReport(t *testing.T) {
+	dir := drainFixture(t, []string{"./internal"})
+	whole := mutation.GremlinsReportPath(dir, "./internal")
+	scoped := filepath.Join(filepath.Dir(whole), "internal"+mutation.GremlinsScopedSuffix+".json")
+	for _, p := range []string{whole, scoped} {
+		mustWrite(t, p, gremlinsReportWith("y.go", mutantJSON(4, "OP", "KILLED")))
+	}
+	var out string
+	if err := runCmdCapturing(t, &out, Survivor(), "drain", "--report", whole); err != nil || !strings.Contains(out, "0 unclassified") {
+		t.Fatalf("premise broken, the whole report is clean: %v\n%s", err, out)
+	}
+	for _, args := range [][]string{{"--report", scoped}, {"--report", whole, "--report", scoped}} {
+		out = ""
+		err := runCmdCapturing(t, &out, Survivor(), append([]string{"drain"}, args...)...)
+		if err == nil || !strings.Contains(err.Error(), scoped) || !strings.Contains(err.Error(), "part of a package") {
+			t.Errorf("drain %v: err = %v, want a refusal naming the partial report", args, err)
+		}
+		if strings.Contains(out, "unclassified") {
+			t.Errorf("drain %v gave a verdict:\n%s", args, out)
+		}
+	}
+}
+
+// TestDrainRunsWholePackages: the drain's own gremlins run leaves no file out,
+// whatever verify's does, and reads the whole package's report back.
+func TestDrainRunsWholePackages(t *testing.T) {
+	dir := drainFixture(t, []string{"./internal"})
+	fakeGremlinsOnPath(t)
+	withDrainTTY(t, false)
+	out, _, err := runDrain(t)
+	if err == nil || !strings.Contains(out, "internal/y.go:4") {
+		t.Fatalf("the drain did not report the run's survivor (err %v):\n%s", err, out)
+	}
+	logs := drainLogs(t, dir)
+	if len(logs) != 1 {
+		t.Fatalf("drain logs %v, want one", logs)
+	}
+	argv, _, _ := strings.Cut(mustRead(t, logs[0]), "\n")
+	if !strings.Contains(argv, "--output reports/gremlins/internal.json") || strings.Contains(argv, "--exclude-files") {
+		t.Errorf("the drain ran %q, want the whole package", argv)
+	}
+}
+
 // TestDrainStoreLoadFailureIsLoud: a store that will not load must stop the
 // drain rather than yield an empty acceptance map, which would re-report every
 // accepted survivor as outstanding and train the user to ignore the output.
