@@ -4842,8 +4842,8 @@
     },
     "reverify-changed-files/t-2": {
       "issue": "DRO-2047",
-      "plan_status": "in_progress",
-      "board_state": "task-in-progress"
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "review-comment-ingest/t-1": {
       "issue": "DRO-904",

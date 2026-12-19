@@ -20,6 +20,27 @@
           "what": "reads or rebuilds the tree an earlier run measured and GoTestChange says whether a Go test edit only added tests"
         }
       ]
+    },
+    "t-2": {
+      "files": [
+        "internal/cmd/verify_detach_test.go",
+        "internal/mutation/adapter.go",
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_scope.go",
+        "internal/mutation/gremlins_scope_test.go",
+        "internal/mutation/launcher.go",
+        "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json"
+      ],
+      "commit": "fcb5f45d",
+      "completed_at": "2026-12-19T10:28:23.512986Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "scopeExclusion",
+          "loc": "internal/mutation/gremlins_scope.go:49",
+          "what": "holds a gremlins step to the handed files through an --exclude-files pattern and reports which files a run cannot vouch for"
+        }
+      ]
     }
   },
   "reviews": {
