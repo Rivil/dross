@@ -122,6 +122,47 @@
           "what": "reads source from the tree a run measured so survivors keep their identity when files are edited before collect"
         }
       ]
+    },
+    "t-7": {
+      "files": [
+        "internal/mutation/inputs.go",
+        "internal/mutation/inputs_test.go",
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go"
+      ],
+      "commit": "34d0d42e",
+      "completed_at": "2026-12-19T14:39:53.790681Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "PlanCarry",
+          "loc": "internal/verify/carry.go:110",
+          "what": "decides file by file what a re-verify measures and what it carries with a printable reason for each measured file"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/mutation_remote_wiring_test.go",
+        "internal/cmd/survivor_drain.go",
+        "internal/cmd/survivor_drain_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_eta.go",
+        "internal/localstore/store.go",
+        "internal/mutationcfg/mutationcfg.go",
+        "internal/mutationcfg/mutationcfg_test.go",
+        "internal/cmd/verify_scoped_test.go"
+      ],
+      "commit": "4c83c466",
+      "completed_at": "2026-12-19T14:59:27.727179Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "WholePackagesWhy",
+          "loc": "internal/mutationcfg/mutationcfg.go:137",
+          "what": "verify mutates and counts only the phase's files and says why when a project's gremlins config keeps whole packages"
+        }
+      ]
     }
   },
   "reviews": {
@@ -375,6 +416,87 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The comment above the coverage profile in finishVerify says an edit can only move survivors between the uncoverable and test-gap counts. profileClassifier can also return Unplaced, for example when the edited package no longer builds, so survivors can leave both counts. Score, survivors and keys are unaffected, as the task's written exception requires.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-9",
+          "text": "internal/verify/carry.go:515-531 (notRemeasured) with accountedFor at 536: a source file that was re-measured by an earlier partial run and is now carried is wrongly reported as not re-measured. Example: a.go and b.go measured at T0, b.go edited and measured at T1 with a.go carried, then a third verify with nothing changed. a.go's ref is still T0, so Changed(T0,T1) yields b.go; b.go is in Carry, not Measure, and accountedFor has no case for InputSource (kinds defined in internal/mutation/inputs.go), so b.go lands in NotRemeasured. verify.go:1318 then records that b.go was not re-measured and the carried results do not account for it, although its carried result was measured at its current content. Skip a path that is itself a carried file of a leg (judge has already shown it unchanged since its own row's tree), and add a two-tree test asserting NotRemeasured; TestPlanCarryPerFileTree never checks it and TestPlanCarryNotRemeasured uses one tree only.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/carry.go judgeSkip: when the tool left out every file it was given, no leg is recorded, so a changed [mutation.stryker] setting (workdir, which can change which config applies) is not noticed and the skip is carried. The full_triggers lock says such a settings change forces the leg full. The comment explains the trade-off and --full is the way out, but storing the settings fingerprint on the skip would close the gap.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "A tool-made skip lives only in Prior.Skipped, and KeepLastMeasured does not keep skips. After a --skip-mutation run the plan therefore sees a config-excluded file as having no earlier result and launches the tool for it once more. That record is outside this task's files.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/carry.go judgeSkip: when the earlier run has no finished leg for the tool (Stryker's config excluded every file it was handed), a changed [mutation.stryker] setting is not noticed and the skip is carried. workdir decides which Stryker config applies, so the exclusion may no longer hold. Locked full_triggers says settings changes force the leg full. The comment documents the tradeoff, but nothing tells the user, and once a later run measures another file under the new settings the old skip is compared against that newer fingerprint and looks current. Recording a settings fingerprint on SkippedFile would close it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "priorSkip reads only Prior.Skipped, and KeepLastMeasured (internal/verify/merge.go:96, not in this diff) keeps rows but not tool-made skips. After a --skip-mutation or failed run, an unchanged file that Stryker's config excludes has no skip with a tree, so PlanCarry measures it as 'it has no earlier result' and relaunches the tool. TestPlanCarryFromLastMeasured has no config-excluded file, so it does not show this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The switch on in.Kind in testsMoved (carry.go) has arms only for InputTest and InputTestdata; the full set is in internal/mutation/inputs.go. The other values are dealt with elsewhere: InputFullTrigger by inputMoved, which both callers run first, and InputSource/InputOther by notRemeasured, which lists any such path that is not itself planned. A one-line comment at the switch would make that clear.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "internal/cmd/verify.go deletedSinceDispatch: when the measured tree is missing or pruned (openMeasuredSource falls back to the work tree), a file deleted after dispatch reads as ErrSubjectGone and is treated as deleted before it. If that was the package's only in-scope file, its report is never fetched and the run's record is still cleared. The file is listed only as 'no longer exists in the working tree'. The doc comment states the fallback, but nothing printed says a measured package may have been left out.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "mutationcfg.gremlinsConfigFiles lists five config names, while mutation.gremlinsConfigNames (internal/mutation/sitecount.go) lists three. A .gremlins.json or .gremlins file therefore turns file scoping off but never gets the 'may change the default operators' note. One shared list would stop the two drifting.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "FileScoped on the detached record is read from the dispatched steps' report names, and collect restores it from the record. A gremlins config edited between dispatch and collect therefore cannot change which reports are looked for, and the tests cover both directions.",
           "resolution": "non-blocking, left"
         }
       ]
