@@ -231,8 +231,12 @@ func TestVerifySkipMutationResolveErrorIsOneNote(t *testing.T) {
 // and prints no gremlins block — not a local estimate of a leg it never
 // dispatches.
 func TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock(t *testing.T) {
-	_, out, err := skipETARun(t, errors.New("helicon refused the grant"), func(string) {
+	_, out, err := skipETARun(t, errors.New("helicon refused the grant"), func(dir string) {
 		mustRunSet(t, "mutation.adapters", "stryker")
+		// With no file for the one leg there is, nothing would be resolved.
+		writeScopeFile(t, dir, "c.ts", "export const c = 1 > 0;\n")
+		mustGit(t, dir, "add", "c.ts")
+		mustGit(t, dir, "commit", "-qm", "phase adds c.ts")
 	})
 	if err != nil {
 		t.Fatalf("verify --skip-mutation: %v\n%s", err, out)

@@ -323,24 +323,32 @@ func strykerLegs(files []string, adapters []mutation.Adapter) []mutation.Adapter
 // strykerETALine is one leg's line, labelled with its tool, dir and the host
 // it runs on — read off the adapter, as the gremlins block's is.
 func strykerETALine(a mutation.Adapter, h mutationtiming.History) string {
-	host := timingHost(a)
-	label := fmt.Sprintf("%s (%s) on %s", a.Name(), strykerLegDir(a), host)
 	if reusesReport(a) {
-		return label + ": no ETA - reuses the report on disk, nothing is launched\n"
+		return strykerLabel(a) + ": no ETA - reuses the report on disk, nothing is launched\n"
 	}
-	return mutationtiming.EstimateLeg(host, strykerLegKey(a), h).Render(label)
+	return mutationtiming.EstimateLeg(timingHost(a), strykerLegKey(a), h).Render(strykerLabel(a))
+}
+
+func strykerLabel(a mutation.Adapter) string {
+	return fmt.Sprintf("%s (%s) on %s", a.Name(), strykerLegDir(a), timingHost(a))
 }
 
 // announceStrykerETAs prints one line per Stryker leg before the run
-// dispatches. historyNoted says the gremlins block above already printed the
+// dispatches. partial says, by tool, how much of a leg is measured when that is
+// not all of it: such a leg gets no ETA, because the times recorded for it are a
+// whole leg's. historyNoted says the gremlins block above already printed the
 // store's condition note, so an unreadable history is noted once per run.
-func announceStrykerETAs(repoDir string, files []string, adapters []mutation.Adapter, historyNoted bool) {
+func announceStrykerETAs(repoDir string, files []string, adapters []mutation.Adapter, partial map[string]string, historyNoted bool) {
 	legs := strykerLegs(files, adapters)
 	if len(legs) == 0 {
 		return
 	}
 	history, cond := mutationtiming.Load(repoDir)
 	for _, a := range legs {
+		if of := partial[a.Name()]; of != "" {
+			Printf("%s: no ETA - re-measures %s, and the times on record are for a whole leg\n", strykerLabel(a), of)
+			continue
+		}
 		Printf("%s", strykerETALine(a, history))
 	}
 	if n := cond.Note(); n != "" && !historyNoted {

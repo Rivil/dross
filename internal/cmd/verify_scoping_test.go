@@ -251,6 +251,11 @@ func TestScopingHasNoOptOut(t *testing.T) {
 		// that refused measured nothing; one that waited scopes exactly as
 		// the immediate one it would otherwise have been.
 		"no-wait": true,
+		// Moves which in-scope files are measured again, not which files are in
+		// scope. Without it an unchanged file keeps its recorded result, and the
+		// score covers both kinds; with it every in-scope file is measured, and
+		// no file outside the scope comes in.
+		"full": true,
 	}
 
 	var got []string
@@ -799,7 +804,11 @@ func TestVerifyOutputNamesWholeFileLegs(t *testing.T) {
 	ranger := &stubRangeAdapter{stubMutationAdapter: stubMutationAdapter{name: "stryker", exts: []string{".go"},
 		report: goReport(map[string]mutation.FileStat{"a.go": {Killed: 1}})}}
 	useStubAdapter(t, ranger)
-	out = runVerifyCapturing(t, "01-wording")
+	out = captureStdout(t, func() {
+		if err := runCmd(t, Verify(), "01-wording", "--full"); err != nil {
+			t.Fatalf("verify --full: %v", err)
+		}
+	})
 
 	if !strings.Contains(out, "ranged stryker 1 file(s)") {
 		t.Errorf("a ranged leg did not print as ranged:\n%s", out)

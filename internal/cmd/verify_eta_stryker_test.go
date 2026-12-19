@@ -298,7 +298,7 @@ func TestStrykerETASkipsAllTestLeg(t *testing.T) {
 	if legs := strykerLegs(excluded, adapters); len(legs) != 0 {
 		t.Errorf("strykerLegs over an all-excluded change set = %v, want no leg", legs)
 	}
-	out := captureStdout(t, func() { announceStrykerETAs(t.TempDir(), excluded, adapters, false) })
+	out := captureStdout(t, func() { announceStrykerETAs(t.TempDir(), excluded, adapters, nil, false) })
 	if out != "" {
 		t.Errorf("an all-excluded change set announced %q, want nothing", out)
 	}

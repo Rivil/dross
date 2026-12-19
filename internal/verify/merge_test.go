@@ -362,3 +362,69 @@ func TestKeepLastMeasuredKeepsLegsApart(t *testing.T) {
 		t.Errorf("kept %v, want %v", got, want)
 	}
 }
+
+// TestKeepLastMeasuredKeepsTheToolsOwnSkips: in place of "no adapter", and beside
+// a leg that failed, but not over what this run found out, and not for a file
+// that left the scope.
+func TestKeepLastMeasuredKeepsTheToolsOwnSkips(t *testing.T) {
+	scope := scopeOf("gen.ts", "x.test.ts", "c.ts")
+	byConfig := string(mutation.ExcludedByStrykerConfig)
+	was := SkippedFile{File: "gen.ts", Reason: byConfig, Tree: originAt(1).Tree}
+	prior := &Tests{Skipped: []SkippedFile{
+		{File: "x.test.ts", Reason: string(mutation.ExcludedTestFile)},
+		was,
+		{File: "left.ts", Reason: byConfig, Tree: originAt(1).Tree},
+	}}
+	noAdapter := func(file string) SkippedFile {
+		return SkippedFile{File: file, Reason: "no mutation adapter for .ts"}
+	}
+	again := SkippedFile{File: "gen.ts", Reason: byConfig, Tree: originAt(2).Tree}
+	measured := &mutation.Report{Files: map[string]mutation.FileStat{}}
+	for _, tc := range []struct {
+		name string
+		next Tests
+		want []SkippedFile
+	}{
+		{"mutation skipped", Tests{Skipped: []SkippedFile{noAdapter("c.ts"), noAdapter("./gen.ts"), noAdapter("x.test.ts")}},
+			[]SkippedFile{noAdapter("c.ts"), was, noAdapter("x.test.ts")}},
+		{"the leg failed", Tests{Languages: []LanguageRun{{Tool: "stryker", Files: []string{"gen.ts"}, Error: "died"}}}, []SkippedFile{was}},
+		{"skipped again", Tests{Skipped: []SkippedFile{again}}, []SkippedFile{again}},
+		{"measured", Tests{Languages: []LanguageRun{{Tool: "stryker", Mutation: measured, FileResults: map[string]FileResult{"gen.ts": {}}}}}, nil},
+	} {
+		was := slices.Clone(tc.next.Skipped)
+		next := tc.next
+		KeepLastMeasured(&next, prior, scope)
+		if !slices.Equal(next.Skipped, tc.want) {
+			t.Errorf("%s: skipped = %+v\nwant %+v", tc.name, next.Skipped, tc.want)
+		}
+		if !slices.Equal(tc.next.Skipped, was) {
+			t.Errorf("%s: the list the run came with was written to", tc.name)
+		}
+	}
+}
+
+// TestUsablePrior: only a tests.json that verify.toml is the other half of.
+func TestUsablePrior(t *testing.T) {
+	at := originAt(1).At
+	prior := &Tests{GeneratedAt: at, MeasuredTree: originAt(1).Tree}
+	verdict := func(at time.Time, tree string) *Verify {
+		return &Verify{Verify: VerifyMeta{GeneratedAt: at, MeasuredTree: tree}}
+	}
+	for _, tc := range []struct {
+		name    string
+		prior   *Tests
+		verdict *Verify
+		usable  bool
+	}{
+		{"one run", prior, verdict(at, originAt(1).Tree), true},
+		{"a verify.toml without its tree", prior, verdict(at, ""), true},
+		{"no tests.json", nil, verdict(at, ""), false},
+		{"no verify.toml", prior, nil, false},
+		{"two runs", prior, verdict(at.Add(time.Second), originAt(1).Tree), false},
+		{"two trees", prior, verdict(at, originAt(2).Tree), false},
+	} {
+		if got := UsablePrior(tc.prior, tc.verdict); (got != nil) != tc.usable || got != nil && got != tc.prior {
+			t.Errorf("%s: usable = %v, want %v", tc.name, got != nil, tc.usable)
+		}
+	}
+}

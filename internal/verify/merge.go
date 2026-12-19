@@ -93,10 +93,51 @@ func MergeCarried(fresh, prior *Tests, carry []string, scope *Scope) *Tests {
 // that is still in scope and that next has no result for, measured or carried.
 // Each stays exactly as it was recorded, so any number of runs that measure
 // nothing leave it alone, and the next one that can may still carry from it.
+//
+// A file the tool itself left out of prior keeps that skip, reason and tree, in
+// next.Skipped. It has no row to keep, and without the skip the next run would
+// launch the tool only to be told the same again.
 func KeepLastMeasured(next, prior *Tests, scope *Scope) {
 	next.LastMeasured = nil
 	has := MeasuredFiles(next)
 	next.LastMeasured = priorLegs(prior, scope, func(f string) bool { return !has[f] })
+	if prior == nil {
+		return
+	}
+	for _, s := range prior.Skipped {
+		if key := rowKey(scope, s.File); s.Tree != "" && scope.Contains(key) && !has[key] {
+			next.Skipped = keepSkip(next.Skipped, s, scope)
+		}
+	}
+}
+
+// keepSkip is skipped with s standing for its file, unless an adapter of this run
+// has said itself why it left the file out. Any other entry says only that the
+// file had no adapter, which is what every file has in a run that skips mutation.
+func keepSkip(skipped []SkippedFile, s SkippedFile, scope *Scope) []SkippedFile {
+	at := slices.IndexFunc(skipped, func(have SkippedFile) bool { return rowKey(scope, have.File) == rowKey(scope, s.File) })
+	switch {
+	case at < 0:
+		return append(slices.Clone(skipped), s)
+	case mutation.ExclusionReason(skipped[at].Reason).Valid():
+		return skipped
+	}
+	kept := slices.Clone(skipped)
+	kept[at] = s
+	return kept
+}
+
+// UsablePrior is prior when verdict shows it to be the phase's last recorded run,
+// and nil when nothing in it may be carried: the two files are from different
+// runs, or one is missing. KeepLastMeasured takes no other. A record PlanCarry
+// refuses would come back in last_measured, under a generated_at that matches.
+func UsablePrior(prior *Tests, verdict *Verify) *Tests {
+	// With no current tree given, that is the refusal left once every question
+	// about the two files is settled.
+	if (CarryInput{Prior: prior, Verdict: verdict}).refusal() != whyNoCurrentTree {
+		return nil
+	}
+	return prior
 }
 
 // priorLegs is what prior holds for the in-scope files want asks for, as the legs
