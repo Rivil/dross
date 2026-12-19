@@ -224,26 +224,18 @@ status = "done"
 id = "t-10"
 wave = 6
 title = "Dispatch and collect only changed files"
-files = ["internal/cmd/verify.go", "internal/cmd/verify_carry.go", "internal/localstore/store.go", "internal/cmd/verify_carry_detach_test.go", "internal/localstore/detached_test.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt", "cmd/dross/testdata/cli_tree.txt", "internal/cmd/verify_detach_test.go", "internal/cmd/verify_detach_tree_test.go", "internal/cmd/verify_results_test.go", "internal/pathfence/fields.go", "internal/pathfence/fields_test.go", "internal/cmd/testdata/cli_surface/verify.txt"]
+files = ["internal/cmd/verify.go", "internal/cmd/verify_carry.go", "internal/localstore/store.go", "internal/cmd/verify_carry_detach_test.go", "internal/localstore/detached_test.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt", "cmd/dross/testdata/cli_tree.txt", "internal/cmd/verify_detach_test.go", "internal/cmd/verify_detach_tree_test.go", "internal/cmd/verify_results_test.go", "internal/pathfence/fields.go", "internal/pathfence/fields_test.go", "internal/cmd/testdata/cli_surface/verify.txt", "internal/cmd/verify_filerecord_test.go"]
 description = "--detach uses the same plan and the same captured tree. DetachedRun keeps the plan as one JSON string: scope,\nfiles dispatched, gone files, prior results, carry list, settings, predicted site counts; survivor note text is left out to keep\nlocal.toml small. Collect takes all of it from there and calls MergeCarried; a record without it is collected\nas today. Nothing to measure writes the record locally. A non-Go file that needs measuring refuses the\ndispatch by name (user ruling); unchanged non-Go files are carried. not_paths.txt, cli_tree.txt (results\n--base wording) and the three existing verify test files are guards."
 covers = ["c-1", "c-4", "c-5", "c-6", "c-9"]
 depends_on = ["t-6", "t-9"]
-test_contract = ["the same edit and reports through attached and through detach + results give equal tests.json and verify.toml apart from times, host and run id, with no edit in between", "between dispatch and collect: edit carried b.go, commit a new in-scope c.go, run an attached verify, delete tests.json; each alone and all together give the same collected record", "argv and printed sites cover a.go only; a dispatched package deleted locally is still collected", "nothing changed: no probe, push or spawn, no granted host needed, no record in local.toml, exit 0, files rewritten", "--detach --full dispatches every in-scope file and carries nothing", "cancel and a failed collect (exit 12) leave tests.json byte-identical, and the next verify carries from it", "a corrupt plan refuses the collect with nothing written and the run kept; a record with no plan collects as before; a path in it that climbs out of the repo is refused before any file is touched", "`results --base` on a planned run is refused when it differs from the dispatched base", "Go and TypeScript phase: an edited or never-measured .ts refuses the dispatch before any host is touched, naming the file and the Stryker leg; an unchanged .ts is collected with its rows carried", "between dispatch and collect, deleting every operator from a dispatched file whose package left no report still collects it as not measured, from the counts saved at dispatch", "the collected-record comparison after in-between edits leaves out only the uncoverable and test-gap counts (the exception written in t-6), and the score, survivors and keys are equal", "a partial detached run adds no gremlins timing sample at collect"]
-status = "failed"
-reason = "writer: test red: TestCollectRowsCarryTheDispatch and TestCollectFlagsAnUnmeasuredFile (internal/cmd/verify_filerecord_test.go, not in the task's files) expect the old collect behaviour"
+test_contract = ["the same edit and reports through attached and through detach + results give equal tests.json and verify.toml apart from times, host and run id, with no edit in between", "between dispatch and collect: edit carried b.go, commit a new in-scope c.go, run an attached verify, delete tests.json; each alone and all together give the same collected record", "argv and printed sites cover a.go only; a dispatched package deleted locally is still collected", "nothing changed: no probe, push or spawn, no granted host needed, no record in local.toml, exit 0, files rewritten", "--detach --full dispatches every in-scope file and carries nothing", "cancel and a failed collect (exit 12) leave tests.json byte-identical, and the next verify carries from it", "a corrupt plan refuses the collect with nothing written and the run kept; a record with no plan collects as before; a path in it that climbs out of the repo is refused before any file is touched", "`results --base` on a planned run is refused when it differs from the dispatched base", "Go and TypeScript phase: an edited or never-measured .ts refuses the dispatch before any host is touched, naming the file and the Stryker leg; an unchanged .ts is collected with its rows carried", "between dispatch and collect, deleting every operator from a dispatched file whose package left no report still collects it as not measured, from the counts saved at dispatch", "the collected-record comparison after in-between edits leaves out only the uncoverable and test-gap counts (the exception written in t-6), and the score, survivors and keys are equal", "a partial detached run adds no gremlins timing sample at collect", "in verify_filerecord_test.go, TestCollectRowsCarryTheDispatch expects the settings recorded at dispatch, and TestCollectFlagsAnUnmeasuredFile expects a.go alone in the leg's files, with x_test.go and testdata/x.go absent; every other check in both stays, the one FLAG naming a.go included"]
+status = "done"
 
 [[task]]
 id = "t-11"
 wave = 7
 title = "Describe re-verify in prompts and README"
-files = [
-  "assets/prompts/verify.md",
-  "assets/prompts/_verify.detached.md",
-  "assets/prompts/_verify.mutation-error.md",
-  "README.md",
-  "internal/cmd/verify_prompt_test.go",
-  "internal/cmd/prompt_expand_test.go",
-]
+files = ["assets/prompts/verify.md", "assets/prompts/_verify.detached.md", "assets/prompts/_verify.mutation-error.md", "README.md", "internal/cmd/verify_prompt_test.go", "internal/cmd/prompt_expand_test.go", "assets/testdata/prompt_instructions.txt"]
 description = """
 Re-runs carry by default; --full; how to read measured, carried and not re-measured; neighbours come only from
 `dross survivor drain`; the carry set is fixed at dispatch; --detach refuses a changed non-Go file. verify.md
@@ -252,10 +244,5 @@ prompt_expand_test.go is a guard: touch it only if a partial pin moves.
 """
 covers = ["c-2", "c-3", "c-4", "c-9"]
 depends_on = ["t-10"]
-test_contract = [
-  "the verify prompt test fails if verify.md names neither --full nor carried files, or drops the rule that a carried survivor still needs a disposition",
-  "it fails if _verify.mutation-error.md still says skipping discards what the other legs measured",
-  "it fails if _verify.detached.md does not say that an edit before collect changes nothing in the merge, and that a changed non-Go file is refused",
-  "it fails if README's `dross verify <phase>` row lacks --full",
-]
-status = "pending"
+test_contract = ["the verify prompt test fails if verify.md names neither --full nor carried files, or drops the rule that a carried survivor still needs a disposition", "it fails if _verify.mutation-error.md still says skipping discards what the other legs measured", "it fails if _verify.detached.md does not say that an edit before collect changes nothing in the merge, and that a changed non-Go file is refused", "it fails if README's `dross verify <phase>` row lacks --full", "prompt_instructions.txt changes only if the verify command line in verify.md does, and then only in its 'dross verify <phase> [--skip-mutation]' row"]
+status = "done"

@@ -21,6 +21,50 @@
         }
       ]
     },
+    "t-10": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_carry_detach_test.go",
+        "internal/cmd/verify_filerecord_test.go",
+        "internal/cmd/testdata/cli_surface/verify.txt",
+        "internal/localstore/store.go",
+        "internal/localstore/detached_test.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "6fa57159",
+      "completed_at": "2026-12-19T20:12:34.106551Z",
+      "landmarks": [
+        {
+          "feature": "dross verify",
+          "symbol": "measureRun.detachPlan",
+          "loc": "internal/cmd/verify_carry.go:334",
+          "what": "saves the plan of a detached run at dispatch so collect merges with the results carried then"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "README.md",
+        "assets/prompts/_verify.detached.md",
+        "assets/prompts/_verify.mutation-error.md",
+        "assets/prompts/verify.md",
+        "assets/testdata/prompt_instructions.txt",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "efaf2bb7",
+      "completed_at": "2026-12-19T20:26:02.386348Z",
+      "landmarks": [
+        {
+          "feature": "verify prompt",
+          "symbol": "verify.md",
+          "loc": "assets/prompts/verify.md:13",
+          "what": "tells the verify flow that re-runs carry unchanged files and when to pass --full"
+        }
+      ]
+    },
     "t-12": {
       "files": [
         "internal/treefp/treefp.go",
@@ -263,6 +307,79 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "GoTestChange compares standalone comments by text and order, not by position relative to declarations, and a trailing comment on a new import or after a new function makes the change Edited. The first is harmless and the second errs on the strict side.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "internal/cmd/verify_carry.go:358-362 (measureRun.detachPlan): the error from mutation.CountFileSites is silently discarded. `if c, err := ...; err == nil` skips the file with nothing logged and no adjacent comment stating why. The only mention is the detachPlan.Sites field doc about 30 lines away, which says an uncounted file is left out but not why the error is dropped. Add the reason at the site (as internal/mutation/gremlins_scope.go:184-190 does: a missing count is read as not measured at collect, never as empty) or print a warning.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "keptPrior (internal/cmd/verify_carry.go:373) blanks Note on last_measured survivors too. Survivors that end up in a leg get a new note from ApplyLifecycle. A file that falls into last_measured after a collect keeps an empty note, where an attached run would keep the recorded one. The task description asks for the notes to be left out, so no action is needed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "detachPlan.paths also checks leg.Files, Ranges, WholeFile and the last_measured legs of the prior record, but TestUnusablePlanRefusesTheCollect drives climbing paths only through FileResults, Surviving and Skipped of the prior, and only in Languages[0].",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "internal/cmd/verify.go: a --detach run with nothing to measure and nothing to carry (a phase of only docs or tests) still goes to detachVerify. It asks for a host and then errors with 'nothing to mutate', rather than writing the record locally. The existing check in internal/cmd/verify_scoped_test.go:290 expects that error text, so this looks like deliberately kept behaviour.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "internal/cmd/verify_carry_detach_test.go: withoutPlacement clears each survivor's Placement in tests.json as well as the two summary counts. That is the per-survivor source of the same uncoverable/test-gap split, so it stays within the stated exception. Keys, score and survivors are still compared.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "README's --detach row says a changed file of another leg is refused and an unchanged one is carried. refuseOtherLegs also refuses an unchanged non-Go file that was never measured, or any such file under --full. _verify.detached.md states this in full; the README row is only the short form.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "To stay under the 15000-byte cap, verify.md drops several explanatory asides (why not to average legs, the out-of-scope NOTE example, the phase 9 of 14 anecdote, the tests.json-unwritten caveat). I found no test in internal/ or assets/ that pins the phrases I searched for, and the rules they explained are still stated.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "TestDocsQuoteTheCarryBlock compares the quoted lines with the real output of measureRun.print, so a change to the printed wording fails the test instead of leaving the docs stale.",
           "resolution": "non-blocking, left"
         }
       ]
