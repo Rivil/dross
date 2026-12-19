@@ -21,6 +21,22 @@
         }
       ]
     },
+    "t-12": {
+      "files": [
+        "internal/treefp/treefp.go",
+        "internal/treefp/treefp_test.go"
+      ],
+      "commit": "362b88d6",
+      "completed_at": "2026-12-19T18:23:30.120314Z",
+      "landmarks": [
+        {
+          "feature": "tree fingerprint",
+          "symbol": "copyIndex",
+          "loc": "internal/treefp/treefp.go:346",
+          "what": "copies the git index with its own mtime so a same-size edit in the same second is still seen"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/cmd/verify_detach_test.go",
@@ -163,6 +179,33 @@
           "what": "verify mutates and counts only the phase's files and says why when a project's gremlins config keeps whole packages"
         }
       ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_carry_test.go",
+        "internal/cmd/verify_eta_stryker_test.go",
+        "cmd/dross/testdata/cli_tree.txt",
+        "internal/cmd/verify_scoping_test.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/cmd/verify_timing_test.go",
+        "internal/cmd/testdata/cli_surface/verify.txt",
+        "internal/verify/merge.go",
+        "internal/verify/merge_test.go",
+        "internal/cmd/verify_lock_test.go"
+      ],
+      "commit": "ded4736b",
+      "completed_at": "2026-12-19T18:36:59.932817Z",
+      "landmarks": [
+        {
+          "feature": "dross verify",
+          "symbol": "planMeasureRun",
+          "loc": "internal/cmd/verify_carry.go:40",
+          "what": "plans which in-scope files an attached verify measures and which it carries before any host is probed"
+        }
+      ]
     }
   },
   "reviews": {
@@ -220,6 +263,27 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "GoTestChange compares standalone comments by text and order, not by position relative to declarations, and a trailing comment on a new import or after a new function makes the change Edited. The first is harmless and the second errs on the strict side.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "The 'repository with no index yet still gives a tree' contract line is guarded by existing tests, TestMeasuredTreeEdgeRepos and TestPatchUnbornHead in internal/treefp/treefp_test.go, which never run git add. Both go through the changed copyIndex not-exist branch, so a regression there would fail them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "An index that disappears between os.Stat and os.ReadFile in copyIndex is now an error instead of an empty scratch. That fails loudly, and git replaces the index by rename, so it should not happen in normal use.",
           "resolution": "non-blocking, left"
         }
       ]
@@ -497,6 +561,36 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "FileScoped on the detached record is read from the dispatched steps' report names, and collect restores it from the record. A gremlins config edited between dispatch and collect therefore cannot change which reports are looked for, and the tests cover both directions.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/verify/merge.go KeepLastMeasured keeps a prior tool skip whenever next has no row for the file, even if this run's leg for that tool launched and succeeded. If Stryker was handed the file again (--full, or its config changed) and returned neither a result nor an exclusion, the old 'excluded by stryker config' skip is written back beside the leg's NotMeasured FLAG. With the config unchanged, the next verify then carries that skip and the FLAG is gone. Consider keeping the skip only when the file's leg did not run or failed. No test covers a successful leg that stays silent on a previously skipped file.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/cmd/verify_carry.go remeasureAll clears plan.NotRemeasured only when nothing at all is carried. With --reuse-report and a carried gremlins leg, the list was computed while the Stryker files still counted as carried. It can therefore name a file that changed only since a Stryker result's tree, which over-reports and never hides a change.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "TestReverifyWithNoEditLaunchesNothing does not assert ship freshness itself. That check, and the new measured_tree, are asserted in TestDocsOnlyEditLaunchesNothing, where the tree actually moves, so the contract line is covered across the two tests.",
           "resolution": "non-blocking, left"
         }
       ]
