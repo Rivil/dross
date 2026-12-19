@@ -41,6 +41,87 @@
           "what": "holds a gremlins step to the handed files through an --exclude-files pattern and reports which files a run cannot vouch for"
         }
       ]
+    },
+    "t-3": {
+      "files": [
+        "internal/verify/filerecord.go",
+        "internal/verify/verify.go",
+        "internal/cmd/verify.go",
+        "internal/verify/filerecord_test.go",
+        "internal/cmd/verify_filerecord_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "3be8db11",
+      "completed_at": "2026-12-19T12:22:47.571208Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "NewLeg",
+          "loc": "internal/verify/filerecord.go:82",
+          "what": "builds every leg with a result per measured file stamped with the tree and commit and time it was measured at"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/survivor/stale.go",
+        "internal/cmd/survivor.go",
+        "internal/boardsync/disposition.go",
+        "internal/survivor/stale_test.go",
+        "internal/cmd/survivor_stale_test.go",
+        "internal/boardsync/disposition_test.go"
+      ],
+      "commit": "59070be0",
+      "completed_at": "2026-12-19T12:53:40.363267Z",
+      "landmarks": [
+        {
+          "feature": "survivor lifecycle",
+          "symbol": "StaleAcceptancesAgainst",
+          "loc": "internal/survivor/stale.go:135",
+          "what": "calls an acceptance no longer reported only when a recorded run measured its file and judges routed survivors by when the destination measured the file"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/verify/merge.go",
+        "internal/verify/verify.go",
+        "internal/verify/legsummary.go",
+        "internal/verify/merge_test.go",
+        "internal/verify/carriedsummary_test.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go"
+      ],
+      "commit": "954d9676",
+      "completed_at": "2026-12-19T13:16:28.623054Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "MergeCarried",
+          "loc": "internal/verify/merge.go:28",
+          "what": "joins a partial run with the results carried from an earlier one and keeps unused measured results in last_measured"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/cmd/verify_source.go",
+        "internal/cmd/verify.go",
+        "internal/mutation/inapplicable.go",
+        "internal/mutation/gremlins.go",
+        "internal/cmd/verify_source_test.go",
+        "internal/mutation/inapplicable_test.go"
+      ],
+      "commit": "9920a814",
+      "completed_at": "2026-12-19T13:38:32.219378Z",
+      "landmarks": [
+        {
+          "feature": "survivor lifecycle",
+          "symbol": "openMeasuredSource",
+          "loc": "internal/cmd/verify_source.go:46",
+          "what": "reads source from the tree a run measured so survivors keep their identity when files are edited before collect"
+        }
+      ]
     }
   },
   "reviews": {
@@ -158,6 +239,142 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The excluded-name count appears only in local failure errors. A remote failure's invocation is the ssh argv, since the script travels on stdin, and Collect's fatal error prints no invocation. Neither leaks the pattern or sibling names.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/verify/filerecord.go fileResults deletes the row of every file in r.Report.NotMeasured without checking whether kept.Files holds counts for it. In whole-package mode gremlins recurses (it appends /... to each package, see packagesFromFiles in internal/mutation/gremlins.go). So when parent package P and nested package P/C are both in scope, C's files also appear in P's report. If C's own report is unreadable, missing, or all NOT COVERED, the voucher lists P/C/c.go as NotMeasured while P's merged report still carries its counts and survivors. The row is then deleted, but Mutation keeps the counts, so the rows no longer sum to the aggregates as the function comment claims. Skeleton also prints a FLAG saying the file 'has no result there, so the score leaves the file out' beside BLOCKING survivors from that same file. No test covers a NotMeasured file that also has counts. Consider keeping the row when kept.Files has one, or dropping its counts and survivors too.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Under --reuse-report, a file the report does not name gets a 'did not measure' FLAG even when it simply has nothing mutable (a .d.ts, or a types-only .svelte), because the reuse path cannot tell the two apart. This is commented and tested, so it is deliberate, but large reused runs may show several such FLAGs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The discarded errors from DetachSteps in mutableFiles and json.Marshal in settingsFingerprint each carry a comment giving the reason, and neither can fail for the inputs they receive.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error at internal/cmd/survivor.go:542-545: recordedSurvivors discards the error from phase.List and returns `rec, 0` (a line this diff changes), with no comment giving a reason and nothing logged. phase.List already turns a missing phases directory into nil, nil (internal/phase/phase.go:298-305), so an error here is a real read failure. The caller reads runs == 0 as 'no tests.json found', and the new doc comment says zero means nobody has run verify, so the failure is misreported; with --json it is silent. Return the error to survivorList, which already returns errors, or comment why it is dropped.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/survivor.go:549-552 (unchanged by the diff) silently skips a tests.json that fails to load. If that file is the only one reporting a survivor's key and another phase's run measured the same file, a live acceptance is listed as no longer reported. The new 'not judged - no recorded run measured their file' note can also be wrong for the same reason. Consider naming the unreadable run in the output.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "With --json, list --stale gives no sign of the new Unmeasured acceptances: they are absent from the array and the 'not judged' note is text-only. This matches how the earlier 'no tests.json found' note was handled.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "internal/cmd/survivor.go:486-494: with --json, neither the 'no tests.json' note nor the new 'not judged' count is surfaced, so a JSON consumer cannot tell an empty array that was checked from one where no run measured the files. The no-run half of this predates the diff.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/survivor.go:546-581: one unreadable tests.json in any phase now fails `survivor list --stale` entirely instead of being skipped. This is documented in the function comment and tested by TestStaleReportsRunsItCannotRead, but the task description does not mention the behaviour change.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/verify/verify.go SplitNotCovered and NotCoveredPackages treat every carried NOT COVERED survivor as already placed, but a prior record can hold Unplaced ones: the coverage profile may have failed, or the run may have died between the two saveTests calls in internal/cmd/verify.go (tests.json is deliberately saved before the profile is built). Once carried, such a survivor is never profiled again and stays 'unplaced' until its file is re-measured. Consider still requesting the package and classifying when a carried Go survivor is NotCovered with Placement == Unplaced. The comment 'it was placed by the run that measured it' is not always true.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/merge.go priorLegs keeps only files that have a row. In-scope files a leg lists without one (x_test.go and testdata files on a gremlins leg) therefore drop out of Files and WholeFile when the leg is carried, and file_count and the printed 'N files' shrink compared with a full run. TestMergeEqualsOneFullRun has no such file, so it does not show this. Counts and score are unaffected.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "joinLegs unions MeasuredOn, so a host stays named on a leg after every file it measured has been re-measured elsewhere. The comment in the code acknowledges that rows do not record their host.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "KeepLastMeasured keeps rows only. A tool-reported skip with its Tree (prior.Skipped) is not preserved across a --skip-mutation run, so the next re-verify cannot carry that skip and has to ask the tool again. No measured result is lost.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "collectDetachedFrom (internal/cmd/verify.go:1002-1012) still derives the package steps from files that exist in the work tree at collect. If the deleted file was the only in-scope file of its package, no step is built, its report is never read, and the survivor is lost before identity resolution. TestCollectIdentifiesADeletedFile avoids this by adding b.go to scope, as its comment says. The behaviour predates this diff, but the deleted-file guarantee holds only while a sibling file stays in scope; consider taking the steps from the dispatch record or the measured tree.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When Source returns an error, constLineCache.isConstLine (internal/mutation/inapplicable.go:140) drops nothing, and a comment gives the reason. The error is not printed there, but finishVerify reads the same file again and a repeat failure appears as 'identity unresolved' on the survivor.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The comment above the coverage profile in finishVerify says an edit can only move survivors between the uncoverable and test-gap counts. profileClassifier can also return Unplaced, for example when the edited package no longer builds, so survivors can leave both counts. Score, survivors and keys are unaffected, as the task's written exception requires.",
           "resolution": "non-blocking, left"
         }
       ]

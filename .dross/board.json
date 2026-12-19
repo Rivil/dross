@@ -4845,6 +4845,36 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "reverify-changed-files/t-3": {
+      "issue": "DRO-2048",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-4": {
+      "issue": "DRO-2049",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-5": {
+      "issue": "DRO-2050",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-6": {
+      "issue": "DRO-2051",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-7": {
+      "issue": "DRO-2052",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
+    },
+    "reverify-changed-files/t-8": {
+      "issue": "DRO-2053",
+      "plan_status": "in_progress",
+      "board_state": "task-in-progress"
+    },
     "review-comment-ingest/t-1": {
       "issue": "DRO-904",
       "plan_status": "done",

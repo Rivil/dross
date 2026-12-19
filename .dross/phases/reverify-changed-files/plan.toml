@@ -72,7 +72,7 @@ not_paths.txt and internal/toolfence/fields.go are guard files: touch them only 
 covers = ["c-3", "c-4", "c-8"]
 depends_on = ["t-2"]
 test_contract = ["rows sum to the leg's five aggregates, for a report keyed ./a.go too, and the key written is a.go", "a measured file with no mutants has an all-zero row; a NotMeasured, out-of-scope or failed-leg file has none", "an in-scope file the tool left unmeasured raises a FLAG naming it, also when it was the only file", "a file edited while the leg runs is stamped with the pre-run tree; a collected row has the dispatch tree and dispatch time, and no settings fingerprint until the dispatch records one (t-10)", "rows of a --reuse-report leg carry no tree; the Go leg's rows in the same run do", "changing gremlins timeout_coefficient moves only the gremlins fingerprint; changing the stryker workdir moves only stryker's", "a tests.json from before this phase loads and re-saves with none of the new keys", "MeasuredFiles gives row keys, or Files for an older leg that did not fail, or nothing for a failed leg", "an in-scope x_test.go or testdata/x.go gets no row and raises no FLAG, on RunScoped and on collect"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -103,7 +103,7 @@ test_contract = [
   "source phase re-verified later with the file carried: the destination's real kill still counts",
   "the existing TestStaleFindsAnOrphanedAcceptance, TestOutOfScopeSurvivorsCountAsObserved and TestDisposedSurvivorByDestinationRun pass unedited",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -140,7 +140,7 @@ test_contract = [
   "swapping the measured and carried lists, or printing the run's tree for both, fails; a run that carried nothing writes the same verify.toml as before",
   "rescore of a merged record leaves both lists and the NOTE as they were",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
@@ -163,7 +163,7 @@ test_contract = [
   "deleting the file after dispatch does not leave the survivor without an identity",
   "a run with no measured tree collects as it does today, and the output says the work tree was read",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-7"
@@ -185,7 +185,8 @@ every tree is gone.
 covers = ["c-1", "c-4", "c-9"]
 depends_on = ["t-1", "t-3"]
 test_contract = ["same tree: nothing to measure, for pass, fail, partial and pending verdicts alike; a.go edited: [a.go] only; a new in-scope file is measured", "one distinct reason each for: no earlier run, generated_at mismatch, measured_tree mismatch, no recorded tree, malformed tree id (git never asked), tree gone, no per-file rows, settings changed, a named trigger, --full", "two rows at T0 and T1 with an edit between them: only the T0 file is measured; only T0's tree gone: only its files are measured, with the reason", "AddedOnly test: that package's files with survivors, NOT COVERED included; Edited test or testdata change: all of that package's files; internal/ab and internal/a/sub are untouched by a change in internal/a; the worst change in a package wins", "a new foo.spec.ts: the leg's files with survivors; a changed or deleted one: the whole leg", "go.mod, go.sum, go.work and .gremlins.* force Go only; package.json, each lockfile and stryker config at any depth force Stryker only; a package.json under a Go package's testdata directory counts as that package's testdata and forces neither", "a ranged Stryker file whose hunks now fall outside its recorded ranges is measured; inside them it is carried", "x_test.go, testdata, deleted files and static exclusions are never files to measure; a file Stryker's config excluded carries its skip while unchanged, so it does not relaunch the tool", "docs/a.md and an out-of-scope z.go are listed once each as not re-measured", "a stryker-net leg is all or nothing: any .cs, .csproj or stryker-config.json change measures all of it, and no change carries all of it", "an earlier run that was skipped or failed plans from last_measured", "a leg with rows but no settings fingerprint is measured in full with its own reason, distinct from \"settings changed\"; reading a missing fingerprint as a match fails"]
-status = "pending"
+status = "failed"
+reason = "TestLiveTreeHasNoUnresolvedDispatch and TestEverySpawnSiteGatedOrExempt: carry.go hands library code a func value the exec-consent audit cannot trace; still red after the one fix"
 
 [[task]]
 id = "t-8"
@@ -207,7 +208,8 @@ description = "Configured turns FileScoped and KeepUncovered on for verify; Tuni
 covers = ["c-2", "c-6"]
 depends_on = ["t-2", "t-3", "t-4"]
 test_contract = ["a first attached verify and a first --detach of a.go beside b.go exclude b.go; b.go's survivor is in neither the findings nor out_of_scope", "Configured has both switches on and Tuning.Gremlins has both off; flipping any of the four fails; a drain argv has no --exclude-files", "the printed sites and ETA are a.go's alone, on attached, --detach and --skip-mutation; a subpackage's sites are not counted under its parent", "a record without file_scoped is collected from internal_cmd.json, one with it from internal_cmd.scoped.json, also after the package directory was deleted locally", "the drain refuses a report named internal_cmd.scoped.json as partial instead of printing 0 unclassified", "a .gremlins.yaml with exclude-files: whole-package argv, one printed line, printed sites and ETA equal to the whole package's, and an in-scope file whose mutants are all NOT COVERED still keeps them as survivors"]
-status = "pending"
+status = "failed"
+reason = "writer: test red: TestBothSitesBuildTheSameGremlins (internal/cmd/mutation_remote_wiring_test.go, not in the task's files) requires verify's and the drain's adapters to be equal, which the task's contract contradicts"
 
 [[task]]
 id = "t-9"
