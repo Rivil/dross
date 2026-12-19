@@ -121,6 +121,7 @@
     "retrofit-core-loop": "DRO-1754",
     "retrofit-readmostly-commands": "DRO-1763",
     "retrofit-setup-commands": "DRO-1768",
+    "reverify-changed-files": "DRO-2045",
     "review-comment-ingest": "DRO-903",
     "review-edge-lenses": "DRO-1138",
     "root-robustness": "DRO-1779",

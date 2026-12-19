@@ -1,3 +1,5 @@
+new = ["a.go", ".gremlins.yaml", ".scoped.json", "_test.go", "a.go.go", "a_go.go", "ab.go", "b.go", "c.go", "docs/a.md", "foo.spec.ts", "internal_cmd.scoped.json", "stryker-config.json", "sub/a.go", "testdata/x.go", "x_test.go", "z.go", "b_test.go"]
+
 [phase]
   id = "reverify-changed-files"
   title = "reverify-changed-files"
@@ -5,11 +7,11 @@
 
 [[criteria]]
   id = "c-1"
-  text = "Re-running `dross verify <phase>` after a completed run, whatever its verdict, mutates only the in-scope files that changed since that run; every other in-scope file keeps its recorded result. When nothing measurable changed, no mutation tool is launched and nothing is dispatched, and the record is rewritten against the current tree."
+  text = "Re-running `dross verify <phase>` after a completed run, whatever its verdict, mutates only the in-scope files that changed since that run; every other in-scope file keeps its recorded result. When nothing measurable changed, no mutation tool is launched and nothing is dispatched, and the record is rewritten against the current tree. A Stryker.NET leg is re-measured whole or carried whole."
 
 [[criteria]]
   id = "c-2"
-  text = "A gremlins leg mutates only the phase's in-scope files in each package, on a first verify as well as a re-verify."
+  text = "A gremlins leg mutates only the phase's in-scope files in each package, on a first verify as well as a re-verify. An in-scope file whose mutants are all not covered keeps them as survivors. A project whose own gremlins config excludes files keeps whole-package runs, and verify prints why."
 
 [[criteria]]
   id = "c-3"
@@ -21,7 +23,7 @@
 
 [[criteria]]
   id = "c-5"
-  text = "`dross verify --detach` dispatches only the files to re-measure, and `dross verify results` merges them with the results carried at dispatch, giving the same record an attached re-verify would. An edit or another verify in between does not change what the collected run is merged with."
+  text = "`dross verify --detach` dispatches only the files to re-measure, and `dross verify results` merges them with the results carried at dispatch, giving the same record an attached re-verify would. An edit or another verify in between does not change what the collected run is merged with. A phase with a changed file that a detached run cannot measure is refused at dispatch, naming the file."
 
 [[criteria]]
   id = "c-6"
@@ -56,7 +58,7 @@
 
 [[decisions]]
   key = "full_triggers"
-  choice = "go.mod/go.sum, lockfiles and package manifests, Stryker or gremlins config, and project.toml's [mutation] settings force that language's leg to be full. Testdata counts as an edited test for its package. Any other changed file is carried past, and the summary names it as not re-measured."
+  choice = "go.mod and go.sum, lockfiles and package manifests, Stryker or gremlins config, and project.toml's [mutation] settings force that language's leg to be full. Testdata counts as an edited test for its package. Any other changed file is carried past, and the summary names it as not re-measured."
   why = "Those inputs can change results everywhere. Following imports would make most re-verifies in this repo near-full runs."
   locked = true
   reversibility = "reversible"
@@ -78,11 +80,11 @@
 
 [[decisions]]
   key = "per_file_record"
-  choice = "tests.json gains a per-file table for each leg: killed, survived, timeout, errors and not-covered counts, plus the tree the file was measured at. Fields are only added, so older files still load."
-  why = "Carrying a file's result needs its own counts, which today are discarded. tests.json is committed, so carrying also works from another clone."
+  choice = "tests.json gains a per-file table for each leg: killed, survived, timeout, errors and not-covered counts, plus the tree and commit the file was measured at and when. Each leg also keeps a fingerprint of its [mutation] settings, and results a later run did not measure stay in a last_measured block. Fields are only added, so older files still load."
+  why = "Carrying a file's result needs its own counts, which today are discarded. tests.json is committed, so carrying also works from another clone when the run measured committed work."
   locked = true
   reversibility = "one-way"
-  confirmed = "sha256:f26e2bb91b3adee4366262c5bc8104197e1bdcf9ecdec08606d287cb95daa5a6"
+  confirmed = "sha256:b3ceb10a7cdcc2c7ce61322d2e009b8cebdfcc6263e55275df364afb4434a734"
 
 [[edges]]
   class = "adjacency"
