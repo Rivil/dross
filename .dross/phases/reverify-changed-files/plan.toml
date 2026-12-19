@@ -37,7 +37,7 @@ test_contract = [
   "an added init, TestMain, method, package var, type, const, blank import or dot import is Edited (one subtest each)",
   "a new file of plain functions is AddedOnly; a file that does not parse, on either side, is Edited",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -54,7 +54,8 @@ files = [
 description = "Two switches on Gremlins, both off by default. FileScoped: packages come only from mutable files (.go, not\n_test.go, not in a go-ignored dir), and each step gets one anchored, quoted --exclude-files regex naming\nevery non-test sibling .go file plus every subdirectory (gremlins v0.6.0 skips _test.go files itself); reports use the stem <pkg>.scoped. KeepUncovered: a package\nwhose mutants are all NOT COVERED is merged, not skipped. Report.NotMeasured (never serialized) lists handed\nfiles the run cannot vouch for. CountFileSites(root, files) counts the named files only;\nthe no-report check uses counts taken before the run, or a PredictedSites map when the caller sets one.\nFailure errors print \"--exclude-files <N names>\", never the pattern.\nRecord the fixture by running gremlins v0.6.0 once over the edges package with edges.go in scope, --output in\na scratch path, using the flags the header of sitecount_oracle_test.go lists; then Write the JSON. The edges\nsources do not change, so SOURCES.sha256 stays as it is."
 covers = ["c-2", "c-8"]
 test_contract = ["scope a.go beside ab.go, a_go.go, a.go.go, x+(1).go and sub/a.go: the pattern matches every name but a.go; a dropped anchor or missing quoting fails", "Run and DetachSteps build the same argv; with both switches off the argv and the all-NOT-COVERED skip are exactly as before", "the pattern survives the sh quoting of detachSequence and the attached remote launcher byte for byte", "a scope of only x_test.go or testdata/x.go yields no step and spawns nothing", "with KeepUncovered, a file whose mutants are all NOT COVERED keeps them as survivors on both Run and Collect, with FileScoped on or off; the old skip returns an empty clean report and fails this", "exit 0 with no report: a file with 0 predicted sites is measured, one with 5 is NotMeasured", "no exit file, or an unreadable report: that package's files are NotMeasured and no other package's are", "the recorded real report for edges.go alone names no gen.go, tagged.go or sub/ row and matches CountFileSites; changing the pattern builder's output for that fixture fails until it is re-recorded", "the pattern for a scope of one file beside b.go and b_test.go names b.go and not b_test.go", "a failed package in a directory of 200 siblings gives an error that states the cause and the count of excluded names and contains none of the names", "exit 0 with no report and PredictedSites saying 5: NotMeasured, although the source on disk now has 0 sites; PredictedSites saying 0: measured, although the source now has 5"]
-status = "pending"
+status = "failed"
+reason = "reviewer: still blocked after the one fix round — quality (c-8): Swallowed error at internal/mutation/gremlins_scope.go:183: newVoucher runs `if c, err := CountFileSites(...); err == nil { ... }` and drops err with nothing logged and no adjacent comment giving the reason. The outcome is fail-closed (the file is absent from predicted, so check lists it in NotMeasured if it has no result), but the cause (unparseable source, unreadable file, path escaping the root) is lost, and the only explanation is on the voucher.predicted field, not at the discard. State the reason at the discard, or surface the error."
 
 [[task]]
 id = "t-3"

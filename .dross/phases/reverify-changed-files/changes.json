@@ -2,5 +2,144 @@
   "phase": "reverify-changed-files",
   "base": "milestone/v1.10",
   "base_commit": "aad3c89513fed8ce84235353b16b11968f1d7fea",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/treefp/history.go",
+        "internal/treefp/history_test.go",
+        "internal/verify/gotestdiff.go",
+        "internal/verify/gotestdiff_test.go"
+      ],
+      "commit": "360cd0cc",
+      "completed_at": "2026-12-19T09:31:16.306847Z",
+      "landmarks": [
+        {
+          "feature": "incremental re-verify",
+          "symbol": "treefp.Ensure",
+          "loc": "internal/treefp/history.go:185",
+          "what": "reads or rebuilds the tree an earlier run measured and GoTestChange says whether a Go test edit only added tests"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/gotestdiff.go, GoTestChange with old == nil: the new file's header is never looked at. A //go:debug line above the package clause of a new _test.go file applies to the whole test binary, so it can change what existing tests do without any new test calling it. The file would still classify as AddedOnly. Consider treating a //go:debug in a new file like the linker directives.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/treefp/history.go, Ensure: gone(err) is applied to the whole of measuredAt, so a non-zero exit from `git rm --cached` or `git write-tree` (read-only object store, full disk, sparse-checkout refusal) is also reported as false, nil, 'gone from this clone'. Only the read-tree failure means the commit is missing. The fallback is safe (a full re-measure), but the printed reason would be wrong. Consider limiting gone() to the read-tree step.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GoTestChange returns AddedOnly for identical or whitespace-only-different inputs, so a mode-only change to a test file classifies as AddedOnly. Callers should know there may be no new function at all.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Blob returns a symlink's target text as file content, because ls-tree reports mode 120000 entries as blobs. This is harmless for Go test classification: the text would not parse, so it reads as Edited.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/treefp/history.go gone(): any positive git exit status is read as 'object not here', but 128 is git's generic fatal status. Ensure(dir, tree, \"\") outside a repository, or where git refuses the directory (safe.directory), returns false with a nil error. A read-tree that cannot write the scratch index (full temp disk) is also reported as 'the commit is not in this clone'. That is the wrong reason TestEnsureRebuildFailureIsNotGone says must not be given. The result is still safe, because it leads to a full measure, but the printed reason would be wrong. Consider probing the commit with cat-file -e before read-tree, and treating any later read-tree failure as an error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Blob returns a symlink's target path as file content, because ls-tree reports mode 120000 entries as type blob. A caller passing a symlinked _test.go to GoTestChange gets a parse failure, so it reads as Edited, which is the conservative side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GoTestChange compares standalone comments by text and order, not by position relative to declarations, and a trailing comment on a new import or after a new function makes the change Edited. The first is harmless and the second errs on the strict side.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "exhausted",
+      "rounds": 2,
+      "cause": "still blocked after the one fix round",
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error at internal/mutation/gremlins_scope.go:183: newVoucher runs `if c, err := CountFileSites(...); err == nil { ... }` and drops err with nothing logged and no adjacent comment giving the reason. The outcome is fail-closed (the file is absent from predicted, so check lists it in NotMeasured if it has no result), but the cause (unparseable source, unreadable file, path escaping the root) is lost, and the only explanation is on the voucher.predicted field, not at the discard. State the reason at the discard, or surface the error.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "scopeExclusion names siblings from the local directory listing only. A gitignored .go file that exists only on the remote host, directly in the package, is not named and would still be mutated; the .+/.+ term covers the same case for subdirectories only.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-2",
+          "text": "An attached remote run with FileScoped on never reads its own report. The tool writes reports/gremlins/\u003cpkg\u003e.scoped.json on the host, but Run (internal/mutation/gremlins.go:253 and :323) calls lr.clearReport(pkg, ...) and lr.fetchReport(pkg, ...), which resolve the remote path through remoteReportPaths[\"gremlins\"] (internal/mutation/launcher.go:306-309), hard-coded to sanitizePkg(pkg)+\".json\". The fetch therefore asks for a file the tool did not write. rsync's missing-file exit is tolerated as a skip, so on exit 0 the package becomes UnmeasuredMissing with its kills and survivors lost; on a non-zero exit with a report written, reportlessExitFatal wrongly fails the run as having no report. If an unscoped \u003cpkg\u003e.json exists in the leg's tree it is removed, while a stale \u003cpkg\u003e.scoped.json pushed from a project that does not gitignore reports/ is never cleared. Pass the step's ReportRel to the clear and fetch instead of deriving it from the package.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "The 'attached remote' subtest of TestScopePatternSurvivesShellQuoting is the only test that runs a scoped leg against a host, and it cannot see the lost report: the fake gremlins writes {\"files\":[]}, a/x.go has no mutant sites, and only err and argv are asserted. Have the fake write a report with a survivor and assert that it reaches the Report with nothing in Unmeasured or NotMeasured.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The 'detached sequence' subtest rebuilds the quoting by hand with testlane.ShellQuote rather than calling internal/cmd's detachSequence, so a change to how detachSequence joins or quotes argv would not fail it. A case in internal/cmd that feeds a scoped step through the real function would pin the contract line.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "With KeepUncovered off, voucher.merge treats any file with a row in rep.Files as lost. DropInapplicable leaves a zeroed row behind for a file whose only mutants were const-initializer ones, so such a file is listed as NotMeasured although no survivor was left out. This errs on the safe side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The excluded-name count appears only in local failure errors. A remote failure's invocation is the ssh argv, since the script travels on stdin, and Collect's fatal error prints no invocation. Neither leaks the pattern or sibling names.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }
