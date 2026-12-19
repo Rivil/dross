@@ -524,11 +524,14 @@ verify.CriterionResult.ID id
 verify.CriterionResult.Notes notes
 verify.CriterionResult.Status status
 verify.EffectiveRange.Construct construct
+verify.FileResult.Commit commit
+verify.FileResult.Tree tree
 verify.Finding.Severity severity
 verify.Finding.Text text
 verify.LanguageRun.Error error
 verify.LanguageRun.MeasuredOn measured_on
 verify.LanguageRun.Name name
+verify.LanguageRun.Settings settings
 verify.LanguageRun.Tool tool
 verify.LegSummary.Error error
 verify.LegSummary.Language language
@@ -546,6 +549,7 @@ verify.ProvenanceLeg.Tool tool
 verify.Scope.Base base
 verify.Scope.Degraded degraded
 verify.SkippedFile.Reason reason
+verify.SkippedFile.Tree tree
 verify.SurvivorRecord.Key key
 verify.SurvivorRecord.Op op
 verify.Tests.MeasuredCommit measured_commit

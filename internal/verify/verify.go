@@ -96,6 +96,12 @@ type Tests struct {
 	// edit. Empty on a run written before the fields existed.
 	MeasuredCommit string `json:"measured_commit,omitempty"`
 	MeasuredTree   string `json:"measured_tree,omitempty"`
+
+	// LastMeasured holds the results of in-scope files this run neither measured
+	// nor carried, as the legs of the run that did: a skipped or failed run must
+	// not cost the next one the results it could have kept. Nothing in it counts
+	// towards this run's score, survivors or status.
+	LastMeasured []LanguageRun `json:"last_measured,omitempty"`
 }
 
 // The measurement-provenance strings live here, in one place, because they are
@@ -215,6 +221,18 @@ type LanguageRun struct {
 	Tool     string           `json:"tool"` // "stryker" | "gremlins" | ...
 	Files    []string         `json:"files"`
 	Mutation *mutation.Report `json:"mutation,omitempty"`
+	// FileResults is each measured file's share of Mutation, by repo-relative
+	// path. Nil on a failed leg and on one recorded before the field existed.
+	// Empty, and written as {}, on a leg that ran and measured none of its
+	// files, which is why the tag is omitzero and not omitempty.
+	FileResults map[string]FileResult `json:"file_results,omitzero"`
+	// NotMeasured is the in-scope files the tool was handed, could have mutated
+	// and gave no result for. Skeleton flags each one. Not persisted: in the
+	// file, such a path is one of Files with no row in FileResults.
+	NotMeasured []string `json:"-"`
+	// Settings is the fingerprint of the [mutation] settings the tool ran under
+	// (SettingsFingerprints). Empty when they are not known.
+	Settings string `json:"settings,omitempty"`
 	// MeasuredOn names the machine THIS leg ran on — the host its adapter was
 	// pointed at, or "local".
 	//
@@ -269,6 +287,11 @@ type SkippedFile struct {
 	// extension, or a mutation.ExclusionReason label from the leg it was
 	// dispatched to. Always dross's own text, never a tool's.
 	Reason string `json:"reason"`
+	// Tree is the measured tree the decision was made in, kept only for a file
+	// the tool itself said it leaves out. That answer comes from the tool's
+	// config and holds while neither changes; every other reason is worked out
+	// again by each run.
+	Tree string `json:"tree,omitempty"`
 }
 
 // OutOfScopeMutant is a survivor the tool found in a file this phase never
@@ -753,8 +776,9 @@ func applyStaticExclusions(t *Tests, a mutation.Adapter, files []string) []strin
 // silently empty another's record. A file named twice is moved once.
 //
 // The reason recorded is the ExclusionReason label itself, a dross constant;
-// whatever the tool or its helper printed never reaches it.
-func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, plan *RangePlan) []string {
+// whatever the tool or its helper printed never reaches it. tree is the tree
+// the leg measured, "" when it is not known.
+func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, plan *RangePlan, tree string) []string {
 	if report == nil || len(report.Excluded) == 0 {
 		return files
 	}
@@ -768,7 +792,7 @@ func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, p
 			continue
 		}
 		moved[e.File] = true
-		t.Skipped = append(t.Skipped, SkippedFile{File: e.File, Reason: string(e.Reason)})
+		t.Skipped = append(t.Skipped, SkippedFile{File: e.File, Reason: string(e.Reason), Tree: tree})
 		delete(plan.Ranges, e.File)
 		delete(plan.WholeFile, e.File)
 	}
@@ -805,10 +829,21 @@ func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, p
 // no files is not recorded at all: it measured nothing, and a recorded leg
 // with zero mutants would promote the run off `skipped` as if it had.
 func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scope *Scope) (*Tests, error) {
+	return RunMeasured(phaseID, files, adapters, scope, Origin{})
+}
+
+// RunMeasured is RunScoped with the run's origin recorded: o's tree on the run,
+// and o on every result its tools produce. The caller takes o before calling.
+func RunMeasured(phaseID string, files []string, adapters []mutation.Adapter, scope *Scope, o Origin) (*Tests, error) {
 	t := &Tests{
-		Phase:       phaseID,
-		GeneratedAt: time.Now().UTC(),
-		Scope:       scope,
+		Phase:          phaseID,
+		GeneratedAt:    time.Now().UTC(),
+		Scope:          scope,
+		MeasuredCommit: o.Commit,
+		MeasuredTree:   o.Tree,
+	}
+	if o.At.IsZero() {
+		o.At = t.GeneratedAt
 	}
 
 	// Group files by adapter.
@@ -895,9 +930,24 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 			})
 			continue
 		}
-		legFiles = moveReportedExclusions(t, report, legFiles, &plan)
-		language := adapterLanguage(name)
-		kept, dropped := FilterReport(report, scope, language)
+		reused := reusedReport(a)
+		skipTree := o.Tree
+		if reused {
+			skipTree = ""
+		}
+		legFiles = moveReportedExclusions(t, report, legFiles, &plan, skipTree)
+		leg, dropped := NewLeg(LegResult{
+			Tool: name,
+			// From the adapter that actually ran, never from the run-level
+			// string: with legs able to land on different candidates, the
+			// run-level answer is a summary of these, not a source for them.
+			Host:   AdapterHost(a),
+			Files:  legFiles,
+			Plan:   plan,
+			Report: report,
+			Reused: reused,
+			Wall:   legWall(a),
+		}, scope, o)
 		// Kept even when the leg is not recorded below: a survivor the tool
 		// reported in an untouched file is a fact about the repo, and
 		// dropping it with the leg would hide it rather than disown it.
@@ -908,22 +958,17 @@ func RunScoped(phaseID string, files []string, adapters []mutation.Adapter, scop
 			// `skipped`; the files are already in Skipped with their reasons.
 			continue
 		}
-		t.Languages = append(t.Languages, LanguageRun{
-			Name: language,
-			Tool: name,
-			// From the adapter that actually ran, never from the run-level
-			// string: with legs able to land on different candidates, the
-			// run-level answer is a summary of these, not a source for them.
-			MeasuredOn: MeasuredOnHost(AdapterHost(a)),
-			Files:      legFiles,
-			Mutation:   kept,
-			Ranges:     plan.Ranges,
-			WholeFile:  plan.WholeFile,
-			Wall:       legWall(a),
-		})
+		t.Languages = append(t.Languages, leg)
 	}
 
 	return t, nil
+}
+
+// reusedReport reports whether a read the report already on disk rather than
+// launching its tool.
+func reusedReport(a mutation.Adapter) bool {
+	s, ok := a.(*mutation.Stryker)
+	return ok && s.ReuseReport
 }
 
 // legWall is a successful leg's wall time, read from its adapter when that
@@ -1151,6 +1196,7 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 				Text:     fmt.Sprintf("mutation adapter %s failed: %s", lr.Tool, lr.Error),
 			})
 		}
+		v.Findings = append(v.Findings, notMeasuredFindings(lr)...)
 		if lr.Mutation == nil {
 			continue
 		}

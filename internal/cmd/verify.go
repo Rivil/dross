@@ -213,14 +213,18 @@ func Verify() *cobra.Command {
 				announceStrykerETAs(filepath.Dir(root), files, adapters, g != nil)
 			}
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
-			t, err := verify.RunScoped(phaseID, files, adapters, scope)
+			t, err := verify.RunMeasured(phaseID, files, adapters, scope, verify.Origin{
+				Commit:   measured.Commit,
+				Tree:     measured.Tree,
+				Settings: verify.SettingsFingerprints(proj.Mutation),
+			})
 			legsDone()
 			if err != nil {
 				if errors.Is(err, remote.ErrHostBusy) {
 					// The host is held and --no-wait said not to wait: a
 					// refusal with its own code, naming the holder, and
 					// nothing written — no leg ran, so there is no run to
-					// record. RunScoped returns this one rather than
+					// record. RunMeasured returns this one rather than
 					// recording it as a leg failure for exactly that reason.
 					return &ExitCodeError{Code: exitVerifyHostBusy, Err: fmt.Errorf(
 						"refusing to measure: %w\nWait for it (drop --no-wait), or measure elsewhere", err)}
@@ -229,7 +233,6 @@ func Verify() *cobra.Command {
 			}
 			recordAttachedTimings(filepath.Dir(root), adapters)
 			recordStrykerLegs(filepath.Dir(root), adapters, t)
-			t.MeasuredCommit, t.MeasuredTree = measured.Commit, measured.Tree
 			// Stamped from the adapters the run actually used, not from the
 			// grant on disk: a --local run has a grant and ignores it, and a
 			// fallback has one it could not reach. Reading config here would
@@ -1044,8 +1047,6 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		GeneratedAt: time.Now().UTC(),
 		Scope:       scope,
 	}
-	kept, dropped := verify.FilterReport(report, scope, "go")
-	t.OutOfScope = append(t.OutOfScope, dropped...)
 	// The same planner the attached path runs, so a collected leg carries the
 	// same provenance an attached one would — whole_file for every file, with
 	// its reason — rather than nothing. A ZERO Gremlins, not the tuned
@@ -1058,18 +1059,20 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	// every non-Go file in scope.
 	legFiles := mutation.Supported(&mutation.Gremlins{}, files)
 	plan := verify.PlanRanges(&mutation.Gremlins{}, legFiles, scope, nil)
-	t.Languages = append(t.Languages, verify.LanguageRun{
-		Name: "go",
-		Tool: "gremlins",
+	leg, dropped := verify.NewLeg(verify.LegResult{
+		Tool: g.Name(),
 		// rec.Host, not the grant: this leg's numbers came off the machine the
 		// dispatch record named, and re-deriving it here would stamp today's
 		// pool onto a report measured hours ago somewhere else.
-		MeasuredOn: verify.MeasuredOnHost(rec.Host),
-		Files:      legFiles,
-		Mutation:   kept,
-		Ranges:     plan.Ranges,
-		WholeFile:  plan.WholeFile,
-	})
+		Host:   rec.Host,
+		Files:  legFiles,
+		Plan:   plan,
+		Report: report,
+		// No settings: the run had the ones of its dispatch, which the record
+		// does not keep, and today's may differ.
+	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt})
+	t.Languages = append(t.Languages, leg)
+	t.OutOfScope = append(t.OutOfScope, dropped...)
 
 	// The verdict covers the tree the dispatch pushed, never the one found here
 	// at collect (locked detached_baseline); finishVerify names whatever moved
