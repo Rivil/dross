@@ -212,6 +212,7 @@ func Verify() *cobra.Command {
 				g := announceGremlinsETA(filepath.Dir(root), files, adapters)
 				announceStrykerETAs(filepath.Dir(root), files, adapters, g != nil)
 			}
+			useMeasuredSource(adapters, filepath.Dir(root), measured)
 			legsDone := streamLegs(filepath.Dir(root), phaseID, adapters)
 			t, err := verify.RunMeasured(phaseID, files, adapters, scope, verify.Origin{
 				Commit:   measured.Commit,
@@ -1021,6 +1022,8 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	}
 	collectHostLog(repoDir, phaseID, g.Name(), target, rec.RunDir)
 
+	useMeasuredSource([]mutation.Adapter{g}, repoDir, treefp.Measured{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree})
+
 	// rec.Host, not the grant: Collect names the machine that MEASURED these
 	// reports when it refuses one, and c-5 turns on that being the recorded
 	// host rather than whatever the pool resolves to now.
@@ -1419,7 +1422,8 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		return err
 	}
 	repoRoot := filepath.Dir(root)
-	lc := verify.ApplyLifecycle(t, accepted, routed, workTreeIdentifier{repoRoot: repoRoot})
+	src := openMeasuredSource(repoRoot, treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
+	lc := verify.ApplyLifecycle(t, accepted, routed, src)
 
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
 	// The one place tests.json is written, called twice and only ever after the
@@ -1436,6 +1440,9 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		ids = append(ids, c.ID)
 	}
 	v := verify.Skeleton(t, ids)
+	// The one step that reads the work tree whatever was measured: a profile can
+	// only be built from files on disk. An edit since the run can move survivors
+	// between the uncoverable and test-gap counts, and changes nothing else.
 	var prof *survivor.Profile
 	if pkgs := verify.NotCoveredPackages(t); len(pkgs) > 0 {
 		prof = notCoveredProfileFn(repoRoot, pkgs)
@@ -1451,6 +1458,7 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 
 	printVerifySummary(t, v)
 	printLifecycleSummary(lc, v.Summary.UnclassifiedInScope)
+	src.printWorkTreeReads(t)
 	if t.MeasuredTree != "" {
 		reportTreeDrift(repoRoot, t.MeasuredTree)
 	}
@@ -2341,18 +2349,23 @@ func printRangeProvenance(t *verify.Tests) {
 type workTreeIdentifier struct{ repoRoot string }
 
 func (w workTreeIdentifier) Identify(file string, line int, op string) (string, bool, error) {
-	rel := file
-	if filepath.IsAbs(rel) {
-		if r, err := filepath.Rel(w.repoRoot, rel); err == nil {
-			rel = r
-		}
-	}
-	rel = filepath.ToSlash(rel)
+	rel := reportedRel(w.repoRoot, file)
 	res, err := survivor.ResolveAt(w.repoRoot, rel, line, op)
 	if err != nil {
 		return "", false, err
 	}
 	return res.Key, res.Ambiguous, nil
+}
+
+// reportedRel is a path a tool reported, as survivor keys spell it: relative to
+// repoRoot and slash-separated.
+func reportedRel(repoRoot, file string) string {
+	if filepath.IsAbs(file) {
+		if r, err := filepath.Rel(repoRoot, file); err == nil {
+			file = r
+		}
+	}
+	return filepath.ToSlash(file)
 }
 
 // currentDispositions reads what has been decided about survivors so far: the

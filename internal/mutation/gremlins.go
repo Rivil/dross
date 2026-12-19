@@ -96,6 +96,11 @@ type Gremlins struct {
 	// sources in ProjectRoot. Set, it is the only source, and a file it lacks
 	// is never taken for an empty one.
 	PredictedSites map[string]int
+	// Source returns what a file the report names held when it was mutated, by
+	// project-relative path. The report's line numbers are lines of that text,
+	// and a run can be collected long after the files in ProjectRoot moved on.
+	// Nil reads them there.
+	Source func(file string) ([]byte, error)
 
 	// Unmeasured records every package Run excluded from the merged score,
 	// with why. It is set by each Run, replacing whatever the previous Run
@@ -367,7 +372,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		// list, the lifecycle or the accept store. Filtering it later would
 		// leave the score computed over mutants the survivor list no longer
 		// showed — the same disagreement in a new place.
-		DropInapplicable(rep, g.ProjectRoot)
+		g.dropInapplicable(rep)
 		if !vouch.merge(merged, rep, s.Files, measured, g.KeepUncovered) {
 			// Report exists but every mutant is NOT COVERED — gremlins
 			// instrumented zero usable coverage here (a coverage-tool blind
@@ -661,7 +666,7 @@ func (g *Gremlins) DetachSteps(files []string) ([]PackageStep, error) {
 // (reportlessExitFatal), through the same constructor.
 //
 // Nothing here remembers what the files held when the run was dispatched, so a
-// caller that may collect over edited sources sets PredictedSites.
+// caller that may collect over edited sources sets PredictedSites and Source.
 //
 // host names the machine that MEASURED these reports, and it is a parameter
 // rather than something read off g.Remote deliberately: a detached collect must
@@ -722,7 +727,7 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 		}
 		timings = append(timings, timing)
 		RePrefixGremlinsFiles(rep, s.Package)
-		DropInapplicable(rep, g.ProjectRoot)
+		g.dropInapplicable(rep)
 		if !vouch.merge(merged, rep, s.Files, measured, g.KeepUncovered) {
 			skip(s.Package, UnmeasuredUncovered, "zero covered mutants — coverage blind spot")
 		}
