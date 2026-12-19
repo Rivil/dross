@@ -322,6 +322,22 @@ var unguessedFields = []Field{
 		Struct: "mutation.strykerNetRoot", Field: "ProjectRoot", Tag: "projectroot", Artifact: "the Stryker.NET JSON report",
 		Consumed: &ConsumedBy{Carrier: "survivor.ContainReported"},
 	},
+	// A detached run's plan: JSON in the dispatch record, decoded into
+	// cmd.detachPlan at collect. The files that were dispatched name the reports
+	// that are read, and the carried ones stand beside them in the rebuilt run, so
+	// both go through containScope first.
+	{
+		Struct: "localstore.DetachedRun", Field: "Plan", Tag: "plan", Artifact: "local.toml",
+		Consumed: &ConsumedBy{Carrier: "containScope"},
+	},
+	{
+		Struct: "cmd.detachPlan", Field: "Files", Tag: "files", Artifact: "local.toml (a detached run's plan)",
+		Consumed: &ConsumedBy{Carrier: "containScope"},
+	},
+	{
+		Struct: "cmd.detachPlan", Field: "Carry", Tag: "carry", Artifact: "local.toml (a detached run's plan)",
+		Consumed: &ConsumedBy{Carrier: "containScope"},
+	},
 
 	// ---- remote-host locations ------------------------------------------
 	remotePath("localstore.DetachedRun", "RunDir", "run_dir", "local.toml", "internal/cmd/verify.go (detached status/collect)"),
@@ -387,6 +403,12 @@ var unguessedFields = []Field{
 	reportPath("verify.Tests", "NotRemeasured", "not_remeasured", "tests.json",
 		"changed files a partial re-verify measured nothing for, named in one NOTE of verify.toml.",
 		"internal/verify/verify.go"),
+	reportPath("cmd.detachPlan", "Gone", "gone", "local.toml (a detached run's plan)",
+		"files the phase had deleted before a detached run was dispatched, recorded as skips at collect — never opened.",
+		"internal/cmd/verify_carry.go", "internal/cmd/verify.go"),
+	reportPath("cmd.detachPlan", "NotRemeasured", "not_remeasured", "local.toml (a detached run's plan)",
+		"changed files a detached run measures nothing for, copied into tests.json at collect — never opened.",
+		"internal/cmd/verify_carry.go"),
 	reportPath("verify.SurvivorRecord", "File", "file", "verify.toml",
 		"where an undisposed out-of-scope survivor sits, recorded for milestone close-out to name as file:line — never opened.",
 		"internal/verify/verify.go"),

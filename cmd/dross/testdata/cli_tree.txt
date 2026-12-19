@@ -442,7 +442,7 @@ dross verify flag --skip-mutation (bool) default="false" noopt="true" usage="do 
 dross verify finalize | use="finalize <phase-id>" short="Record the resolved verdict from verify.toml as a telemetry outcome event"
 dross verify rescore | use="rescore <phase-id>" short="Re-apply current accepts and routes to the recorded run, without running a mutation tool"
 dross verify results | use="results <phase-id>" short="Collect a detached mutation run and write tests.json + verify.toml"
-dross verify results flag --base (string) default="" usage="diff from this commit instead of the resolved fork point; pass the same value the run was dispatched with"
+dross verify results flag --base (string) default="" usage="diff from this commit instead of the resolved fork point; a run keeps the base it was dispatched with, and any other is refused"
 dross verify scope | use="scope <phase-id>" short="Print the last verify run's range provenance: in-scope files, raw hunks, and per leg the effective ranges or whole-file fallback"
 dross verify scope flag --json (bool) default="false" noopt="true" usage="emit the provenance record as JSON — the same values, nothing re-rendered"
 dross verify status | use="status" short="List detached mutation runs this machine dispatched"

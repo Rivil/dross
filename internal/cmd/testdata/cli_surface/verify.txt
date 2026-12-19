@@ -17,7 +17,7 @@ command: verify rescore
 command: verify results
   use: results <phase-id>
   short: Collect a detached mutation run and write tests.json + verify.toml
-  flag: --base (string) default="" usage="diff from this commit instead of the resolved fork point; pass the same value the run was dispatched with"
+  flag: --base (string) default="" usage="diff from this commit instead of the resolved fork point; a run keeps the base it was dispatched with, and any other is refused"
 command: verify scope
   use: scope <phase-id>
   short: Print the last verify run's range provenance: in-scope files, raw hunks, and per leg the effective ranges or whole-file fallback

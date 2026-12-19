@@ -162,6 +162,12 @@ func TestRegistryCoversEveryKnownFieldByName(t *testing.T) {
 		"verify.LegSummary.Carried",
 		"verify.Tests.NotRemeasured",
 		"verify.OutOfScopeMutant.File",
+		// what a detached run's dispatch record keeps for its collect
+		"localstore.DetachedRun.Plan",
+		"cmd.detachPlan.Files",
+		"cmd.detachPlan.Gone",
+		"cmd.detachPlan.Carry",
+		"cmd.detachPlan.NotRemeasured",
 		"verify.SurvivorRecord.File",
 		"findings.Record.File",
 		"security.Finding.File",
@@ -316,13 +322,16 @@ func TestScopedCoverNamesItsGateReader(t *testing.T) {
 // internal/cmd without a cycle, and the symbols are unexported there anyway.
 func TestConsumedEntriesCarryACarrier(t *testing.T) {
 	want := map[string]string{
-		"changes.TaskRecord.Files": "containScope",
-		"verify.Scope.Files":       "containScope",
-		"changes.RedProof.Doc":     "redProofPin.Doc",
-		"phase.Criterion.Text":     "facts.ContainCitation",
-		"phase.Decision.Choice":    "facts.ContainCitation",
-		"phase.Task.Description":   "facts.ContainCitation",
-		"phase.Task.TestContract":  "facts.ContainCitation",
+		"changes.TaskRecord.Files":    "containScope",
+		"verify.Scope.Files":          "containScope",
+		"localstore.DetachedRun.Plan": "containScope",
+		"cmd.detachPlan.Files":        "containScope",
+		"cmd.detachPlan.Carry":        "containScope",
+		"changes.RedProof.Doc":        "redProofPin.Doc",
+		"phase.Criterion.Text":        "facts.ContainCitation",
+		"phase.Decision.Choice":       "facts.ContainCitation",
+		"phase.Task.Description":      "facts.ContainCitation",
+		"phase.Task.TestContract":     "facts.ContainCitation",
 	}
 	for name, carrier := range want {
 		f := find(t, name)

@@ -85,6 +85,20 @@ func Verify() *cobra.Command {
 			if full && reuseReport {
 				return errors.New("--full with --reuse-report: a reused report is a leg that is not measured again; drop one of the two")
 			}
+			var startAt time.Time
+			if detach {
+				if skipMutation {
+					return errors.New("--skip-mutation with --detach: nothing runs under --skip-mutation, so there is nothing to start on a host; drop one of the two")
+				}
+				if reuseReport {
+					// No adapter is needed to refuse the pair, and none is built.
+					return applyReuseReport(nil, false, true)
+				}
+				var err error
+				if startAt, err = parseDetachAt(detachAt, time.Now()); err != nil {
+					return err
+				}
+			}
 			// The attached leg's lock policy (locked attached_busy_policy):
 			// wait for the host, unless told to refuse instead.
 			wait := remote.Forever
@@ -160,10 +174,6 @@ func Verify() *cobra.Command {
 				return nil
 			}
 
-			if detach {
-				return detachVerify(proj, root, phaseID, files, skipMutation, reuseReport, detachAt)
-			}
-
 			repoDir := filepath.Dir(root)
 			// The tree is taken BEFORE the run, so the verdict names what the
 			// run measured: an edit made while a long leg runs lands after the
@@ -184,6 +194,14 @@ func Verify() *cobra.Command {
 			}, reuseReport)
 			if err != nil {
 				return err
+			}
+			if detach {
+				if len(run.measure()) > 0 || len(run.carry()) == 0 {
+					return detachVerify(proj, root, phaseID, run, dispatchedWith{
+						measured: measured, scope: scope, settings: settings, gone: gone, startAt: startAt,
+					})
+				}
+				Print("verify: nothing has to be measured, so nothing is dispatched and the record is written here")
 			}
 			launch := !skipMutation && len(run.measure()) > 0
 
@@ -284,19 +302,30 @@ func Verify() *cobra.Command {
 	return c
 }
 
-// detachVerify is verify --detach: it starts the phase's gremlins run on the
-// granted host and returns. Every file is dispatched, whatever an earlier run
-// recorded.
-func detachVerify(proj *project.Project, root, phaseID string, files []string, skipMutation, reuseReport bool, at string) error {
-	// Waits forever: --no-wait with --detach is refused before this.
-	adapters, tuning, err := configuredAdaptersFn(proj, root, skipMutation, phaseID, remote.Forever)
-	if err != nil {
+// dispatchedWith is what verify --detach worked out before it needed a host, for
+// the run to be started with and its record to keep.
+type dispatchedWith struct {
+	measured treefp.Measured
+	scope    *verify.Scope
+	settings map[string]string
+	// gone is the in-scope files the phase had deleted by then.
+	gone []string
+	// startAt is --at, zero for now.
+	startAt time.Time
+}
+
+// detachVerify is verify --detach: it starts the gremlins run over the files run
+// has to measure on the granted host, and returns. What run carries stays here,
+// in the dispatch record, until the collect.
+func detachVerify(proj *project.Project, root, phaseID string, run *measureRun, with dispatchedWith) error {
+	// Before a host is asked for anything.
+	if err := run.refuseOtherLegs(phaseID); err != nil {
 		return err
 	}
-	if reuseReport {
-		if err := applyReuseReport(adapters, skipMutation, true); err != nil {
-			return err
-		}
+	// Waits forever: --no-wait with --detach is refused before this.
+	adapters, tuning, err := configuredAdaptersFn(proj, root, false, phaseID, remote.Forever)
+	if err != nil {
+		return err
 	}
 	// Refused rather than run locally. The whole point of the flag
 	// is that the run outlives this process, and a local run cannot
@@ -306,14 +335,11 @@ func detachVerify(proj *project.Project, root, phaseID string, files []string, s
 	if err := detachRequiresAHost(tuning); err != nil {
 		return err
 	}
-	notBefore, err := parseDetachAt(at, time.Now())
-	if err != nil {
-		return err
-	}
 	g, err := gremlinsAdapter(adapters)
 	if err != nil {
 		return err
 	}
+	files := run.measure()
 	steps, err := g.DetachSteps(files)
 	if err != nil {
 		return err
@@ -321,8 +347,16 @@ func detachVerify(proj *project.Project, root, phaseID string, files []string, s
 	if len(steps) == 0 {
 		return fmt.Errorf("nothing to mutate for phase %s — no Go files in scope besides tests and fixtures", phaseID)
 	}
-	eta := announceGremlinsETA(filepath.Dir(root), files, adapters)
-	return dispatchDetachedETA(root, proj.Project.Name, phaseID, steps, tuning.Target, notBefore, eta)
+	repoDir := filepath.Dir(root)
+	plan, err := run.detachPlan(repoDir, phaseID, with)
+	if err != nil {
+		return err
+	}
+	run.print()
+	eta := announceGremlinsETA(repoDir, files, adapters)
+	return dispatchPlanned(root, proj.Project.Name, phaseID, steps, tuning.Target, with.startAt, &plannedDispatch{
+		measured: with.measured, plan: plan, eta: eta,
+	})
 }
 
 // applyReuseReport turns --reuse-report on for every stryker adapter in the
@@ -606,12 +640,22 @@ func abandonDispatch(root string, rec localstore.DetachedRun, started bool, caus
 // and DetachScript refuses an anonymous holder, so the stamp and its only
 // caller land together.
 func dispatchDetached(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time) error {
-	return dispatchDetachedETA(root, projectName, phaseID, steps, target, notBefore, nil)
+	return dispatchPlanned(root, projectName, phaseID, steps, target, notBefore, nil)
 }
 
-// dispatchDetachedETA is dispatchDetached carrying the estimate printed before
-// it, which the record keeps for `verify status`. A nil eta records none.
-func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, eta *gremlinsETA) error {
+// plannedDispatch is what verify --detach knows of a run before it is started,
+// and the run's record keeps.
+type plannedDispatch struct {
+	// measured is the tree plan was made against, which is the one to record.
+	measured treefp.Measured
+	plan     *detachPlan
+	// eta is the estimate that was printed, nil when there was none.
+	eta *gremlinsETA
+}
+
+// dispatchPlanned is dispatchDetached for a run that was planned. With p nil it
+// takes the tree itself, and records neither a plan nor an estimate.
+func dispatchPlanned(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, p *plannedDispatch) error {
 	repoDir := filepath.Dir(root)
 
 	// Checked before the push, which is the expensive part: a phase that
@@ -640,9 +684,12 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 	// The tree is taken before the push, so the record names what the host
 	// measures: an edit made while the tree crosses lands after the capture
 	// and reads as a change since, never as measured.
-	measured, err := captureTreeFn(repoDir)
-	if err != nil {
-		return err
+	if p == nil {
+		measured, err := captureTreeFn(repoDir)
+		if err != nil {
+			return err
+		}
+		p = &plannedDispatch{measured: measured}
 	}
 
 	runID := newRunID(time.Now())
@@ -679,14 +726,19 @@ func dispatchDetachedETA(root, projectName, phaseID string, steps []mutation.Pac
 		// whether or not there is an --at. The host's state file says when it
 		// actually started.
 		State:          "scheduled",
-		MeasuredCommit: measured.Commit,
-		MeasuredTree:   measured.Tree,
+		MeasuredCommit: p.measured.Commit,
+		MeasuredTree:   p.measured.Tree,
 		// Read off the steps dispatched, so it cannot disagree with the report
 		// names they write to.
 		FileScoped: slices.ContainsFunc(steps, func(s mutation.PackageStep) bool { return isScopedReport(s.ReportRel) }),
 	}
-	if eta != nil {
-		eta.stamp(&rec)
+	if p.plan != nil {
+		if err := rec.SetPlan(p.plan); err != nil {
+			return err
+		}
+	}
+	if p.eta != nil {
+		p.eta.stamp(&rec)
 	}
 
 	release, err := gatestate.HoldDispatch(repoDir, runID)
@@ -945,10 +997,10 @@ func verifyResults() *cobra.Command {
 			return collectDetachedFrom(args[0], baseOverride)
 		},
 	}
-	// The scope is rebuilt at collection, so a run dispatched with --base has
-	// to be collected with the same one or the two would disagree.
+	// Only a run dispatched before there were plans needs it: its scope is
+	// rebuilt here, so it has to be collected with the --base it was given then.
 	c.Flags().StringVar(&baseOverride, "base", "",
-		"diff from this commit instead of the resolved fork point; pass the same value the run was dispatched with")
+		"diff from this commit instead of the resolved fork point; a run keeps the base it was dispatched with, and any other is refused")
 	return c
 }
 
@@ -963,8 +1015,8 @@ func collectDetached(phaseID string) error {
 	return collectDetachedFrom(phaseID, "")
 }
 
-// collectDetachedFrom is collectDetached with an explicit --base; the scope
-// rebuilt here resolves its fork point exactly as the attached path does.
+// collectDetachedFrom is collectDetached with an explicit --base, which a run
+// that kept its plan only takes when it is the base it was dispatched with.
 func collectDetachedFrom(phaseID, baseOverride string) error {
 	root, err := FindRoot()
 	if err != nil {
@@ -979,6 +1031,14 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	if rec == nil {
 		return fmt.Errorf("phase %q has no detached run recorded on this machine.\n"+
 			"Start one with `dross verify %s --detach`", phaseID, phaseID)
+	}
+	// Before the host is asked anything: a plan that cannot be used is no better
+	// once the run is over.
+	var plan *detachPlan
+	if rec.Plan != "" {
+		if plan, err = openDetachPlan(repoDir, *rec, baseOverride); err != nil {
+			return err
+		}
 	}
 
 	// The host comes from the RECORD, never from today's grant. That is c-5:
@@ -1034,55 +1094,21 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			rec.RunID, rec.Host, v.why, phaseID)}
 	}
 
-	proj, err := project.Load(filepath.Join(root, project.File))
-	if err != nil {
-		return err
-	}
 	spec, err := phase.LoadSpec(filepath.Join(phase.Dir(root, phaseID), "spec.toml"))
 	if err != nil {
 		return fmt.Errorf("read spec: %w", err)
 	}
-	ch, err := changes.Load(changes.FilePath(root, phaseID), phaseID)
+	var c *collection
+	if plan != nil {
+		c, err = plan.collection(repoDir)
+	} else {
+		c, err = rebuiltCollection(root, phaseID, *rec, baseOverride)
+	}
 	if err != nil {
 		return err
 	}
-
-	// The scope is REBUILT from the same inputs the attached path uses —
-	// changes.json plus the base — rather than carried across in the record.
-	// It is a pure function of what the phase did, so reconstructing it is
-	// exact, and it keeps the detached path from owning a second scoping
-	// implementation that could drift from the one the flag allowlist pins.
-	filesByTask := map[string][]string{}
-	for taskID, r := range ch.Tasks {
-		filesByTask[taskID] = r.Files
-	}
-	scope, err := phaseScope(repoDir,
-		scopeBase{Branch: ch.Base, ForkPoint: ch.BaseCommit, Override: baseOverride},
-		verify.FilesFromChanges(filesByTask))
-	if err != nil {
-		return err
-	}
-	candidates, err := containScope(repoDir, scope)
-	if err != nil {
-		return err
-	}
-	files, gone := mutationCandidates(candidates)
+	g, scope, files := c.g, c.scope, c.files
 	measured := treefp.Measured{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree}
-	deleted, gone, err := deletedSinceDispatch(openMeasuredSource(repoDir, measured), gone)
-	if err != nil {
-		return err
-	}
-	files = append(files, deleted...)
-	slices.Sort(files)
-
-	adapters, _, err := configuredAdaptersFn(proj, root, false, phaseID, remote.Forever)
-	if err != nil {
-		return err
-	}
-	g, err := gremlinsAdapter(adapters)
-	if err != nil {
-		return err
-	}
 	// As it was dispatched, whatever the project's gremlins config says today: it
 	// decides which report names to look for.
 	g.FileScoped = rec.FileScoped
@@ -1120,12 +1146,13 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			rec.RunID, rec.Host, st.ExitCode)}
 	}
 	// After the refusal, so a run that measured nothing records nothing.
-	recordCollectedTimings(repoDir, *rec, g.Timings)
+	recordCollectedTimings(repoDir, *rec, wholePackageTimings(g.Timings, c.run.carry()))
 
 	t := &verify.Tests{
 		Phase:       phaseID,
 		GeneratedAt: time.Now().UTC(),
 		Scope:       scope,
+		Skipped:     c.skipped,
 	}
 	// The same planner the attached path runs, so a collected leg carries the
 	// same provenance an attached one would — whole_file for every file, with
@@ -1138,7 +1165,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	// collected leg must say the same, or its whole-file count over-reads by
 	// every non-Go file in scope.
 	legFiles := mutation.Supported(&mutation.Gremlins{}, files)
-	plan := verify.PlanRanges(&mutation.Gremlins{}, legFiles, scope, nil)
+	ranges := verify.PlanRanges(&mutation.Gremlins{}, legFiles, scope, nil)
 	leg, dropped := verify.NewLeg(verify.LegResult{
 		Tool: g.Name(),
 		// rec.Host, not the grant: this leg's numbers came off the machine the
@@ -1146,11 +1173,9 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		// pool onto a report measured hours ago somewhere else.
 		Host:   rec.Host,
 		Files:  legFiles,
-		Plan:   plan,
+		Plan:   ranges,
 		Report: report,
-		// No settings: the run had the ones of its dispatch, which the record
-		// does not keep, and today's may differ.
-	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt})
+	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt, Settings: c.settings})
 	t.Languages = append(t.Languages, leg)
 	t.OutOfScope = append(t.OutOfScope, dropped...)
 
@@ -1161,10 +1186,13 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	if rec.MeasuredTree == "" {
 		Print("verify: this run was dispatched before trees were recorded — no measured tree, so this verdict's freshness will read as unknown")
 	}
+	t = c.run.merge(t, scope)
+	// The recorded host once more, and the machines the carried results are from.
+	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
 	// A board failure comes back after the artefacts are written: the run is
 	// collected all the same, so its record is cleared before the failure is
 	// returned — otherwise a 500 on the tracker would strand the run.
-	finishErr := finishVerify(root, phaseID, spec, t, verify.MeasuredOnHost(rec.Host), gone)
+	finishErr := finishVerify(root, phaseID, spec, t, measuredOn, c.gone)
 	var ec *ExitCodeError
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
@@ -1193,6 +1221,70 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
 	dropLeftovers(root, dirs)
 	return finishErr
+}
+
+// collection is what collectDetachedFrom needs to know of a run besides its
+// reports.
+type collection struct {
+	// g reads the reports, and launches nothing.
+	g     *mutation.Gremlins
+	scope *verify.Scope
+	files []string
+	gone  []string
+	// skipped is the files the run left out before it started.
+	skipped []verify.SkippedFile
+	// settings is the fingerprints the run was dispatched under, nil when the
+	// record does not keep them: today's may differ.
+	settings map[string]string
+	// run holds what the record carries from the runs before it.
+	run *measureRun
+}
+
+// rebuiltCollection is the collection of a run whose record keeps no plan. The
+// scope is rebuilt from the inputs the dispatch had, changes.json and the base,
+// which is right as long as neither has moved since. Nothing is carried.
+func rebuiltCollection(root, phaseID string, rec localstore.DetachedRun, baseOverride string) (*collection, error) {
+	repoDir := filepath.Dir(root)
+	proj, err := project.Load(filepath.Join(root, project.File))
+	if err != nil {
+		return nil, err
+	}
+	ch, err := changes.Load(changes.FilePath(root, phaseID), phaseID)
+	if err != nil {
+		return nil, err
+	}
+	filesByTask := map[string][]string{}
+	for taskID, r := range ch.Tasks {
+		filesByTask[taskID] = r.Files
+	}
+	scope, err := phaseScope(repoDir,
+		scopeBase{Branch: ch.Base, ForkPoint: ch.BaseCommit, Override: baseOverride},
+		verify.FilesFromChanges(filesByTask))
+	if err != nil {
+		return nil, err
+	}
+	candidates, err := containScope(repoDir, scope)
+	if err != nil {
+		return nil, err
+	}
+	files, gone := mutationCandidates(candidates)
+	measured := treefp.Measured{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree}
+	deleted, gone, err := deletedSinceDispatch(openMeasuredSource(repoDir, measured), gone)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, deleted...)
+	slices.Sort(files)
+
+	adapters, _, err := configuredAdaptersFn(proj, root, false, phaseID, remote.Forever)
+	if err != nil {
+		return nil, err
+	}
+	g, err := gremlinsAdapter(adapters)
+	if err != nil {
+		return nil, err
+	}
+	return &collection{g: g, scope: scope, files: files, gone: gone, run: &measureRun{}}, nil
 }
 
 // deletedSinceDispatch splits gone, the in-scope files missing from the work

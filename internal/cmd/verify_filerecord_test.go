@@ -58,13 +58,15 @@ func TestVerifyRowsCarryThePreRunTree(t *testing.T) {
 }
 
 // TestCollectRowsCarryTheDispatch: a collected row is as old as its dispatch,
-// in tree, commit and time, whatever happened since. Its settings are not
-// known, because the dispatch does not record them yet.
+// in tree, commit and time, whatever happened since. Its leg's settings are the
+// dispatch's too, not the ones project.toml has by the collect.
 func TestCollectRowsCarryTheDispatch(t *testing.T) {
 	const id = "collectrows"
 	dir := detachTreeRepo(t, id)
 	(&detachRecorder{}).install(t)
+	mustRunSet(t, "mutation.gremlins.timeout_coefficient", "41")
 	rec := dispatchAndRecord(t, dir, id)
+	mustRunSet(t, "mutation.gremlins.timeout_coefficient", "43")
 	writeScopeFile(t, dir, "a.go", "package x\n\nfunc A() bool { return 2 > 1 } // after dispatch\n")
 	mustGit(t, dir, "commit", "-qam", "after dispatch")
 	stubFinishedRun(t)
@@ -84,13 +86,15 @@ func TestCollectRowsCarryTheDispatch(t *testing.T) {
 	if row.Killed != 1 || row.Survived != 1 {
 		t.Errorf("a.go = %+v, want its own 1 killed and 1 survived", row)
 	}
-	if leg.Settings != "" {
-		t.Errorf("settings = %q on a leg whose dispatch recorded none", leg.Settings)
+	want := verify.SettingsFingerprints(project.Mutation{Gremlins: project.MutationGremlins{TimeoutCoefficient: 41}})["gremlins"]
+	if leg.Settings != want {
+		t.Errorf("settings = %q, want the fingerprint of the dispatch's %q", leg.Settings, want)
 	}
 }
 
 // TestCollectFlagsAnUnmeasuredFile: a package that came back without a report
-// is named in verify.toml, and its test file and fixture are not.
+// is named in verify.toml. Its test file and fixture are not, and are no part of
+// the leg either: they were in scope, but never dispatched.
 func TestCollectFlagsAnUnmeasuredFile(t *testing.T) {
 	const id = "collectlost"
 	dir := detachTreeRepo(t, id)
@@ -106,9 +110,12 @@ func TestCollectFlagsAnUnmeasuredFile(t *testing.T) {
 
 	tests, leg := recordedLeg(t, dir, id)
 	for _, f := range []string{"a.go", "x_test.go", "testdata/x.go"} {
-		if !slices.Contains(leg.Files, f) {
-			t.Fatalf("leg files = %v, want %s among them: the case needs it handed in", leg.Files, f)
+		if !slices.Contains(tests.Scope.Files, f) {
+			t.Fatalf("scope = %v, want %s in it: the case needs it there to leave out", tests.Scope.Files, f)
 		}
+	}
+	if !slices.Equal(leg.Files, []string{"a.go"}) {
+		t.Errorf("leg files = %v, want a.go alone", leg.Files)
 	}
 	if leg.FileResults == nil || len(leg.FileResults) != 0 || len(verify.MeasuredFiles(tests)) != 0 {
 		t.Errorf("rows = %+v, want an empty table: nothing was measured", leg.FileResults)

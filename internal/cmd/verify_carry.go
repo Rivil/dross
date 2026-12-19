@@ -1,12 +1,14 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
 	"github.com/Rivil/dross/internal/project"
@@ -212,19 +214,11 @@ func (r *measureRun) partialLegs() map[string]string {
 // a leg took says nothing about the whole: a Stryker leg that carried a file
 // records no time, and a gremlins package that did records no rate.
 func (r *measureRun) recordTimings(repoDir string, adapters []mutation.Adapter, t *verify.Tests) {
-	partPackage := map[string]bool{}
-	for _, leg := range r.plan.Legs {
-		if leg.Tool == etaLegName {
-			for _, p := range mutation.GremlinsPackages(leg.Carry) {
-				partPackage[p] = true
-			}
-		}
-	}
 	partial := r.partialLegs()
 	var whole []mutation.Adapter
 	for _, a := range adapters {
 		if g, ok := a.(*mutation.Gremlins); ok {
-			g.Timings = slices.DeleteFunc(slices.Clone(g.Timings), func(tm mutation.PackageTiming) bool { return partPackage[tm.Package] })
+			g.Timings = wholePackageTimings(g.Timings, r.carry())
 		}
 		if partial[a.Name()] == "" {
 			whole = append(whole, a)
@@ -232,6 +226,15 @@ func (r *measureRun) recordTimings(repoDir string, adapters []mutation.Adapter, 
 	}
 	recordAttachedTimings(repoDir, adapters)
 	recordStrykerLegs(repoDir, whole, t)
+}
+
+// wholePackageTimings is timings without the packages a file in carried is in.
+func wholePackageTimings(timings []mutation.PackageTiming, carried []string) []mutation.PackageTiming {
+	part := map[string]bool{}
+	for _, p := range mutation.GremlinsPackages(carried) {
+		part[p] = true
+	}
+	return slices.DeleteFunc(slices.Clone(timings), func(tm mutation.PackageTiming) bool { return part[tm.Package] })
 }
 
 // merge is the record of the run: t with the carried results added, and beside
@@ -276,6 +279,251 @@ func (r *measureRun) measuredOn(ran []mutation.Adapter, tuning mutationTuning, t
 		}
 	}
 	return verify.MeasuredAcross(hosts)
+}
+
+// refuseOtherLegs refuses to detach a run that has files for any tool but
+// gremlins to measure. Only that one can be started on a host and left, and a run
+// collected without the others would pass for the whole phase. Files that are
+// carried are no reason to refuse, whatever measured them.
+func (r *measureRun) refuseOtherLegs(phaseID string) error {
+	var legs []string
+	for _, leg := range r.plan.Legs {
+		if leg.Tool == etaLegName || len(leg.Measure) == 0 {
+			continue
+		}
+		var files []string
+		for _, m := range leg.Measure {
+			files = append(files, m.File)
+		}
+		legs = append(legs, fmt.Sprintf("the %s leg has to measure %s", leg.Tool, cappedNames(files)))
+	}
+	if len(legs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("--detach runs the gremlins (Go) leg only, and %s.\n"+
+		"Run `dross verify %s` without --detach: once those files are measured, a later --detach carries them while they are unchanged",
+		strings.Join(legs, "; "), phaseID)
+}
+
+// detachPlan is what a detached run measures and what it keeps from earlier
+// runs, as its dispatch record holds it. The collect takes all of it from here,
+// so nothing that moves in between can change what the run's record says: not an
+// edit, not a commit that widens the scope, not another verify of the phase.
+type detachPlan struct {
+	Scope *verify.Scope `json:"scope"`
+	// Files is what was dispatched.
+	Files []string `json:"files"`
+	// Skipped is the files the run left out because of what they are.
+	Skipped []verify.SkippedFile `json:"skipped,omitempty"`
+	// Gone is the in-scope files that were deleted by then.
+	Gone []string `json:"gone,omitempty"`
+	// Prior is the earlier record, as keptPrior cuts it down.
+	Prior *verify.Tests `json:"prior,omitempty"`
+	// Carry and NotRemeasured are the run's verify.CarryPlan, legs put together.
+	Carry         []string `json:"carry,omitempty"`
+	NotRemeasured []string `json:"not_remeasured,omitempty"`
+	// Settings is verify.SettingsFingerprints.
+	Settings map[string]string `json:"settings,omitempty"`
+	// Sites is how many mutants each of Files could have. It is what tells a file
+	// with nothing to mutate from one the run missed, and the file may have been
+	// edited or deleted by the collect. One that could not be counted is left out.
+	Sites map[string]int `json:"sites"`
+}
+
+// detachPlan is r as the record of its dispatch keeps it.
+func (r *measureRun) detachPlan(repoDir, phaseID string, with dispatchedWith) (*detachPlan, error) {
+	p := &detachPlan{
+		Scope:         with.scope,
+		Files:         r.measure(),
+		Gone:          with.gone,
+		Prior:         keptPrior(r.prior),
+		Carry:         r.carry(),
+		NotRemeasured: r.plan.NotRemeasured,
+		Settings:      with.settings,
+		Sites:         map[string]int{},
+	}
+	var skipped []string
+	for _, f := range r.files {
+		if r.skippedByPath(f) {
+			skipped = append(skipped, f)
+		}
+	}
+	// An attached run records these on its way to the tools. With nothing else
+	// handed over it reaches none.
+	t, err := verify.RunMeasured(phaseID, skipped, r.adapters, with.scope, verify.Origin{})
+	if err != nil {
+		return nil, err
+	}
+	p.Skipped = t.Skipped
+	for _, f := range p.Files {
+		c, err := mutation.CountFileSites(repoDir, []string{f})
+		if err != nil {
+			// Dropped on purpose, and not printed: the count is only needed if
+			// the run gives this file no result. The collect then lists it as not
+			// measured because it is missing here, and never takes it for a file
+			// with nothing to mutate.
+			continue
+		}
+		p.Sites[f] = c.Sites
+	}
+	// A path the collect would refuse is refused before the run is paid for.
+	if err := p.check(repoDir); err != nil {
+		return nil, fmt.Errorf("the plan for this run can't be recorded: %w", err)
+	}
+	return p, nil
+}
+
+// keptPrior is prior with what a collect has no use for left out, to keep
+// local.toml small: the failed legs, the survivors outside the phase, and the
+// note on each survivor. A survivor that ends up in a leg gets a new note.
+func keptPrior(prior *verify.Tests) *verify.Tests {
+	if prior == nil {
+		return nil
+	}
+	legs := func(in []verify.LanguageRun) []verify.LanguageRun {
+		var out []verify.LanguageRun
+		for _, leg := range in {
+			if leg.Error != "" || leg.Mutation == nil {
+				continue
+			}
+			rep := *leg.Mutation
+			rep.Surviving = slices.Clone(rep.Surviving)
+			for i := range rep.Surviving {
+				rep.Surviving[i].Note = ""
+			}
+			leg.Mutation = &rep
+			out = append(out, leg)
+		}
+		return out
+	}
+	kept := *prior
+	kept.Languages, kept.LastMeasured = legs(prior.Languages), legs(prior.LastMeasured)
+	kept.OutOfScope, kept.Scope, kept.NotRemeasured = nil, nil, nil
+	return &kept
+}
+
+// openDetachPlan reads the plan in rec back. It refuses one that cannot be
+// trusted to say what the run was for, and a base override that is not the base
+// the run was dispatched with. It opens nothing a path in the plan names.
+func openDetachPlan(repoDir string, rec localstore.DetachedRun, baseOverride string) (*detachPlan, error) {
+	p := &detachPlan{}
+	err := rec.ReadPlan(p)
+	if err == nil {
+		err = p.check(repoDir)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the plan recorded for run %s can't be used: %w.\n"+
+			"Nothing was collected, and the run is kept. Give it up with `dross verify status --cancel %s`, and dispatch again",
+			rec.RunID, err, rec.Phase)
+	}
+	// Not in the encoded form, where it would name a directory of one machine.
+	p.Scope.Root = repoDir
+	if p.Sites == nil {
+		// Nil would have the files counted as they are now.
+		p.Sites = map[string]int{}
+	}
+	if strings.TrimSpace(baseOverride) == "" {
+		return p, nil
+	}
+	base, _, err := resolveScopeBase(repoDir, scopeBase{Override: baseOverride})
+	if err != nil {
+		return nil, err
+	}
+	if base != p.Scope.Base {
+		was := "with no base"
+		if p.Scope.Base != "" {
+			was = "from " + short(p.Scope.Base)
+		}
+		return nil, fmt.Errorf("--base %s is %s, but run %s was dispatched %s, and that is the base its results are for.\n"+
+			"Collect it without --base", baseOverride, short(base), rec.RunID, was)
+	}
+	return p, nil
+}
+
+// check refuses a plan that does not say what was dispatched, or that names a
+// path outside repoDir.
+func (p *detachPlan) check(repoDir string) error {
+	switch {
+	case p.Scope == nil || len(p.Scope.Files) == 0:
+		return errors.New("it has no scope")
+	case len(p.Files) == 0:
+		return errors.New("it names no file that was dispatched")
+	case len(p.Carry) > 0 && p.Prior == nil:
+		return errors.New("it carries files and holds no earlier results")
+	}
+	for _, f := range p.paths() {
+		if _, ok := verify.NormalizePath(repoDir, f); !ok {
+			return fmt.Errorf("it names %q, which is not a path inside the repo", f)
+		}
+	}
+	// These two are held to more, since the collect works on them: the files that
+	// were dispatched name the reports to fetch and read.
+	_, err := repoPaths(repoDir, slices.Concat(p.Files, p.Carry))
+	return err
+}
+
+// repoPaths is files, each one through the containment check.
+func repoPaths(repoDir string, files []string) ([]string, error) {
+	contained, err := containScope(repoDir, &verify.Scope{Files: files})
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range contained {
+		out = append(out, c.Rel())
+	}
+	return out, nil
+}
+
+// paths is every path in p.
+func (p *detachPlan) paths() []string {
+	out := slices.Concat(p.Scope.Files, sortedMapKeys(p.Scope.Hunks), p.Files, p.Gone, p.Carry, p.NotRemeasured, sortedMapKeys(p.Sites))
+	skips := p.Skipped
+	if p.Prior != nil {
+		skips = slices.Concat(skips, p.Prior.Skipped)
+		for _, leg := range slices.Concat(p.Prior.Languages, p.Prior.LastMeasured) {
+			out = slices.Concat(out, leg.Files, sortedMapKeys(leg.FileResults), sortedMapKeys(leg.Ranges), sortedMapKeys(leg.WholeFile))
+			if leg.Mutation != nil {
+				for _, m := range leg.Mutation.Surviving {
+					out = append(out, m.File)
+				}
+			}
+		}
+	}
+	for _, s := range skips {
+		out = append(out, s.File)
+	}
+	return out
+}
+
+// collection is the collection of the run p was made for. Nothing in it is read
+// from the project or the phase as they are now.
+func (p *detachPlan) collection(repoDir string) (*collection, error) {
+	files, err := repoPaths(repoDir, p.Files)
+	if err != nil {
+		return nil, err
+	}
+	carry, err := repoPaths(repoDir, p.Carry)
+	if err != nil {
+		return nil, err
+	}
+	return &collection{
+		// KeepUncovered as every leg a project configures has it.
+		g:        &mutation.Gremlins{ProjectRoot: repoDir, KeepUncovered: true, PredictedSites: p.Sites},
+		scope:    p.Scope,
+		files:    files,
+		gone:     p.Gone,
+		skipped:  p.Skipped,
+		settings: p.Settings,
+		run: &measureRun{
+			plan: verify.CarryPlan{
+				// Which tool measured a carried file is in the earlier results.
+				Legs:          []verify.LegPlan{{Carry: carry}},
+				NotRemeasured: p.NotRemeasured,
+			},
+			prior: p.Prior,
+		},
+	}, nil
 }
 
 // recordedTrees reads the trees earlier runs recorded in one repository, for

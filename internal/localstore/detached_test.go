@@ -494,6 +494,31 @@ func TestDetachedRunKeepsItsTreeAndRetainedRun(t *testing.T) {
 	}
 }
 
+// TestDetachedRunKeepsItsPlan as it was given, and writes no key for a run that
+// has none.
+func TestDetachedRunKeepsItsPlan(t *testing.T) {
+	root := storeRoot(t)
+	rec := sampleDetachedRun()
+	want := map[string][]string{"files": {"internal/a.go"}, "why": {"a \\ and a \" and a ''' and é\n"}}
+	if err := rec.SetPlan(want); err != nil {
+		t.Fatal(err)
+	}
+	mustRecord(t, root, rec, otherPhaseRun())
+	if got, want := recordedRuns(t, root), []DetachedRun{rec, otherPhaseRun()}; !reflect.DeepEqual(got, want) {
+		t.Errorf("runs did not round-trip:\n got %+v\nwant %+v", got, want)
+	}
+	if n := strings.Count(mustRead(t, Path(root)), "plan = "); n != 1 {
+		t.Errorf("%d plan keys were written for one plan", n)
+	}
+	var got map[string][]string
+	if err := recordedRuns(t, root)[0].ReadPlan(&got); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("the plan came back as %v (%v), want %v", got, err, want)
+	}
+	if err := otherPhaseRun().ReadPlan(&got); err == nil {
+		t.Error("a run with no plan gave one")
+	}
+}
+
 // TestEarlierStoreRoundTripsWithoutNewKeys: a file written before runs had
 // trees loads with none, which reads as "measured in the shared workdir", and a
 // save gives back the same bytes.
@@ -516,7 +541,7 @@ remote_host = "helicon"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l.DetachedRuns) != 1 || l.DetachedRuns[0].TreeDir != "" || l.DetachedRuns[0].Retained != nil || l.HostLeftovers != nil {
+	if len(l.DetachedRuns) != 1 || l.DetachedRuns[0].TreeDir != "" || l.DetachedRuns[0].Plan != "" || l.DetachedRuns[0].Retained != nil || l.HostLeftovers != nil {
 		t.Fatalf("an earlier store loaded as %+v", l)
 	}
 	if err := l.Save(Path(root)); err != nil {
