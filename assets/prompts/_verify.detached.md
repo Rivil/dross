@@ -17,6 +17,24 @@ dross verify status                       # what is in flight, and where
 dross verify results <phase>              # collect it; writes tests.json + verify.toml
 ```
 
+**The dispatch fixes what the run measures and what it carries.** Like an attached
+re-verify, `--detach` sends only the files that have to be measured (`--full`
+sends every in-scope file) and prints `re-measuring N file(s), carrying M` first.
+When every file can be carried it dispatches nothing and writes the record here, so
+there is no run to collect. The results to carry are saved with the run: an edit
+before the collect changes nothing in the merge, and neither does a commit or
+another verify of the phase. The collect names the files changed since the
+dispatch, and the next `dross verify` takes those changes into account. The collect
+also replaces the record of any verify of the phase made in between, so don't start
+one while its run is out.
+
+**A changed non-Go file is refused at dispatch.** A detached run measures the Go
+leg only, so when a file of another leg has to be measured (it changed, it was never
+measured, or `--full` was passed), `--detach` refuses before it contacts a host,
+naming the file and its leg. Run `dross verify <phase>` attached instead; a later
+`--detach` carries that file while nothing its result depends on changes. A non-Go
+file that can be carried is no reason to refuse.
+
 **Arm a watcher in the same turn as the dispatch — never hand back "collect it
 later".** The user juggles other work and will not remember to come back. Start a
 background watcher (in Claude Code, the Monitor tool) whose script polls

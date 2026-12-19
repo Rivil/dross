@@ -646,7 +646,7 @@ func TestVerifyShowsReviews(t *testing.T) {
 // full greens commit by commit.
 func verifyFullRunProblems(sec string) []string {
 	var out []string
-	verify := strings.Index(sec, "dross verify <phase> [--skip-mutation]\n")
+	verify := strings.Index(sec, "dross verify <phase> [--full] [--skip-mutation]\n")
 	if verify < 0 {
 		out = append(out, "§1 lost `dross verify <phase>`")
 	}
@@ -949,5 +949,128 @@ func TestVerifyDetachedWatchesPastUnconfirmed(t *testing.T) {
 	want := "exits once it is none of `scheduled`, `running` and `" + quotedUnconfirmed + "`"
 	if !strings.Contains(detachedPartial(t), want) {
 		t.Errorf("_verify.detached.md no longer says the watcher %s", want)
+	}
+}
+
+// TestVerifyPromptExplainsTheReVerify (reverify-changed-files c-3/c-4/c-9): a
+// re-run carries results by default, and an agent not told so reads them as
+// stale, or takes a carried survivor for one that was dealt with already. It
+// reads the base prompt, because no partial is fetched for a plain re-verify.
+func TestVerifyPromptExplainsTheReVerify(t *testing.T) {
+	b, err := assets.FS.ReadFile("prompts/verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := sectionOf(string(b), "## 1. Mechanical pass", "## 2.")
+	judge := sectionOf(string(b), "## 2. Criterion-to-test mapping", "## 3.")
+	for _, c := range []struct{ name, section, want string }{
+		{"the command takes --full", run, "\ndross verify <phase> [--full] [--skip-mutation]\n"},
+		{"carrying is the default", run, "**A re-verify measures only what changed and carries the rest.**"},
+		{"--full measures everything", run, "`--full` measures every file"},
+		{"the counts cover carried files", run, "Score, counts and survivors cover both sets"},
+		{"where the two sets are listed", run, "each `[[summary.leg]]` lists its `measured` and `carried` files"},
+		{"what is done about a change nothing measured", run, "report them, and offer `--full`"},
+		{"where neighbours' survivors are found", run, "only `dross survivor drain` finds them"},
+		{"a carried survivor is not settled", judge, "A carried survivor still needs a disposition"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(c.section, c.want) {
+				t.Errorf("verify.md no longer says %q in its section", c.want)
+			}
+		})
+	}
+}
+
+// TestDocsQuoteTheCarryBlock compares the two lines a reader is told to look for
+// with the ones a run prints.
+func TestDocsQuoteTheCarryBlock(t *testing.T) {
+	b, err := assets.FS.ReadFile("prompts/verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := &measureRun{plan: verify.CarryPlan{
+		Legs: []verify.LegPlan{{
+			Tool:    "gremlins",
+			Measure: []verify.PlannedFile{{File: "a.go", Why: "it changed since it was measured"}},
+			Carry:   []string{"b.go", "c.go"},
+		}},
+		NotRemeasured: []string{"docs/a.md"},
+	}}
+	printed := captureStdout(t, run.print)
+	filled := strings.NewReplacer("N file(s)", "1 file(s)", "carrying M", "carrying 2")
+	for _, quote := range []string{"re-measuring N file(s), carrying M", "changed, but not re-measured"} {
+		for doc, body := range map[string]string{"verify.md": string(b), "README's verify row": readmeRow(t, "dross verify <phase>`")} {
+			if !strings.Contains(body, "`"+quote+"`") {
+				t.Errorf("%s does not quote `%s`", doc, quote)
+			}
+		}
+		if want := filled.Replace(quote); !strings.Contains(printed, want) {
+			t.Errorf("verify no longer prints %q, which the docs quote:\n%s", want, printed)
+		}
+	}
+}
+
+// TestVerifySkipKeepsTheMeasuredResults (c-9): the partial offers skipping as a
+// way on from a failed leg. An agent told that it throws the other legs' results
+// away steers the user off it for a cost it does not have.
+func TestVerifySkipKeepsTheMeasuredResults(t *testing.T) {
+	part := verifyPartial(t, "mutation-error")
+	if strings.Contains(part, "discards") {
+		t.Errorf("_verify.mutation-error.md still says that skipping discards results:\n%s", part)
+	}
+	for _, want := range []string{
+		"under `last_measured` and the next `dross verify` still carries from them",
+		"Never use it to turn a `failed` run into a `pass`",
+	} {
+		if !strings.Contains(part, want) {
+			t.Errorf("_verify.mutation-error.md lost %q", want)
+		}
+	}
+}
+
+// TestVerifyDetachedExplainsTheFixedCarrySet: without the first statement an agent
+// waits for the collect before it edits anything. Without the second it takes the
+// refusal for a fault of the host, or passes over the file that caused it.
+func TestVerifyDetachedExplainsTheFixedCarrySet(t *testing.T) {
+	partial := detachedPartial(t)
+	for _, c := range []struct{ name, want string }{
+		{"an edit before the collect", "an edit before the collect changes nothing in the merge"},
+		{"a changed non-Go file", "**A changed non-Go file is refused at dispatch.**"},
+		{"what the refusal names", "refuses before it contacts a host, naming the file and its leg"},
+		{"a file that can be carried", "A non-Go file that can be carried is no reason to refuse"},
+		{"--full", "`--full` sends every in-scope file"},
+		{"nothing to dispatch", "When every file can be carried it dispatches nothing and writes the record here"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(partial, c.want) {
+				t.Errorf("_verify.detached.md no longer says %q", c.want)
+			}
+		})
+	}
+}
+
+// TestReadmeDescribesTheReVerify: the rows are where a person finds out that a
+// second verify is cheap, and how to ask for a whole one.
+func TestReadmeDescribesTheReVerify(t *testing.T) {
+	for cmd, wants := range map[string][]string{
+		"dross verify <phase>`": {
+			"`--full` measures every in-scope file",
+			"**carries** the recorded result",
+			"come from `dross survivor drain` alone",
+			"sets `exclude-files` keeps whole-package runs",
+			"tests.json's `last_measured`",
+		},
+		"dross verify <phase> --detach`": {
+			"`--full` sends every in-scope file",
+			"a changed file of another leg is refused by name",
+		},
+		"dross verify results <phase>`": {"changes nothing in the merge"},
+	} {
+		row := readmeRow(t, cmd)
+		for _, want := range wants {
+			if !strings.Contains(row, want) {
+				t.Errorf("README `%s row missing %q:\n%s", cmd, want, row)
+			}
+		}
 	}
 }

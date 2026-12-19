@@ -53,7 +53,7 @@ execute.md	- **No `--no-verify`**
 execute.md	- **No commit amending.**
 execute.md	- **Don't auto-retry test failures more than once in solo mode.**
 verify.md	dross trust --check
-verify.md	dross verify <phase> [--skip-mutation]
+verify.md	dross verify <phase> [--full] [--skip-mutation]
 verify.md	dross verify <phase> --detach            # returns immediately; the run outlives the connection
 verify.md	dross verify <phase> --detach --at 02:00 # same, but the host starts it off-hours
 verify.md	dross verify status                       # what is in flight, and where
