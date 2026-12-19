@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -202,5 +203,141 @@ func TestOutOfScopeSurvivorsCountAsObserved(t *testing.T) {
 	}
 	if !strings.Contains(out, "(no stale acceptances)") {
 		t.Errorf("an acceptance whose survivor is in the out-of-scope list was reported orphaned — that is where nearly every acceptance in a real repo lives:\n%s", out)
+	}
+}
+
+// staleList is what `survivor list --stale` prints.
+func staleList(t *testing.T) string {
+	t.Helper()
+	var out string
+	if err := runCmdCapturing(t, &out, Survivor(), "list", "--stale"); err != nil {
+		t.Fatalf("survivor list --stale: %v", err)
+	}
+	return out
+}
+
+// TestStaleNeedsARunThatMeasuredTheFile: an unreported survivor is gone only if
+// a recorded run measured its file. Each run here says nothing about a.go, so
+// its acceptance is not listed, and the output says it was not judged. Adding a
+// second phase's run that did measure a.go is what lists it.
+func TestStaleNeedsARunThatMeasuredTheFile(t *testing.T) {
+	tests := func(phaseID, legs string) string {
+		return `{"phase":"` + phaseID + `",` + legs + `}`
+	}
+	const measuredA = `{"name":"go","tool":"gremlins","files":["a.go"],"mutation":{"Tool":"gremlins","Killed":1},"file_results":{"a.go":{"killed":1}}}`
+
+	for _, tc := range []struct {
+		name string
+		legs string // the only recorded run; empty runs verify --skip-mutation
+	}{
+		{name: "measured b.go only", legs: `"languages":[{"name":"go","tool":"gremlins","files":["b.go"],"mutation":{"Tool":"gremlins","Killed":1},"file_results":{"b.go":{"killed":1}}}]`},
+		{name: "handed a.go and left it unmeasured", legs: `"languages":[{"name":"go","tool":"gremlins","files":["a.go","b.go"],"mutation":{"Tool":"gremlins","Killed":1},"file_results":{"b.go":{"killed":1}}}]`},
+		{name: "the only leg failed", legs: `"languages":[{"name":"go","tool":"gremlins","files":["a.go"],"error":"gremlins exited 2"}]`},
+		{name: "--skip-mutation alone"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := orphanFixture(t)
+			key := onlyAcceptedKey(t, dir)
+			if tc.legs == "" {
+				skipResolve(t, nil) // the fixture's stub runs even when skipped
+				if err := runCmd(t, Verify(), "01-orphan", "--skip-mutation"); err != nil {
+					t.Fatalf("verify --skip-mutation: %v", err)
+				}
+			} else {
+				mustWrite(t, filepath.Join(dir, ".dross", "phases", "01-orphan", "tests.json"), tests("01-orphan", tc.legs))
+			}
+
+			out := staleList(t)
+			if strings.Contains(out, key) || !strings.Contains(out, "(no stale acceptances)") {
+				t.Errorf("an acceptance in a file no run measured is listed as gone:\n%s", out)
+			}
+			if !strings.Contains(out, "1 acceptance(s) not judged") {
+				t.Errorf("the output does not say the acceptance was not judged:\n%s", out)
+			}
+
+			// A later run that measured nothing must not hide it either, so the
+			// measurement is tried as a leg and as a result left behind.
+			for _, field := range []string{"languages", "last_measured"} {
+				mustWrite(t, filepath.Join(dir, ".dross", "phases", "02-measures", "tests.json"),
+					tests("02-measures", `"`+field+`":[`+measuredA+`]`))
+				out = staleList(t)
+				if !strings.Contains(out, key) {
+					t.Errorf("a run measured a.go (in %s) and does not report the survivor, and it is not listed:\n%s", field, out)
+				}
+				if strings.Contains(out, "not judged") {
+					t.Errorf("a judged acceptance is counted as not judged:\n%s", out)
+				}
+			}
+		})
+	}
+}
+
+// TestStaleCountsKeysOutsideTheLegs: a survivor the run reports only among its
+// out-of-scope ones, or only in what an earlier run left behind, is still there.
+// Another phase's run measured a.go without it, so nothing else keeps the
+// acceptance off the list.
+func TestStaleCountsKeysOutsideTheLegs(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body func(key string) string
+	}{
+		{"last_measured", func(key string) string {
+			return `"last_measured":[{"name":"go","tool":"gremlins","files":["a.go"],"mutation":{"Tool":"gremlins","Survived":1,"Surviving":[{"File":"a.go","Line":3,"Op":"CONDITIONALS_BOUNDARY","Key":"` + key + `"}]},"file_results":{"a.go":{"survived":1}}}]`
+		}},
+		{"out_of_scope", func(key string) string {
+			return `"out_of_scope":[{"file":"a.go","line":3,"op":"CONDITIONALS_BOUNDARY","key":"` + key + `"}]`
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := orphanFixture(t)
+			writeTestsWithSurvivors(t, dir, "02-measures")
+			write := func(key string) {
+				mustWrite(t, filepath.Join(dir, ".dross", "phases", "01-orphan", "tests.json"), `{"phase":"01-orphan",`+tc.body(key)+`}`)
+			}
+
+			write(onlyAcceptedKey(t, dir))
+			if out := staleList(t); !strings.Contains(out, "(no stale acceptances)") {
+				t.Errorf("a survivor reported in %s was called gone:\n%s", tc.name, out)
+			}
+			write("another-key")
+			if out := staleList(t); strings.Contains(out, "(no stale acceptances)") {
+				t.Errorf("the acceptance is not listed though no run reports its survivor:\n%s", out)
+			}
+		})
+	}
+}
+
+// TestStaleReportsRunsItCannotRead: runs that cannot be read are an error, with
+// --json too. Read as "no runs", they would pass for a check that was made; and
+// with one run skipped, an acceptance only that run vouches for is called gone.
+func TestStaleReportsRunsItCannotRead(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		spoil func(t *testing.T, dir string)
+		want  string
+	}{
+		{"the phases directory", func(t *testing.T, dir string) {
+			phases := filepath.Join(dir, ".dross", "phases")
+			if err := os.RemoveAll(phases); err != nil {
+				t.Fatal(err)
+			}
+			mustWrite(t, phases, "not a directory")
+		}, "list the recorded runs"},
+		{"one phase's run", func(t *testing.T, dir string) {
+			writeTestsWithSurvivors(t, dir, "02-measures")
+			mustWrite(t, filepath.Join(dir, ".dross", "phases", "01-orphan", "tests.json"), "{")
+		}, "01-orphan"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := orphanFixture(t)
+			tc.spoil(t, dir)
+			for _, args := range [][]string{{"list", "--stale"}, {"list", "--stale", "--json"}} {
+				var out string
+				err := runCmdCapturing(t, &out, Survivor(), args...)
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("%v: error = %v, want one naming %q; printed:\n%s", args, err, tc.want, out)
+				}
+			}
+		})
 	}
 }
