@@ -102,6 +102,11 @@ type Tests struct {
 	// not cost the next one the results it could have kept. Nothing in it counts
 	// towards this run's score, survivors or status.
 	LastMeasured []LanguageRun `json:"last_measured,omitempty"`
+
+	// NotRemeasured is the files that changed since the carried results were
+	// measured, where the change led this run to measure neither the file nor any
+	// other. Skeleton names them in one NOTE.
+	NotRemeasured []string `json:"not_remeasured,omitempty"`
 }
 
 // The measurement-provenance strings live here, in one place, because they are
@@ -533,6 +538,14 @@ type LegSummary struct {
 	// they existed round-trips unchanged.
 	Ranges    []string `toml:"ranges,omitempty"`
 	WholeFile []string `toml:"whole_file,omitempty"`
+
+	// Measured and Carried split the leg's files by whether this run measured
+	// them or kept an earlier result, one "file — tree" each with the tree that
+	// file was measured at, sorted. The counts above cover both. Every leg has
+	// them once any leg of the run carried a file, and none does otherwise: a run
+	// that carried nothing measured all it lists.
+	Measured []string `toml:"measured,omitempty"`
+	Carried  []string `toml:"carried,omitempty"`
 }
 
 // legProvenance flattens a leg's recorded ranges and whole-file reasons into
@@ -1096,6 +1109,7 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 	// mutant in ten, and the mean called it 0.50.
 	var timeouts int
 	legFailed := false
+	anyCarried := slices.ContainsFunc(t.Languages, hasCarried)
 	for _, lr := range t.Languages {
 		if lr.Error != "" {
 			legFailed = true
@@ -1133,6 +1147,10 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 		if inScope > 0 {
 			v.Summary.MutationStatus = MutationMeasured
 		}
+		var measured, carried []string
+		if anyCarried {
+			measured, carried = fileSources(lr)
+		}
 		// The leg's own score, computed the same way the pooled one is, so the
 		// two are read on the same terms — timeouts in the denominator, and a
 		// leg that measured nothing scores 0 rather than NaN.
@@ -1148,6 +1166,8 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 			MeasuredOn: lr.MeasuredOn,
 			Ranges:     ranges,
 			WholeFile:  whole,
+			Measured:   measured,
+			Carried:    carried,
 		})
 	}
 	v.Summary.MutationScore = mutation.PooledScore(v.Summary.MutantsKilled, v.Summary.MutantsSurvived, timeouts)
@@ -1295,6 +1315,13 @@ func Skeleton(t *Tests, criteriaIDs []string) *Verify {
 				t.Scope.Source, strings.Join(t.Scope.Degraded, "; ")),
 		})
 	}
+	if len(t.NotRemeasured) > 0 {
+		v.Findings = append(v.Findings, Finding{
+			Severity: "NOTE",
+			Text: fmt.Sprintf("%d changed file(s) were not re-measured, and the carried results do not account for them: %s",
+				len(t.NotRemeasured), strings.Join(t.NotRemeasured, ", ")),
+		})
+	}
 	return v
 }
 
@@ -1345,6 +1372,9 @@ type CoverageClassifier interface {
 // efficacy 1.00 over everything reachable. Only the no-block half is
 // uncoverable; the split is what lets the summary say so.
 //
+// A carried survivor keeps the placement it came with, and is counted by it:
+// its package may not be in the profile at all (NotCoveredPackages).
+//
 // Out-of-scope survivors are stamped for whoever drains them and never
 // counted. The profile is built for the in-scope packages alone, so one
 // elsewhere stays unplaced: a file nobody profiled is not a test gap.
@@ -1356,11 +1386,12 @@ func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 		}
 		for i := range lr.Mutation.Surviving {
 			m := &lr.Mutation.Surviving[i]
-			m.Placement = mutation.Unplaced
-			if !m.NotCovered {
-				continue
+			if !lr.carries(t.Scope, m.File) {
+				m.Placement = mutation.Unplaced
+				if m.NotCovered {
+					m.Placement = c.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op)
+				}
 			}
-			m.Placement = c.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op)
 			switch m.Placement {
 			case mutation.PlacementNoBlock:
 				v.Summary.MutantsNoBlock++
@@ -1385,7 +1416,8 @@ func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 
 // NotCoveredPackages lists the Go packages holding the run's in-scope NOT
 // COVERED survivors, sorted and deduped, for the profile SplitNotCovered is
-// classified against.
+// classified against. A carried survivor asks for none: it was placed by the run
+// that measured it.
 func NotCoveredPackages(t *Tests) []string {
 	seen := map[string]bool{}
 	var pkgs []string
@@ -1395,7 +1427,7 @@ func NotCoveredPackages(t *Tests) []string {
 		}
 		for _, m := range lr.Mutation.Surviving {
 			pkg, ok := goPackage(m.File)
-			if !m.NotCovered || !ok {
+			if !m.NotCovered || !ok || lr.carries(t.Scope, m.File) {
 				continue
 			}
 			if !seen[pkg] {
