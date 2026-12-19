@@ -301,11 +301,13 @@ func nodeRestoreArgv(pm string) ([]string, error) {
 // means the local report the adapter reads is whatever a previous run left. The
 // score would then be computed from numbers nobody measured this time.
 //
-// The value is a function because gremlins' report path is a function of the
-// package it just ran, which is only known inside the loop.
+// The value is a function because a gremlins run writes one report per package.
+// Its key is the step's own ReportRel: the path the tool was told to write to is
+// the only one that can be cleared and fetched, and a path derived a second time
+// from the package missed the reports of a file-scoped run.
 var remoteReportPaths = map[string]func(key string) string{
-	"gremlins": func(pkg string) string {
-		return path.Join("reports", "gremlins", sanitizePkg(pkg)+".json")
+	"gremlins": func(reportRel string) string {
+		return filepath.ToSlash(reportRel)
 	},
 	"stryker": func(string) string {
 		return path.Join("reports", "mutation", "mutation.json")

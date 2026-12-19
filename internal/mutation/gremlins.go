@@ -80,6 +80,23 @@ type Gremlins struct {
 	// the run exactly as it was.
 	CacheVars []string
 
+	// FileScoped holds each step to the files handed to Run or DetachSteps,
+	// rather than the whole of every package they are in, and puts its report
+	// under a name of its own (GremlinsScopedSuffix). Off, a leg mutates whole
+	// packages.
+	FileScoped bool
+	// KeepUncovered merges a package whose mutants are all NOT COVERED like any
+	// other, so its survivors reach the Report and the score. Off, the package is
+	// left out and listed in Unmeasured.
+	KeepUncovered bool
+	// PredictedSites is how many mutant sites each handed file holds, by
+	// project-relative path, when the caller counted them earlier: at dispatch,
+	// for a run collected later. It decides whether a file with no result had
+	// nothing to mutate or was not measured (Report.NotMeasured). Nil counts the
+	// sources in ProjectRoot. Set, it is the only source, and a file it lacks
+	// is never taken for an empty one.
+	PredictedSites map[string]int
+
 	// Unmeasured records every package Run excluded from the merged score,
 	// with why. It is set by each Run, replacing whatever the previous Run
 	// left, so it always describes the most recent invocation.
@@ -194,20 +211,13 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 
 	defer func() { _ = lr.Close() }()
 
-	pkgs := packagesFromFilesFn(files)
-
-	// Gremlins has no end-of-options token, so a derived value that begins with
-	// a dash cannot be fenced — it is refused before anything is spawned. The
-	// policy lives in argfence's table rather than here, so this call site and
-	// the audit gate read the same map.
-	//
-	// Today packagesFromFiles always emits "." or "./<dir>", which is
-	// prefix-constant and could not produce a dash. That is exactly why the
-	// guard is here: the safety is a property of one derivation function, one
-	// refactor away from not holding, and nothing downstream would notice.
-	if _, err := argfence.Fence("gremlins", "package", pkgs...); err != nil {
+	steps, err := g.DetachSteps(files)
+	if err != nil {
 		return nil, err
 	}
+	// Counted before anything runs, so an edit made while the leg runs cannot
+	// change what its result is judged by.
+	vouch := g.newVoucher(steps)
 
 	reportDir := filepath.Join(g.ProjectRoot, "reports", "gremlins")
 	// Gremlins won't create parent dirs for --output; it errors on the
@@ -230,9 +240,9 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		unmeasured = append(unmeasured, Unmeasured{Package: pkg, Kind: kind, Message: pkg + " (" + why + ")"})
 	}
 
-	for _, pkg := range pkgs {
-		reportAbs := GremlinsReportPath(g.ProjectRoot, pkg)
-		reportRel := filepath.Join("reports", "gremlins", filepath.Base(reportAbs))
+	for _, s := range steps {
+		pkg := s.Package
+		reportAbs := filepath.Join(g.ProjectRoot, s.ReportRel)
 		// A stale report from a prior run must not be re-read if gremlins
 		// writes nothing this time.
 		_ = os.Remove(reportAbs)
@@ -240,15 +250,11 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		// --delete cannot clear the remote report because the locked
 		// `:- .gitignore` filter protects ignored paths, and reports/ is
 		// gitignored. No-op for a local run.
-		if err := lr.clearReport(pkg, reportAbs); err != nil {
+		if err := lr.clearReport(s.ReportRel, reportAbs); err != nil {
 			return nil, err
 		}
 
-		args, err := g.buildUnleashArgs(reportRel, []string{pkg})
-		if err != nil {
-			return nil, err
-		}
-		cmd, err := lr.toolCmd(args, func(a []string) *exec.Cmd { return gremlinsBuildCmd(g, a) })
+		cmd, err := lr.toolCmd(s.Argv, func(a []string) *exec.Cmd { return gremlinsBuildCmd(g, a) })
 		if err != nil {
 			return nil, err
 		}
@@ -267,9 +273,10 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		cmd.Stderr = sink
 
 		// Echo the exact invocation before running — cheap diagnostic for
-		// copy-paste re-runs. It goes with the stream it heads.
-		invocation := strings.Join(cmd.Args, " ")
-		fmt.Fprintf(out, "gremlins: %s\n", invocation)
+		// copy-paste re-runs. It goes with the stream it heads. Errors name
+		// the invocation without the files a scoped step leaves out.
+		fmt.Fprintf(out, "gremlins: %s\n", strings.Join(cmd.Args, " "))
+		invocation := strings.Join(s.scope.redacted(cmd.Args), " ")
 
 		// Remembered so the report-absent branch below can tell "gremlins found
 		// nothing to cover" (exit 0) from "gremlins failed before writing"
@@ -313,7 +320,7 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		// genuinely means the tool wrote nothing. A dead connection tells us
 		// nothing about whether a report exists, and calling it "no report"
 		// would mark a package unmeasured that may have measured fine.
-		if ferr := lr.fetchReport(pkg, reportAbs); ferr != nil {
+		if ferr := lr.fetchReport(s.ReportRel, reportAbs); ferr != nil {
 			if fetchFatal(ferr) {
 				return nil, fmt.Errorf("fetch gremlins report for %s: %w", pkg, ferr)
 			}
@@ -339,10 +346,12 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 			// package and exited without writing. Exclude, don't fail: only
 			// a caller that needs evidence (the drain) turns absence fatal.
 			skip(pkg, UnmeasuredMissing, "no report — gremlins gathered no covered mutants")
+			vouch.check(s.Files, nil)
 			continue
 		}
-		rep, timing, err := parsePackageReport(pkg, b)
+		rep, timing, measured, err := parsePackageReport(pkg, b)
 		if err != nil {
+			vouch.refuse(s.Files)
 			skip(pkg, UnmeasuredUnreadable, "unreadable report: "+err.Error())
 			continue
 		}
@@ -359,18 +368,17 @@ func (g *Gremlins) Run(files []string) (*Report, error) {
 		// leave the score computed over mutants the survivor list no longer
 		// showed — the same disagreement in a new place.
 		DropInapplicable(rep, g.ProjectRoot)
-		if !hasCoverage(rep) {
+		if !vouch.merge(merged, rep, s.Files, measured, g.KeepUncovered) {
 			// Report exists but every mutant is NOT COVERED — gremlins
 			// instrumented zero usable coverage here (a coverage-tool blind
 			// spot, not a test-quality signal). Exclude from the SCORE only:
 			// the package was measured, and its rows are real survivors that
 			// still have to be killed or accepted.
 			skip(pkg, UnmeasuredUncovered, "zero covered mutants — coverage blind spot")
-			continue
 		}
-		mergeInto(merged, rep)
 	}
 
+	merged.NotMeasured = vouch.notMeasured
 	g.Unmeasured = unmeasured
 	g.Timings = timings
 	for _, u := range unmeasured {
@@ -422,34 +430,33 @@ func mergeInto(dst, src *Report) {
 // "." for the module root). Paths already carrying the prefix are left alone,
 // so applying this twice is a no-op.
 func RePrefixGremlinsFiles(r *Report, pkg string) {
-	dir := strings.TrimPrefix(filepath.ToSlash(pkg), "./")
-	if dir == "" || dir == "." {
-		return
-	}
-	prefix := dir + "/"
-	rename := func(p string) string {
-		p = filepath.ToSlash(p)
-		if strings.HasPrefix(p, prefix) {
-			return p
-		}
-		return prefix + p
-	}
 	for i := range r.Surviving {
-		r.Surviving[i].File = rename(r.Surviving[i].File)
+		r.Surviving[i].File = inPackage(pkg, r.Surviving[i].File)
 	}
 	if len(r.Files) == 0 {
 		return
 	}
 	files := make(map[string]FileStat, len(r.Files))
 	for name, s := range r.Files {
-		k := rename(name)
+		k := inPackage(pkg, name)
 		files[k] = files[k].plus(s)
 	}
 	r.Files = files
 }
 
+// inPackage is the repo-relative path of a file pkg's report names.
+func inPackage(pkg, name string) string {
+	name = filepath.ToSlash(name)
+	dir := strings.TrimPrefix(filepath.ToSlash(pkg), "./")
+	if dir == "" || dir == "." || strings.HasPrefix(name, dir+"/") {
+		return name
+	}
+	return dir + "/" + name
+}
+
 // GremlinsReportPath is where Run writes pkg's RAW per-package report, given
-// the same ProjectRoot the adapter ran with.
+// the same ProjectRoot the adapter ran with. A file-scoped run writes elsewhere
+// (GremlinsScopedSuffix); its steps say where.
 //
 // Exported because a caller that must classify every survivor — rather than
 // score them — has to read those raw reports: Run's merged report deliberately
@@ -480,6 +487,13 @@ func sanitizePkg(pkg string) string {
 // It returns an error rather than a best-effort argv when a value would be read
 // as an option: gremlins has no `--`, so there is nothing to fall back to.
 func (g *Gremlins) buildUnleashArgs(reportRel string, pkgs []string) ([]string, error) {
+	return g.scopedUnleashArgs(reportRel, pkgs, scopePattern{})
+}
+
+// scopedUnleashArgs is buildUnleashArgs with the files scope leaves out. The
+// pattern is an option argument that always opens with "(", so unlike a package
+// it has no dash to refuse.
+func (g *Gremlins) scopedUnleashArgs(reportRel string, pkgs []string, scope scopePattern) ([]string, error) {
 	// --output's value is an option ARGUMENT, not a positional, so a leading
 	// dash there is not the same vector as a dash package. It is checked anyway
 	// because the cost is one line and the alternative is a reader having to
@@ -507,6 +521,7 @@ func (g *Gremlins) buildUnleashArgs(reportRel string, pkgs []string) ([]string, 
 		"--workers", strconv.Itoa(workers),
 		"--test-cpu", strconv.Itoa(testCPU),
 	}
+	args = append(args, scope.flags()...)
 	return append(args, fenced...), nil
 }
 
@@ -537,22 +552,30 @@ func (g *Gremlins) EffectiveWorkers() int {
 // package that died before writing anything is indistinguishable at collect
 // time from one that simply had no covered mutants, which is the false-green
 // ReportlessExit exists to refuse.
+//
+// Files are the handed files in this package that gremlins can mutate, as they
+// were handed in. A package run only for its tests has none.
 type PackageStep struct {
 	Package   string
 	ReportRel string
 	ExitRel   string
 	Argv      []string
+	Files     []string
+
+	scope scopePattern
 }
 
 // GremlinsExitPath is where a detached step records pkg's exit code, given the
-// project root. It sits beside the report and shares its per-package stem, so
-// the two are fetched, cleared and read as a pair.
+// project root. It sits beside the report and shares its per-package stem,
+// GremlinsScopedSuffix included for a file-scoped step, so the two are fetched,
+// cleared and read as a pair.
 func GremlinsExitPath(projectRoot, pkg string) string {
 	return filepath.Join(projectRoot, "reports", "gremlins", sanitizePkg(pkg)+".exit")
 }
 
 // DetachSteps returns the per-package work a run would do, without spawning any
-// of it or touching the filesystem.
+// of it or writing anything. With FileScoped it lists each package's directory,
+// to name the files to leave out; otherwise it does not touch the filesystem.
 //
 // It exists because a gremlins run is not one command. Run loops over packages,
 // clearing each stale report and invoking the tool once per package, and a
@@ -560,33 +583,59 @@ func GremlinsExitPath(projectRoot, pkg string) string {
 // outliving this process — needs the sequence as DATA rather than as the side
 // effects of a loop it cannot enter.
 //
-// Deriving it here rather than in the caller keeps ONE definition of what a run
-// is. A second derivation would drift the moment a flag is added to
-// buildUnleashArgs, and the detached run would then measure something slightly
-// different from the attached one while reporting through the same artefacts —
-// the exact indistinguishability c-2 promises, quietly broken.
+// Deriving it here, for Run as well, keeps ONE definition of what a run is. A
+// second derivation would drift the moment a flag is added to buildUnleashArgs,
+// and the detached run would then measure something slightly different from the
+// attached one while reporting through the same artefacts — the exact
+// indistinguishability c-2 promises, quietly broken.
 //
-// The same argfence guard Run applies is applied here, before any argv is
-// handed out: a refused package must not become a line in a script that runs
-// unattended for two hours.
+// Gremlins has no end-of-options token, so a derived value that begins with a
+// dash cannot be fenced — it is refused before any argv is handed out: it must
+// not be spawned, nor become a line in a script that runs unattended for two
+// hours. The policy lives in argfence's table rather than here, so this call
+// site and the audit gate read the same map.
+//
+// Today packagesFromFiles always emits "." or "./<dir>", which is
+// prefix-constant and could not produce a dash. That is exactly why the guard is
+// here: the safety is a property of one derivation function, one refactor away
+// from not holding, and nothing downstream would notice.
 func (g *Gremlins) DetachSteps(files []string) ([]PackageStep, error) {
 	if len(files) == 0 {
 		return nil, nil
 	}
-	pkgs := packagesFromFilesFn(files)
+	mutable := mutableGoFiles(files)
+	from := files
+	if g.FileScoped {
+		// A package of nothing but tests has no file to hold gremlins to.
+		from = mutable
+	}
+	pkgs := packagesFromFilesFn(from)
 	if _, err := argfence.Fence("gremlins", "package", pkgs...); err != nil {
 		return nil, err
 	}
+	inPkg := map[string][]string{}
+	for _, f := range mutable {
+		inPkg[packageOf(f)] = append(inPkg[packageOf(f)], f)
+	}
 	steps := make([]PackageStep, 0, len(pkgs))
 	for _, pkg := range pkgs {
-		reportAbs := GremlinsReportPath(g.ProjectRoot, pkg)
-		reportRel := filepath.Join("reports", "gremlins", filepath.Base(reportAbs))
-		args, err := g.buildUnleashArgs(reportRel, []string{pkg})
+		s := PackageStep{Package: pkg, Files: inPkg[pkg]}
+		suffix := ""
+		if g.FileScoped {
+			scope, err := scopeExclusion(g.ProjectRoot, pkg, s.Files)
+			if err != nil {
+				return nil, err
+			}
+			s.scope, suffix = scope, GremlinsScopedSuffix
+		}
+		stem := filepath.Join("reports", "gremlins", sanitizePkg(pkg)+suffix)
+		s.ReportRel, s.ExitRel = stem+".json", stem+".exit"
+		args, err := g.scopedUnleashArgs(s.ReportRel, []string{pkg}, s.scope)
 		if err != nil {
 			return nil, err
 		}
-		exitRel := filepath.Join("reports", "gremlins", filepath.Base(GremlinsExitPath(g.ProjectRoot, pkg)))
-		steps = append(steps, PackageStep{Package: pkg, ReportRel: reportRel, ExitRel: exitRel, Argv: args})
+		s.Argv = args
+		steps = append(steps, s)
 	}
 	return steps, nil
 }
@@ -611,6 +660,9 @@ func (g *Gremlins) DetachSteps(files []string) ([]PackageStep, error) {
 // and ReportlessExit refuses it. Run applies the same rule at the same point
 // (reportlessExitFatal), through the same constructor.
 //
+// Nothing here remembers what the files held when the run was dispatched, so a
+// caller that may collect over edited sources sets PredictedSites.
+//
 // host names the machine that MEASURED these reports, and it is a parameter
 // rather than something read off g.Remote deliberately: a detached collect must
 // name the host recorded at dispatch, not whatever today's grant resolves to.
@@ -627,9 +679,9 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 		unmeasured = append(unmeasured, Unmeasured{Package: pkg, Kind: kind, Message: pkg + " (" + why + ")"})
 	}
 
+	vouch := g.newVoucher(steps)
 	for _, s := range steps {
-		reportAbs := GremlinsReportPath(g.ProjectRoot, s.Package)
-		b, err := os.ReadFile(reportAbs)
+		b, err := os.ReadFile(filepath.Join(g.ProjectRoot, s.ReportRel))
 		if err != nil {
 			// No report. Whether that is benign turns on the code the package
 			// exited with, which is why the sequence records one PER PACKAGE:
@@ -642,7 +694,8 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 			// false-green this guard removes. It stays a skip, as it was
 			// before there were exit files at all, and the run-level guard in
 			// collectDetached remains the backstop.
-			if code, ok := g.stepExit(s); ok {
+			code, ok := g.stepExit(s)
+			if ok {
 				if fatal := ReportlessExit("gremlins", host, code); fatal != nil {
 					// The path this repo actually runs. A detached run tees
 					// nothing anywhere this process can see, so the capture is
@@ -654,23 +707,28 @@ func (g *Gremlins) Collect(steps []PackageStep, host string) (*Report, error) {
 				}
 			}
 			skip(s.Package, UnmeasuredMissing, "no report — gremlins gathered no covered mutants")
+			if ok {
+				vouch.check(s.Files, nil)
+			} else {
+				vouch.refuse(s.Files)
+			}
 			continue
 		}
-		rep, timing, err := parsePackageReport(s.Package, b)
+		rep, timing, measured, err := parsePackageReport(s.Package, b)
 		if err != nil {
+			vouch.refuse(s.Files)
 			skip(s.Package, UnmeasuredUnreadable, "unreadable report: "+err.Error())
 			continue
 		}
 		timings = append(timings, timing)
 		RePrefixGremlinsFiles(rep, s.Package)
 		DropInapplicable(rep, g.ProjectRoot)
-		if !hasCoverage(rep) {
+		if !vouch.merge(merged, rep, s.Files, measured, g.KeepUncovered) {
 			skip(s.Package, UnmeasuredUncovered, "zero covered mutants — coverage blind spot")
-			continue
 		}
-		mergeInto(merged, rep)
 	}
 
+	merged.NotMeasured = vouch.notMeasured
 	g.Unmeasured = unmeasured
 	g.Timings = timings
 	return merged, nil
@@ -759,14 +817,10 @@ func packagesFromFiles(files []string) []string {
 		if filepath.Ext(f) != ".go" {
 			continue
 		}
-		dir := filepath.ToSlash(filepath.Dir(f))
-		if goIgnoredDir(dir) {
+		if goIgnoredDir(filepath.ToSlash(filepath.Dir(f))) {
 			continue
 		}
-		pkg := "."
-		if dir != "" && dir != "." {
-			pkg = "./" + dir
-		}
+		pkg := packageOf(f)
 		if !seen[pkg] {
 			seen[pkg] = true
 			pkgs = append(pkgs, pkg)
@@ -774,6 +828,15 @@ func packagesFromFiles(files []string) []string {
 	}
 	sort.Strings(pkgs)
 	return pkgs
+}
+
+// packageOf is the gremlins package path of the directory f is in.
+func packageOf(f string) string {
+	dir := filepath.ToSlash(filepath.Dir(f))
+	if dir == "" || dir == "." {
+		return "."
+	}
+	return "./" + dir
 }
 
 // goIgnoredDir reports whether the go tool skips the slash-separated,
@@ -847,22 +910,34 @@ func ParseGremlinsJSON(data []byte) (*Report, error) {
 }
 
 // parsePackageReport is the one per-package parse Run and Collect share: the
-// normalised Report and the package's timing, from a single decode of the raw
-// payload.
+// normalised Report, the package's timing, and which files it measured, from a
+// single decode of the raw payload.
+//
+// measured holds the project-relative path of every file with at least one
+// result. A NOT VIABLE mutant is a result, though toReport counts it nowhere:
+// gremlins looked at the file. SKIPPED and RUNNABLE mutants were never tried.
 //
 // One helper rather than a timing read beside each ParseGremlinsJSON call, so
 // the two entry points cannot come to disagree about which packages carry a
 // timing — a payload either decodes for both purposes or for neither.
-func parsePackageReport(pkg string, data []byte) (*Report, PackageTiming, error) {
+func parsePackageReport(pkg string, data []byte) (rep *Report, timing PackageTiming, measured map[string]bool, err error) {
 	raw, err := decodeGremlins(data)
 	if err != nil {
-		return nil, PackageTiming{}, err
+		return nil, PackageTiming{}, nil, err
 	}
 	rows := 0
+	measured = map[string]bool{}
 	for _, f := range raw.Files {
 		rows += len(f.Mutations)
+		for _, m := range f.Mutations {
+			switch m.Status {
+			case "SKIPPED", "RUNNABLE", "":
+			default:
+				measured[cleanRel(inPackage(pkg, f.Filename))] = true
+			}
+		}
 	}
-	return raw.toReport(), PackageTiming{Package: pkg, ElapsedSec: raw.ElapsedTime, Rows: rows}, nil
+	return raw.toReport(), PackageTiming{Package: pkg, ElapsedSec: raw.ElapsedTime, Rows: rows}, measured, nil
 }
 
 func decodeGremlins(data []byte) (*gremlinsReport, error) {

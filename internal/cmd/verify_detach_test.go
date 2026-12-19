@@ -4,7 +4,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -542,6 +545,44 @@ func TestDetachSequenceQuotesEveryWord(t *testing.T) {
 		if !strings.Contains(seq, want) {
 			t.Errorf("the sequence does not hold %s:\n%s", want, seq)
 		}
+	}
+}
+
+// TestDetachSequenceCarriesAScopedStep runs the sequence of a file-scoped step
+// and reads back what gremlins was given. Its --exclude-files pattern is built
+// from file names, so it can hold any character a shell gives a meaning to.
+func TestDetachSequenceCarriesAScopedStep(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not on PATH")
+	}
+	root, bin := t.TempDir(), t.TempDir()
+	for _, name := range []string{"x.go", "it's.go", `"q".go`, "$(id) `id`.go", "c,d.go", "x+(1).go", ";&|.go"} {
+		mustWrite(t, filepath.Join(root, "a", name), "package a\n")
+	}
+	steps, err := (&mutation.Gremlins{ProjectRoot: root, FileScoped: true}).DetachSteps([]string{"a/x.go"})
+	if err != nil || len(steps) != 1 {
+		t.Fatalf("DetachSteps = %+v, %v; want one step", steps, err)
+	}
+	if !slices.Contains(steps[0].Argv, "--exclude-files") {
+		t.Fatalf("the step is not file-scoped: %q", steps[0].Argv)
+	}
+	argv := filepath.Join(bin, "argv")
+	if err := os.WriteFile(filepath.Join(bin, "gremlins"),
+		[]byte("#!/bin/sh\nprintf '%s\\0' gremlins \"$@\" > '"+argv+"'\necho '{}' > \"$3\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	packages := filepath.Join(bin, "packages")
+	cmd := exec.Command(bash, "-c", detachSequence(root, packages, steps))
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the sequence failed: %v\n%s", err, out)
+	}
+	if got := strings.Split(strings.TrimSuffix(mustRead(t, argv), "\x00"), "\x00"); !slices.Equal(got, steps[0].Argv) {
+		t.Errorf("gremlins read\n%q\nwant\n%q", got, steps[0].Argv)
+	}
+	if got := mustRead(t, packages); got != "0 yes ./a\n" {
+		t.Errorf("packages = %q, want the scoped report found", got)
 	}
 }
 
