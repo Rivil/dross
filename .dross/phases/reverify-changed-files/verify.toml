@@ -1,0 +1,177 @@
+[verify]
+  phase = "reverify-changed-files"
+  generated_at = 2026-12-20T08:52:54.978428Z
+  verdict = "fail"
+  finalized = true
+  finalized_at = 2026-12-20T09:18:13.114278Z
+  measured_commit = "6fe20e30d5887b2981a1379674a14feb6cc3cc86"
+  measured_tree = "aae8db6e205678878a690fbf5fe8ef71d44c1b68"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.93
+  mutants_killed = 1302
+  mutants_survived = 98
+  mutants_not_covered = 98
+  mutants_no_block = 88
+  mutants_test_gap = 10
+  mutants_in_scope = 1400
+  unclassified_in_scope = 7
+  criteria_total = 9
+  criteria_covered = 9
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1302
+    survived = 98
+    timeout = 0
+    in_scope = 1400
+    score = 0.93
+    file_count = 25
+    measured_on = "helicon"
+    whole_file = ["internal/boardsync/disposition.go — adapter-lacks-range-runner", "internal/cmd/survivor.go — adapter-lacks-range-runner", "internal/cmd/survivor_drain.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_carry.go — adapter-lacks-range-runner", "internal/cmd/verify_eta.go — adapter-lacks-range-runner", "internal/cmd/verify_source.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/adapter.go — adapter-lacks-range-runner", "internal/mutation/gremlins.go — adapter-lacks-range-runner", "internal/mutation/gremlins_scope.go — adapter-lacks-range-runner", "internal/mutation/inapplicable.go — adapter-lacks-range-runner", "internal/mutation/inputs.go — adapter-lacks-range-runner", "internal/mutation/launcher.go — adapter-lacks-range-runner", "internal/mutationcfg/mutationcfg.go — adapter-lacks-range-runner", "internal/pathfence/fields.go — adapter-lacks-range-runner", "internal/survivor/stale.go — adapter-lacks-range-runner", "internal/treefp/history.go — adapter-lacks-range-runner", "internal/treefp/treefp.go — adapter-lacks-range-runner", "internal/verify/carry.go — adapter-lacks-range-runner", "internal/verify/filerecord.go — adapter-lacks-range-runner", "internal/verify/gotestdiff.go — adapter-lacks-range-runner", "internal/verify/legsummary.go — adapter-lacks-range-runner", "internal/verify/merge.go — adapter-lacks-range-runner", "internal/verify/verify.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/verify_carry_test.go:TestReverifyMeasuresOnlyWhatChanged", "internal/cmd/verify_carry_test.go:TestReverifyWithNoEditLaunchesNothing", "internal/cmd/verify_carry_test.go:TestDocsOnlyEditLaunchesNothing", "internal/verify/carry_test.go:TestPlanCarryGoTests", "internal/verify/carry_test.go:TestPlanCarryStrykerNet", "internal/treefp/treefp_test.go:TestSameSizeEditInTheIndexSecond"]
+  notes = "after pending, pass, partial and fail the adapter gets b.go alone and a.go keeps the first run's tree; with no edit there is no launch, host request or profile and the record is rewritten against the new tree. See the FLAG on .gremlins.json"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/verify_scoped_test.go:TestFirstVerifyMutatesOnlyThePhasesFiles", "internal/cmd/verify_scoped_test.go:TestProjectExclusionsKeepWholePackages", "internal/mutation/gremlins_scope_test.go:TestScopePatternLeavesOnlyTheScopedFile", "internal/mutation/gremlins_scope_test.go:TestKeepUncoveredKeepsTheSurvivors", "internal/mutation/gremlins_scope_test.go:TestScopedReportHoldsOnlyTheScopedFile"]
+  notes = "attached and detached; the recorded fixture is real gremlins output. Also seen live: this run measured 1400 mutants against 1401 sites predicted for the 25 files, with none out of scope"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/verify/carriedsummary_test.go:TestSummaryNamesMeasuredAndCarried", "internal/verify/merge_test.go:TestMergeEqualsOneFullRun", "internal/verify/merge_test.go:TestCarriedFileHasOneSource", "internal/cmd/verify_carry_test.go:TestReverifyMeasuresOnlyWhatChanged"]
+  notes = "exact printed lines and verify.toml lists, each file with its own tree; a merged run equals one full run"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/verify/carry_test.go:TestPlanCarryFullReasons", "internal/verify/carry_test.go:TestPlanCarryPerFileTree", "internal/cmd/verify_carry_test.go:TestEverythingIsMeasuredWithAReason", "internal/treefp/history_test.go:TestEnsure"]
+  notes = "every cause in the criterion and --full has its own distinct reason, asserted in the plan; --full, mismatched runs and settings also through the command"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/verify_carry_detach_test.go:TestDetachedReverifyRecordsWhatAnAttachedOneDoes", "internal/cmd/verify_carry_detach_test.go:TestNothingInBetweenChangesTheCollectedRecord", "internal/cmd/verify_carry_detach_test.go:TestDetachDispatchesOnlyTheChangedFile", "internal/cmd/verify_carry_detach_test.go:TestDetachRefusesAnotherToolsFiles"]
+  notes = "whole-record comparison against an attached run; edit, commit, attached verify and a deleted tests.json in between, each alone and all together. Only the uncoverable/test-gap split may follow a later edit, the exception written in t-6"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/verify_carry_test.go:TestPlanIsPrintedBeforeTheRun", "internal/cmd/verify_scoped_test.go:TestSitesAndETACoverWhatGremlinsMutates", "internal/cmd/verify_carry_detach_test.go:TestDetachDispatchesOnlyTheChangedFile", "internal/cmd/verify_carry_test.go:TestPartialStrykerLegHasNoTime"]
+  notes = "the block is read before the adapter runs and --skip-mutation's is compared with it. The survivor in cappedNames is in the shortened file list, not in the N and M the criterion names"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/survivor/stale_test.go:TestIsStructural", "internal/survivor/stale_test.go:TestStructuralOrphans", "internal/cmd/verify_test.go:TestVerifyFinalizeRefusesPassWithOrphanedAcceptance", "internal/cmd/verify_test.go:TestVerifyFinalizeIgnoresRunScopedOrphan"]
+  notes = "the two in-package tests fail if either comparison is negated; finalize is tested both ways"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/survivor_stale_test.go:TestStaleNeedsARunThatMeasuredTheFile", "internal/cmd/survivor_stale_test.go:TestStaleCountsKeysOutsideTheLegs", "internal/survivor/stale_test.go:TestSurvivorGoneNeedsAMeasuredFile", "internal/boardsync/disposition_test.go:TestDisposedSurvivorByMeasurementTime"]
+  notes = "another file measured, handed over but unmeasured, failed leg and skipped run each leave the acceptance unlisted; a result carried from before, or measured at the time of, the find closes nothing"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/verify_carry_test.go:TestRunsThatMeasureNothingKeepTheResults", "internal/cmd/verify_carry_test.go:TestFailedFullRunKeepsTheResults", "internal/cmd/verify_carry_detach_test.go:TestRunThatCameToNothingLeavesTheRecord", "internal/verify/merge_test.go:TestCarryingAgainKeepsTheFirstMeasurement"]
+  notes = "skip, skip twice, failed partial leg, failed --full, cancelled and failed detached runs; a.go's tree stays the first run's through repeated partial runs"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify.go:224:68 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify.go:243:44 (CONDITIONALS_BOUNDARY)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify_carry.go:198:94 (INVERT_NEGATIVES)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify_carry.go:198:94 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify_source.go:142:71 (INVERT_NEGATIVES)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/verify_source.go:142:71 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/verify/gotestdiff.go:27:7 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_verify.detached.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_verify.mutation-error.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/verify.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped cmd/dross/testdata/cli_tree.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/cli_surface/verify.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/mutation/testdata/sitecount/edges-scoped.gremlins.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "FLAG"
+  text = "an edited .gremlins.json or .gremlins does not force the Go leg full, against the locked full_triggers decision: mutation.ClassifyInput reads gremlinsConfigNames (internal/mutation/sitecount.go:236), which has three of the five names mutationcfg.gremlinsConfigFiles lists. The carried results stand, and the file is only named as not re-measured"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/verify/merge.go KeepLastMeasured writes a prior tool skip back whenever the file has no row, also when this run's leg launched and said nothing about it; the next verify then carries the skip and the not-measured FLAG is gone (t-9 review)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/verify/carry.go judgeSkip carries a Stryker-config skip past a changed [mutation.stryker] setting when the earlier run has no finished stryker leg, which full_triggers says forces the leg full; only --full asks again (t-7 review)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/verify/verify.go SplitNotCovered leaves a carried NOT COVERED survivor unplaced for good when the earlier run died or failed before its coverage profile (t-5 review)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "docs/dross.1 and the argument hint in assets/commands/dross-verify.md do not mention --full"
+
+[[finding]]
+  severity = "NOTE"
+  text = "29 NOT COVERED switch-case mutants were accepted under reverify-switch-case after each was applied by hand in a clone and its package tests went red; verify.go:243 CONDITIONALS_BOUNDARY stayed green there, so it is a test gap although the tooling calls it uncoverable"
