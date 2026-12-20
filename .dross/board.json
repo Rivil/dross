@@ -4855,6 +4855,31 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "reverify-changed-files/t-13": {
+      "issue": "DRO-2058",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-14": {
+      "issue": "DRO-2059",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-15": {
+      "issue": "DRO-2062",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-16": {
+      "issue": "DRO-2060",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-17": {
+      "issue": "DRO-2061",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "reverify-changed-files/t-2": {
       "issue": "DRO-2047",
       "plan_status": "done",

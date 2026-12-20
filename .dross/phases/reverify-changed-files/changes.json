@@ -81,6 +81,104 @@
         }
       ]
     },
+    "t-13": {
+      "files": [
+        "internal/mutation/sitecount.go",
+        "internal/mutation/inputs.go",
+        "internal/mutationcfg/mutationcfg.go",
+        "internal/mutation/inputs_test.go",
+        "internal/mutation/sitecount_test.go"
+      ],
+      "commit": "4a7fa393",
+      "completed_at": "2026-12-20T12:28:00.637943Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "GremlinsConfigNames",
+          "loc": "internal/mutation/sitecount.go:237",
+          "what": "one list of the five gremlins config names any of which forces a full Go leg"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/cmd/verify_carry_test.go",
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go",
+        "internal/verify/filerecord_test.go",
+        "internal/verify/merge.go",
+        "internal/verify/merge_test.go",
+        "internal/verify/verify.go"
+      ],
+      "commit": "cc99d493",
+      "completed_at": "2026-12-20T12:40:33.11415Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "judgeSkip",
+          "loc": "internal/verify/carry.go:284",
+          "what": "a file the tool left out is carried only under the settings it was left out with"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/carriedsummary_test.go",
+        "internal/verify/notcovered_test.go",
+        "internal/cmd/verify_notcovered_test.go",
+        "internal/cmd/verify_carry_test.go"
+      ],
+      "commit": "ea0dc728",
+      "completed_at": "2026-12-20T13:54:23.143678Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "needsPlacing",
+          "loc": "internal/verify/verify.go:1431",
+          "what": "a carried NOT COVERED survivor its earlier run never placed is profiled and counted like a fresh one"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/cmd/verify_source.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_carry_test.go",
+        "internal/cmd/verify_source_test.go",
+        "internal/cmd/verify_reuse_report_test.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/verify/gotestdiff_test.go"
+      ],
+      "commit": "b7f63824",
+      "completed_at": "2026-12-20T12:57:16.79804Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "cappedNames",
+          "loc": "internal/cmd/verify_carry.go:195",
+          "what": "one shortened file list with a +N more count for the plan block and the work-tree note"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "docs/dross.1",
+        "assets/commands/dross-verify.md",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "9512562e",
+      "completed_at": "2026-12-20T13:10:29.467151Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "dross verify --full",
+          "loc": "docs/dross.1:204",
+          "what": "the man page and the command hint say a re-run carries unchanged results and --full measures every file"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/cmd/verify_detach_test.go",
@@ -401,6 +499,81 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "An index that disappears between os.Stat and os.ReadFile in copyIndex is now an error instead of an empty scratch. That fails loudly, and git replaces the index by rename, so it should not happen in normal use.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "internal/mutationcfg/mutationcfg_test.go is listed in the task's files but is not in the diff; its existing table already covers the config names WholePackagesWhy reads, so no edit was needed",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GremlinsConfigNames is an exported mutable slice shared across packages; all current users only read it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_carry_test.go:753-754: the comment in TestToolsOwnSkipOutlivesARunThatMeasuresNothing says only the leg kept beside the skip records which settings it was made under. That is no longer true now that the skip has its own settings. The task forbids editing existing tests in this file, so leaving it is correct here.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/verify/verify.go:1431: Unplaced also means 'profiled, but the block covering the line ran' (profileClassifier.ClassifyNotCovered in internal/cmd/verify.go returns Unplaced there). A carried NOT COVERED survivor in that state asks for its package's profile on every re-verify, even when nothing changed. This follows the task's stated rule and costs only a -run=^$ coverage build, but the 'no profile on a no-edit re-verify' property does not hold for those survivors.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:2458 and :2525 still hold hand-written copies of the cappedNames truncation; both are outside this task's scope and already have their own cap tests",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "TestDocsOfferFull does not pin the man page sentence saying verify measures every in-scope file and prints why when there is no usable earlier run; the test_contract does not ask for it, so losing that sentence would go unnoticed",
           "resolution": "non-blocking, left"
         }
       ]
