@@ -162,3 +162,11 @@ func TestGoTestChangeUnparsable(t *testing.T) {
 		}
 	}
 }
+
+func TestTestChangeString(t *testing.T) {
+	for c, want := range map[TestChange]string{Edited: "edited", AddedOnly: "added only"} {
+		if got := c.String(); got != want {
+			t.Errorf("TestChange(%d) = %q, want %q", int(c), got, want)
+		}
+	}
+}

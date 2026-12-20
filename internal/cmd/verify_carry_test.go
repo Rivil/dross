@@ -792,3 +792,27 @@ func TestChangedSettingAsksStrykerAgainWhenItLeftEverythingOut(t *testing.T) {
 	}
 	unchanged("after asking again")
 }
+
+// TestCappedNames: at the cap every name is printed, and past it the count is of
+// the names left out.
+func TestCappedNames(t *testing.T) {
+	names := make([]string, scopeFileListCap+3)
+	for i := range names {
+		names[i] = scopeSummaryFile(i)
+	}
+	whole := strings.Join(names[:scopeFileListCap], ", ")
+	for _, tc := range []struct {
+		n    int
+		want string
+	}{
+		{0, ""},
+		{1, names[0]},
+		{scopeFileListCap, whole},
+		{scopeFileListCap + 1, whole + " (+1 more)"},
+		{scopeFileListCap + 3, whole + " (+3 more)"},
+	} {
+		if got := cappedNames(names[:tc.n]); got != tc.want {
+			t.Errorf("cappedNames of %d names = %q, want %q", tc.n, got, tc.want)
+		}
+	}
+}

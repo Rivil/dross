@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"strings"
 
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/pathfence"
@@ -137,10 +136,6 @@ func (s *measuredSource) printWorkTreeReads(t *verify.Tests) {
 	if len(names) == 0 {
 		return
 	}
-	n, more := len(names), ""
-	if n > scopeFileListCap {
-		names, more = names[:scopeFileListCap], fmt.Sprintf(" (+%d more)", n-scopeFileListCap)
-	}
-	Printf("verify: the measured tree does not hold %d file(s) with survivors (ignored by git?) — they were read from the work tree: %s%s\n",
-		n, strings.Join(names, ", "), more)
+	Printf("verify: the measured tree does not hold %d file(s) with survivors (ignored by git?) — they were read from the work tree: %s\n",
+		len(names), cappedNames(names))
 }

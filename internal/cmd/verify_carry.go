@@ -84,8 +84,9 @@ func loadEarlierRun(root, phaseID string) (prior *verify.Tests, verdict *verify.
 }
 
 // withKeptLegs is prior with the legs in last_measured beside its own, which go
-// first. A run that measured nothing has only those, and the planner reads the
-// settings a tool's skip was made under off a leg of the run itself.
+// first. A run that measured nothing has only those. A tool's skip says itself
+// which settings it was made under, and the planner reads them off a leg only for
+// a record from before skips had them.
 func withKeptLegs(prior *verify.Tests) *verify.Tests {
 	if prior == nil {
 		return nil

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -253,5 +254,25 @@ func TestMeasuredSourceReads(t *testing.T) {
 	}
 	if b, err := src.Read("b.go"); err == nil {
 		t.Errorf("git could not answer for b.go, and Read gave %q", b)
+	}
+}
+
+// TestWorkTreeReadsPastTheCap: the line counts every file read from the work
+// tree, names the first of them and counts the rest.
+func TestWorkTreeReadsPastTheCap(t *testing.T) {
+	src := &measuredSource{tree: "measured", files: map[string]sourceFile{"measured.go": {}}}
+	var names []string
+	for i := range scopeFileListCap + 3 {
+		names = append(names, scopeSummaryFile(i))
+		src.files[names[i]] = sourceFile{workTree: true}
+	}
+	out := captureStdout(t, func() { src.printWorkTreeReads(&verify.Tests{}) })
+	want := fmt.Sprintf("does not hold %d file(s)", len(names))
+	if !strings.Contains(out, want) {
+		t.Errorf("want %q, got %q", want, out)
+	}
+	want = workTreeReads + ": " + strings.Join(names[:scopeFileListCap], ", ") + " (+3 more)\n"
+	if !strings.HasSuffix(out, want) {
+		t.Errorf("want it to end %q, got %q", want, out)
 	}
 }
