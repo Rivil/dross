@@ -1,6 +1,6 @@
 {
   "phase": "reverify-changed-files",
-  "generated_at": "2026-12-20T08:52:54.978428Z",
+  "generated_at": "2026-12-20T21:49:38.101808Z",
   "languages": [
     {
       "name": "go",
@@ -20,6 +20,7 @@
         "internal/mutation/inapplicable.go",
         "internal/mutation/inputs.go",
         "internal/mutation/launcher.go",
+        "internal/mutation/sitecount.go",
         "internal/mutationcfg/mutationcfg.go",
         "internal/pathfence/fields.go",
         "internal/survivor/stale.go",
@@ -34,11 +35,11 @@
       ],
       "mutation": {
         "Tool": "gremlins",
-        "Killed": 1302,
-        "Survived": 98,
+        "Killed": 1340,
+        "Survived": 93,
         "Timeout": 0,
         "Errors": 0,
-        "Score": 0.93,
+        "Score": 0.9351011863224006,
         "Surviving": [
           {
             "File": "internal/boardsync/disposition.go",
@@ -80,17 +81,56 @@
             "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
           },
           {
-            "File": "internal/cmd/verify.go",
-            "Line": 224,
-            "Column": 68,
+            "File": "internal/cmd/survivor.go",
+            "Line": 285,
+            "Column": 9,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
             "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "cb6461e9dd42f406",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/survivor.go",
+            "Line": 287,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "3c0c4deda681013e",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/survivor.go",
+            "Line": 517,
+            "Column": 45,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
             "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "41ceba340f761056",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Origin": "inherited",
+            "Key": "742de35850fac7e6",
+            "Lifecycle": "accepted",
+            "Note": "Defensive branch unreachable through the CLI: survivor list resolves reasons via Store.ReasonFor, which only errors when an acceptance has no reason and no resolvable category — and Load rejects both of those before list ever sees the store (TestLoadRejectsHandEditedReasonlessEntry, TestCategoryResolution). The guard is kept in case Load's validation ever loosens; it cannot be exercised while that validation holds."
+          },
+          {
+            "File": "internal/cmd/survivor.go",
+            "Line": 517,
+            "Column": 31,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "test-gap",
+            "Origin": "inherited",
+            "Key": "742de35850fac7e6",
+            "Lifecycle": "accepted",
+            "Note": "Defensive branch unreachable through the CLI: survivor list resolves reasons via Store.ReasonFor, which only errors when an acceptance has no reason and no resolvable category — and Load rejects both of those before list ever sees the store (TestLoadRejectsHandEditedReasonlessEntry, TestCategoryResolution). The guard is kept in case Load's validation ever loosens; it cannot be exercised while that validation holds."
           },
           {
             "File": "internal/cmd/verify.go",
@@ -102,8 +142,8 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "e369f2e43f28a874",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) \u003e 0 -\u003e \u003e= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
           },
           {
             "File": "internal/cmd/verify.go",
@@ -328,33 +368,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 198,
-            "Column": 94,
-            "Op": "INVERT_NEGATIVES",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "d995f3fe2fac0582",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/cmd/verify_carry.go",
-            "Line": 198,
-            "Column": 94,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "bcbf918c9b2dce47",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/cmd/verify_carry.go",
-            "Line": 447,
+            "Line": 448,
             "Column": 15,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -367,7 +381,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 447,
+            "Line": 448,
             "Column": 44,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -380,7 +394,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 449,
+            "Line": 450,
             "Column": 20,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -393,7 +407,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 451,
+            "Line": 452,
             "Column": 20,
             "Op": "CONDITIONALS_BOUNDARY",
             "Snippet": "",
@@ -406,7 +420,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 451,
+            "Line": 452,
             "Column": 20,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -419,7 +433,7 @@
           },
           {
             "File": "internal/cmd/verify_carry.go",
-            "Line": 451,
+            "Line": 452,
             "Column": 35,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -432,7 +446,7 @@
           },
           {
             "File": "internal/cmd/verify_source.go",
-            "Line": 56,
+            "Line": 55,
             "Column": 11,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -442,84 +456,6 @@
             "Key": "a8f0f048f93b3ff2",
             "Lifecycle": "accepted",
             "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
-          },
-          {
-            "File": "internal/cmd/verify_source.go",
-            "Line": 142,
-            "Column": 71,
-            "Op": "INVERT_NEGATIVES",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "5815573bb746ef28",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/cmd/verify_source.go",
-            "Line": 142,
-            "Column": 71,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "80fe6d896c6d61e2",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/cmd/survivor.go",
-            "Line": 285,
-            "Column": 9,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "cb6461e9dd42f406",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
-          },
-          {
-            "File": "internal/cmd/survivor.go",
-            "Line": 287,
-            "Column": 9,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "3c0c4deda681013e",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
-          },
-          {
-            "File": "internal/cmd/survivor.go",
-            "Line": 517,
-            "Column": 45,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "inherited",
-            "Key": "742de35850fac7e6",
-            "Lifecycle": "accepted",
-            "Note": "Defensive branch unreachable through the CLI: survivor list resolves reasons via Store.ReasonFor, which only errors when an acceptance has no reason and no resolvable category — and Load rejects both of those before list ever sees the store (TestLoadRejectsHandEditedReasonlessEntry, TestCategoryResolution). The guard is kept in case Load's validation ever loosens; it cannot be exercised while that validation holds."
-          },
-          {
-            "File": "internal/cmd/survivor.go",
-            "Line": 517,
-            "Column": 31,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "inherited",
-            "Key": "742de35850fac7e6",
-            "Lifecycle": "accepted",
-            "Note": "Defensive branch unreachable through the CLI: survivor list resolves reasons via Store.ReasonFor, which only errors when an acceptance has no reason and no resolvable category — and Load rejects both of those before list ever sees the store (TestLoadRejectsHandEditedReasonlessEntry, TestCategoryResolution). The guard is kept in case Load's validation ever loosens; it cannot be exercised while that validation holds."
           },
           {
             "File": "internal/mutation/launcher.go",
@@ -561,8 +497,21 @@
             "Note": "ARITHMETIC_BASE mutates + to - on a string concatenation inside an error message; the mutant does not compile and is never viable. The branch it sits in is covered by TestRemoteRestoreTableIsClosed."
           },
           {
+            "File": "internal/mutation/sitecount.go",
+            "Line": 246,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4083bbb1536bafea",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
             "File": "internal/mutationcfg/mutationcfg.go",
-            "Line": 143,
+            "Line": 139,
             "Column": 12,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1030,14 +979,14 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 135,
-            "Column": 18,
+            "Line": 139,
+            "Column": 38,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
             "NotCovered": true,
             "Placement": "no-block",
             "Origin": "in-hunk",
-            "Key": "b5cedd0b877e46eb",
+            "Key": "552d3f5f78e04ab1",
             "Lifecycle": "accepted",
             "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
           },
@@ -1069,14 +1018,14 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 139,
-            "Column": 38,
+            "Line": 135,
+            "Column": 18,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
             "NotCovered": true,
             "Placement": "no-block",
             "Origin": "in-hunk",
-            "Key": "552d3f5f78e04ab1",
+            "Key": "b5cedd0b877e46eb",
             "Lifecycle": "accepted",
             "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
           },
@@ -1095,7 +1044,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 338,
+            "Line": 341,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1108,7 +1057,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 340,
+            "Line": 343,
             "Column": 51,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1121,7 +1070,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 342,
+            "Line": 345,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1134,7 +1083,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 427,
+            "Line": 430,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1147,7 +1096,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 429,
+            "Line": 432,
             "Column": 12,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1160,7 +1109,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 429,
+            "Line": 432,
             "Column": 38,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1173,7 +1122,7 @@
           },
           {
             "File": "internal/verify/carry.go",
-            "Line": 431,
+            "Line": 434,
             "Column": 12,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1183,19 +1132,6 @@
             "Key": "c90998070e91e30a",
             "Lifecycle": "accepted",
             "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
-          },
-          {
-            "File": "internal/verify/gotestdiff.go",
-            "Line": 27,
-            "Column": 7,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "4c19f014065e51cc",
-            "Lifecycle": "in-diff",
-            "Note": ""
           },
           {
             "File": "internal/verify/gotestdiff.go",
@@ -1238,7 +1174,7 @@
           },
           {
             "File": "internal/verify/merge.go",
-            "Line": 120,
+            "Line": 131,
             "Column": 10,
             "Op": "CONDITIONALS_BOUNDARY",
             "Snippet": "",
@@ -1251,7 +1187,7 @@
           },
           {
             "File": "internal/verify/merge.go",
-            "Line": 120,
+            "Line": 131,
             "Column": 10,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1264,7 +1200,7 @@
           },
           {
             "File": "internal/verify/verify.go",
-            "Line": 1175,
+            "Line": 1181,
             "Column": 32,
             "Op": "CONDITIONALS_BOUNDARY",
             "Snippet": "",
@@ -1277,7 +1213,7 @@
           },
           {
             "File": "internal/verify/verify.go",
-            "Line": 1175,
+            "Line": 1181,
             "Column": 32,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1290,7 +1226,7 @@
           },
           {
             "File": "internal/verify/verify.go",
-            "Line": 1182,
+            "Line": 1188,
             "Column": 25,
             "Op": "CONDITIONALS_BOUNDARY",
             "Snippet": "",
@@ -1303,7 +1239,7 @@
           },
           {
             "File": "internal/verify/verify.go",
-            "Line": 1182,
+            "Line": 1188,
             "Column": 25,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1315,7 +1251,7 @@
             "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
           }
         ],
-        "NotCovered": 98
+        "NotCovered": 93
       },
       "file_results": {
         "internal/boardsync/disposition.go": {
@@ -1326,7 +1262,8 @@
           "not_covered": 3,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/cmd/survivor.go": {
           "killed": 93,
@@ -1334,9 +1271,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 4,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/cmd/survivor_drain.go": {
           "killed": 73,
@@ -1344,29 +1281,29 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/cmd/verify.go": {
-          "killed": 307,
-          "survived": 19,
+          "killed": 308,
+          "survived": 18,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 19,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "not_covered": 18,
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/cmd/verify_carry.go": {
-          "killed": 47,
-          "survived": 8,
+          "killed": 49,
+          "survived": 6,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 8,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "not_covered": 6,
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/cmd/verify_eta.go": {
           "killed": 32,
@@ -1374,19 +1311,19 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/cmd/verify_source.go": {
-          "killed": 12,
-          "survived": 3,
+          "killed": 10,
+          "survived": 1,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 3,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "not_covered": 1,
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/localstore/store.go": {
           "killed": 80,
@@ -1396,7 +1333,8 @@
           "not_covered": 0,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/mutation/adapter.go": {
           "killed": 13,
@@ -1404,9 +1342,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutation/gremlins.go": {
           "killed": 83,
@@ -1414,9 +1352,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutation/gremlins_scope.go": {
           "killed": 16,
@@ -1424,9 +1362,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutation/inapplicable.go": {
           "killed": 20,
@@ -1434,9 +1372,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutation/inputs.go": {
           "killed": 7,
@@ -1444,9 +1382,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutation/launcher.go": {
           "killed": 135,
@@ -1454,9 +1392,19 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 3,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
+        },
+        "internal/mutation/sitecount.go": {
+          "killed": 34,
+          "survived": 1,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 1,
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/mutationcfg/mutationcfg.go": {
           "killed": 23,
@@ -1464,9 +1412,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 1,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/pathfence/fields.go": {
           "killed": 11,
@@ -1476,7 +1424,8 @@
           "not_covered": 31,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/survivor/stale.go": {
           "killed": 7,
@@ -1486,7 +1435,8 @@
           "not_covered": 1,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/treefp/history.go": {
           "killed": 37,
@@ -1496,7 +1446,8 @@
           "not_covered": 0,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/treefp/treefp.go": {
           "killed": 62,
@@ -1506,17 +1457,18 @@
           "not_covered": 3,
           "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
           "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "measured_at": "2026-12-20T08:04:36.860725Z",
+          "carried": true
         },
         "internal/verify/carry.go": {
-          "killed": 59,
+          "killed": 60,
           "survived": 12,
           "timeout": 0,
           "errors": 0,
           "not_covered": 12,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/verify/filerecord.go": {
           "killed": 10,
@@ -1524,19 +1476,19 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/verify/gotestdiff.go": {
-          "killed": 35,
-          "survived": 4,
+          "killed": 36,
+          "survived": 3,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 4,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "not_covered": 3,
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/verify/legsummary.go": {
           "killed": 17,
@@ -1544,9 +1496,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/verify/merge.go": {
           "killed": 20,
@@ -1554,19 +1506,19 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         },
         "internal/verify/verify.go": {
-          "killed": 83,
+          "killed": 84,
           "survived": 4,
           "timeout": 0,
           "errors": 0,
           "not_covered": 4,
-          "tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68",
-          "commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-          "measured_at": "2026-12-20T08:04:36.860725Z"
+          "tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+          "commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+          "measured_at": "2026-12-20T20:57:15.375371Z"
         }
       },
       "settings": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1586,6 +1538,7 @@
         "internal/mutation/inapplicable.go": "adapter-lacks-range-runner",
         "internal/mutation/inputs.go": "adapter-lacks-range-runner",
         "internal/mutation/launcher.go": "adapter-lacks-range-runner",
+        "internal/mutation/sitecount.go": "adapter-lacks-range-runner",
         "internal/mutationcfg/mutationcfg.go": "adapter-lacks-range-runner",
         "internal/pathfence/fields.go": "adapter-lacks-range-runner",
         "internal/survivor/stale.go": "adapter-lacks-range-runner",
@@ -1603,6 +1556,10 @@
   "skipped": [
     {
       "file": "README.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/commands/dross-verify.md",
       "reason": "no mutation adapter for .md"
     },
     {
@@ -1624,6 +1581,10 @@
     {
       "file": "cmd/dross/testdata/cli_tree.txt",
       "reason": "no mutation adapter for .txt"
+    },
+    {
+      "file": "docs/dross.1",
+      "reason": "no mutation adapter for .1"
     },
     {
       "file": "internal/cmd/testdata/cli_surface/verify.txt",
@@ -1650,13 +1611,18 @@
       ".dross/phases/reverify-changed-files/panel/verification.md",
       ".dross/phases/reverify-changed-files/plan.toml",
       ".dross/phases/reverify-changed-files/spec.toml",
+      ".dross/phases/reverify-changed-files/tests.json",
+      ".dross/phases/reverify-changed-files/verify.toml",
       ".dross/project.toml",
+      ".dross/survivors.toml",
       "README.md",
+      "assets/commands/dross-verify.md",
       "assets/prompts/_verify.detached.md",
       "assets/prompts/_verify.mutation-error.md",
       "assets/prompts/verify.md",
       "assets/testdata/prompt_instructions.txt",
       "cmd/dross/testdata/cli_tree.txt",
+      "docs/dross.1",
       "internal/boardsync/disposition.go",
       "internal/boardsync/disposition_test.go",
       "internal/cmd/mutation_remote_wiring_test.go",
@@ -1676,7 +1642,9 @@
       "internal/cmd/verify_eta_stryker_test.go",
       "internal/cmd/verify_filerecord_test.go",
       "internal/cmd/verify_lock_test.go",
+      "internal/cmd/verify_notcovered_test.go",
       "internal/cmd/verify_prompt_test.go",
+      "internal/cmd/verify_reuse_report_test.go",
       "internal/cmd/verify_scoped_test.go",
       "internal/cmd/verify_scoping_test.go",
       "internal/cmd/verify_source.go",
@@ -1693,6 +1661,8 @@
       "internal/mutation/inputs.go",
       "internal/mutation/inputs_test.go",
       "internal/mutation/launcher.go",
+      "internal/mutation/sitecount.go",
+      "internal/mutation/sitecount_test.go",
       "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json",
       "internal/mutationcfg/mutationcfg.go",
       "internal/mutationcfg/mutationcfg_test.go",
@@ -1714,6 +1684,7 @@
       "internal/verify/legsummary.go",
       "internal/verify/merge.go",
       "internal/verify/merge_test.go",
+      "internal/verify/notcovered_test.go",
       "internal/verify/verify.go"
     ],
     "hunks": {
@@ -1724,7 +1695,7 @@
         },
         {
           "start": 4838,
-          "end": 4897
+          "end": 4922
         }
       ],
       ".dross/milestones/v1.10.toml": [
@@ -1742,7 +1713,7 @@
       ".dross/phases/reverify-changed-files/changes.json": [
         {
           "start": 1,
-          "end": 716
+          "end": 889
         }
       ],
       ".dross/phases/reverify-changed-files/panel/mvp.md": [
@@ -1772,7 +1743,7 @@
       ".dross/phases/reverify-changed-files/plan.toml": [
         {
           "start": 1,
-          "end": 248
+          "end": 303
         }
       ],
       ".dross/phases/reverify-changed-files/spec.toml": [
@@ -1781,16 +1752,44 @@
           "end": 108
         }
       ],
+      ".dross/phases/reverify-changed-files/tests.json": [
+        {
+          "start": 1,
+          "end": 2985
+        }
+      ],
+      ".dross/phases/reverify-changed-files/verify.toml": [
+        {
+          "start": 1,
+          "end": 177
+        }
+      ],
       ".dross/project.toml": [
         {
           "start": 3,
           "end": 3
         }
       ],
+      ".dross/survivors.toml": [
+        {
+          "start": 77,
+          "end": 80
+        },
+        {
+          "start": 6948,
+          "end": 7154
+        }
+      ],
       "README.md": [
         {
           "start": 229,
           "end": 231
+        }
+      ],
+      "assets/commands/dross-verify.md": [
+        {
+          "start": 4,
+          "end": 4
         }
       ],
       "assets/prompts/_verify.detached.md": [
@@ -1877,6 +1876,24 @@
         {
           "start": 445,
           "end": 445
+        }
+      ],
+      "docs/dross.1": [
+        {
+          "start": 204,
+          "end": 204
+        },
+        {
+          "start": 211,
+          "end": 216
+        },
+        {
+          "start": 474,
+          "end": 474
+        },
+        {
+          "start": 477,
+          "end": 479
         }
       ],
       "internal/boardsync/disposition.go": [
@@ -2038,7 +2055,7 @@
         },
         {
           "start": 552,
-          "end": 552
+          "end": 553
         }
       ],
       "internal/cmd/verify.go": [
@@ -2210,7 +2227,7 @@
       "internal/cmd/verify_carry.go": [
         {
           "start": 1,
-          "end": 543
+          "end": 544
         }
       ],
       "internal/cmd/verify_carry_detach_test.go": [
@@ -2222,7 +2239,7 @@
       "internal/cmd/verify_carry_test.go": [
         {
           "start": 1,
-          "end": 761
+          "end": 819
         }
       ],
       "internal/cmd/verify_detach_test.go": [
@@ -2301,6 +2318,10 @@
         {
           "start": 236,
           "end": 239
+        },
+        {
+          "start": 255,
+          "end": 284
         }
       ],
       "internal/cmd/verify_eta_stryker_test.go": [
@@ -2325,6 +2346,12 @@
           "end": 137
         }
       ],
+      "internal/cmd/verify_notcovered_test.go": [
+        {
+          "start": 442,
+          "end": 483
+        }
+      ],
       "internal/cmd/verify_prompt_test.go": [
         {
           "start": 649,
@@ -2332,7 +2359,21 @@
         },
         {
           "start": 954,
-          "end": 1076
+          "end": 1128
+        }
+      ],
+      "internal/cmd/verify_reuse_report_test.go": [
+        {
+          "start": 4,
+          "end": 7
+        },
+        {
+          "start": 14,
+          "end": 14
+        },
+        {
+          "start": 77,
+          "end": 122
         }
       ],
       "internal/cmd/verify_scoped_test.go": [
@@ -2354,13 +2395,13 @@
       "internal/cmd/verify_source.go": [
         {
           "start": 1,
-          "end": 146
+          "end": 141
         }
       ],
       "internal/cmd/verify_source_test.go": [
         {
           "start": 1,
-          "end": 257
+          "end": 278
         }
       ],
       "internal/cmd/verify_timing_test.go": [
@@ -2650,7 +2691,7 @@
       "internal/mutation/inputs_test.go": [
         {
           "start": 1,
-          "end": 98
+          "end": 100
         }
       ],
       "internal/mutation/launcher.go": [
@@ -2661,6 +2702,26 @@
         {
           "start": 309,
           "end": 310
+        }
+      ],
+      "internal/mutation/sitecount.go": [
+        {
+          "start": 234,
+          "end": 237
+        },
+        {
+          "start": 243,
+          "end": 243
+        }
+      ],
+      "internal/mutation/sitecount_test.go": [
+        {
+          "start": 189,
+          "end": 189
+        },
+        {
+          "start": 191,
+          "end": 191
         }
       ],
       "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json": [
@@ -2684,11 +2745,11 @@
         },
         {
           "start": 123,
-          "end": 170
+          "end": 166
         },
         {
-          "start": 313,
-          "end": 316
+          "start": 309,
+          "end": 312
         }
       ],
       "internal/mutationcfg/mutationcfg_test.go": [
@@ -2828,19 +2889,19 @@
       "internal/verify/carriedsummary_test.go": [
         {
           "start": 1,
-          "end": 203
+          "end": 247
         }
       ],
       "internal/verify/carry.go": [
         {
           "start": 1,
-          "end": 574
+          "end": 577
         }
       ],
       "internal/verify/carry_test.go": [
         {
           "start": 1,
-          "end": 687
+          "end": 750
         }
       ],
       "internal/verify/filerecord.go": [
@@ -2852,7 +2913,7 @@
       "internal/verify/filerecord_test.go": [
         {
           "start": 1,
-          "end": 449
+          "end": 453
         }
       ],
       "internal/verify/gotestdiff.go": [
@@ -2864,7 +2925,7 @@
       "internal/verify/gotestdiff_test.go": [
         {
           "start": 1,
-          "end": 164
+          "end": 172
         }
       ],
       "internal/verify/legsummary.go": [
@@ -2884,13 +2945,19 @@
       "internal/verify/merge.go": [
         {
           "start": 1,
-          "end": 259
+          "end": 270
         }
       ],
       "internal/verify/merge_test.go": [
         {
           "start": 1,
-          "end": 430
+          "end": 453
+        }
+      ],
+      "internal/verify/notcovered_test.go": [
+        {
+          "start": 226,
+          "end": 247
         }
       ],
       "internal/verify/verify.go": [
@@ -2904,75 +2971,79 @@
         },
         {
           "start": 295,
-          "end": 299
+          "end": 304
         },
         {
-          "start": 541,
-          "end": 548
+          "start": 546,
+          "end": 553
         },
         {
-          "start": 792,
-          "end": 794
+          "start": 797,
+          "end": 800
         },
         {
-          "start": 808,
-          "end": 808
+          "start": 814,
+          "end": 814
         },
         {
-          "start": 845,
-          "end": 850
+          "start": 851,
+          "end": 856
         },
         {
-          "start": 852,
-          "end": 859
+          "start": 858,
+          "end": 865
         },
         {
-          "start": 946,
-          "end": 963
-        },
-        {
-          "start": 974,
-          "end": 974
+          "start": 952,
+          "end": 969
         },
         {
           "start": 980,
-          "end": 986
+          "end": 980
         },
         {
-          "start": 1112,
-          "end": 1112
+          "start": 986,
+          "end": 992
         },
         {
-          "start": 1150,
-          "end": 1153
+          "start": 1118,
+          "end": 1118
         },
         {
-          "start": 1169,
-          "end": 1170
+          "start": 1156,
+          "end": 1159
         },
         {
-          "start": 1219,
-          "end": 1219
+          "start": 1175,
+          "end": 1176
         },
         {
-          "start": 1318,
-          "end": 1324
+          "start": 1225,
+          "end": 1225
         },
         {
-          "start": 1375,
-          "end": 1377
+          "start": 1324,
+          "end": 1330
         },
         {
-          "start": 1389,
-          "end": 1393
+          "start": 1381,
+          "end": 1384
         },
         {
-          "start": 1419,
-          "end": 1420
+          "start": 1390,
+          "end": 1392
         },
         {
-          "start": 1430,
-          "end": 1430
+          "start": 1399,
+          "end": 1403
+        },
+        {
+          "start": 1426,
+          "end": 1438
+        },
+        {
+          "start": 1448,
+          "end": 1448
         }
       ]
     },
@@ -2980,6 +3051,10 @@
     "source": "git+changes"
   },
   "measured_on": "helicon",
-  "measured_commit": "6fe20e30d5887b2981a1379674a14feb6cc3cc86",
-  "measured_tree": "aae8db6e205678878a690fbf5fe8ef71d44c1b68"
+  "measured_commit": "ead7c66971b4a225668b0da844a320e5b87b5629",
+  "measured_tree": "6b44f4107c1914f7b970921cf2a8ffd5cee5295d",
+  "not_remeasured": [
+    "assets/commands/dross-verify.md",
+    "docs/dross.1"
+  ]
 }

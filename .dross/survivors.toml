@@ -7152,3 +7152,12 @@
   line = 120
   accepted_in = "reverify-changed-files"
   category = "reverify-switch-case"
+
+[[accepted]]
+  key = "e369f2e43f28a874"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case skipMutation && len(run.measure()) > 0:"
+  line = 243
+  reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) > 0 -> >= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
+  accepted_in = "reverify-changed-files"
