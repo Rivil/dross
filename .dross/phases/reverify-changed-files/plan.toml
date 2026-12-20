@@ -1,4 +1,4 @@
-task_seq = 12
+task_seq = 17
 [phase]
 id = "reverify-changed-files"
 
@@ -246,3 +246,58 @@ covers = ["c-2", "c-3", "c-4", "c-9"]
 depends_on = ["t-10"]
 test_contract = ["the verify prompt test fails if verify.md names neither --full nor carried files, or drops the rule that a carried survivor still needs a disposition", "it fails if _verify.mutation-error.md still says skipping discards what the other legs measured", "it fails if _verify.detached.md does not say that an edit before collect changes nothing in the merge, and that a changed non-Go file is refused", "it fails if README's `dross verify <phase>` row lacks --full", "prompt_instructions.txt changes only if the verify command line in verify.md does, and then only in its 'dross verify <phase> [--skip-mutation]' row"]
 status = "done"
+
+[[task]]
+id = "t-13"
+wave = 8
+title = "Force a full Go leg on every gremlins config"
+files = ["internal/mutation/sitecount.go", "internal/mutation/inputs.go", "internal/mutationcfg/mutationcfg.go", "internal/mutation/inputs_test.go", "internal/mutation/sitecount_test.go", "internal/mutationcfg/mutationcfg_test.go"]
+description = "Verify FLAG. gremlinsConfigNames (internal/mutation/sitecount.go) has three names and mutationcfg.gremlinsConfigFiles has five, so an edited .gremlins.json or .gremlins is carried past, against the locked full_triggers decision. Keep one list of the five names, in internal/mutation, and have ClassifyInput, SiteCountConfigNote and mutationcfg.WholePackagesWhy all read it. mutationcfg already imports mutation."
+covers = ["c-4"]
+test_contract = ["if ClassifyInput stops calling .gremlins.json or .gremlins a full trigger for gremlins, TestClassifyInput's table fails; both stay other for the stryker tools", "if SiteCountConfigNote misses either name, TestSiteCountConfigNote fails", "if WholePackagesWhy stops reading any of the five names, its existing test in mutationcfg_test.go fails"]
+status = "pending"
+depends_on = ["t-11"]
+
+[[task]]
+id = "t-14"
+wave = 8
+title = "Judge a carried skip by its settings"
+files = ["internal/verify/verify.go", "internal/verify/carry.go", "internal/verify/merge.go", "internal/verify/carry_test.go", "internal/verify/merge_test.go", "internal/verify/exclusion_test.go", "internal/verify/filerecord_test.go", "internal/cmd/verify_carry_test.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt", "internal/toolfence/fields.go"]
+description = "Two verify FLAGs. (1) judgeSkip carries a Stryker-config skip past a changed [mutation.stryker] setting when the earlier run has no finished stryker leg. Add an optional settings field to SkippedFile (json settings,omitempty, additive, as per_file_record allows), stamped with the run's fingerprint where the tree is (moveReportedExclusions). judgeSkip reads the skip's own settings, then the leg's when the skip has none; with neither, the settings are unknown and the file is measured, as for any other result. Such a record is asked about once and then has its settings. (2) KeepLastMeasured writes a prior tool skip back when this run's leg finished and left the file unmeasured (LanguageRun.NotMeasured), so the next verify carries the skip and the not-measured FLAG is gone. Do not keep the skip then. A failed leg, a skipped run and a leg that was never handed the file still keep it. not_paths.txt is the guard list that needs a line for the new field; toolfence/fields.go only if its guard asks. In internal/cmd/verify_carry_test.go only add new test functions: an edit to an existing one makes the re-verify measure the whole package."
+covers = ["c-4", "c-9"]
+test_contract = ["if judgeSkip ignores the settings a skip was made under, a carry_test.go case with no leg beside the skip and a moved fingerprint fails; with the same fingerprint the skip is still carried", "if a skip with no settings and no leg is carried, a carry_test.go case fails", "if the tool's own skip is recorded without the run's settings fingerprint, a test fails", "if KeepLastMeasured restores a skip for a file in a finished leg's NotMeasured, merge_test.go fails; the failed-leg and mutation-skipped cases still keep it", "if a settings change after a run where Stryker left out every file does not launch Stryker again, a new test in internal/cmd/verify_carry_test.go fails; with no change it is not launched"]
+status = "pending"
+depends_on = ["t-11"]
+
+[[task]]
+id = "t-15"
+wave = 9
+title = "Place carried survivors that were never placed"
+files = ["internal/verify/verify.go", "internal/verify/carriedsummary_test.go", "internal/verify/notcovered_test.go", "internal/cmd/verify_notcovered_test.go"]
+description = "Verify FLAG. SplitNotCovered keeps a carried NOT COVERED survivor's placement whatever it is, so one whose earlier run died before its coverage profile stays Unplaced for good. Treat a carried, NOT COVERED, still Unplaced survivor like a fresh one in SplitNotCovered, and have NotCoveredPackages ask for its package. A carried survivor that has a placement keeps it and asks for no profile. Use one shared rule for both functions so they cannot disagree. In internal/cmd only add new test functions, never edit an existing one."
+covers = ["c-3"]
+test_contract = ["if a carried NOT COVERED survivor with no placement is not classified and counted, a test in carriedsummary_test.go fails", "if NotCoveredPackages leaves out the package of such a survivor, or asks for one whose carried survivors are all placed, a test fails", "if a carried survivor's existing placement is replaced, TestCarriedSurvivorsKeepTheirPlacement fails"]
+status = "pending"
+depends_on = ["t-14"]
+
+[[task]]
+id = "t-16"
+wave = 8
+title = "Test the five untested verify paths"
+files = ["internal/cmd/verify_source.go", "internal/cmd/verify_carry.go", "internal/cmd/verify_carry_test.go", "internal/cmd/verify_source_test.go", "internal/cmd/verify_reuse_report_test.go", "internal/cmd/verify_eta_skip_test.go", "internal/verify/gotestdiff_test.go"]
+description = "Closes the seven BLOCKING survivors. (a) cappedNames and the hand-written copy of it in printWorkTreeReads (verify_source.go) have an untested +N more count: make printWorkTreeReads use cappedNames, and test a list past scopeFileListCap, exactly at it and the printed line. (b) verify.go:224: --reuse-report is never run end to end through the command. (c) verify.go:243: --skip-mutation with nothing to measure must not resolve adapters for a preview or ask for a host. (d) TestChange.String. Production code changes only in (a). Only add new test functions; editing an existing one makes the re-verify measure the whole package."
+covers = ["c-3", "c-6", "c-9"]
+test_contract = ["if the +N more count in cappedNames is off or its sign is flipped, a test fails; a list of exactly scopeFileListCap names is printed whole", "if printWorkTreeReads drops or miscounts the names past the cap, a test fails", "if the error check after applyReuseReport in verify is negated, or the flag is not applied, a test that runs dross verify --reuse-report fails: with a Stryker adapter the run is recorded and ReuseReport is on, without one the command refuses and writes nothing", "if --skip-mutation with every file carried calls previewGremlinsETA (> 0 becomes >= 0), a test that counts adapter resolutions fails", "if TestChange.String swaps its two words, a test fails"]
+status = "pending"
+depends_on = ["t-11"]
+
+[[task]]
+id = "t-17"
+wave = 8
+title = "Document --full in the man page and hint"
+files = ["docs/dross.1", "assets/commands/dross-verify.md", "internal/cmd/verify_prompt_test.go"]
+description = "Verify FLAG. docs/dross.1 (the dross verify and /dross-verify entries) and the argument hint in assets/commands/dross-verify.md do not mention --full. Say in the man page that a re-run measures only what changed and carries the rest, and that --full measures every in-scope file. Add a new test function; do not edit an existing one."
+covers = ["c-4"]
+test_contract = ["if docs/dross.1's dross verify entry or its /dross-verify entry loses --full, a test fails", "if the argument hint in assets/commands/dross-verify.md loses --full, a test fails"]
+status = "pending"
+depends_on = ["t-11"]
