@@ -97,6 +97,10 @@ func MergeCarried(fresh, prior *Tests, carry []string, scope *Scope) *Tests {
 // A file the tool itself left out of prior keeps that skip, reason and tree, in
 // next.Skipped. It has no row to keep, and without the skip the next run would
 // launch the tool only to be told the same again.
+//
+// That skip is dropped when a leg of next finished and left the file unmeasured.
+// That leg had the file and did not say it leaves it out, so the old answer would
+// only hide from the next run that there is no result.
 func KeepLastMeasured(next, prior *Tests, scope *Scope) {
 	next.LastMeasured = nil
 	has := MeasuredFiles(next)
@@ -104,8 +108,15 @@ func KeepLastMeasured(next, prior *Tests, scope *Scope) {
 	if prior == nil {
 		return
 	}
+	unmeasured := map[string]bool{}
+	for _, lr := range next.Languages {
+		// Empty on a leg that failed: NewLeg fills it in, for finished ones.
+		for _, f := range lr.NotMeasured {
+			unmeasured[f] = true
+		}
+	}
 	for _, s := range prior.Skipped {
-		if key := rowKey(scope, s.File); s.Tree != "" && scope.Contains(key) && !has[key] {
+		if key := rowKey(scope, s.File); s.Tree != "" && scope.Contains(key) && !has[key] && !unmeasured[key] {
 			next.Skipped = keepSkip(next.Skipped, s, scope)
 		}
 	}

@@ -237,7 +237,7 @@ func (p *carryPlanner) judge(tool, file string) (TreeRef, string) {
 		}
 		return TreeRef{}, whyNoResult
 	}
-	if why := p.settingsMoved(tool, prior.Leg); why != "" {
+	if why := p.settingsMoved(tool, prior.Leg.Settings); why != "" {
 		return TreeRef{}, why
 	}
 	ref := TreeRef{Commit: prior.Row.Commit, Tree: prior.Row.Tree}
@@ -278,14 +278,16 @@ func (p *carryPlanner) priorSkip(tool, file string) (SkippedFile, *LanguageRun, 
 // judgeSkip is judge for a file the tool left out. Its config decided that, so
 // tests and line ranges have no say in it.
 //
-// With no leg beside the skip nothing says which settings it was made under, and
-// the skip is carried: asking again would launch the tool on every re-verify of
-// a phase where nothing changed. --full asks again.
+// The settings are the skip's own. One recorded before skips had them goes by its
+// leg's, and with no leg either they are unknown and the tool is asked again. It
+// is asked once: the answer is recorded with its settings.
 func (p *carryPlanner) judgeSkip(tool, file string, s SkippedFile, leg *LanguageRun) (TreeRef, string) {
-	if leg != nil {
-		if why := p.settingsMoved(tool, leg); why != "" {
-			return TreeRef{}, why
-		}
+	settings := s.Settings
+	if settings == "" && leg != nil {
+		settings = leg.Settings
+	}
+	if why := p.settingsMoved(tool, settings); why != "" {
+		return TreeRef{}, why
 	}
 	ref := TreeRef{Tree: s.Tree}
 	if s.Tree == p.in.Prior.MeasuredTree {
@@ -311,10 +313,11 @@ func (p *carryPlanner) recordedWithoutRows(tool string) bool {
 	return found
 }
 
-// settingsMoved is why leg's results do not stand under the settings tool has
-// now. Settings nobody recorded are not taken to be the same ones.
-func (p *carryPlanner) settingsMoved(tool string, leg *LanguageRun) string {
-	switch leg.Settings {
+// settingsMoved is why a result recorded with the fingerprint recorded does not
+// stand under the settings tool has now. Settings nobody recorded are not taken
+// to be the same ones.
+func (p *carryPlanner) settingsMoved(tool, recorded string) string {
+	switch recorded {
 	case "":
 		return whyNoSettings
 	case p.in.Settings[tool]:

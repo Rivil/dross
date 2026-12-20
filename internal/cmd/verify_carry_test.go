@@ -759,3 +759,36 @@ func TestToolsOwnSkipOutlivesARunThatMeasuresNothing(t *testing.T) {
 		wantFiles(t, "new settings", leg.last(t), "web/c.ts", "web/gen.ts")
 	})
 }
+
+// TestChangedSettingAsksStrykerAgainWhenItLeftEverythingOut: such a run records
+// no leg, so the skip alone says which settings it is the answer to.
+func TestChangedSettingAsksStrykerAgainWhenItLeftEverythingOut(t *testing.T) {
+	const id = "allskipped"
+	dir := carryRepo(t, id, "web/gen.ts")
+	leg := tsLeg()
+	leg.excluded = map[string]bool{"web/gen.ts": true}
+	useCarryLegs(t, leg)
+	carryVerify(t, id)
+	wantFiles(t, "first run", leg.last(t), "web/gen.ts")
+	if tests, _ := carryRecord(t, dir, id); len(tests.Languages) != 0 || len(skipRows(tests, "web/gen.ts")) != 1 {
+		t.Fatalf("fixture: legs %+v, skipped %+v; want no leg and one skip", tests.Languages, tests.Skipped)
+	}
+	unchanged := func(what string) {
+		t.Helper()
+		carryVerify(t, id)
+		if len(leg.runs) != 0 {
+			t.Errorf("%s: nothing changed, and Stryker was launched over %v", what, leg.runs)
+			leg.runs = nil
+		}
+	}
+	unchanged("after the first run")
+
+	mustRunSet(t, "mutation.stryker.workdir", "web")
+	carryVerify(t, id, "--skip-mutation")
+	out := carryVerify(t, id)
+	wantFiles(t, "new settings", leg.last(t), "web/gen.ts")
+	if want := "  re-measuring web/gen.ts: the [mutation] settings changed\n"; !strings.Contains(out, want) {
+		t.Errorf("%q was not printed:\n%s", want, out)
+	}
+	unchanged("after asking again")
+}

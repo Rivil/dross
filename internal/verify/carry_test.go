@@ -544,17 +544,80 @@ func TestPlanCarryToolSkips(t *testing.T) {
 		})
 	}
 
-	// The tool left out all it was given, so there is no leg to read settings
-	// from. Nothing changed, so nothing is launched.
-	prior := reload(t, measureAt(t, 1, scope, []string{"web/gen.ts"}, tsAdapter(reportOf("stryker", nil), "web/gen.ts")))
-	if len(prior.Languages) != 0 {
-		t.Fatalf("legs = %+v, want none", prior.Languages)
-	}
+	// The tool left out all it was given, so there is no leg beside the skip.
+	// Nothing changed, so nothing is launched.
+	prior := priorOfOneSkip(t, scope)
 	h := history(start, map[string]string{"docs/a.md": "2"})
 	checkPlan(t, PlanCarry(carryInput(prior, h, scope, "web/gen.ts"), h), []string{"web/gen.ts"})
 	if want := []string{originAt(1).Commit}; !slices.Equal(h.commits, want) {
 		t.Errorf("the skip's tree was looked for at commit %v, want the run's %v", h.commits, want)
 	}
+}
+
+// priorOfOneSkip is a run whose one file, web/gen.ts, the tool left out: a skip
+// and no leg.
+func priorOfOneSkip(t *testing.T, scope *Scope) *Tests {
+	t.Helper()
+	prior := reload(t, measureAt(t, 1, scope, []string{"web/gen.ts"}, tsAdapter(reportOf("stryker", nil), "web/gen.ts")))
+	if len(prior.Languages) != 0 || len(prior.Skipped) != 1 {
+		t.Fatalf("legs = %+v, skipped = %+v, want no leg and one skip", prior.Languages, prior.Skipped)
+	}
+	return prior
+}
+
+// TestPlanCarrySkipSettings: no file moves here, so the settings decide alone. A
+// skip is judged by its own, and by the leg's only when it was recorded without.
+func TestPlanCarrySkipSettings(t *testing.T) {
+	const none = "no leg"
+	for _, tc := range []struct {
+		name      string
+		skip, leg string // the recorded fingerprints
+		want      string
+	}{
+		{"its own, no leg", "fp-ts", none, ""},
+		{"its own moved, no leg", "older", none, whySettings},
+		{"none, no leg", "", none, whyNoSettings},
+		{"none, the leg's stand", "", "fp-ts", ""},
+		{"none, the leg's moved", "", "older", whySettings},
+		{"none, nor has the leg", "", "", whyNoSettings},
+		{"its own, the leg's moved", "fp-ts", "older", ""},
+		{"its own, the leg has none", "fp-ts", "", ""},
+		{"its own moved, the leg's stand", "older", "fp-ts", whySettings},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := scopeOf("web/gen.ts")
+			prior := priorOfOneSkip(t, scope)
+			prior.Skipped[0].Settings = tc.skip
+			if tc.leg != none {
+				prior.Languages = []LanguageRun{{Tool: "stryker", Settings: tc.leg, Mutation: &mutation.Report{}}}
+			}
+			h := history(map[string]string{"web/gen.ts": "1"})
+			plan := PlanCarry(carryInput(prior, h, scope, "web/gen.ts"), h)
+			if tc.want == "" {
+				checkPlan(t, plan, []string{"web/gen.ts"})
+				return
+			}
+			checkPlan(t, plan, []string{"web/gen.ts"}, "web/gen.ts")
+			if why := measuring(plan)["web/gen.ts"]; why != tc.want {
+				t.Errorf("measured because %q, want %q", why, tc.want)
+			}
+		})
+	}
+}
+
+// TestPlanCarryAsksOnceAboutAnOldSkip: the run that asks again leaves a skip with
+// its settings, and the one after it has nothing to ask.
+func TestPlanCarryAsksOnceAboutAnOldSkip(t *testing.T) {
+	scope := scopeOf("web/gen.ts")
+	files := []string{"web/gen.ts"}
+	old := priorOfOneSkip(t, scope)
+	old.Skipped[0].Settings = ""
+	h := history(map[string]string{"web/gen.ts": "1"}, nil)
+	checkPlan(t, PlanCarry(carryInput(old, h, scope, files...), h), files, files...)
+
+	next := measureAt(t, 2, scope, files, tsAdapter(reportOf("stryker", nil), files...))
+	KeepLastMeasured(next, old, scope)
+	checkPlan(t, PlanCarry(carryInput(reload(t, next), h, scope, files...), h), files)
 }
 
 // TestPlanCarryNotRemeasured: the changes the carried results do not answer for,

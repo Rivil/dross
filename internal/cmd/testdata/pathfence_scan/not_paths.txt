@@ -549,6 +549,7 @@ verify.ProvenanceLeg.Tool tool
 verify.Scope.Base base
 verify.Scope.Degraded degraded
 verify.SkippedFile.Reason reason
+verify.SkippedFile.Settings settings
 verify.SkippedFile.Tree tree
 verify.SurvivorRecord.Key key
 verify.SurvivorRecord.Op op

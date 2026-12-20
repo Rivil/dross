@@ -364,12 +364,12 @@ func TestKeepLastMeasuredKeepsLegsApart(t *testing.T) {
 }
 
 // TestKeepLastMeasuredKeepsTheToolsOwnSkips: in place of "no adapter", and beside
-// a leg that failed, but not over what this run found out, and not for a file
-// that left the scope.
+// a leg that failed or never had the file, but not over what this run found out,
+// and not for a file that left the scope.
 func TestKeepLastMeasuredKeepsTheToolsOwnSkips(t *testing.T) {
 	scope := scopeOf("gen.ts", "x.test.ts", "c.ts")
 	byConfig := string(mutation.ExcludedByStrykerConfig)
-	was := SkippedFile{File: "gen.ts", Reason: byConfig, Tree: originAt(1).Tree}
+	was := SkippedFile{File: "gen.ts", Reason: byConfig, Tree: originAt(1).Tree, Settings: "fp-ts"}
 	prior := &Tests{Skipped: []SkippedFile{
 		{File: "x.test.ts", Reason: string(mutation.ExcludedTestFile)},
 		was,
@@ -390,6 +390,8 @@ func TestKeepLastMeasuredKeepsTheToolsOwnSkips(t *testing.T) {
 		{"the leg failed", Tests{Languages: []LanguageRun{{Tool: "stryker", Files: []string{"gen.ts"}, Error: "died"}}}, []SkippedFile{was}},
 		{"skipped again", Tests{Skipped: []SkippedFile{again}}, []SkippedFile{again}},
 		{"measured", Tests{Languages: []LanguageRun{{Tool: "stryker", Mutation: measured, FileResults: map[string]FileResult{"gen.ts": {}}}}}, nil},
+		{"left unmeasured", Tests{Languages: []LanguageRun{{Tool: "stryker", Mutation: measured, FileResults: map[string]FileResult{"c.ts": {}}, NotMeasured: []string{"gen.ts"}}}}, nil},
+		{"left unmeasured, as another file was", Tests{Languages: []LanguageRun{{Tool: "stryker", Mutation: measured, FileResults: map[string]FileResult{}, NotMeasured: []string{"c.ts"}}}}, []SkippedFile{was}},
 	} {
 		was := slices.Clone(tc.next.Skipped)
 		next := tc.next
@@ -401,6 +403,27 @@ func TestKeepLastMeasuredKeepsTheToolsOwnSkips(t *testing.T) {
 			t.Errorf("%s: the list the run came with was written to", tc.name)
 		}
 	}
+}
+
+// TestUnmeasuredFileIsAskedAboutAgain: Stryker used to leave gen.ts out, and a
+// later run was handed it and got nothing. That run flags the file, and the one
+// after it measures it instead of carrying the old skip.
+func TestUnmeasuredFileIsAskedAboutAgain(t *testing.T) {
+	scope := scopeOf("c.ts", "gen.ts")
+	files := []string{"c.ts", "gen.ts"}
+	rows := map[string]mutation.FileStat{"c.ts": {Killed: 1}}
+	prior := reload(t, measureAt(t, 1, scope, files, tsAdapter(reportOf("stryker", rows), "gen.ts")))
+	report := reportOf("stryker", rows)
+	report.NotMeasured = []string{"./gen.ts"}
+
+	next := MergeCarried(measureAt(t, 2, scope, []string{"gen.ts"}, tsAdapter(report)), prior, []string{"c.ts"}, scope)
+	KeepLastMeasured(next, prior, scope)
+	if flags := unmeasuredFlags(next); len(flags) != 1 || !strings.Contains(flags[0], "gen.ts") || len(next.Skipped) != 0 {
+		t.Errorf("FLAGs = %q, skipped = %+v, want gen.ts flagged and no skip", flags, next.Skipped)
+	}
+
+	h := history(map[string]string{"c.ts": "1", "gen.ts": "1"}, nil)
+	checkPlan(t, PlanCarry(carryInput(reload(t, next), h, scope, files...), h), files, "gen.ts")
 }
 
 // TestUsablePrior: only a tests.json that verify.toml is the other half of.

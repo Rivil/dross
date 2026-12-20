@@ -297,6 +297,11 @@ type SkippedFile struct {
 	// config and holds while neither changes; every other reason is worked out
 	// again by each run.
 	Tree string `json:"tree,omitempty"`
+	// Settings is the fingerprint of the [mutation] settings the tool gave that
+	// answer under (SettingsFingerprints), recorded where Tree is. It is here as
+	// well as on the leg because a tool that left out every file it was handed
+	// has no leg. Empty when they are not known.
+	Settings string `json:"settings,omitempty"`
 }
 
 // OutOfScopeMutant is a survivor the tool found in a file this phase never
@@ -790,8 +795,9 @@ func applyStaticExclusions(t *Tests, a mutation.Adapter, files []string) []strin
 //
 // The reason recorded is the ExclusionReason label itself, a dross constant;
 // whatever the tool or its helper printed never reaches it. tree is the tree
-// the leg measured, "" when it is not known.
-func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, plan *RangePlan, tree string) []string {
+// the leg measured and settings the fingerprint it ran under, each "" when it is
+// not known.
+func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, plan *RangePlan, tree, settings string) []string {
 	if report == nil || len(report.Excluded) == 0 {
 		return files
 	}
@@ -805,7 +811,7 @@ func moveReportedExclusions(t *Tests, report *mutation.Report, files []string, p
 			continue
 		}
 		moved[e.File] = true
-		t.Skipped = append(t.Skipped, SkippedFile{File: e.File, Reason: string(e.Reason), Tree: tree})
+		t.Skipped = append(t.Skipped, SkippedFile{File: e.File, Reason: string(e.Reason), Tree: tree, Settings: settings})
 		delete(plan.Ranges, e.File)
 		delete(plan.WholeFile, e.File)
 	}
@@ -944,11 +950,11 @@ func RunMeasured(phaseID string, files []string, adapters []mutation.Adapter, sc
 			continue
 		}
 		reused := reusedReport(a)
-		skipTree := o.Tree
+		skipTree, skipSettings := o.Tree, o.Settings[name]
 		if reused {
-			skipTree = ""
+			skipTree, skipSettings = "", ""
 		}
-		legFiles = moveReportedExclusions(t, report, legFiles, &plan, skipTree)
+		legFiles = moveReportedExclusions(t, report, legFiles, &plan, skipTree, skipSettings)
 		leg, dropped := NewLeg(LegResult{
 			Tool: name,
 			// From the adapter that actually ran, never from the run-level

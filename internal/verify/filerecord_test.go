@@ -251,18 +251,22 @@ func TestReusedReportRowsCarryNoTree(t *testing.T) {
 	}
 }
 
-// TestSkipsTheToolReportedCarryTheTree: only the tool's own answer depends on
-// the tree; a static exclusion and a missing adapter are settled by the path.
+// TestSkipsTheToolReportedCarryTheTree, and the tool's own settings: only its own
+// answer depends on them. A static exclusion and a missing adapter are settled by
+// the path.
 func TestSkipsTheToolReportedCarryTheTree(t *testing.T) {
 	a := &excludingAdapter{name: "stryker", exts: []string{".ts"}, static: realStryker,
 		excluded: []mutation.Exclusion{{File: "gen.ts", Reason: mutation.ExcludedByStrykerConfig}}}
 	got := recordRun(t, []string{"a.ts", "a.test.ts", "gen.ts", "README.md"}, a)
-	trees := map[string]string{}
+	trees, settings := map[string]string{}, map[string]string{}
 	for _, s := range reload(t, got).Skipped {
-		trees[s.File] = s.Tree
+		trees[s.File], settings[s.File] = s.Tree, s.Settings
 	}
 	if want := map[string]string{"gen.ts": recordOrigin.Tree, "a.test.ts": "", "README.md": ""}; !maps.Equal(trees, want) {
 		t.Errorf("skip trees = %v, want %v", trees, want)
+	}
+	if want := map[string]string{"gen.ts": "fp-ts", "a.test.ts": "", "README.md": ""}; !maps.Equal(settings, want) {
+		t.Errorf("skip settings = %v, want %v", settings, want)
 	}
 }
 
