@@ -201,13 +201,19 @@ via stdlib AST; TS/TSX/Svelte/C#/GDScript via ast-grep shell-out, with
 graceful degradation when ast-grep is absent.
 .SS Verification
 .TP
-.B dross verify \fIphase-id\fR [\fB--skip-mutation\fR]
+.B dross verify \fIphase-id\fR [\fB--full\fR] [\fB--skip-mutation\fR]
 Run mutation testing per language (Stryker for TS/JS/Svelte, Gremlins for
 Go, Stryker.NET for C#) and write
 .I tests.json
 plus a
 .I verify.toml
 skeleton.
+A re-run measures only the files whose source, tests, dependency manifests or
+tool settings changed, and carries the recorded results of the rest. With no
+usable earlier run to carry from, it measures every in-scope file and prints
+why.
+.B --full
+measures every in-scope file.
 .B --skip-mutation
 records what would have been mutated without executing.
 .TP
@@ -465,9 +471,12 @@ One-shot task outside a plan, with the same atomic-commit + test-gate
 guarantees. Pair-mode only. Bumps the version's internal counter.
 .SS Verification and shipping
 .TP
-.B /dross-verify \fR[\fIphase-id\fR] [\fB--skip-mutation\fR]
+.B /dross-verify \fR[\fIphase-id\fR] [\fB--full\fR] [\fB--skip-mutation\fR]
 Goal-backward verification: run mutation tests, map each acceptance
 criterion to the specific tests that prove it, decide pass/partial/fail.
+A re-run measures only what changed and carries the rest;
+.B --full
+measures every in-scope file.
 .TP
 .B /dross-ship
 Open a clean PR for a verified phase \(em push, open PR via provider,

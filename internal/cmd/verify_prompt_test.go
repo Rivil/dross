@@ -1074,3 +1074,55 @@ func TestReadmeDescribesTheReVerify(t *testing.T) {
 		}
 	}
 }
+
+// TestDocsOfferFull (reverify-changed-files c-4): a re-run carries results by
+// default, so each place that lists verify's flags has to name the one that
+// measures everything. The man page also says what happens without it.
+func TestDocsOfferFull(t *testing.T) {
+	man := docsBody(t, "docs", "dross.1")
+	for _, c := range []struct {
+		lead  string
+		wants []string
+	}{
+		{"\n.B dross verify \\fIphase-id\\fR", []string{
+			"A re-run measures only the files whose source, tests, dependency manifests or tool settings changed",
+			"carries the recorded results of the rest",
+			".B --full measures every in-scope file.",
+		}},
+		{"\n.B /dross-verify ", []string{
+			"A re-run measures only what changed and carries the rest",
+			".B --full measures every in-scope file.",
+		}},
+	} {
+		name := strings.TrimSpace(c.lead)
+		_, rest, ok := strings.Cut(man, c.lead)
+		if !ok {
+			t.Errorf("docs/dross.1 has no %q entry", name)
+			continue
+		}
+		entry, _, _ := strings.Cut(rest, "\n.TP")
+		synopsis, text, _ := strings.Cut(entry, "\n")
+		if !strings.Contains(synopsis, "[\\fB--full\\fR]") {
+			t.Errorf("docs/dross.1's %q synopsis does not list --full: %s", name, synopsis)
+		}
+		// Filled text: where a line breaks in the source means nothing.
+		text = strings.Join(strings.Fields(text), " ")
+		for _, want := range c.wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("docs/dross.1's %q entry lost %q:\n%s", name, want, text)
+			}
+		}
+	}
+
+	b, err := assets.FS.ReadFile("commands/dross-verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(b), "\nargument-hint: ")
+	if !ok {
+		t.Fatal("dross-verify.md has no argument-hint")
+	}
+	if hint, _, _ := strings.Cut(rest, "\n"); !strings.Contains(hint, "[--full]") {
+		t.Errorf("dross-verify.md's argument hint does not list --full: %s", hint)
+	}
+}
