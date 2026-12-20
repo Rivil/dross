@@ -21,6 +21,8 @@ func TestClassifyInput(t *testing.T) {
 		{".gremlins.yaml", trigger, other, other},
 		{".gremlins.yml", trigger, other, other},
 		{".gremlins.toml", trigger, other, other},
+		{".gremlins.json", trigger, other, other},
+		{".gremlins", trigger, other, other},
 
 		{"package.json", other, trigger, other},
 		{"web/app/package.json", other, trigger, other},

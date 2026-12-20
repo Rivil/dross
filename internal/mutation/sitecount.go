@@ -231,15 +231,16 @@ func unwrapStatErr(err error) error {
 	return err
 }
 
-// gremlinsConfigNames are the project config files gremlins reads, any of
-// which can enable or disable operators.
-var gremlinsConfigNames = []string{".gremlins.yaml", ".gremlins.yml", ".gremlins.toml"}
+// GremlinsConfigNames are the files gremlins v0.6.0 takes a project's config
+// from, in the directory it is run in. Any of them can enable or disable
+// operators, or leave files out of a run.
+var GremlinsConfigNames = []string{".gremlins.yaml", ".gremlins.yml", ".gremlins.toml", ".gremlins.json", ".gremlins"}
 
 // SiteCountConfigNote is the caveat to print when a project gremlins config
 // exists: the counter assumes the default operator set, which that file may
 // change. "" when there is none.
 func SiteCountConfigNote(projectRoot string) string {
-	for _, name := range gremlinsConfigNames {
+	for _, name := range GremlinsConfigNames {
 		_, err := os.Stat(filepath.Join(projectRoot, name))
 		switch {
 		case err == nil:

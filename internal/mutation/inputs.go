@@ -81,7 +81,7 @@ func gremlinsInput(file string) Input {
 		}
 		return Input{Kind: InputTestdata, Dir: owner}
 	}
-	if slices.Contains(goModuleFiles, base) || slices.Contains(gremlinsConfigNames, base) {
+	if slices.Contains(goModuleFiles, base) || slices.Contains(GremlinsConfigNames, base) {
 		return Input{Kind: InputFullTrigger}
 	}
 	if path.Ext(base) != ".go" || goIgnoredDir(dir) {

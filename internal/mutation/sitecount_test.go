@@ -186,9 +186,9 @@ func TestSiteCountConfigNote(t *testing.T) {
 	if n := SiteCountConfigNote(root); n != "" {
 		t.Errorf("no config → note %q", n)
 	}
-	for _, name := range []string{".gremlins.yaml", ".gremlins.yml", ".gremlins.toml"} {
+	for _, name := range []string{".gremlins.yaml", ".gremlins.yml", ".gremlins.toml", ".gremlins.json", ".gremlins"} {
 		dir := writeSiteFiles(t, map[string]string{name: "unleash:\n"})
-		if n := SiteCountConfigNote(dir); !strings.Contains(n, "assumes gremlins default operators") || !strings.Contains(n, name) {
+		if n := SiteCountConfigNote(dir); !strings.Contains(n, "assumes gremlins default operators") || !strings.Contains(n, "("+name+" may") {
 			t.Errorf("%s → note %q", name, n)
 		}
 	}

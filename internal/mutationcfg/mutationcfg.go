@@ -120,10 +120,6 @@ func (mt Tuning) Gremlins(projectRoot string, p *project.Project, cacheVars []st
 	}
 }
 
-// gremlinsConfigFiles are the files gremlins v0.6.0 takes a project's config
-// from, in the directory it is run in.
-var gremlinsConfigFiles = []string{".gremlins.yaml", ".gremlins.yml", ".gremlins.toml", ".gremlins.json", ".gremlins"}
-
 // excludeFilesKey is the gremlins setting that leaves files out of a run.
 const excludeFilesKey = "exclude-files"
 
@@ -135,7 +131,7 @@ const excludeFilesKey = "exclude-files"
 // the config's value rather than add to it, so the run would mutate files the
 // project ruled out. A config that cannot be read counts as one that sets it.
 func WholePackagesWhy(repoRoot string) string {
-	for _, name := range gremlinsConfigFiles {
+	for _, name := range mutation.GremlinsConfigNames {
 		b, err := os.ReadFile(filepath.Join(repoRoot, name))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
