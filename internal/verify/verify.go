@@ -1379,24 +1379,28 @@ type CoverageClassifier interface {
 // uncoverable; the split is what lets the summary say so.
 //
 // A carried survivor keeps the placement it came with, and is counted by it:
-// its package may not be in the profile at all (NotCoveredPackages).
+// its package may not be in the profile at all (NotCoveredPackages). One that
+// came with none is placed like a fresh one (needsPlacing).
 //
 // Out-of-scope survivors are stamped for whoever drains them and never
 // counted. The profile is built for the in-scope packages alone, so one
 // elsewhere stays unplaced: a file nobody profiled is not a test gap.
 func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 	v.Summary.MutantsNoBlock, v.Summary.MutantsTestGap = 0, 0
+	// Listed before anything is stamped: a carried survivor placed below no
+	// longer asks for its package, which the profile holds all the same.
+	profiled := NotCoveredPackages(t)
 	for _, lr := range t.Languages {
 		if lr.Mutation == nil {
 			continue
 		}
 		for i := range lr.Mutation.Surviving {
 			m := &lr.Mutation.Surviving[i]
-			if !lr.carries(t.Scope, m.File) {
+			switch {
+			case lr.needsPlacing(t.Scope, *m):
+				m.Placement = c.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op)
+			case !lr.carries(t.Scope, m.File):
 				m.Placement = mutation.Unplaced
-				if m.NotCovered {
-					m.Placement = c.ClassifyNotCovered(m.File, m.Line, m.Column, m.Op)
-				}
 			}
 			switch m.Placement {
 			case mutation.PlacementNoBlock:
@@ -1409,7 +1413,6 @@ func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 
 	// The package is checked as well as the profile: a profile matches files by
 	// path suffix, so one holding internal/fake/f.go would answer for fake/f.go.
-	profiled := NotCoveredPackages(t)
 	for i := range t.OutOfScope {
 		o := &t.OutOfScope[i]
 		o.Placement = mutation.Unplaced
@@ -1420,10 +1423,19 @@ func SplitNotCovered(v *Verify, t *Tests, c CoverageClassifier) {
 	}
 }
 
-// NotCoveredPackages lists the Go packages holding the run's in-scope NOT
-// COVERED survivors, sorted and deduped, for the profile SplitNotCovered is
-// classified against. A carried survivor asks for none: it was placed by the run
-// that measured it.
+// needsPlacing reports whether this run has to place the survivor: it is NOT
+// COVERED, and was either measured by this run or carried without a placement.
+// The run that measured a carried one may have ended before its profile was
+// built, and nothing else would ever place it. It is the one rule for both the
+// packages to profile and the survivors to classify against them.
+func (lr LanguageRun) needsPlacing(scope *Scope, m mutation.Mutant) bool {
+	return m.NotCovered && (m.Placement == mutation.Unplaced || !lr.carries(scope, m.File))
+}
+
+// NotCoveredPackages lists the Go packages holding the in-scope survivors this
+// run has to place (needsPlacing), sorted and deduped, for the profile
+// SplitNotCovered is classified against. A carried survivor that came with a
+// placement asks for none.
 func NotCoveredPackages(t *Tests) []string {
 	seen := map[string]bool{}
 	var pkgs []string
@@ -1433,7 +1445,7 @@ func NotCoveredPackages(t *Tests) []string {
 		}
 		for _, m := range lr.Mutation.Surviving {
 			pkg, ok := goPackage(m.File)
-			if !m.NotCovered || !ok || lr.carries(t.Scope, m.File) {
+			if !ok || !lr.needsPlacing(t.Scope, m) {
 				continue
 			}
 			if !seen[pkg] {

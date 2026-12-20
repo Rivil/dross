@@ -178,7 +178,8 @@ func TestReverifyWithNoEditLaunchesNothing(t *testing.T) {
 	dir := carryRepo(t, id, "a.go", "b.go")
 	leg := goLeg("a.go")
 	host := useCarryLegs(t, leg)
-	profiles := stubNotCoveredProfile(t, nil)
+	// A profile that places a.go's survivor: one left unplaced is asked about again.
+	profiles := stubNotCoveredProfile(t, notCoveredFixtureProfile(t))
 	carryVerify(t, id)
 	if len(*profiles) != 1 || host.asked != 1 {
 		t.Fatalf("fixture: the first run built %d profiles and asked for %d hosts, want one each", len(*profiles), host.asked)

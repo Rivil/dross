@@ -172,6 +172,50 @@ func TestCarriedSurvivorsKeepTheirPlacement(t *testing.T) {
 	}
 }
 
+// TestCarriedSurvivorNeverPlacedIsPlaced: the run that measured b.go ended
+// before its profile was built. Its NOT COVERED survivors are placed and counted
+// now, next to one that came with a place and one the tests ran.
+func TestCarriedSurvivorNeverPlacedIsPlaced(t *testing.T) {
+	scope := scopeOf("pkg/b.go")
+	survivors := []mutation.Mutant{
+		{File: "pkg/b.go", Line: 1, Op: "OP", NotCovered: true},
+		{File: "pkg/b.go", Line: 2, Op: "OP", NotCovered: true},
+		{File: "pkg/b.go", Line: 3, Op: "OP", NotCovered: true, Placement: mutation.PlacementNoBlock},
+		{File: "pkg/b.go", Line: 4, Op: "OP"},
+	}
+	prior := goRun(t, 1, scope, map[string]mutation.FileStat{"pkg/b.go": {Survived: 4, NotCovered: 3}}, survivors...)
+	run := MergeCarried(&Tests{Scope: scope}, prior, []string{"pkg/b.go"}, scope)
+	if !run.Languages[0].FileResults["pkg/b.go"].Carried {
+		t.Fatal("premise broken: pkg/b.go was not carried")
+	}
+	// Placing the last survivor of a package does not take the package out of
+	// the profile it was placed against.
+	run.OutOfScope = []OutOfScopeMutant{{File: "pkg/other.go", Line: 2, NotCovered: true}}
+
+	v := Skeleton(run, nil)
+	SplitNotCovered(v, run, fakeCoverage{at: map[[2]int]mutation.Placement{
+		{1, 0}: mutation.PlacementNoBlock, {2, 0}: mutation.PlacementTestGap,
+		{3, 0}: mutation.PlacementTestGap, {4, 0}: mutation.PlacementTestGap,
+	}})
+
+	got := map[int]mutation.Placement{}
+	for _, m := range run.Languages[0].Mutation.Surviving {
+		got[m.Line] = m.Placement
+	}
+	want := map[int]mutation.Placement{
+		1: mutation.PlacementNoBlock, 2: mutation.PlacementTestGap, 3: mutation.PlacementNoBlock, 4: mutation.Unplaced,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("placements by line = %v, want %v", got, want)
+	}
+	if v.Summary.MutantsNoBlock != 2 || v.Summary.MutantsTestGap != 1 {
+		t.Errorf("no-block=%d test-gap=%d, want 2 and 1", v.Summary.MutantsNoBlock, v.Summary.MutantsTestGap)
+	}
+	if got := run.OutOfScope[0].Placement; got != mutation.PlacementTestGap {
+		t.Errorf("the out-of-scope survivor of the profiled package = %q, want %q", got, mutation.PlacementTestGap)
+	}
+}
+
 // TestRescoreLeavesTheCarriedRecordAlone: a disposition moves the survivor
 // counts of a partial run and not what it says about where its results are from.
 func TestRescoreLeavesTheCarriedRecordAlone(t *testing.T) {

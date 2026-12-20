@@ -439,3 +439,45 @@ func TestFinishVerifyBuildsNoProfileWithoutGoNotCovered(t *testing.T) {
 		t.Errorf("the non-Go NOT COVERED survivor is not named as unplaced:\n%s", out)
 	}
 }
+
+// TestFinishVerifyPlacesCarriedSurvivorsOnce: carried survivors with no
+// placement get a profile and are placed on disk. The next run carries them
+// placed, so it builds no profile and records the same counts.
+func TestFinishVerifyPlacesCarriedSurvivorsOnce(t *testing.T) {
+	const id = "carried-unplaced"
+	root := finishFixture(t, id)
+	calls := stubNotCoveredProfile(t, notCoveredFixtureProfile(t))
+	testsPath, verifyPath := verify.FilePaths(root, id)
+	ts := notCoveredTests(id, 5, 10)
+	ts.Languages[0].FileResults = map[string]verify.FileResult{"internal/fake/f.go": {Carried: true}}
+
+	for _, run := range []string{"first", "second"} {
+		captureStdout(t, func() {
+			if err := finishVerify(root, id, finishSpec(id, "c-1"), ts, "helicon", nil); err != nil {
+				t.Fatalf("%s run: finishVerify: %v", run, err)
+			}
+		})
+		if len(*calls) != 1 || !slices.Equal((*calls)[0], []string{"./internal/fake"}) {
+			t.Errorf("after the %s run, profiles built for %q, want one for ./internal/fake", run, *calls)
+		}
+		saved, err := verify.LoadTests(testsPath)
+		if err != nil || saved == nil {
+			t.Fatalf("%s run: tests.json: %v, %v", run, saved, err)
+		}
+		var got []mutation.Placement
+		for _, m := range saved.Languages[0].Mutation.Surviving {
+			got = append(got, m.Placement)
+		}
+		if want := []mutation.Placement{mutation.PlacementNoBlock, mutation.PlacementTestGap}; !slices.Equal(got, want) {
+			t.Errorf("%s run: placements on disk = %q, want %q", run, got, want)
+		}
+		v, err := verify.LoadVerify(verifyPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Summary.MutantsNoBlock != 1 || v.Summary.MutantsTestGap != 1 {
+			t.Errorf("%s run: no-block=%d test-gap=%d, want 1 and 1", run, v.Summary.MutantsNoBlock, v.Summary.MutantsTestGap)
+		}
+		ts = saved
+	}
+}
