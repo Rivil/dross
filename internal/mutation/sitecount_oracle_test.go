@@ -27,7 +27,13 @@ import (
 //
 //	gremlins unleash --output <pkg>.gremlins.json --timeout-coefficient 30 --workers 8 --test-cpu 1 ./<pkg>
 //
-// for parity and edges, then regenerate SOURCES.sha256 with
+// for parity and edges. edges-scoped has a log beside its report, and the two are
+// only evidence about each other when one run wrote both:
+//
+//	gremlins unleash --output edges-scoped.gremlins.json --timeout-coefficient 30 --workers 8 --test-cpu 1 \
+//	  --exclude-files '<recordedScopePattern>' ./edges > edges-scoped.gremlins.log 2>&1
+//
+// Then regenerate SOURCES.sha256 with
 //
 //	find . -type f \( -name '*.go' -o -name go.mod \) | sed 's|^\./||' | LC_ALL=C sort | xargs shasum -a 256
 

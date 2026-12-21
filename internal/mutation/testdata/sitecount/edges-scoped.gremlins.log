@@ -1,0 +1,24 @@
+Starting...
+Gathering coverage... go: no module dependencies to download
+done in 4.256310176s
+ NOT COVERED ARITHMETIC_BASE at edges.go:12:18
+      KILLED ARITHMETIC_BASE at edges.go:16:18
+      KILLED INVERT_NEGATIVES at edges.go:22:11
+      KILLED ARITHMETIC_BASE at edges.go:22:11
+      KILLED INVERT_NEGATIVES at edges.go:24:7
+ NOT COVERED CONDITIONALS_BOUNDARY at edges.go:39:9
+ NOT COVERED CONDITIONALS_NEGATION at edges.go:39:9
+ NOT COVERED CONDITIONALS_NEGATION at edges.go:41:9
+      KILLED ARITHMETIC_BASE at edges.go:24:7
+      KILLED INVERT_NEGATIVES at edges.go:22:9
+      KILLED ARITHMETIC_BASE at edges.go:23:7
+      KILLED ARITHMETIC_BASE at edges.go:22:9
+      KILLED INCREMENT_DECREMENT at edges.go:30:3
+      KILLED INCREMENT_DECREMENT at edges.go:32:3
+      KILLED INCREMENT_DECREMENT at edges.go:31:3
+
+Mutation testing completed in 429 milliseconds 830 microseconds
+Killed: 11, Lived: 0, Not covered: 4
+Timed out: 0, Not viable: 0, Skipped: 0
+Test efficacy: 100.00%
+Mutator coverage: 73.33%
