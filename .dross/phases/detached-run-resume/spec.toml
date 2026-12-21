@@ -22,7 +22,7 @@
 
 [[criteria]]
   id = "c-5"
-  text = "When nothing from the dead run can be reused (no file finished, its log or reports are missing or unreadable, its host can't be reached, or an earlier dross dispatched it), or `--full` was passed, verify falls back to the normal plan and prints the reason."
+  text = "When nothing from the dead run can be reused (no file finished, its log is missing or unreadable, its host can't be reached, or an earlier dross dispatched it), or `--full` was passed, verify falls back to the normal plan and prints the reason. With `--detach`, an unreachable host still refuses the dispatch unless dross has already seen the run dead or failed, and so does a connection lost while the run's results are being read."
 
 [[criteria]]
   id = "c-6"
