@@ -543,6 +543,179 @@ func TestPrepareDoesNotSweepItsOwnId(t *testing.T) {
 	s.wantFile(filepath.Join(s.runDir("r-1"), ownerFile), "attached r-1\n")
 }
 
+// --- keeping one ended run --------------------------------------------------------
+
+// keep runs KeepScript for r-1 and returns what it said and whether it exited 0.
+func (s *sweepHost) keep() (said string, ok bool) {
+	s.t.Helper()
+	out, err := s.play(KeepScript(s.tgt, "r-1"))
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		s.t.Fatal(err)
+	}
+	return out, err == nil
+}
+
+// failed is a run that got to its end with one package measured and one that
+// failed before it wrote a report.
+func (s *sweepHost) failed() {
+	s.t.Helper()
+	s.detached("r-1", "running", 101)
+	s.finish("r-1")
+	s.put(filepath.Join(s.runDir("r-1"), packagesFile), "0 yes ./a\n2 no ./b\n")
+	s.put(filepath.Join(s.runDir("r-1"), "log"), "the log\n")
+	s.report("r-1", "a", "report a\n", "0\n")
+	s.report("r-1", "b", "", "2\n")
+}
+
+// TestKeepAFailedRun, twice: the second finds nothing left to do.
+func TestKeepAFailedRun(t *testing.T) {
+	s := newSweepHost(t)
+	s.failed()
+	s.report("r-1", "cut", "{\"half", "") // its tool never got to its end
+	s.detached("r-2", "running", 102)     // dead too, and not the one named
+	for range 2 {
+		if said, ok := s.keep(); !ok || said != "" || s.stderr != "" {
+			t.Fatalf("keep said %q, ok %v\n%s", said, ok, s.stderr)
+		}
+		s.want("trees", s.leg, []string{"r-1", "r-2"}, "r-2")
+		kept := filepath.Join(s.runDir("r-1"), "reports/gremlins")
+		s.wantFile(filepath.Join(kept, "a.json"), "report a\n")
+		s.wantFile(filepath.Join(kept, "a.exit"), "0\n")
+		s.wantFile(filepath.Join(kept, "b.exit"), "2\n")
+		s.wantFile(filepath.Join(kept, "b.json"), "")
+		s.wantFile(filepath.Join(kept, "cut.json"), "")
+		s.wantFile(filepath.Join(s.runDir("r-1"), "log"), "the log\n")
+		s.wantFile(filepath.Join(s.runDir("r-1"), packagesFile), "0 yes ./a\n2 no ./b\n")
+		s.wantFile(filepath.Join(s.runDir("r-1"), "exit"), "0\n")
+	}
+}
+
+// TestKeepFinishesWhatWasCutOff: one report was moved, and its code was not.
+func TestKeepFinishesWhatWasCutOff(t *testing.T) {
+	s := newSweepHost(t)
+	s.failed()
+	kept := filepath.Join(s.runDir("r-1"), "reports/gremlins")
+	s.mkdir(kept)
+	if err := os.Rename(filepath.Join(s.leg("r-1"), "tree/reports/gremlins/a.json"), filepath.Join(kept, "a.json")); err != nil {
+		t.Fatal(err)
+	}
+	if said, ok := s.keep(); !ok {
+		t.Fatalf("keep failed: %q\n%s", said, s.stderr)
+	}
+	s.wantFile(filepath.Join(kept, "a.json"), "report a\n")
+	s.wantFile(filepath.Join(kept, "a.exit"), "0\n")
+	s.want("trees", s.leg, []string{"r-1"})
+}
+
+// TestKeepRefuses: it changes nothing, exits non-zero and says why.
+func TestKeepRefuses(t *testing.T) {
+	for _, tc := range []struct {
+		name, says string
+		lay        func(s *sweepHost)
+	}{
+		{"alive, its exit code just written", "still running", func(s *sweepHost) { s.alive("r-1", 101) }},
+		{"over, its tool still running", "may still be running", func(s *sweepHost) { s.member(102, "R", 101) }},
+		{"over, no process can be looked at", "may still be running", func(s *sweepHost) { s.remove(filepath.Join(s.proc, "7")) }},
+		{"perhaps still starting", "could not tell", func(s *sweepHost) {
+			s.remove(filepath.Join(s.runDir("r-1"), "exit"))
+			s.remove(filepath.Join(s.runDir("r-1"), selfFile))
+			s.process(101, "S", "bash", "-s")
+		}},
+		{"its run directory is gone", "could not tell", func(s *sweepHost) { s.remove(s.runDir("r-1")) }},
+		{"another run is copying", "could not lock", func(s *sweepHost) {
+			s.put(filepath.Join(s.path, "flock"), "#!"+s.bash+"\nexit 1\n")
+		}},
+		{"its reports cannot be moved", "could not keep the reports", func(s *sweepHost) {
+			s.put(filepath.Join(s.runDir("r-1"), "reports"), "in the way")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSweepHost(t)
+			s.failed()
+			tc.lay(s)
+			if said, ok := s.keep(); ok || !strings.HasPrefix(said, "keep: ") || !strings.Contains(said, tc.says) {
+				t.Errorf("keep said %q, ok %v; want a refusal with %q", said, ok, tc.says)
+			}
+			reports := filepath.Join(s.leg("r-1"), "tree/reports/gremlins")
+			s.wantFile(filepath.Join(reports, "a.json"), "report a\n")
+			s.wantFile(filepath.Join(reports, "a.exit"), "0\n")
+			s.wantFile(filepath.Join(reports, "b.exit"), "2\n")
+			if _, err := os.Stat(filepath.Join(s.runDir("r-1"), "reports/gremlins/a.json")); err == nil {
+				t.Error("a report was moved")
+			}
+		})
+	}
+}
+
+// TestKeepSaysWhenTheTreeStays although its reports were moved.
+func TestKeepSaysWhenTheTreeStays(t *testing.T) {
+	s := newSweepHost(t)
+	s.failed()
+	s.put(filepath.Join(s.path, "rm"), "#!"+s.bash+"\nexit 1\n")
+	if said, ok := s.keep(); ok || !strings.Contains(said, "could not remove the tree of run r-1") {
+		t.Errorf("keep said %q, ok %v", said, ok)
+	}
+	s.wantFile(filepath.Join(s.runDir("r-1"), "reports/gremlins/a.json"), "report a\n")
+}
+
+// TestKeepOfAnyRunThatIsOver, with an exit code or without.
+func TestKeepOfAnyRunThatIsOver(t *testing.T) {
+	exit := func(s *sweepHost) string { return filepath.Join(s.runDir("r-1"), "exit") }
+	for name, lay := range map[string]func(s *sweepHost){
+		"dead": func(s *sweepHost) { s.remove(exit(s)) },
+		"rebooted, its number now a group's": func(s *sweepHost) {
+			s.remove(exit(s))
+			s.put(filepath.Join(s.runDir("r-1"), bootFile), bootOld+"\n")
+			s.member(102, "R", 101)
+		},
+		"finished, its pid reused":  func(s *sweepHost) { s.process(101, "S", "sleep", "300") },
+		"finished, no pid recorded": func(s *sweepHost) { s.remove(filepath.Join(s.runDir("r-1"), "pid")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSweepHost(t)
+			s.failed()
+			lay(s)
+			if said, ok := s.keep(); !ok {
+				t.Fatalf("keep refused: %q\n%s", said, s.stderr)
+			}
+			s.wantFile(filepath.Join(s.runDir("r-1"), "reports/gremlins/a.json"), "report a\n")
+			s.want("trees", s.leg, []string{"r-1"})
+		})
+	}
+}
+
+// TestKeepLeavesALinkAlone, and what it points at.
+func TestKeepLeavesALinkAlone(t *testing.T) {
+	for _, at := range []func(s *sweepHost) string{
+		func(s *sweepHost) string { return s.leg("r-1") },
+		func(s *sweepHost) string { return s.runDir("r-1") },
+	} {
+		s := newSweepHost(t)
+		s.failed()
+		link := at(s)
+		if err := os.Rename(link, link+".real"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(link+".real", link); err != nil {
+			t.Fatal(err)
+		}
+		if said, ok := s.keep(); ok || !strings.Contains(said, "is a link") {
+			t.Errorf("keep said %q, ok %v; want a refusal", said, ok)
+		}
+		s.wantFile(filepath.Join(s.leg("r-1"), "tree/reports/gremlins/a.json"), "report a\n")
+	}
+}
+
+func TestKeepRefusesAnIdThatIsNotARuns(t *testing.T) {
+	tgt := Target{Host: host, Workdir: "/srv/dross"}
+	for _, id := range []string{"", ".", "..", "../r-1", "r-1/..", "r-1/x", "/r-1", "r-1 x", "r-1'", "r-1\nr-2", "*"} {
+		if out, err := KeepScript(tgt, id); !errors.Is(err, ErrUnsafeTarget) || out != "" {
+			t.Errorf("KeepScript for %q = %q, %v; want a refusal", id, out, err)
+		}
+	}
+}
+
 // --- the script and its report --------------------------------------------------
 
 func TestSweepRefusesAnIdThatIsNotARuns(t *testing.T) {
