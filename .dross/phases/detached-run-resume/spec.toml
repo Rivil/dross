@@ -1,0 +1,90 @@
+[phase]
+  id = "detached-run-resume"
+  title = "detached-run-resume"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "After a detached run dies partway, `dross verify <phase> --detach` dispatches only the in-scope files the dead run had not finished, with no flag needed. A file counts as finished when the run recorded a result for every one of its mutants, even if its package never completed."
+  deferred = ["82da70858aaff13e"]
+
+[[criteria]]
+  id = "c-2"
+  text = "Collecting a resumed run gives the record one uninterrupted run would have: the same score, counts and survivors, with each reused file showing the tree, time and host it was measured at by the dead run."
+
+[[criteria]]
+  id = "c-3"
+  text = "A file is measured again when any of its results was recorded in the dead run's final moments, so a mutant that only looks killed because the host was going down is never kept as killed."
+
+[[criteria]]
+  id = "c-4"
+  text = "If the code changed after the dead run was dispatched, the resume re-measures every finished file that a normal re-verify would re-measure for the same change, and reuses only the rest."
+
+[[criteria]]
+  id = "c-5"
+  text = "When nothing from the dead run can be reused (no file finished, its log or reports are missing or unreadable, its host can't be reached, or an earlier dross dispatched it), or `--full` was passed, verify falls back to the normal plan and prints the reason."
+
+[[criteria]]
+  id = "c-6"
+  text = "When a resumed run dies too, the next `--detach` reuses the finished files of both runs. Files the second run was told to reuse are not lost with it."
+
+[[criteria]]
+  id = "c-7"
+  text = "A detached run that ended as failed (a package failed before writing its report, or the run exited before all its packages had run) is resumed the same way as one that died: finished files are reused, and the failed package's unfinished files are measured again."
+
+[[criteria]]
+  id = "c-8"
+  text = "For a dead or failed run, `dross verify status` and `dross verify results` say how many in-scope files it finished and that `--detach` resumes it. The resuming dispatch prints which run it resumes, how many files it reuses and how many it measures, with an ETA for the measured ones only."
+
+[[criteria]]
+  id = "c-9"
+  text = "An attached `dross verify <phase>` run after a detached run died or failed reuses its finished files too, by the same rules as `--detach`."
+
+[[criteria]]
+  id = "c-10"
+  text = "When a dead or failed run had finished every in-scope file, `dross verify <phase> --detach` dispatches nothing and writes the record from what the run measured."
+
+[[criteria]]
+  id = "c-11"
+  text = "Once a verify that reused a dead run has written its record, that run is over: its record and its files on the host are cleaned up, and no later verify reuses it. A dead run's result never replaces a newer one for the same file."
+
+[[decisions]]
+  key = "per_file_host"
+  choice = "Each file row in tests.json gains a `measured_on` field naming the host that measured it. Fields are only added, and a row without it falls back to the leg's host."
+  why = "A resume can finish on another host, and the leg's list of hosts can't say which file came from where. multi-host-fanout needs the same field."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:51c79f3d4627cc4ae207e06efa907d427f399ddcefe3ea895a0113d498fa4bd6"
+
+[[decisions]]
+  key = "finished_file_source"
+  choice = "Finished files inside an unfinished package are read from the run's log and checked against the file's expected mutants. Runs are not split into one gremlins launch per file."
+  why = "gremlins writes its report only when a package ends, and internal/cmd is about 90% of a leg here. A launch per file would repeat 4 to 6 minutes of coverage gathering for each internal/cmd file, on every run."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "failed_run_retention"
+  choice = "A failed run's log and finished reports are kept like a dead run's, until the phase collects a run or cancels. Extends dead_run_retention."
+  why = "Today they are deleted when the run is replaced, so one broken package costs the whole leg."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "boundary"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-11"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-2"]
+
+[[deferred]]
+  text = "Resume an attached `dross verify` leg that was interrupted on its host (Ctrl-C, laptop sleep, lost ssh), reusing the files it had finished."
+  why = "Its log and tree are thrown away today. --detach is the answer for long legs, and an attached run would need its own bookkeeping."

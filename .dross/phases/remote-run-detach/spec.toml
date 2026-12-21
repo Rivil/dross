@@ -89,6 +89,7 @@
   id = "82da70858aaff13e"
   text = "Resume a detached run that died partway, reusing the mutants already measured instead of starting the leg over."
   why = "Needs gremlins to checkpoint, which it does not do today — the stretch half of cache-budget-prune's note about pinning its working directory is the prerequisite, and it may need a patched build."
+  target = "detached-run-resume"
 
 [[deferred]]
   id = "9c1f7be59afdc8ac"
