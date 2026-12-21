@@ -265,12 +265,12 @@ func (r *measureRun) measuredOn(ran []mutation.Adapter, tuning mutationTuning, t
 	for _, leg := range t.Languages {
 		for f, row := range leg.FileResults {
 			if row.Carried {
-				carried[f] = earlier[f].Leg.MeasuredOn
+				carried[f] = earlier[f].MeasuredOn()
 			}
 		}
 	}
 	for _, f := range sortedMapKeys(carried) {
-		// A leg that was joined before names several.
+		// Several, for a row that names no host in a leg that was joined before.
 		for _, h := range strings.Split(carried[f], ", ") {
 			// A fallback's entry names this machine already.
 			if fellBack && verify.MeasuredOnHost(h) == verify.MeasuredLocally() {

@@ -638,30 +638,50 @@ func TestUnreadableRecordWarnsAndMeasuresEverything(t *testing.T) {
 }
 
 // TestMeasuredOnNamesTheCarriedHosts: the run-level field of both files takes in
-// the machines the carried results came from.
+// the machines the carried results came from, whether the rows say which or, in a
+// record from before they did, only the leg does.
 func TestMeasuredOnNamesTheCarriedHosts(t *testing.T) {
-	const id = "carriedhosts"
-	dir := carryRepo(t, id, "a.go", "b.go")
-	leg := goLeg()
-	useCarryLegs(t, leg)
-	carryVerify(t, id)
-	rewriteTests(t, dir, id, func(tests *verify.Tests) { tests.Languages[0].MeasuredOn = "helicon" })
-	check := func(what, want string) {
-		t.Helper()
-		tests, v := carryRecord(t, dir, id)
-		if tests.MeasuredOn != want || v.Summary.MeasuredOn != want {
-			t.Errorf("%s: tests.json says %q and verify.toml %q, want %q", what, tests.MeasuredOn, v.Summary.MeasuredOn, want)
-		}
+	for name, rowHost := range map[string]string{"the rows say": "helicon", "only the leg says": ""} {
+		t.Run(name, func(t *testing.T) {
+			const id = "carriedhosts"
+			dir := carryRepo(t, id, "a.go", "b.go")
+			leg := goLeg()
+			useCarryLegs(t, leg)
+			carryVerify(t, id)
+			rewriteTests(t, dir, id, func(tests *verify.Tests) {
+				lr := &tests.Languages[0]
+				lr.MeasuredOn = "helicon"
+				for f, row := range lr.FileResults {
+					row.MeasuredOn = rowHost
+					lr.FileResults[f] = row
+				}
+			})
+			check := func(what, want, a, b string) {
+				t.Helper()
+				tests, v := carryRecord(t, dir, id)
+				if tests.MeasuredOn != want || v.Summary.MeasuredOn != want {
+					t.Errorf("%s: tests.json says %q and verify.toml %q, want %q", what, tests.MeasuredOn, v.Summary.MeasuredOn, want)
+				}
+				if onA, onB := rowOf(tests, "a.go").MeasuredOn, rowOf(tests, "b.go").MeasuredOn; onA != a || onB != b {
+					t.Errorf("%s: a.go is on %q and b.go on %q, want %q and %q", what, onA, onB, a, b)
+				}
+			}
+			carryVerify(t, id)
+			check("nothing launched", "helicon", "helicon", "helicon")
+
+			writeScopeFile(t, dir, "a.go", carrySource("a.go", "2 > 1"))
+			carryVerify(t, id)
+			check("a.go measured here", "local, helicon", "local", "helicon")
+
+			// The leg a.go is carried from names helicon too, and a.go's row does not.
+			writeScopeFile(t, dir, "b.go", carrySource("b.go", "2 > 1"))
+			carryVerify(t, id)
+			check("b.go measured here as well", "local", "local", "local")
+
+			carryVerify(t, id, "--full")
+			check("both measured here", "local", "local", "local")
+		})
 	}
-	carryVerify(t, id)
-	check("nothing launched", "helicon")
-
-	writeScopeFile(t, dir, "a.go", carrySource("a.go", "2 > 1"))
-	carryVerify(t, id)
-	check("a.go measured here", "local, helicon")
-
-	carryVerify(t, id, "--full")
-	check("both measured here", "local")
 }
 
 // TestMeasuredOnBesideAFallback: the fallback's entry is this machine's, so a

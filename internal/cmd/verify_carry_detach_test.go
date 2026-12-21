@@ -240,8 +240,8 @@ func (l *twoLegs) comparable() (*verify.Tests, *verify.Verify) {
 	for i := range tests.Languages {
 		tests.Languages[i].MeasuredOn = ""
 		for f, row := range tests.Languages[i].FileResults {
-			if !row.Carried { // a carried row keeps its own time
-				row.MeasuredAt = time.Time{}
+			if !row.Carried { // a carried row keeps its own time and host
+				row.MeasuredAt, row.MeasuredOn = time.Time{}, ""
 				tests.Languages[i].FileResults[f] = row
 			}
 		}
@@ -322,6 +322,9 @@ func TestDetachedReverifyRecordsWhatAnAttachedOneDoes(t *testing.T) {
 	tests, _ := carryRecord(t, l.dir, l.id)
 	if tests.MeasuredOn != "helicon, local" || tests.Languages[0].MeasuredOn != "helicon, local" {
 		t.Errorf("measured on %q, the leg on %q; want helicon, and local for what was carried", tests.MeasuredOn, tests.Languages[0].MeasuredOn)
+	}
+	if a, b := rowOf(tests, "pkg/a.go").MeasuredOn, rowOf(tests, "pkg/b.go").MeasuredOn; a != "helicon" || b != "local" {
+		t.Errorf("a.go is on %q and b.go on %q, want helicon for the one measured and local for the one carried", a, b)
 	}
 	got, gotToml := l.comparable()
 	wantSameRecord(t, "detached", got, attached, gotToml, attachedToml)
