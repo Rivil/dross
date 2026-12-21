@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -481,10 +480,17 @@ func newRunID(now time.Time) string {
 // It is recorded twice. The exit file beside the report is fetched with it at
 // collect. The line in packages is what a status read has, before anything is
 // fetched: the code, whether there is a report, and the package.
-func detachSequence(treeDir, packages string, steps []mutation.PackageStep) string {
-	parts := []string{"cd " + testlane.ShellQuote(treeDir) + " || exit 1", "mkdir -p reports/gremlins"}
+//
+// The log is marked as run runID's: where each package starts and ends, and the
+// time every few seconds in between (see mutation.LogMarks). Should the run die,
+// that is what says which files it had finished. The end mark comes before the
+// packages line, so that the sequence still exits with the last one's status: a
+// line that could not be written must not end in a 0 (see judgeEnded).
+func detachSequence(runID, treeDir, packages string, steps []mutation.PackageStep) string {
+	marks := mutation.LogMarks{RunID: runID}
+	parts := []string{"cd " + testlane.ShellQuote(treeDir) + " || exit 1", "mkdir -p reports/gremlins", marks.Begin()}
 	for _, s := range steps {
-		parts = append(parts, "rm -f "+testlane.ShellQuote(s.ReportRel))
+		parts = append(parts, marks.Start(s.Package), "rm -f "+testlane.ShellQuote(s.ReportRel))
 		if s.ExitRel != "" {
 			// Cleared with the report and for the same reason: a code left by
 			// a previous dispatch would be read as this run's.
@@ -500,9 +506,10 @@ func detachSequence(treeDir, packages string, steps []mutation.PackageStep) stri
 		}
 		parts = append(parts,
 			"if [ -s "+testlane.ShellQuote(s.ReportRel)+" ]; then __r=yes; else __r=no; fi",
+			marks.End(s.Package, "__c", "__r"),
 			"printf '%s %s %s\\n' \"$__c\" \"$__r\" "+testlane.ShellQuote(packageLabel(s.Package))+" >> "+testlane.ShellQuote(packages))
 	}
-	return strings.Join(parts, "; ")
+	return strings.Join(append(parts, marks.Finish()), "; ")
 }
 
 // maxPackageLabel is the longest name, in bytes, that remote.ParseStatus takes
@@ -709,7 +716,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		return err
 	}
 	script, err := remote.DetachScript(stamped, runDir, []string{"bash", "-c",
-		detachSequence(tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
+		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
 	if err != nil {
 		return err
 	}
@@ -1080,7 +1087,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		// The reports are not fetched, but the host's log is: it is where the
 		// tool said what went wrong. The record stays, since it is what
 		// --cancel finds the run by.
-		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), target, rec.RunDir)
+		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), *rec)
 		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
 			"run %s on %s failed — %s.\n"+
 				"Nothing was collected. Dispatch again with `dross verify %s --detach`, which replaces it, "+
@@ -1123,7 +1130,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"could not fetch run %s's reports from %s: %w", rec.RunID, rec.Host, err)}
 	}
-	collectHostLog(repoDir, phaseID, g.Name(), target, rec.RunDir)
+	collectHostLog(repoDir, phaseID, g.Name(), *rec)
 
 	useMeasuredSource([]mutation.Adapter{g}, repoDir, measured)
 
@@ -1977,7 +1984,10 @@ var detachFetchLog = func(t remote.Target, runDir, local string) error {
 // collectHostLog copies a detached run's host-side stream into a fresh verify
 // run log and prints its path. The log is a convenience, never evidence: a
 // fetch that fails is a note, and the collect carries on.
-func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string) {
+//
+// The copy is for a person to read, so the run's beats are left out: there is one
+// every few seconds, for hours.
+func collectHostLog(repoDir, phaseID, leg string, rec localstore.DetachedRun) {
 	dir, err := os.MkdirTemp("", "dross-host-log-")
 	if err != nil {
 		Printf("log unavailable: %v\n", err)
@@ -1985,18 +1995,19 @@ func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string
 	}
 	defer os.RemoveAll(dir)
 	local := filepath.Join(dir, "log")
-	if err := detachFetchLog(t, runDir, local); err != nil {
+	if err := detachFetchLog(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir, local); err != nil {
 		Printf("log unavailable: %v\n", err)
 		return
 	}
-	f, err := os.Open(local)
+	text, err := os.ReadFile(local)
 	if err != nil {
 		Printf("log unavailable: %v\n", err)
 		return
 	}
-	defer f.Close()
 	l := runlog.Open(repoDir, runlog.Name{Kind: runlog.KindVerify, Phase: phaseID, Leg: leg}, runlog.Options{Terminal: runlog.Stderr})
-	io.Copy(l, f)
+	if text = mutation.WithoutLogBeats(text, rec.RunID); len(text) > 0 {
+		l.Write(text)
+	}
 	l.Close()
 	// The log file is created on its first Write, so a fetch that copied an
 	// empty host log leaves no path — and printing nothing would read as a
@@ -2007,7 +2018,7 @@ func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string
 	case p == "":
 		Printf("log unavailable: the host log was empty\n")
 	default:
-		Printf("verify log (%s, from %s): %s\n", leg, t.Host, p)
+		Printf("verify log (%s, from %s): %s\n", leg, rec.Host, p)
 	}
 }
 

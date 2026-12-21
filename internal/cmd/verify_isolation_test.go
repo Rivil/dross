@@ -1056,35 +1056,68 @@ func TestWorktreeDispatchIsAtItsOwnCommit(t *testing.T) {
 
 // --- the sequence, under a real bash -----------------------------------------------
 
-// runSequence runs the sequence as the job does, from the shared workdir, and
-// returns the lines of its packages file. The tool is a script that exits with
-// the code in codes/<package> and reports only if reports/<package> is there.
-func runSequence(t *testing.T, tree string, steps []mutation.PackageStep) (packages string, shared string, err error) {
-	t.Helper()
-	bash, lerr := exec.LookPath("bash")
-	if lerr != nil {
-		t.Skip("bash is not on PATH")
-	}
-	shared = t.TempDir()
-	file := filepath.Join(shared, "the packages")
-	mustWrite(t, file, "")
-	cmd := exec.Command(bash, "-c", detachSequence(tree, file, steps))
-	cmd.Dir = shared
-	out, err := cmd.CombinedOutput()
-	t.Logf("%s", out)
-	return mustRead(t, file), shared, err
+// seqRun is what a sequence left behind.
+type seqRun struct {
+	packages string // its packages file
+	log      string // stdout and stderr, as the job has them
+	shared   string // the workdir it was started in
+	err      error
 }
 
-// seqStep is one package whose tool exits with code, having reported or not.
+// sections is the log as the reader of run r-1 has it.
+func (r seqRun) sections() []mutation.LogSection {
+	return mutation.ParseGremlinsLog([]byte(r.log), "r-1").Sections
+}
+
+// runSequence runs the sequence of run r-1 as the job does, from the shared
+// workdir. The tool finds the log it writes to in $SEQ_LOG.
+func runSequence(t *testing.T, tree string, steps []mutation.PackageStep) seqRun {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not on PATH")
+	}
+	r := seqRun{shared: t.TempDir()}
+	packages, logPath := filepath.Join(r.shared, "the packages"), filepath.Join(t.TempDir(), "log")
+	mustWrite(t, packages, "")
+	log, err := os.Create(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	cmd := exec.Command(bash, "-c", detachSequence("r-1", tree, packages, steps))
+	cmd.Dir = r.shared
+	cmd.Env = append(os.Environ(), "SEQ_LOG="+logPath)
+	cmd.Stdout, cmd.Stderr = log, log
+	r.err = cmd.Run()
+	r.packages, r.log = mustRead(t, packages), mustRead(t, logPath)
+	t.Logf("%s", r.log)
+	return r
+}
+
+// seqStep is one package whose tool finds one mutant in <stem>.go, and exits with
+// code, having reported or not.
 func seqStep(pkg, stem string, report bool, code int, ran string) mutation.PackageStep {
 	s := mutation.PackageStep{Package: pkg,
 		ReportRel: "reports/gremlins/" + stem + ".json", ExitRel: "reports/gremlins/" + stem + ".exit"}
-	body := `echo "$1" >> "$2"; `
+	body := `echo "$1" >> "$2"; echo "      KILLED ARITHMETIC_BASE at ` + stem + `.go:3:4"; `
 	if report {
 		body += `echo '{}' > "$3"; `
 	}
 	s.Argv = []string{"sh", "-c", body + fmt.Sprintf("exit %d", code), "sh", pkg, ran, s.ReportRel}
 	return s
+}
+
+// wantSection fails unless s is pkg's own, closed with code and reported, and holds
+// the one result its tool printed.
+func wantSection(t *testing.T, s mutation.LogSection, pkg, stem string, code int, reported bool) {
+	t.Helper()
+	if s.Package != pkg || !s.Closed || s.ExitCode != code || s.Reported != reported {
+		t.Errorf("section = %+v, want %s closed with exit %d, reported %v", s, pkg, code, reported)
+	}
+	if len(s.Entries) != 1 || s.Entries[0].Result == nil || s.Entries[0].Result.File != stem+".go" {
+		t.Errorf("%s's section holds %+v, want the result in %s.go", pkg, s.Entries, stem)
+	}
 }
 
 // TestSequenceRecordsEveryPackage: the second of three fails and reports nothing,
@@ -1096,12 +1129,12 @@ func TestSequenceRecordsEveryPackage(t *testing.T) {
 	}
 	mustWrite(t, filepath.Join(tree, steps[1].ReportRel), "stale")
 	mustWrite(t, filepath.Join(tree, steps[2].ExitRel), "stale")
-	packages, _, err := runSequence(t, tree, steps)
-	if err != nil {
-		t.Errorf("the sequence ended with %v", err)
+	r := runSequence(t, tree, steps)
+	if r.err != nil {
+		t.Errorf("the sequence ended with %v", r.err)
 	}
-	if want := "0 yes ./a\n2 no ./b it's\n10 yes ./c\n"; packages != want {
-		t.Errorf("packages = %q, want %q", packages, want)
+	if want := "0 yes ./a\n2 no ./b it's\n10 yes ./c\n"; r.packages != want {
+		t.Errorf("packages = %q, want %q", r.packages, want)
 	}
 	if got := mustRead(t, ran); got != "./a\n./b it's\n./c\n" {
 		t.Errorf("the packages that ran are %q", got)
@@ -1111,25 +1144,94 @@ func TestSequenceRecordsEveryPackage(t *testing.T) {
 			t.Errorf("%s's exit file holds %q, want %q", steps[i].Package, got, want)
 		}
 	}
+	got := r.sections()
+	if len(got) != 3 {
+		t.Fatalf("the log has %d sections, want one per package: %+v", len(got), got)
+	}
+	wantSection(t, got[0], "./a", "a", 0, true)
+	wantSection(t, got[1], "./b it's", "b", 2, false)
+	wantSection(t, got[2], "./c", "c", 10, true)
+}
+
+// TestSequenceGoesOnAfterAFailingFirstPackage, whose section has its own code and
+// not the next one's.
+func TestSequenceGoesOnAfterAFailingFirstPackage(t *testing.T) {
+	ran := filepath.Join(t.TempDir(), "ran")
+	r := runSequence(t, t.TempDir(), []mutation.PackageStep{
+		seqStep("./a", "a", false, 3, ran), seqStep("./b", "b", true, 0, ran)})
+	if want := "3 no ./a\n0 yes ./b\n"; r.packages != want {
+		t.Errorf("packages = %q, want %q", r.packages, want)
+	}
+	got := r.sections()
+	if len(got) != 2 {
+		t.Fatalf("the log has %d sections, want 2: %+v", len(got), got)
+	}
+	wantSection(t, got[0], "./a", "a", 3, false)
+	wantSection(t, got[1], "./b", "b", 0, true)
+}
+
+// TestSequenceBeatsWhileAPackageRuns: the tool of both packages ends only once a
+// beat has come since the sequence began. The beats end with the sequence.
+func TestSequenceBeatsWhileAPackageRuns(t *testing.T) {
+	step := func(pkg string) mutation.PackageStep {
+		return mutation.PackageStep{Package: pkg, ReportRel: "reports/gremlins/x.json", Argv: []string{"sh", "-c",
+			`i=0; until grep -q '^dross-log/1 r-1 beat ' "$SEQ_LOG"; do i=$((i+1)); [ $i -lt 200 ] || exit 3; sleep 0.05; done`}}
+	}
+	steps := []mutation.PackageStep{step("./a"), step("./b")}
+	if r := runSequence(t, t.TempDir(), steps); r.packages != "0 no ./a\n0 no ./b\n" {
+		t.Errorf("packages = %q, want both to have seen a beat", r.packages)
+	}
+
+	marks, seq := mutation.LogMarks{RunID: "r-1"}, detachSequence("r-1", "/tree", "/packages", steps)
+	if n := strings.Count(seq, marks.Begin()); n != 1 || strings.Index(seq, marks.Begin()) > strings.Index(seq, marks.Start("./a")) {
+		t.Errorf("the beats are started %d times, want once, ahead of the packages:\n%s", n, seq)
+	}
+	if !strings.HasSuffix(seq, "; "+marks.Finish()) {
+		t.Errorf("the sequence does not end by stopping the beats:\n%s", seq)
+	}
+}
+
+// TestSequenceFailsWhenAPackageIsNotRecorded: the run's exit code is the last
+// packages line's, and 0 would say that nothing is missing from the file.
+func TestSequenceFailsWhenAPackageIsNotRecorded(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not on PATH")
+	}
+	packages := filepath.Join(t.TempDir(), "gone", "packages")
+	step := seqStep("./a", "a", true, 0, filepath.Join(t.TempDir(), "ran"))
+	out, err := exec.Command(bash, "-c", detachSequence("r-1", t.TempDir(), packages, []mutation.PackageStep{step})).CombinedOutput()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) {
+		t.Errorf("the sequence ended with %v, want a non-zero exit\n%s", err, out)
+	}
 }
 
 // TestSequenceWithoutItsTreeRunsNothing: the job starts in the shared workdir, and
 // must not go on there.
 func TestSequenceWithoutItsTreeRunsNothing(t *testing.T) {
 	ran := filepath.Join(t.TempDir(), "ran")
-	packages, shared, err := runSequence(t, filepath.Join(t.TempDir(), "gone"),
+	r := runSequence(t, filepath.Join(t.TempDir(), "gone"),
 		[]mutation.PackageStep{seqStep("./a", "a", true, 0, ran), seqStep("./b", "b", true, 0, ran)})
 	var ee *exec.ExitError
-	if !errors.As(err, &ee) {
-		t.Errorf("the sequence ended with %v, want a non-zero exit", err)
+	if !errors.As(r.err, &ee) || ee.ExitCode() != 1 {
+		t.Errorf("the sequence ended with %v, want exit 1", r.err)
+	}
+	// A beat may not have come yet even where the loop was started, so what
+	// comes ahead of the loop is checked as well.
+	if strings.Contains(r.log, "dross-log/1") {
+		t.Errorf("the log is marked, with nothing to mark:\n%s", r.log)
+	}
+	if seq := detachSequence("r-1", "/tree", "/packages", nil); !strings.HasPrefix(seq, "cd '/tree' || exit 1; ") {
+		t.Errorf("something comes before the cd:\n%s", seq)
 	}
 	if _, err := os.Stat(ran); !os.IsNotExist(err) {
 		t.Errorf("a tool was started: %v", err)
 	}
-	if packages != "" {
-		t.Errorf("packages = %q, want nothing", packages)
+	if r.packages != "" {
+		t.Errorf("packages = %q, want nothing", r.packages)
 	}
-	if _, err := os.Stat(filepath.Join(shared, "reports")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.shared, "reports")); !os.IsNotExist(err) {
 		t.Errorf("the sequence wrote in the shared workdir: %v", err)
 	}
 }
@@ -1153,12 +1255,18 @@ func TestAnyPackageNameIsReadBack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFakeRuns(t)
 			rec := f.run("p", "r-1", false, finishedFiles)
-			packages, _, err := runSequence(t, t.TempDir(),
+			r := runSequence(t, t.TempDir(),
 				[]mutation.PackageStep{seqStep(tc.pkg, "x", false, 2, filepath.Join(t.TempDir(), "ran"))})
-			if err != nil {
-				t.Fatal(err)
+			if r.err != nil {
+				t.Fatal(r.err)
 			}
-			mustWrite(t, filepath.Join(f.runDir("r-1"), "packages"), packages)
+			// The log has the name whole, since a step is found in it by name.
+			if got := r.sections(); len(got) != 1 {
+				t.Errorf("the log has %d sections, want 1: %+v", len(got), got)
+			} else {
+				wantSection(t, got[0], tc.pkg, "x", 2, false)
+			}
+			mustWrite(t, filepath.Join(f.runDir("r-1"), "packages"), r.packages)
 			st, err := detachStatus(f.tgt, rec.RunDir)
 			if err != nil {
 				t.Fatalf("the status can't be read: %v", err)
