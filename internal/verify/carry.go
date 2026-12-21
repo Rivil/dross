@@ -37,6 +37,10 @@ type CarryInput struct {
 	// stand, nil when there is none.
 	Prior   *Tests
 	Verdict *Verify
+	// Salvaged is what the phase's detached runs that died or failed left, as the
+	// legs a collect would have recorded: the files a run finished and the ones it
+	// was told to reuse. It counts whether or not Prior and Verdict are usable.
+	Salvaged []LanguageRun
 	// Tree is the tree this run measures, "" when it could not be taken.
 	Tree string
 	// Files are the candidates for mutation, repo-relative, each of them in the
@@ -108,11 +112,13 @@ const (
 // them would be missed. A tree that is gone therefore costs only the files
 // measured at it.
 func PlanCarry(in CarryInput, trees TreeReader) CarryPlan {
+	prior := CombinedPrior(in.Prior, in.Verdict, in.Salvaged, in.Scope)
 	p := &carryPlanner{
 		in:        in,
 		trees:     trees,
 		refusal:   in.refusal(),
-		newest:    PriorResults(in.Prior),
+		prior:     prior,
+		newest:    PriorResults(prior),
 		diffs:     map[TreeRef]treeDiff{},
 		testEdits: map[testEdit]string{},
 	}
@@ -124,8 +130,45 @@ func PlanCarry(in CarryInput, trees TreeReader) CarryPlan {
 	return plan
 }
 
-// refusal is why nothing at all can be carried, "" when that is judged file by
-// file.
+// CombinedPrior is the earlier results a run may carry: prior, when verdict shows
+// it to be usable (UsablePrior), and beside it the legs salvaged from dead and
+// failed runs. It is nil when there are none, and changes none of its arguments.
+//
+// The newest result of a file stands. On equal times that is prior's, and so it
+// is when prior's has no time, because an unknown time is not an old one. A
+// salvaged result that loses is left out here, not only passed over by the
+// reader: when prior is unusable its newer result cannot be carried, and the
+// file has to be measured rather than go back to an older one.
+//
+// The salvaged legs go in LastMeasured, behind the ones there: like those, they
+// are results the recorded run neither measured nor carried.
+func CombinedPrior(prior *Tests, verdict *Verify, salvaged []LanguageRun, scope *Scope) *Tests {
+	recorded := PriorResults(prior)
+	var newer []LanguageRun
+	eachMeasuredLeg(&Tests{Languages: salvaged}, func(lr *LanguageRun) {
+		leg := cutLeg(*lr, scope, func(f string) bool {
+			row, measured := lr.FileResults[f]
+			was, known := recorded[f]
+			return measured && (!known || !was.Row.MeasuredAt.IsZero() && row.MeasuredAt.After(was.Row.MeasuredAt))
+		})
+		if len(leg.FileResults) > 0 {
+			newer = append(newer, leg)
+		}
+	})
+	usable := UsablePrior(prior, verdict)
+	if len(newer) == 0 {
+		return usable
+	}
+	var out Tests
+	if usable != nil {
+		out = *usable
+	}
+	out.LastMeasured = slices.Concat(out.LastMeasured, newer)
+	return &out
+}
+
+// refusal is why nothing in Prior can be carried, "" when that is judged file by
+// file. Only Full and a missing Tree rule out what is in Salvaged as well.
 func (in CarryInput) refusal() string {
 	switch {
 	case in.Full:
@@ -177,9 +220,11 @@ func legFiles(in CarryInput) []plannedLeg {
 // carryPlanner is one PlanCarry. It keeps every answer from git, because the
 // files of a leg mostly share one tree.
 type carryPlanner struct {
-	in        CarryInput
-	trees     TreeReader
-	refusal   string
+	in      CarryInput
+	trees   TreeReader
+	refusal string
+	// prior is the results that may be carried, and newest the one of each file.
+	prior     *Tests
 	newest    map[string]PriorResult
 	diffs     map[TreeRef]treeDiff
 	testEdits map[testEdit]string
@@ -224,14 +269,22 @@ func (p *carryPlanner) planLeg(tool string, files []string) LegPlan {
 // judge is why tool has to measure file, or "" and the tree file's result was
 // measured at when that result can be carried.
 func (p *carryPlanner) judge(tool, file string) (TreeRef, string) {
-	if p.refusal != "" {
+	prior, ok := p.newest[file]
+	ok = ok && prior.Leg.Tool == tool
+	switch {
+	case !ok && p.refusal != "":
 		return TreeRef{}, p.refusal
+	// With a result in hand, a record that is absent or unusable is no reason:
+	// the result is a salvaged one.
+	case p.in.Full:
+		return TreeRef{}, whyFull
+	case p.in.Tree == "":
+		return TreeRef{}, whyNoCurrentTree
 	}
 	if s, leg, ok := p.priorSkip(tool, file); ok {
 		return p.judgeSkip(tool, file, s, leg)
 	}
-	prior, ok := p.newest[file]
-	if !ok || prior.Leg.Tool != tool {
+	if !ok {
 		if p.recordedWithoutRows(tool) {
 			return TreeRef{}, whyNoRows
 		}
@@ -261,12 +314,12 @@ func (p *carryPlanner) judge(tool, file string) (TreeRef, string) {
 // leg of that run, nil when the tool left out all it was given. Only the tool's
 // own answer has a tree; every other skip is worked out again by each run.
 func (p *carryPlanner) priorSkip(tool, file string) (SkippedFile, *LanguageRun, bool) {
-	for _, s := range p.in.Prior.Skipped {
+	for _, s := range p.prior.Skipped {
 		if s.Tree == "" || rowKey(p.in.Scope, s.File) != file {
 			continue
 		}
-		for i := range p.in.Prior.Languages {
-			if lr := &p.in.Prior.Languages[i]; lr.Tool == tool && lr.Error == "" {
+		for i := range p.prior.Languages {
+			if lr := &p.prior.Languages[i]; lr.Tool == tool && lr.Error == "" {
 				return s, lr, true
 			}
 		}
@@ -290,8 +343,8 @@ func (p *carryPlanner) judgeSkip(tool, file string, s SkippedFile, leg *Language
 		return TreeRef{}, why
 	}
 	ref := TreeRef{Tree: s.Tree}
-	if s.Tree == p.in.Prior.MeasuredTree {
-		ref.Commit = p.in.Prior.MeasuredCommit
+	if s.Tree == p.prior.MeasuredTree {
+		ref.Commit = p.prior.MeasuredCommit
 	}
 	diff := p.diff(ref)
 	if diff.why != "" {
@@ -307,7 +360,7 @@ func (p *carryPlanner) judgeSkip(tool, file string, s SkippedFile, leg *Language
 // tool from before there were per-file results.
 func (p *carryPlanner) recordedWithoutRows(tool string) bool {
 	found := false
-	eachMeasuredLeg(p.in.Prior, func(lr *LanguageRun) {
+	eachMeasuredLeg(p.prior, func(lr *LanguageRun) {
 		found = found || lr.Tool == tool && lr.FileResults == nil
 	})
 	return found

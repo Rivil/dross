@@ -748,3 +748,321 @@ func TestPlanCarryIgnoredFile(t *testing.T) {
 		t.Errorf("measured because %q", why)
 	}
 }
+
+// TestPlanCarryJudgesSalvagedRowsAlike: the same results, once in tests.json and
+// once left by a dead run with no tests.json beside them, make the same plan.
+func TestPlanCarryJudgesSalvagedRowsAlike(t *testing.T) {
+	goFiles, inA := carryFiles[:5], []string{"a/a.go", "a/clean.go", "a/zero.go"}
+	oldTest := carryStart["a/a_test.go"]
+	scopeTo := func(end int) *Scope {
+		return scopeWithHunks(carryFiles, map[string][]Range{"web/a.ts": {{Start: 12, End: end}}})
+	}
+	for _, tc := range []struct {
+		name   string
+		edit   map[string]string
+		mutate func(in *CarryInput, h *fakeTrees)
+		want   []string
+		why    string
+	}{
+		{name: "nothing moved"},
+		{name: "source edited", edit: map[string]string{"a/a.go": "2"}, want: []string{"a/a.go"}, why: whyChanged},
+		{name: "test edited", edit: map[string]string{"a/a_test.go": strings.Replace(oldTest, "old()", "other()", 1)},
+			want: inA, why: "existing tests in a/a_test.go changed"},
+		// a/clean.go is in the same package and has no survivor.
+		{name: "test added", edit: map[string]string{"a/a_test.go": oldTest + "\nfunc TestNew(t *T) {}\n"},
+			want: []string{"a/a.go", "a/zero.go"}, why: "a/a_test.go has new tests, and this file has survivors they may kill"},
+		{name: "testdata", edit: map[string]string{"a/testdata/in.json": "2"},
+			want: inA, why: "a/testdata/in.json changed, and its package's tests may read it"},
+		{name: "go.mod", edit: map[string]string{"go.mod": "2"},
+			want: goFiles, why: "go.mod changed, which can change every gremlins result"},
+		{name: "settings", mutate: func(in *CarryInput, _ *fakeTrees) { in.Settings["gremlins"] = "new" }, want: goFiles, why: whySettings},
+		{name: "base moved", mutate: func(in *CarryInput, _ *fakeTrees) { in.Scope = scopeTo(21) }, want: []string{"web/a.ts"}, why: whyRanges},
+		{name: "file ignored", mutate: func(_ *CarryInput, h *fakeTrees) {
+			for _, files := range h.files {
+				delete(files, "ab/b.go")
+			}
+		}, want: []string{"ab/b.go"}, why: whyUntracked},
+		{name: "tree gone", mutate: func(_ *CarryInput, h *fakeTrees) { h.gone[1] = true }, want: carryFiles, why: whyTreeGone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := func(salvaged bool) CarryPlan {
+				scope := scopeTo(20)
+				prior := carryPrior(t, scope)
+				for i, lr := range prior.Languages {
+					if lr.Tool == "stryker" {
+						prior.Languages[i].Ranges = map[string][]EffectiveRange{"web/a.ts": {{Start: 10, End: 20}}}
+					}
+				}
+				h := history(maps.Clone(carryStart), tc.edit)
+				in := carryInput(prior, h, scope, carryFiles...)
+				if salvaged {
+					in.Prior, in.Verdict, in.Salvaged = nil, nil, prior.Languages
+				}
+				if tc.mutate != nil {
+					tc.mutate(&in, h)
+				}
+				return PlanCarry(in, h)
+			}
+			recorded, salvaged := plan(false), plan(true)
+			checkPlan(t, recorded, carryFiles, slices.Clone(tc.want)...)
+			for f, why := range measuring(recorded) {
+				if why != tc.why {
+					t.Errorf("%s is measured because %q, want %q", f, why, tc.why)
+				}
+			}
+			if !reflect.DeepEqual(salvaged, recorded) {
+				t.Errorf("from a dead run: %+v\nfrom tests.json: %+v", salvaged, recorded)
+			}
+		})
+	}
+}
+
+// TestPlanCarrySalvagedWithoutARecord: what the dead run finished is carried, and
+// every other file is measured for the reason the record gives.
+func TestPlanCarrySalvagedWithoutARecord(t *testing.T) {
+	scope := scopeOf(carryFiles...)
+	h := history(carryStart, nil)
+	in := carryInput(nil, h, scope, carryFiles...)
+	in.Salvaged = goRun(t, 1, scope, map[string]mutation.FileStat{"a/clean.go": {Killed: 2}, "ab/b.go": {Survived: 1}}).Languages
+
+	plan := PlanCarry(in, h)
+	checkPlan(t, plan, carryFiles, "a/a.go", "a/zero.go", "a/sub/s.go", "web/a.ts", "web/b.ts")
+	for f, why := range measuring(plan) {
+		if why != whyNoPrior {
+			t.Errorf("%s is measured because %q, want %q", f, why, whyNoPrior)
+		}
+	}
+}
+
+// TestNewestOfRecordedAndSalvaged: a/a.go has a result in tests.json and one from
+// a dead run. The plan judges, and both writers write, the same one of the two.
+func TestNewestOfRecordedAndSalvaged(t *testing.T) {
+	scope := scopeOf("a/a.go")
+	files := []string{"a/a.go"}
+	// Which of the two a row or a survivor is from shows in its number.
+	const recorded, salvaged = 5, 7
+	run := func(n, from int) *Tests {
+		return goRun(t, n, scope, map[string]mutation.FileStat{"a/a.go": {Killed: from, Survived: 1}},
+			mutation.Mutant{File: "a/a.go", Line: from, Op: "OP"})
+	}
+	// The file as it was at trees 1 and 2, and now.
+	editedAfter1 := history(map[string]string{"a/a.go": "1"}, map[string]string{"a/a.go": "2"}, nil)
+	putBack := history(map[string]string{"a/a.go": "1"}, map[string]string{"a/a.go": "2"}, map[string]string{"a/a.go": "1"})
+
+	for _, tc := range []struct {
+		name                   string
+		recordedAt, salvagedAt int
+		mutate                 func(record *Tests, dead []LanguageRun)
+		trees                  *fakeTrees
+		want                   int
+		why                    string // "" when it is carried
+	}{
+		{"tests.json newer", 2, 1, nil, editedAfter1, recorded, ""},
+		{"dead run newer", 1, 2, nil, editedAfter1, salvaged, ""},
+		// The older result would do, and is not the one to go by.
+		{"tests.json newer and stale", 2, 1, nil, putBack, recorded, whyChanged},
+		{"dead run newer and stale", 1, 2, nil, putBack, salvaged, whyChanged},
+		{"same time", 2, 2, func(_ *Tests, dead []LanguageRun) { dead[0].Settings = "older" }, editedAfter1, recorded, ""},
+		{"no time in tests.json", 1, 2, func(record *Tests, _ []LanguageRun) {
+			eachRow(record, func(r *FileResult) { r.MeasuredAt, r.Tree, r.Commit = time.Time{}, "", "" })
+		}, editedAfter1, recorded, whyNoTree},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record, dead := run(tc.recordedAt, recorded), run(tc.salvagedAt, salvaged).Languages
+			if tc.mutate != nil {
+				tc.mutate(record, dead)
+			}
+			in := carryInput(record, tc.trees, scope, files...)
+			in.Salvaged = dead
+			plan := PlanCarry(in, tc.trees)
+			if why := measuring(plan)["a/a.go"]; why != tc.why || (why == "") != slices.Equal(carrying(plan), files) {
+				t.Errorf("carries %v and measures %v, want reason %q", carrying(plan), measuring(plan), tc.why)
+			}
+
+			combined := CombinedPrior(in.Prior, in.Verdict, dead, scope)
+			kept := &Tests{}
+			KeepLastMeasured(kept, combined, scope)
+			for by, legs := range map[string][]LanguageRun{
+				"MergeCarried":     MergeCarried(&Tests{}, combined, files, scope).Languages,
+				"KeepLastMeasured": kept.LastMeasured,
+			} {
+				if len(legs) != 1 {
+					t.Fatalf("%s wrote %d legs, want 1", by, len(legs))
+				}
+				row, survivors := legs[0].FileResults["a/a.go"], legs[0].Mutation.Surviving
+				if row.Killed != tc.want || len(survivors) != 1 || survivors[0].Line != tc.want {
+					t.Errorf("%s wrote %+v with survivors %+v, want result %d", by, row, survivors, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// TestUnusableRecordStillOutdatesSalvage: tests.json has no verify.toml, so none
+// of it is carried. Its result for a/a.go says all the same that the dead run's
+// is out of date, when it is the newer one.
+func TestUnusableRecordStillOutdatesSalvage(t *testing.T) {
+	files := []string{"a/a.go", "ab/b.go"}
+	scope := scopeOf(files...)
+	h := history(carryStart, nil, nil)
+	one := mutation.FileStat{Killed: 1}
+	for _, tc := range []struct {
+		name                   string
+		recordedAt, salvagedAt int
+		measured               []string
+	}{
+		{"the record is newer", 2, 1, []string{"a/a.go"}},
+		{"the dead run is newer", 1, 2, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := carryInput(goRun(t, tc.recordedAt, scope, map[string]mutation.FileStat{"a/a.go": one}), h, scope, files...)
+			in.Verdict = nil
+			in.Salvaged = goRun(t, tc.salvagedAt, scope, map[string]mutation.FileStat{"a/a.go": one, "ab/b.go": one}).Languages
+			plan := PlanCarry(in, h)
+			checkPlan(t, plan, files, slices.Clone(tc.measured)...)
+			for f, why := range measuring(plan) {
+				if why != whyNoVerdict {
+					t.Errorf("%s is measured because %q, want %q", f, why, whyNoVerdict)
+				}
+			}
+
+			// Nor does it come back beside a run that fails to measure the file.
+			next := &Tests{}
+			KeepLastMeasured(next, CombinedPrior(in.Prior, in.Verdict, in.Salvaged, scope), scope)
+			var kept []string
+			for f, r := range PriorResults(next) {
+				kept = append(kept, f)
+				if !r.Row.MeasuredAt.Equal(originAt(tc.salvagedAt).At) {
+					t.Errorf("%s is kept from %v, which is not the dead run", f, r.Row.MeasuredAt)
+				}
+			}
+			slices.Sort(kept)
+			if !slices.Equal(kept, carrying(plan)) {
+				t.Errorf("keeps %v, want %v", kept, carrying(plan))
+			}
+		})
+	}
+}
+
+// TestPlanCarrySalvageRefused: the reasons a salvaged result is not carried
+// whatever the record says.
+func TestPlanCarrySalvageRefused(t *testing.T) {
+	files := []string{"a/a.go", "ab/b.go"}
+	scope := scopeOf(files...)
+	h := history(carryStart, nil)
+	rows := map[string]mutation.FileStat{"a/a.go": {Killed: 1}, "ab/b.go": {Killed: 1}}
+	for name, record := range map[string]*Tests{"no record": nil, "a record": goRun(t, 1, scope, rows)} {
+		for _, tc := range []struct {
+			name   string
+			mutate func(in *CarryInput)
+			want   string
+		}{
+			{"--full", func(in *CarryInput) { in.Full = true }, whyFull},
+			{"no current tree", func(in *CarryInput) { in.Tree = "" }, whyNoCurrentTree},
+			{"no tree on the row", func(in *CarryInput) {
+				eachRow(&Tests{Languages: in.Salvaged}, func(r *FileResult) { r.Tree, r.Commit = "", "" })
+			}, whyNoTree},
+		} {
+			t.Run(name+", "+tc.name, func(t *testing.T) {
+				in := carryInput(record, h, scope, files...)
+				in.Salvaged = goRun(t, 2, scope, rows).Languages
+				checkPlan(t, PlanCarry(in, h), files)
+				tc.mutate(&in)
+				plan := PlanCarry(in, h)
+				checkPlan(t, plan, files, files...)
+				for f, why := range measuring(plan) {
+					if why != tc.want {
+						t.Errorf("%s is measured because %q, want %q", f, why, tc.want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestCombinedPriorChangesNoInput, nor does anything done with what it returns.
+func TestCombinedPriorChangesNoInput(t *testing.T) {
+	files := []string{"a/a.go", "a/clean.go", "ab/b.go"}
+	scope := scopeOf(files...)
+	one := mutation.FileStat{Killed: 1, Survived: 1}
+	record := goRun(t, 2, scope, map[string]mutation.FileStat{"a/a.go": one}, mutation.Mutant{File: "a/a.go", Line: 1})
+	// Room behind the list is where a plain append would write.
+	record.LastMeasured = append(make([]LanguageRun, 0, 4), goRun(t, 1, scope, map[string]mutation.FileStat{"a/clean.go": one}).Languages...)
+	verdict := Skeleton(record, nil)
+	dead := goRun(t, 3, scope, map[string]mutation.FileStat{"a/clean.go": one, "ab/b.go": one}, mutation.Mutant{File: "ab/b.go", Line: 1}).Languages
+	// A row from before rows named their host is given one in the copy only.
+	eachRow(&Tests{Languages: dead}, func(r *FileResult) { r.MeasuredOn = "" })
+	recordWas, deadWas := asJSON(t, record), asJSON(t, dead)
+
+	combined := CombinedPrior(record, verdict, dead, scope)
+	if got := slices.Sorted(maps.Keys(PriorResults(combined))); !slices.Equal(got, files) {
+		t.Errorf("combined holds %v, want %v", got, files)
+	}
+	MergeCarried(&Tests{}, combined, files, scope)
+	KeepLastMeasured(&Tests{}, combined, scope)
+	if got := asJSON(t, record); got != recordWas {
+		t.Errorf("the record was written to:\n%s\nwas\n%s", got, recordWas)
+	}
+	if got := asJSON(t, dead); got != deadWas {
+		t.Errorf("the salvaged legs were written to:\n%s\nwas\n%s", got, deadWas)
+	}
+	if behind := record.LastMeasured[:2][1]; behind.Tool != "" {
+		t.Errorf("a leg was written behind the record's last_measured: %+v", behind)
+	}
+
+	if got := CombinedPrior(record, verdict, nil, scope); got != record {
+		t.Errorf("with nothing salvaged: %+v, want the record itself", got)
+	}
+	failed := []LanguageRun{{Tool: "gremlins", Files: files, Error: "boom"}}
+	if got := CombinedPrior(record, nil, failed, scope); got != nil {
+		t.Errorf("with nothing that can be carried: %+v, want nil", got)
+	}
+}
+
+// TestSalvagedFromTwoRuns: each row keeps the run that measured it, through the
+// plan a next run would be dispatched with. a/clean.go is in both.
+func TestSalvagedFromTwoRuns(t *testing.T) {
+	files := []string{"a/a.go", "a/clean.go", "ab/b.go"}
+	scope := scopeOf(append([]string{"a/zero.go"}, files...)...)
+	one := mutation.FileStat{Killed: 1}
+	h := history(carryStart, nil, nil)
+	in := carryInput(nil, h, scope, files...)
+	in.Salvaged = slices.Concat(
+		goRunOn(t, 1, "helicon", scope, map[string]mutation.FileStat{"a/a.go": one, "a/clean.go": one}).Languages,
+		goRunOn(t, 2, "anachryon", scope, map[string]mutation.FileStat{"a/clean.go": one, "ab/b.go": one}).Languages)
+	checkPlan(t, PlanCarry(in, h), files)
+
+	combined := reload(t, CombinedPrior(nil, nil, in.Salvaged, scope))
+	fresh := goRunOn(t, 3, "gamma", scope, map[string]mutation.FileStat{"a/zero.go": one})
+	rows := legByTool(t, MergeCarried(fresh, combined, files, scope), "gremlins").FileResults
+	for f, want := range map[string]struct {
+		run  int
+		host string
+	}{"a/a.go": {1, "helicon"}, "a/clean.go": {2, "anachryon"}, "ab/b.go": {2, "anachryon"}, "a/zero.go": {3, "gamma"}} {
+		o := originAt(want.run)
+		if row := rows[f]; row.Tree != o.Tree || row.Commit != o.Commit || !row.MeasuredAt.Equal(o.At) || row.MeasuredOn != want.host {
+			t.Errorf("%s = %+v, want run %d on %s", f, row, want.run, want.host)
+		}
+	}
+}
+
+// TestSalvagedBesideARecordedSkip: the record's own answers count as they did,
+// the skip's tree and commit among them.
+func TestSalvagedBesideARecordedSkip(t *testing.T) {
+	files := []string{"ab/b.go", "web/gen.ts"}
+	scope := scopeOf(files...)
+	start := maps.Clone(carryStart)
+	start["web/gen.ts"] = "1"
+	h := history(start, map[string]string{"docs/a.md": "2"}, map[string]string{"docs/a.md": "3"})
+	in := carryInput(priorOfOneSkip(t, scope), h, scope, files...)
+	in.Salvaged = goRun(t, 2, scope, map[string]mutation.FileStat{"ab/b.go": {Killed: 1}}).Languages
+
+	checkPlan(t, PlanCarry(in, h), files)
+	if want := []string{originAt(2).Commit, originAt(1).Commit}; !slices.Equal(h.commits, want) {
+		t.Errorf("trees were looked for at commits %v, want %v", h.commits, want)
+	}
+	got := MergeCarried(&Tests{}, CombinedPrior(in.Prior, in.Verdict, in.Salvaged, scope), files, scope)
+	if len(got.Skipped) != 1 || got.Skipped[0].File != "web/gen.ts" || len(got.Languages) != 1 {
+		t.Errorf("skipped = %+v, legs = %+v, want the skip and the salvaged leg", got.Skipped, got.Languages)
+	}
+}
