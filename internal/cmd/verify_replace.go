@@ -6,7 +6,12 @@ package cmd
 // `--detach` runs into. When that run is over and there is nothing to collect
 // from it, the record only stands in the way, so the dispatch takes its place.
 // Whether it is over is the word of the host the run was sent to, never a guess:
-// a run that may still be going, or still has a result, refuses the dispatch.
+// a run that may still be going, or still has a result, refuses the dispatch. A
+// run stays over, so what the host said is stamped on the record, and that counts
+// when the host can no longer be asked.
+//
+// What a run that died or failed did finish is kept on its host until the phase
+// collects a run or cancels one (locked failed_run_retention).
 //
 // Nothing of the old run is touched until the new one has been started and
 // recorded. A replacement that fails before that leaves the phase as it was.
@@ -16,21 +21,64 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/remote"
 )
 
+// The recorded states of a run that is over without a result to collect, with
+// nothing it started still running.
+const (
+	// stateDead: it left no exit code.
+	stateDead = "dead"
+	// stateFailed: it left one, and had not measured everything.
+	stateFailed = "failed"
+)
+
+// endedAs is the state to record for a run that came to o, and empty when o is
+// not a run that died or failed.
+func endedAs(o runOutcome) string {
+	switch o {
+	case outcomeDead:
+		return stateDead
+	case outcomeFailedPackage, outcomeFailedEarly:
+		return stateFailed
+	default:
+		return ""
+	}
+}
+
+// noteRunOver stamps rec's record when st shows that the run died or failed, so
+// that a later dispatch can replace it without its host. A run that left a tool
+// running is not over yet and is not stamped.
+//
+// Whoever read st has an answer of their own to give, so a record that cannot be
+// written is only said.
+func noteRunOver(root string, rec localstore.DetachedRun, st remote.RunStatus) {
+	state := endedAs(judgeRun(rec, st).outcome)
+	if state == "" || state == rec.State || st.GroupLeft {
+		return
+	}
+	if err := localstore.SetDetachedRunState(root, filepath.Dir(root), rec.Phase, rec.RunID, state); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not record that run %s is over: %v\n", rec.RunID, err)
+	}
+}
+
 // replacedRun is a recorded run that a dispatch may take the place of.
 type replacedRun struct {
 	rec localstore.DetachedRun
 	// why reads on from "which ".
 	why string
-	// dead is whether the run died. Only then are its finished reports kept
-	// (locked dead_run_retention).
-	dead bool
+	// state is what the run came to: stateDead, stateFailed or
+	// stateUncollectable.
+	state string
 }
+
+// kept is whether the run's log and finished reports stay on its host. One that a
+// collect refused has none worth keeping.
+func (old *replacedRun) kept() bool { return old.state != stateUncollectable }
 
 // runToReplace decides what a dispatch does about the run phaseID already has:
 // nil when it has none, the run when it can be replaced, and otherwise an error
@@ -53,27 +101,29 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 
 	st, err := detachStatus(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir)
 	if err != nil {
+		if rec.State == stateDead || rec.State == stateFailed {
+			return &replacedRun{rec: *rec, state: rec.State,
+				why: fmt.Sprintf("was already recorded as %s; its state could not be read now: %v", rec.State, err)}, nil
+		}
 		return refuse(fmt.Errorf("its state could not be read: %w", err),
 			"It may still be running. Dispatch again once "+rec.Host+" answers, or give the run up with "+cancel)
 	}
 	// A run is not over while a tool it started still works in its tree, whatever
 	// became of the run itself.
-	replace := func(why string, dead bool) (*replacedRun, error) {
+	replace := func(why, state string) (*replacedRun, error) {
 		if st.GroupLeft {
 			return refuse(fmt.Errorf("something it started is still running there, though it %s", why),
 				"Dispatch again once that has ended, or give the run up with "+cancel+
 					", which does not stop it: a new run may then have to wait for it")
 		}
-		return &replacedRun{rec: *rec, why: why, dead: dead}, nil
+		return &replacedRun{rec: *rec, why: why, state: state}, nil
 	}
 	switch v := judgeRun(*rec, st); v.outcome {
-	case outcomeDead:
-		return replace("failed — "+v.why, true)
-	case outcomeFailedPackage, outcomeFailedEarly:
-		return replace("failed — "+v.why, false)
+	case outcomeDead, outcomeFailedPackage, outcomeFailedEarly:
+		return replace("failed — "+v.why, endedAs(v.outcome))
 	case outcomeFinished:
 		if rec.State == stateUncollectable {
-			return replace(fmt.Sprintf("finished (exit %d), but a collect found its reports missing or empty", st.ExitCode), false)
+			return replace(fmt.Sprintf("finished (exit %d), but a collect found its reports missing or empty", st.ExitCode), stateUncollectable)
 		}
 		return refuse(fmt.Errorf("it finished (exit %d) and has not been collected", st.ExitCode),
 			"Collect it with "+collect+", or give it up with "+cancel)
@@ -109,8 +159,8 @@ func recordDispatch(root string, rec localstore.DetachedRun, old *replacedRun) (
 	dirs := hostDirsOf(old.rec)
 	owed := dirs[:1]
 	rec.Retained = old.rec.Retained
-	if old.dead {
-		// Its reports are the phase's most recent now, so they push out the ones
+	if old.kept() {
+		// Its results are the phase's most recent now, so they push out the ones
 		// before them. They are kept where they are: the new run may be on
 		// another host.
 		owed = dirs[1:]
@@ -125,35 +175,31 @@ func recordDispatch(root string, rec localstore.DetachedRun, old *replacedRun) (
 }
 
 // cleanUp removes what is left of the replaced run on its host, once rec has
-// taken its place. Nothing here fails the dispatch: the new run is under way, and
-// what a host did not remove is still noted or still named by rec.
+// taken its place: everything, or its sources alone when its results are kept.
+// Nothing here fails the dispatch: the new run is under way, and what a host did
+// not remove is still noted or still named by rec.
 func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []localstore.HostLeftover) {
 	dropLeftovers(root, owed)
-	if !old.dead || old.rec.TreeDir == "" {
+	if !old.kept() || old.rec.TreeDir == "" {
 		return
 	}
 	target := remote.Target{Host: old.rec.Host, Workdir: old.rec.Workdir}
-	if target.Host == rec.Host && target.Workdir == rec.Workdir {
+	if old.state == stateDead && target.Host == rec.Host && target.Workdir == rec.Workdir {
 		// The prepare of the new run's tree swept this workdir a moment ago, after
-		// the run was found dead.
+		// the run was found dead. A sweep passes over a failed run, which has an
+		// exit code.
 		return
 	}
-	// A sweep rather than a drop. It moves the finished reports out of the tree
-	// before removing it, and it goes by the run being dead: the run's directory is
-	// not a leftover, because rec keeps the reports in it.
-	script, err := remote.SweepScript(target, nil)
+	script, err := remote.KeepScript(target, old.rec.RunID)
 	if err == nil {
 		var out string
 		out, err = cleanupScript(target, script)
-		// It was given no written-off run, so there is none it finished with. The
-		// notes are read even when it failed: they say how far it got.
-		_, notes := remote.ParseSweep(out)
-		for _, note := range notes {
-			fmt.Fprintf(os.Stderr, "warning: cleaning up after run %s on %s: %s\n", old.rec.RunID, target.Host, note)
+		if _, why, ok := strings.Cut(out, "keep: "); ok {
+			fmt.Fprintf(os.Stderr, "warning: cleaning up after run %s on %s: %s\n", old.rec.RunID, target.Host, strings.TrimSpace(why))
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: the sources of run %s may still be on %s: %v — they go with its reports, or with the next leg there\n",
-			old.rec.RunID, target.Host, err)
+		fmt.Fprintf(os.Stderr, "warning: the sources of run %s may still be on %s: %v — they go with its reports, once run %s is collected or cancelled\n",
+			old.rec.RunID, target.Host, err, rec.RunID)
 	}
 }
