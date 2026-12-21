@@ -21,6 +21,7 @@ package localstore
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -246,6 +247,20 @@ type DetachedRun struct {
 	ETABasis   string `toml:"eta_basis,omitempty"`
 	Workers    int    `toml:"workers,omitzero"`
 
+	// FileScoped says the run was held to the phase's files, which puts its
+	// reports under names of their own (mutation.GremlinsScopedSuffix). Collect
+	// reads it here because the project's gremlins config, which decides it, can
+	// change in between. False for a run dispatched before there was a choice,
+	// and those all ran over whole packages.
+	FileScoped bool `toml:"file_scoped,omitempty"`
+
+	// Plan is what the run was dispatched to measure, and the earlier results it
+	// keeps, as JSON: SetPlan writes it and ReadPlan reads it, and what is in it
+	// is internal/cmd's. Collect takes all of it from here, because the phase, its
+	// commits and its recorded results can all move while the run is out. Empty for
+	// a run dispatched before there was one.
+	Plan string `toml:"plan,omitempty"`
+
 	// Retained is the phase's last run that died, whose finished package
 	// reports are kept until the phase collects or cancels; nil when none is.
 	Retained *RetainedRun `toml:"retained,omitempty"`
@@ -297,6 +312,22 @@ func onHost(workdir, dir string) string {
 // Scheduled reports whether this run is waiting for its start time rather than
 // already running.
 func (d DetachedRun) Scheduled() bool { return !d.ScheduledFor.IsZero() }
+
+// SetPlan keeps plan in the record.
+func (d *DetachedRun) SetPlan(plan any) error {
+	b, err := json.Marshal(plan)
+	if err != nil {
+		return fmt.Errorf("encode the plan of run %s: %w", d.RunID, err)
+	}
+	d.Plan = string(b)
+	return nil
+}
+
+// ReadPlan decodes the record's plan into the value plan points to. It is an
+// error when there is none. Decoding proves nothing about the paths in it.
+func (d DetachedRun) ReadPlan(plan any) error {
+	return json.Unmarshal([]byte(d.Plan), plan)
+}
 
 // ReadDetachedRuns returns every dispatched-but-uncollected run.
 //

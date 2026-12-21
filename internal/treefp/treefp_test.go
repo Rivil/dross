@@ -131,6 +131,58 @@ func TestRealIndexUntouched(t *testing.T) {
 	}
 }
 
+// TestSameSizeEditInTheIndexSecond: an edit that keeps a file's size and
+// timestamp is still seen when the index is no newer than the file, which is
+// what an edit in the same second as a `git add` looks like.
+func TestSameSizeEditInTheIndexSecond(t *testing.T) {
+	dir := repo(t)
+	// The edit below cannot put the file's ctime back, so git must not use it.
+	git(t, dir, "config", "core.trustctime", "false")
+	index := filepath.Join(dir, ".git", "index")
+	second := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	stamp := func(p string) {
+		t.Helper()
+		if err := os.Chtimes(p, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, dir, "a.go", "package a // 1\n")
+	stamp(filepath.Join(dir, "a.go"))
+	git(t, dir, "add", "a.go")
+	stamp(index)
+
+	all := func() (string, Snapshot, Measured) {
+		return mustTree(t, dir), mustCandidate(t, dir, nil, true), mustMeasured(t, dir)
+	}
+	tree, cand, measured := all()
+	before := indexState(t, dir)
+	stamp(index) // indexState's own git diff may have refreshed it
+
+	write(t, dir, "a.go", "package a // 2\n")
+	stamp(filepath.Join(dir, "a.go"))
+	tree2, cand2, measured2 := all()
+
+	if tree2 == tree {
+		t.Error("WorkingTree missed the edit")
+	}
+	if cand2.Tree == cand.Tree {
+		t.Error("Candidate missed the edit")
+	}
+	if measured2.Tree == measured.Tree {
+		t.Error("MeasuredTree missed the edit")
+	}
+	st, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.ModTime().Equal(second) {
+		t.Errorf("the real index's mtime moved to %v", st.ModTime())
+	}
+	if after := indexState(t, dir); after != before {
+		t.Error("the real index changed")
+	}
+}
+
 // TestWorkingTreeAndCandidate: the two recipes agree exactly when the commit
 // would hold what the work tree holds.
 func TestWorkingTreeAndCandidate(t *testing.T) {

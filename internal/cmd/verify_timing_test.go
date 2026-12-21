@@ -74,7 +74,7 @@ func TestVerifyTimingAttachedRunRecordsUnderAdapterHost(t *testing.T) {
 	}
 
 	first := len(output())
-	if err := runCmd(t, Verify(), "detachcmd"); err != nil {
+	if err := runCmd(t, Verify(), "detachcmd", "--full"); err != nil {
 		t.Fatalf("second verify: %v\n%s", err, output())
 	}
 	next := output()[first:]

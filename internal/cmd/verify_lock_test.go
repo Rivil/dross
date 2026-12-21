@@ -130,9 +130,11 @@ func TestNoWaitSetsZeroWait(t *testing.T) {
 		t.Errorf("--no-wait reached the adapters as %+v, want the zero policy", *wait)
 	}
 
+	// --full, because a re-verify of an unchanged repo builds no adapter to hand
+	// a policy to.
 	captureStdout(t, func() {
-		if err := runCmd(t, Verify(), "01-nowait"); err != nil {
-			t.Fatalf("verify: %v", err)
+		if err := runCmd(t, Verify(), "01-nowait", "--full"); err != nil {
+			t.Fatalf("verify --full: %v", err)
 		}
 	})
 	if !wait.Forever {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -468,22 +469,28 @@ func survivorList() *cobra.Command {
 			}
 			entries := store.Accepted
 			if staleOnly {
-				observed, runs := observedSurvivorKeys(root)
-				stale := survivor.StaleAcceptancesAgainst(filepath.Dir(root), store, observed)
+				rec, runs, err := recordedSurvivors(root)
+				if err != nil {
+					return err
+				}
+				stale := survivor.StaleAcceptancesAgainst(filepath.Dir(root), store, rec)
 				entries = nil
 				for _, s := range stale.Stale {
 					entries = append(entries, s.Acceptance)
 				}
 				// Said out loud, before the list. With no run to compare
-				// against, an acceptance whose source is intact cannot be
-				// judged orphaned — and reporting a confident "(no stale
-				// acceptances)" would be the answer least distinguishable from
-				// having checked.
-				if observed == nil && !asJSON {
+				// against, or none that measured its file, an acceptance whose
+				// source is intact cannot be judged orphaned — and reporting a
+				// confident "(no stale acceptances)" would be the answer least
+				// distinguishable from having checked.
+				if runs == 0 && !asJSON {
 					Print("note: no tests.json found — checked source existence only.")
 					Print("      An acceptance whose survivor is gone but whose source line remains cannot be seen without a run.")
 				} else if !asJSON {
-					Printf("checked against %d survivor(s) from %d run(s).\n", len(observed), runs)
+					Printf("checked against %d survivor(s) from %d run(s).\n", len(rec.Observed), runs)
+					if n := len(stale.Unmeasured); n > 0 {
+						Printf("note: %d acceptance(s) not judged — no recorded run measured their file.\n", n)
+					}
 				}
 			}
 
@@ -519,51 +526,56 @@ func survivorList() *cobra.Command {
 	return c
 }
 
-// observedSurvivorKeys collects every survivor key the recorded runs reported,
-// so staleness can ask "is this acceptance's survivor still there?" rather than
-// only "does its source line still exist?".
+// recordedSurvivors collects every survivor key the recorded runs reported and
+// every file they measured, so staleness can ask "is this acceptance's survivor
+// still there?" rather than only "does its source line still exist?". The count
+// is how many runs were read: zero says nobody has run verify, which is not
+// evidence about anything.
 //
-// It returns nil — distinct from an empty map — when no run is on disk. The two
-// are opposite answers: an empty map says a run happened and found no
-// survivors, so every acceptance is orphaned; nil says nobody has run verify,
-// which is not evidence about anything. Collapsing them would retire the whole
-// store on a fresh clone.
+// Both halves are needed. A key no run reports is gone only if some run measured
+// its file; a run that was skipped, failed, or covered other files says nothing.
+// Results an earlier run left in LastMeasured count in both, since a later run
+// that measured nothing does not undo them.
 //
 // Every phase's tests.json is read, not just the current phase's: an acceptance
 // is repo-wide (that is what makes the drain work across phases), so judging it
 // against one phase's run would call it orphaned wherever it did not appear.
-func observedSurvivorKeys(root string) (map[string]bool, int) {
+//
+// A run that cannot be read is an error and is never skipped: it may be the one
+// that still reports a survivor the others do not.
+func recordedSurvivors(root string) (survivor.Recorded, int, error) {
+	rec := survivor.Recorded{Observed: map[string]bool{}, Measured: map[string]bool{}}
 	phases, err := phase.List(root)
 	if err != nil {
-		return nil, 0
+		return survivor.Recorded{}, 0, fmt.Errorf("list the recorded runs: %w", err)
 	}
-	var observed map[string]bool
 	runs := 0
 	for _, id := range phases {
 		testsPath, _ := verify.FilePaths(root, id)
 		t, err := verify.LoadTests(testsPath)
-		if err != nil || t == nil {
+		if err != nil {
+			return survivor.Recorded{}, 0, fmt.Errorf("read the recorded run of phase %s: %w", id, err)
+		}
+		if t == nil {
 			continue
 		}
 		runs++
-		if observed == nil {
-			observed = map[string]bool{}
-		}
-		for _, lr := range t.Languages {
+		maps.Copy(rec.Measured, verify.MeasuredFiles(t))
+		for _, lr := range slices.Concat(t.Languages, t.LastMeasured) {
 			if lr.Mutation == nil {
 				continue
 			}
 			for _, m := range lr.Mutation.Surviving {
 				if m.Key != "" {
-					observed[m.Key] = true
+					rec.Observed[m.Key] = true
 				}
 			}
 		}
 		for _, m := range t.OutOfScope {
 			if m.Key != "" {
-				observed[m.Key] = true
+				rec.Observed[m.Key] = true
 			}
 		}
 	}
-	return observed, runs
+	return rec, runs, nil
 }

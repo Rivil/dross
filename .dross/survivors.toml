@@ -74,6 +74,10 @@
   name = "hand-killed-switch-case"
   reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
 
+[[category]]
+  name = "reverify-switch-case"
+  reason = "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -6941,3 +6945,219 @@
   line = 75
   accepted_in = "detached-run-isolation"
   category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "0a33a611a9ab018f"
+  file = "internal/boardsync/disposition.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case l.Error != \"\" || l.Mutation == nil:"
+  line = 117
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "2aeab349a5b1fde4"
+  file = "internal/boardsync/disposition.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case l.FileResults == nil:"
+  line = 119
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "e7a62c4de5fe5378"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case skipMutation && len(run.measure()) > 0:"
+  line = 243
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "a51063af4b137315"
+  file = "internal/cmd/verify_carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.Scope == nil || len(p.Scope.Files) == 0:"
+  line = 447
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "725cb8a1ce6d2d82"
+  file = "internal/cmd/verify_carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(p.Files) == 0:"
+  line = 449
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "f638b607670626d0"
+  file = "internal/cmd/verify_carry.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(p.Carry) > 0 && p.Prior == nil:"
+  line = 451
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "2a4154d82ab9b2a4"
+  file = "internal/cmd/verify_carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(p.Carry) > 0 && p.Prior == nil:"
+  line = 451
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "a8f0f048f93b3ff2"
+  file = "internal/cmd/verify_source.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 56
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "8d67e9951777c860"
+  file = "internal/mutationcfg/mutationcfg.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 143
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "bd663c4e45e616dc"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case in.Prior == nil:"
+  line = 133
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "b5cedd0b877e46eb"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case in.Verdict == nil:"
+  line = 135
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "552d3f5f78e04ab1"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case in.Verdict.Verify.MeasuredTree != \"\" && in.Verdict.Verify.MeasuredTree != in.Prior.MeasuredTree:"
+  line = 139
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "6a1dc9422a942b2f"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case in.Tree == \"\":"
+  line = 143
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "3309ead5e4463b49"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ref.Tree == \"\":"
+  line = 338
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "597ab8ada9c522df"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !objectID.MatchString(ref.Tree), ref.Commit != \"\" && !objectID.MatchString(ref.Commit):"
+  line = 340
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "7a65c19150a200f1"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ref.Tree == p.in.Tree:"
+  line = 342
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "eb7068fd8998adf1"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case c.Status == treefp.Deleted:"
+  line = 427
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "aea0579e0d6f116b"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case tool != \"gremlins\" && c.Status == treefp.Added:"
+  line = 429
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "c90998070e91e30a"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case tool != \"gremlins\":"
+  line = 431
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "6c09d8bf9b1b8795"
+  file = "internal/verify/gotestdiff.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case next < len(before.decls) && d.text == before.decls[next].text:"
+  line = 73
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "ed2d04fc25800998"
+  file = "internal/verify/gotestdiff.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case next < len(before.decls) && d.text == before.decls[next].text:"
+  line = 73
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "cd7b0b976b483321"
+  file = "internal/verify/merge.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case at < 0:"
+  line = 120
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "5cf82498a246e9cb"
+  file = "internal/verify/merge.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case at < 0:"
+  line = 120
+  accepted_in = "reverify-changed-files"
+  category = "reverify-switch-case"
+
+[[accepted]]
+  key = "e369f2e43f28a874"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case skipMutation && len(run.measure()) > 0:"
+  line = 243
+  reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) > 0 -> >= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
+  accepted_in = "reverify-changed-files"

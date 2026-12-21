@@ -1,0 +1,891 @@
+{
+  "phase": "reverify-changed-files",
+  "pr": 304,
+  "base": "milestone/v1.10",
+  "base_commit": "aad3c89513fed8ce84235353b16b11968f1d7fea",
+  "status": "shipped",
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/treefp/history.go",
+        "internal/treefp/history_test.go",
+        "internal/verify/gotestdiff.go",
+        "internal/verify/gotestdiff_test.go"
+      ],
+      "commit": "360cd0cc",
+      "completed_at": "2026-12-19T09:31:16.306847Z",
+      "landmarks": [
+        {
+          "feature": "incremental re-verify",
+          "symbol": "treefp.Ensure",
+          "loc": "internal/treefp/history.go:185",
+          "what": "reads or rebuilds the tree an earlier run measured and GoTestChange says whether a Go test edit only added tests"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_carry_detach_test.go",
+        "internal/cmd/verify_filerecord_test.go",
+        "internal/cmd/testdata/cli_surface/verify.txt",
+        "internal/localstore/store.go",
+        "internal/localstore/detached_test.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "6fa57159",
+      "completed_at": "2026-12-19T20:12:34.106551Z",
+      "landmarks": [
+        {
+          "feature": "dross verify",
+          "symbol": "measureRun.detachPlan",
+          "loc": "internal/cmd/verify_carry.go:334",
+          "what": "saves the plan of a detached run at dispatch so collect merges with the results carried then"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "README.md",
+        "assets/prompts/_verify.detached.md",
+        "assets/prompts/_verify.mutation-error.md",
+        "assets/prompts/verify.md",
+        "assets/testdata/prompt_instructions.txt",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "efaf2bb7",
+      "completed_at": "2026-12-19T20:26:02.386348Z",
+      "landmarks": [
+        {
+          "feature": "verify prompt",
+          "symbol": "verify.md",
+          "loc": "assets/prompts/verify.md:13",
+          "what": "tells the verify flow that re-runs carry unchanged files and when to pass --full"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/treefp/treefp.go",
+        "internal/treefp/treefp_test.go"
+      ],
+      "commit": "362b88d6",
+      "completed_at": "2026-12-19T18:23:30.120314Z",
+      "landmarks": [
+        {
+          "feature": "tree fingerprint",
+          "symbol": "copyIndex",
+          "loc": "internal/treefp/treefp.go:346",
+          "what": "copies the git index with its own mtime so a same-size edit in the same second is still seen"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/mutation/sitecount.go",
+        "internal/mutation/inputs.go",
+        "internal/mutationcfg/mutationcfg.go",
+        "internal/mutation/inputs_test.go",
+        "internal/mutation/sitecount_test.go"
+      ],
+      "commit": "4a7fa393",
+      "completed_at": "2026-12-20T12:28:00.637943Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "GremlinsConfigNames",
+          "loc": "internal/mutation/sitecount.go:237",
+          "what": "one list of the five gremlins config names any of which forces a full Go leg"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/cmd/verify_carry_test.go",
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go",
+        "internal/verify/filerecord_test.go",
+        "internal/verify/merge.go",
+        "internal/verify/merge_test.go",
+        "internal/verify/verify.go"
+      ],
+      "commit": "cc99d493",
+      "completed_at": "2026-12-20T12:40:33.11415Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "judgeSkip",
+          "loc": "internal/verify/carry.go:284",
+          "what": "a file the tool left out is carried only under the settings it was left out with"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/verify/verify.go",
+        "internal/verify/carriedsummary_test.go",
+        "internal/verify/notcovered_test.go",
+        "internal/cmd/verify_notcovered_test.go",
+        "internal/cmd/verify_carry_test.go"
+      ],
+      "commit": "ea0dc728",
+      "completed_at": "2026-12-20T13:54:23.143678Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "needsPlacing",
+          "loc": "internal/verify/verify.go:1431",
+          "what": "a carried NOT COVERED survivor its earlier run never placed is profiled and counted like a fresh one"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/cmd/verify_source.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_carry_test.go",
+        "internal/cmd/verify_source_test.go",
+        "internal/cmd/verify_reuse_report_test.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/verify/gotestdiff_test.go"
+      ],
+      "commit": "b7f63824",
+      "completed_at": "2026-12-20T12:57:16.79804Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "cappedNames",
+          "loc": "internal/cmd/verify_carry.go:195",
+          "what": "one shortened file list with a +N more count for the plan block and the work-tree note"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "docs/dross.1",
+        "assets/commands/dross-verify.md",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "9512562e",
+      "completed_at": "2026-12-20T13:10:29.467151Z",
+      "landmarks": [
+        {
+          "feature": "re-verify changed files",
+          "symbol": "dross verify --full",
+          "loc": "docs/dross.1:204",
+          "what": "the man page and the command hint say a re-run carries unchanged results and --full measures every file"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/cmd/verify_detach_test.go",
+        "internal/mutation/adapter.go",
+        "internal/mutation/gremlins.go",
+        "internal/mutation/gremlins_scope.go",
+        "internal/mutation/gremlins_scope_test.go",
+        "internal/mutation/launcher.go",
+        "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json"
+      ],
+      "commit": "fcb5f45d",
+      "completed_at": "2026-12-19T10:28:23.512986Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "scopeExclusion",
+          "loc": "internal/mutation/gremlins_scope.go:49",
+          "what": "holds a gremlins step to the handed files through an --exclude-files pattern and reports which files a run cannot vouch for"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/verify/filerecord.go",
+        "internal/verify/verify.go",
+        "internal/cmd/verify.go",
+        "internal/verify/filerecord_test.go",
+        "internal/cmd/verify_filerecord_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "3be8db11",
+      "completed_at": "2026-12-19T12:22:47.571208Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "NewLeg",
+          "loc": "internal/verify/filerecord.go:82",
+          "what": "builds every leg with a result per measured file stamped with the tree and commit and time it was measured at"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/survivor/stale.go",
+        "internal/cmd/survivor.go",
+        "internal/boardsync/disposition.go",
+        "internal/survivor/stale_test.go",
+        "internal/cmd/survivor_stale_test.go",
+        "internal/boardsync/disposition_test.go"
+      ],
+      "commit": "59070be0",
+      "completed_at": "2026-12-19T12:53:40.363267Z",
+      "landmarks": [
+        {
+          "feature": "survivor lifecycle",
+          "symbol": "StaleAcceptancesAgainst",
+          "loc": "internal/survivor/stale.go:135",
+          "what": "calls an acceptance no longer reported only when a recorded run measured its file and judges routed survivors by when the destination measured the file"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/verify/merge.go",
+        "internal/verify/verify.go",
+        "internal/verify/legsummary.go",
+        "internal/verify/merge_test.go",
+        "internal/verify/carriedsummary_test.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go"
+      ],
+      "commit": "954d9676",
+      "completed_at": "2026-12-19T13:16:28.623054Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "MergeCarried",
+          "loc": "internal/verify/merge.go:28",
+          "what": "joins a partial run with the results carried from an earlier one and keeps unused measured results in last_measured"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/cmd/verify_source.go",
+        "internal/cmd/verify.go",
+        "internal/mutation/inapplicable.go",
+        "internal/mutation/gremlins.go",
+        "internal/cmd/verify_source_test.go",
+        "internal/mutation/inapplicable_test.go"
+      ],
+      "commit": "9920a814",
+      "completed_at": "2026-12-19T13:38:32.219378Z",
+      "landmarks": [
+        {
+          "feature": "survivor lifecycle",
+          "symbol": "openMeasuredSource",
+          "loc": "internal/cmd/verify_source.go:46",
+          "what": "reads source from the tree a run measured so survivors keep their identity when files are edited before collect"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/mutation/inputs.go",
+        "internal/mutation/inputs_test.go",
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go"
+      ],
+      "commit": "34d0d42e",
+      "completed_at": "2026-12-19T14:39:53.790681Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "PlanCarry",
+          "loc": "internal/verify/carry.go:110",
+          "what": "decides file by file what a re-verify measures and what it carries with a printable reason for each measured file"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/mutation_remote_wiring_test.go",
+        "internal/cmd/survivor_drain.go",
+        "internal/cmd/survivor_drain_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_eta.go",
+        "internal/localstore/store.go",
+        "internal/mutationcfg/mutationcfg.go",
+        "internal/mutationcfg/mutationcfg_test.go",
+        "internal/cmd/verify_scoped_test.go"
+      ],
+      "commit": "4c83c466",
+      "completed_at": "2026-12-19T14:59:27.727179Z",
+      "landmarks": [
+        {
+          "feature": "mutation testing",
+          "symbol": "WholePackagesWhy",
+          "loc": "internal/mutationcfg/mutationcfg.go:137",
+          "what": "verify mutates and counts only the phase's files and says why when a project's gremlins config keeps whole packages"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_eta.go",
+        "internal/cmd/verify_carry_test.go",
+        "internal/cmd/verify_eta_stryker_test.go",
+        "cmd/dross/testdata/cli_tree.txt",
+        "internal/cmd/verify_scoping_test.go",
+        "internal/cmd/verify_eta_skip_test.go",
+        "internal/cmd/verify_timing_test.go",
+        "internal/cmd/testdata/cli_surface/verify.txt",
+        "internal/verify/merge.go",
+        "internal/verify/merge_test.go",
+        "internal/cmd/verify_lock_test.go"
+      ],
+      "commit": "ded4736b",
+      "completed_at": "2026-12-19T18:36:59.932817Z",
+      "landmarks": [
+        {
+          "feature": "dross verify",
+          "symbol": "planMeasureRun",
+          "loc": "internal/cmd/verify_carry.go:40",
+          "what": "plans which in-scope files an attached verify measures and which it carries before any host is probed"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/gotestdiff.go, GoTestChange with old == nil: the new file's header is never looked at. A //go:debug line above the package clause of a new _test.go file applies to the whole test binary, so it can change what existing tests do without any new test calling it. The file would still classify as AddedOnly. Consider treating a //go:debug in a new file like the linker directives.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/treefp/history.go, Ensure: gone(err) is applied to the whole of measuredAt, so a non-zero exit from `git rm --cached` or `git write-tree` (read-only object store, full disk, sparse-checkout refusal) is also reported as false, nil, 'gone from this clone'. Only the read-tree failure means the commit is missing. The fallback is safe (a full re-measure), but the printed reason would be wrong. Consider limiting gone() to the read-tree step.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GoTestChange returns AddedOnly for identical or whitespace-only-different inputs, so a mode-only change to a test file classifies as AddedOnly. Callers should know there may be no new function at all.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Blob returns a symlink's target text as file content, because ls-tree reports mode 120000 entries as blobs. This is harmless for Go test classification: the text would not parse, so it reads as Edited.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/treefp/history.go gone(): any positive git exit status is read as 'object not here', but 128 is git's generic fatal status. Ensure(dir, tree, \"\") outside a repository, or where git refuses the directory (safe.directory), returns false with a nil error. A read-tree that cannot write the scratch index (full temp disk) is also reported as 'the commit is not in this clone'. That is the wrong reason TestEnsureRebuildFailureIsNotGone says must not be given. The result is still safe, because it leads to a full measure, but the printed reason would be wrong. Consider probing the commit with cat-file -e before read-tree, and treating any later read-tree failure as an error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Blob returns a symlink's target path as file content, because ls-tree reports mode 120000 entries as type blob. A caller passing a symlinked _test.go to GoTestChange gets a parse failure, so it reads as Edited, which is the conservative side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GoTestChange compares standalone comments by text and order, not by position relative to declarations, and a trailing comment on a new import or after a new function makes the change Edited. The first is harmless and the second errs on the strict side.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "internal/cmd/verify_carry.go:358-362 (measureRun.detachPlan): the error from mutation.CountFileSites is silently discarded. `if c, err := ...; err == nil` skips the file with nothing logged and no adjacent comment stating why. The only mention is the detachPlan.Sites field doc about 30 lines away, which says an uncounted file is left out but not why the error is dropped. Add the reason at the site (as internal/mutation/gremlins_scope.go:184-190 does: a missing count is read as not measured at collect, never as empty) or print a warning.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "keptPrior (internal/cmd/verify_carry.go:373) blanks Note on last_measured survivors too. Survivors that end up in a leg get a new note from ApplyLifecycle. A file that falls into last_measured after a collect keeps an empty note, where an attached run would keep the recorded one. The task description asks for the notes to be left out, so no action is needed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "detachPlan.paths also checks leg.Files, Ranges, WholeFile and the last_measured legs of the prior record, but TestUnusablePlanRefusesTheCollect drives climbing paths only through FileResults, Surviving and Skipped of the prior, and only in Languages[0].",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "internal/cmd/verify.go: a --detach run with nothing to measure and nothing to carry (a phase of only docs or tests) still goes to detachVerify. It asks for a host and then errors with 'nothing to mutate', rather than writing the record locally. The existing check in internal/cmd/verify_scoped_test.go:290 expects that error text, so this looks like deliberately kept behaviour.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "internal/cmd/verify_carry_detach_test.go: withoutPlacement clears each survivor's Placement in tests.json as well as the two summary counts. That is the per-survivor source of the same uncoverable/test-gap split, so it stays within the stated exception. Keys, score and survivors are still compared.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "README's --detach row says a changed file of another leg is refused and an unchanged one is carried. refuseOtherLegs also refuses an unchanged non-Go file that was never measured, or any such file under --full. _verify.detached.md states this in full; the README row is only the short form.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "To stay under the 15000-byte cap, verify.md drops several explanatory asides (why not to average legs, the out-of-scope NOTE example, the phase 9 of 14 anecdote, the tests.json-unwritten caveat). I found no test in internal/ or assets/ that pins the phrases I searched for, and the rules they explained are still stated.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "TestDocsQuoteTheCarryBlock compares the quoted lines with the real output of measureRun.print, so a change to the printed wording fails the test instead of leaving the docs stale.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "The 'repository with no index yet still gives a tree' contract line is guarded by existing tests, TestMeasuredTreeEdgeRepos and TestPatchUnbornHead in internal/treefp/treefp_test.go, which never run git add. Both go through the changed copyIndex not-exist branch, so a regression there would fail them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "An index that disappears between os.Stat and os.ReadFile in copyIndex is now an error instead of an empty scratch. That fails loudly, and git replaces the index by rename, so it should not happen in normal use.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "internal/mutationcfg/mutationcfg_test.go is listed in the task's files but is not in the diff; its existing table already covers the config names WholePackagesWhy reads, so no edit was needed",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "GremlinsConfigNames is an exported mutable slice shared across packages; all current users only read it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_carry_test.go:753-754: the comment in TestToolsOwnSkipOutlivesARunThatMeasuresNothing says only the leg kept beside the skip records which settings it was made under. That is no longer true now that the skip has its own settings. The task forbids editing existing tests in this file, so leaving it is correct here.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/verify/verify.go:1431: Unplaced also means 'profiled, but the block covering the line ran' (profileClassifier.ClassifyNotCovered in internal/cmd/verify.go returns Unplaced there). A carried NOT COVERED survivor in that state asks for its package's profile on every re-verify, even when nothing changed. This follows the task's stated rule and costs only a -run=^$ coverage build, but the 'no profile on a no-edit re-verify' property does not hold for those survivors.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go:2458 and :2525 still hold hand-written copies of the cappedNames truncation; both are outside this task's scope and already have their own cap tests",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "TestDocsOfferFull does not pin the man page sentence saying verify measures every in-scope file and prints why when there is no usable earlier run; the test_contract does not ask for it, so losing that sentence would go unnoticed",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "exhausted",
+      "rounds": 2,
+      "cause": "still blocked after the one fix round",
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error at internal/mutation/gremlins_scope.go:183: newVoucher runs `if c, err := CountFileSites(...); err == nil { ... }` and drops err with nothing logged and no adjacent comment giving the reason. The outcome is fail-closed (the file is absent from predicted, so check lists it in NotMeasured if it has no result), but the cause (unparseable source, unreadable file, path escaping the root) is lost, and the only explanation is on the voucher.predicted field, not at the discard. State the reason at the discard, or surface the error.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "scopeExclusion names siblings from the local directory listing only. A gitignored .go file that exists only on the remote host, directly in the package, is not named and would still be mutated; the .+/.+ term covers the same case for subdirectories only.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-2",
+          "text": "An attached remote run with FileScoped on never reads its own report. The tool writes reports/gremlins/\u003cpkg\u003e.scoped.json on the host, but Run (internal/mutation/gremlins.go:253 and :323) calls lr.clearReport(pkg, ...) and lr.fetchReport(pkg, ...), which resolve the remote path through remoteReportPaths[\"gremlins\"] (internal/mutation/launcher.go:306-309), hard-coded to sanitizePkg(pkg)+\".json\". The fetch therefore asks for a file the tool did not write. rsync's missing-file exit is tolerated as a skip, so on exit 0 the package becomes UnmeasuredMissing with its kills and survivors lost; on a non-zero exit with a report written, reportlessExitFatal wrongly fails the run as having no report. If an unscoped \u003cpkg\u003e.json exists in the leg's tree it is removed, while a stale \u003cpkg\u003e.scoped.json pushed from a project that does not gitignore reports/ is never cleared. Pass the step's ReportRel to the clear and fetch instead of deriving it from the package.",
+          "resolution": "unresolved — task failed"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "The 'attached remote' subtest of TestScopePatternSurvivesShellQuoting is the only test that runs a scoped leg against a host, and it cannot see the lost report: the fake gremlins writes {\"files\":[]}, a/x.go has no mutant sites, and only err and argv are asserted. Have the fake write a report with a survivor and assert that it reaches the Report with nothing in Unmeasured or NotMeasured.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The 'detached sequence' subtest rebuilds the quoting by hand with testlane.ShellQuote rather than calling internal/cmd's detachSequence, so a change to how detachSequence joins or quotes argv would not fail it. A case in internal/cmd that feeds a scoped step through the real function would pin the contract line.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "With KeepUncovered off, voucher.merge treats any file with a row in rep.Files as lost. DropInapplicable leaves a zeroed row behind for a file whose only mutants were const-initializer ones, so such a file is listed as NotMeasured although no survivor was left out. This errs on the safe side.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The excluded-name count appears only in local failure errors. A remote failure's invocation is the ssh argv, since the script travels on stdin, and Collect's fatal error prints no invocation. Neither leaks the pattern or sibling names.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/verify/filerecord.go fileResults deletes the row of every file in r.Report.NotMeasured without checking whether kept.Files holds counts for it. In whole-package mode gremlins recurses (it appends /... to each package, see packagesFromFiles in internal/mutation/gremlins.go). So when parent package P and nested package P/C are both in scope, C's files also appear in P's report. If C's own report is unreadable, missing, or all NOT COVERED, the voucher lists P/C/c.go as NotMeasured while P's merged report still carries its counts and survivors. The row is then deleted, but Mutation keeps the counts, so the rows no longer sum to the aggregates as the function comment claims. Skeleton also prints a FLAG saying the file 'has no result there, so the score leaves the file out' beside BLOCKING survivors from that same file. No test covers a NotMeasured file that also has counts. Consider keeping the row when kept.Files has one, or dropping its counts and survivors too.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Under --reuse-report, a file the report does not name gets a 'did not measure' FLAG even when it simply has nothing mutable (a .d.ts, or a types-only .svelte), because the reuse path cannot tell the two apart. This is commented and tested, so it is deliberate, but large reused runs may show several such FLAGs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The discarded errors from DetachSteps in mutableFiles and json.Marshal in settingsFingerprint each carry a comment giving the reason, and neither can fail for the inputs they receive.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-8",
+          "text": "Swallowed error at internal/cmd/survivor.go:542-545: recordedSurvivors discards the error from phase.List and returns `rec, 0` (a line this diff changes), with no comment giving a reason and nothing logged. phase.List already turns a missing phases directory into nil, nil (internal/phase/phase.go:298-305), so an error here is a real read failure. The caller reads runs == 0 as 'no tests.json found', and the new doc comment says zero means nobody has run verify, so the failure is misreported; with --json it is silent. Return the error to survivorList, which already returns errors, or comment why it is dropped.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/survivor.go:549-552 (unchanged by the diff) silently skips a tests.json that fails to load. If that file is the only one reporting a survivor's key and another phase's run measured the same file, a live acceptance is listed as no longer reported. The new 'not judged - no recorded run measured their file' note can also be wrong for the same reason. Consider naming the unreadable run in the output.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "With --json, list --stale gives no sign of the new Unmeasured acceptances: they are absent from the array and the 'not judged' note is text-only. This matches how the earlier 'no tests.json found' note was handled.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "internal/cmd/survivor.go:486-494: with --json, neither the 'no tests.json' note nor the new 'not judged' count is surfaced, so a JSON consumer cannot tell an empty array that was checked from one where no run measured the files. The no-run half of this predates the diff.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/survivor.go:546-581: one unreadable tests.json in any phase now fails `survivor list --stale` entirely instead of being skipped. This is documented in the function comment and tested by TestStaleReportsRunsItCannotRead, but the task description does not mention the behaviour change.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/verify/verify.go SplitNotCovered and NotCoveredPackages treat every carried NOT COVERED survivor as already placed, but a prior record can hold Unplaced ones: the coverage profile may have failed, or the run may have died between the two saveTests calls in internal/cmd/verify.go (tests.json is deliberately saved before the profile is built). Once carried, such a survivor is never profiled again and stays 'unplaced' until its file is re-measured. Consider still requesting the package and classifying when a carried Go survivor is NotCovered with Placement == Unplaced. The comment 'it was placed by the run that measured it' is not always true.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/merge.go priorLegs keeps only files that have a row. In-scope files a leg lists without one (x_test.go and testdata files on a gremlins leg) therefore drop out of Files and WholeFile when the leg is carried, and file_count and the printed 'N files' shrink compared with a full run. TestMergeEqualsOneFullRun has no such file, so it does not show this. Counts and score are unaffected.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "joinLegs unions MeasuredOn, so a host stays named on a leg after every file it measured has been re-measured elsewhere. The comment in the code acknowledges that rows do not record their host.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "KeepLastMeasured keeps rows only. A tool-reported skip with its Tree (prior.Skipped) is not preserved across a --skip-mutation run, so the next re-verify cannot carry that skip and has to ask the tool again. No measured result is lost.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "collectDetachedFrom (internal/cmd/verify.go:1002-1012) still derives the package steps from files that exist in the work tree at collect. If the deleted file was the only in-scope file of its package, no step is built, its report is never read, and the survivor is lost before identity resolution. TestCollectIdentifiesADeletedFile avoids this by adding b.go to scope, as its comment says. The behaviour predates this diff, but the deleted-file guarantee holds only while a sibling file stays in scope; consider taking the steps from the dispatch record or the measured tree.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When Source returns an error, constLineCache.isConstLine (internal/mutation/inapplicable.go:140) drops nothing, and a comment gives the reason. The error is not printed there, but finishVerify reads the same file again and a repeat failure appears as 'identity unresolved' on the survivor.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The comment above the coverage profile in finishVerify says an edit can only move survivors between the uncoverable and test-gap counts. profileClassifier can also return Unplaced, for example when the edited package no longer builds, so survivors can leave both counts. Score, survivors and keys are unaffected, as the task's written exception requires.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-9",
+          "text": "internal/verify/carry.go:515-531 (notRemeasured) with accountedFor at 536: a source file that was re-measured by an earlier partial run and is now carried is wrongly reported as not re-measured. Example: a.go and b.go measured at T0, b.go edited and measured at T1 with a.go carried, then a third verify with nothing changed. a.go's ref is still T0, so Changed(T0,T1) yields b.go; b.go is in Carry, not Measure, and accountedFor has no case for InputSource (kinds defined in internal/mutation/inputs.go), so b.go lands in NotRemeasured. verify.go:1318 then records that b.go was not re-measured and the carried results do not account for it, although its carried result was measured at its current content. Skip a path that is itself a carried file of a leg (judge has already shown it unchanged since its own row's tree), and add a two-tree test asserting NotRemeasured; TestPlanCarryPerFileTree never checks it and TestPlanCarryNotRemeasured uses one tree only.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/carry.go judgeSkip: when the tool left out every file it was given, no leg is recorded, so a changed [mutation.stryker] setting (workdir, which can change which config applies) is not noticed and the skip is carried. The full_triggers lock says such a settings change forces the leg full. The comment explains the trade-off and --full is the way out, but storing the settings fingerprint on the skip would close the gap.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "A tool-made skip lives only in Prior.Skipped, and KeepLastMeasured does not keep skips. After a --skip-mutation run the plan therefore sees a config-excluded file as having no earlier result and launches the tool for it once more. That record is outside this task's files.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/verify/carry.go judgeSkip: when the earlier run has no finished leg for the tool (Stryker's config excluded every file it was handed), a changed [mutation.stryker] setting is not noticed and the skip is carried. workdir decides which Stryker config applies, so the exclusion may no longer hold. Locked full_triggers says settings changes force the leg full. The comment documents the tradeoff, but nothing tells the user, and once a later run measures another file under the new settings the old skip is compared against that newer fingerprint and looks current. Recording a settings fingerprint on SkippedFile would close it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "priorSkip reads only Prior.Skipped, and KeepLastMeasured (internal/verify/merge.go:96, not in this diff) keeps rows but not tool-made skips. After a --skip-mutation or failed run, an unchanged file that Stryker's config excludes has no skip with a tree, so PlanCarry measures it as 'it has no earlier result' and relaunches the tool. TestPlanCarryFromLastMeasured has no config-excluded file, so it does not show this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The switch on in.Kind in testsMoved (carry.go) has arms only for InputTest and InputTestdata; the full set is in internal/mutation/inputs.go. The other values are dealt with elsewhere: InputFullTrigger by inputMoved, which both callers run first, and InputSource/InputOther by notRemeasured, which lists any such path that is not itself planned. A one-line comment at the switch would make that clear.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "internal/cmd/verify.go deletedSinceDispatch: when the measured tree is missing or pruned (openMeasuredSource falls back to the work tree), a file deleted after dispatch reads as ErrSubjectGone and is treated as deleted before it. If that was the package's only in-scope file, its report is never fetched and the run's record is still cleared. The file is listed only as 'no longer exists in the working tree'. The doc comment states the fallback, but nothing printed says a measured package may have been left out.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "mutationcfg.gremlinsConfigFiles lists five config names, while mutation.gremlinsConfigNames (internal/mutation/sitecount.go) lists three. A .gremlins.json or .gremlins file therefore turns file scoping off but never gets the 'may change the default operators' note. One shared list would stop the two drifting.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "FileScoped on the detached record is read from the dispatched steps' report names, and collect restores it from the record. A gremlins config edited between dispatch and collect therefore cannot change which reports are looked for, and the tests cover both directions.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/verify/merge.go KeepLastMeasured keeps a prior tool skip whenever next has no row for the file, even if this run's leg for that tool launched and succeeded. If Stryker was handed the file again (--full, or its config changed) and returned neither a result nor an exclusion, the old 'excluded by stryker config' skip is written back beside the leg's NotMeasured FLAG. With the config unchanged, the next verify then carries that skip and the FLAG is gone. Consider keeping the skip only when the file's leg did not run or failed. No test covers a successful leg that stays silent on a previously skipped file.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/cmd/verify_carry.go remeasureAll clears plan.NotRemeasured only when nothing at all is carried. With --reuse-report and a carried gremlins leg, the list was computed while the Stryker files still counted as carried. It can therefore name a file that changed only since a Stryker result's tree, which over-reports and never hides a change.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "TestReverifyWithNoEditLaunchesNothing does not assert ship freshness itself. That check, and the new measured_tree, are asserted in TestDocsOnlyEditLaunchesNothing, where the tree actually moves, so the contract line is covered across the two tests.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
+}

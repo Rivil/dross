@@ -1,4 +1,4 @@
-phases = ["stryker-sveltekit-paths", "ship-loop-hygiene", "survivor-truth", "status-truth", "detached-run-isolation", "reverify-changed-files", "detached-run-resume", "run-notifications", "toolchain-pinning", "lane-host-pinning", "multi-host-fanout"]
+phases = ["stryker-sveltekit-paths", "ship-loop-hygiene", "survivor-truth", "status-truth", "detached-run-isolation", "reverify-changed-files", "detached-run-resume", "run-notifications", "toolchain-pinning", "lane-host-pinning", "multi-host-fanout", "carry-criterion-mapping"]
 
 [milestone]
   version = "v1.10"

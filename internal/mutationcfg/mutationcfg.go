@@ -11,7 +11,10 @@
 package mutationcfg
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -101,6 +104,10 @@ type Tuning struct {
 
 // Gremlins is the single Gremlins constructor. Both sites go through it, so a
 // knob can only be added in one place.
+//
+// FileScoped and KeepUncovered are the exception, and stay off here: they say
+// what is measured, and only verify measures less than whole packages. The drain
+// looks for debt anywhere in the repo, so it has no list of files to be held to.
 func (mt Tuning) Gremlins(projectRoot string, p *project.Project, cacheVars []string) *mutation.Gremlins {
 	return &mutation.Gremlins{
 		CacheVars:          cacheVars,
@@ -111,6 +118,50 @@ func (mt Tuning) Gremlins(projectRoot string, p *project.Project, cacheVars []st
 		TestCPU:            mt.TestCPU,
 		Remote:             mt.Target,
 	}
+}
+
+// excludeFilesKey is the gremlins setting that leaves files out of a run.
+const excludeFilesKey = "exclude-files"
+
+// WholePackagesWhy says why verify's gremlins leg mutates whole packages in
+// repoRoot instead of only the files it is handed, or "" when it does not.
+//
+// The reason is always the project's own gremlins config setting exclude-files.
+// A file-scoped run passes --exclude-files, and gremlins lets the flag replace
+// the config's value rather than add to it, so the run would mutate files the
+// project ruled out. A config that cannot be read counts as one that sets it.
+func WholePackagesWhy(repoRoot string) string {
+	for _, name := range mutation.GremlinsConfigNames {
+		b, err := os.ReadFile(filepath.Join(repoRoot, name))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			var pe *fs.PathError
+			if errors.As(err, &pe) {
+				err = pe.Err
+			}
+			return fmt.Sprintf("%s could not be read to see whether it sets %s (%v)", name, excludeFilesKey, err)
+		case mentionsExcludeFiles(string(b)):
+			return fmt.Sprintf("%s sets %s, which a run held to files would override", name, excludeFilesKey)
+		}
+	}
+	return ""
+}
+
+// mentionsExcludeFiles reports whether a gremlins config names the setting on
+// any line that is not a comment. It does not parse the config: a mention that
+// turns out to set nothing costs a longer run, and a setting that is missed
+// mutates files the project excluded. Keys are matched as gremlins reads them,
+// in any letter case.
+func mentionsExcludeFiles(config string) bool {
+	for _, line := range strings.Split(config, "\n") {
+		line = strings.ToLower(strings.TrimSpace(line))
+		if !strings.HasPrefix(line, "#") && strings.Contains(line, excludeFilesKey) {
+			return true
+		}
+	}
+	return false
 }
 
 // Selection is what a Source's Select learned about the chosen host: its core
@@ -255,7 +306,10 @@ func Configured(p *project.Project, root string, skip bool, src Source) ([]mutat
 				PackageManager: p.Stack.PackageManager,
 			})
 		case "gremlins":
-			out = append(out, mt.Gremlins(repoRoot, p, cacheVars))
+			g := mt.Gremlins(repoRoot, p, cacheVars)
+			g.FileScoped = WholePackagesWhy(repoRoot) == ""
+			g.KeepUncovered = true
+			out = append(out, g)
 		case "stryker-net":
 			out = append(out, &mutation.StrykerNet{Prefix: mt.Prefix, ProjectRoot: repoRoot, Remote: mt.Target, CacheVars: cacheVars})
 		}

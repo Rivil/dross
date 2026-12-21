@@ -336,18 +336,30 @@ func realIndex(dir string) (string, error) {
 	return filepath.Clean(p), nil
 }
 
-// copyIndex copies the real index byte for byte. A repository with nothing
-// staged yet has none, and the scratch starts empty.
+// copyIndex copies the real index byte for byte and keeps its mtime. git
+// re-reads a file whose size and timestamp match its entry only when the entry
+// is as new as the index, so a copy dated now would hide a same-size edit made
+// in the second the index was written. The mtime is read before the content:
+// an index rewritten in between then looks older than it is, which costs git a
+// re-read and never hides an edit. A repository with nothing staged yet has no
+// index, and the scratch starts empty.
 func copyIndex(from, to string) error {
-	b, err := os.ReadFile(from)
+	st, err := os.Stat(from)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("treefp: read the git index: %w", err)
 	}
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return fmt.Errorf("treefp: read the git index: %w", err)
+	}
 	if err := os.WriteFile(to, b, 0o600); err != nil {
 		return fmt.Errorf("treefp: copy the git index: %w", err)
+	}
+	if err := os.Chtimes(to, st.ModTime(), st.ModTime()); err != nil {
+		return fmt.Errorf("treefp: date the copied git index: %w", err)
 	}
 	return nil
 }

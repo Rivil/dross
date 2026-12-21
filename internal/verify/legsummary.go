@@ -20,6 +20,9 @@ import (
 // Survived counts NOT COVERED mutants too, the way the leg line and tests.json
 // count it, so each column sums to the leg's own total. A leg that failed or
 // has no report gets no lines: its counts line already says so.
+//
+// Between the two, a leg holding carried results lists the files it re-measured
+// and the ones it carried, each with the tree it was measured at.
 func LegLines(lr LanguageRun) []string {
 	m := lr.Mutation
 	if lr.Error != "" || m == nil {
@@ -47,7 +50,60 @@ func LegLines(lr LanguageRun) []string {
 		out = append(out, fmt.Sprintf("    %s: killed=%d survived=%d (not_covered=%d) timeout=%d",
 			d, r.Killed, r.Survived, r.NotCovered, r.Timeout))
 	}
+	if hasCarried(lr) {
+		measured, carried := fileSources(lr)
+		out = append(out, sourceLines("re-measured", measured)...)
+		out = append(out, sourceLines("carried", carried)...)
+	}
 	return append(out, survivorLines(m.Surviving)...)
+}
+
+// hasCarried reports whether any of the leg's results came from an earlier run.
+func hasCarried(lr LanguageRun) bool {
+	for _, row := range lr.FileResults {
+		if row.Carried {
+			return true
+		}
+	}
+	return false
+}
+
+// carries reports whether the leg's result for file came from an earlier run.
+func (lr LanguageRun) carries(scope *Scope, file string) bool {
+	return lr.FileResults[rowKey(scope, file)].Carried
+}
+
+// fileSources lists the leg's files with a result, split into the ones its run
+// measured and the ones it carried, as "file — tree" and sorted. The tree is
+// each row's own: carried files need not share one.
+func fileSources(lr LanguageRun) (measured, carried []string) {
+	for f, row := range lr.FileResults {
+		tree := row.Tree
+		if tree == "" {
+			tree = "tree not recorded"
+		}
+		if label := f + " — " + tree; row.Carried {
+			carried = append(carried, label)
+		} else {
+			measured = append(measured, label)
+		}
+	}
+	sort.Strings(measured)
+	sort.Strings(carried)
+	return measured, carried
+}
+
+// sourceLines is one fileSources list under a heading that counts it, and
+// nothing for an empty one.
+func sourceLines(heading string, files []string) []string {
+	if len(files) == 0 {
+		return nil
+	}
+	out := []string{fmt.Sprintf("    %s (%d):", heading, len(files))}
+	for _, f := range files {
+		out = append(out, "      "+f)
+	}
+	return out
 }
 
 // survivorLabel names one survivor the way every list of them prints it:

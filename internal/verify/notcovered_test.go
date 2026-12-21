@@ -223,3 +223,25 @@ func TestNotCoveredPackagesEmptyWithoutNotCovered(t *testing.T) {
 		t.Errorf("packages = %q, want none", got)
 	}
 }
+
+// TestNotCoveredPackagesAsksForCarriedSurvivorsWithNoPlacement: a carried
+// survivor asks for its package only while it is NOT COVERED and unplaced.
+func TestNotCoveredPackagesAsksForCarriedSurvivorsWithNoPlacement(t *testing.T) {
+	run := notCoveredRun(
+		mutation.Mutant{File: "unplaced/a.go", NotCovered: true},
+		mutation.Mutant{File: "mixed/a.go", Line: 1, NotCovered: true, Placement: mutation.PlacementTestGap},
+		mutation.Mutant{File: "mixed/a.go", Line: 2, NotCovered: true},
+		mutation.Mutant{File: "placed/a.go", Line: 1, NotCovered: true, Placement: mutation.PlacementNoBlock},
+		mutation.Mutant{File: "placed/a.go", Line: 2, NotCovered: true, Placement: mutation.PlacementTestGap},
+		mutation.Mutant{File: "lived/a.go"},
+	)
+	leg := &run.Languages[1]
+	leg.FileResults = map[string]FileResult{}
+	for _, m := range leg.Mutation.Surviving {
+		leg.FileResults[m.File] = FileResult{Carried: true}
+	}
+
+	if got, want := NotCoveredPackages(run), []string{"./mixed", "./unplaced"}; !slices.Equal(got, want) {
+		t.Errorf("packages = %q, want %q", got, want)
+	}
+}

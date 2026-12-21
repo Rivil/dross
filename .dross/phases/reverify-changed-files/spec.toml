@@ -1,0 +1,108 @@
+new = ["a.go", ".gremlins.yaml", ".scoped.json", "_test.go", "a.go.go", "a_go.go", "ab.go", "b.go", "c.go", "docs/a.md", "foo.spec.ts", "internal_cmd.scoped.json", "stryker-config.json", "sub/a.go", "testdata/x.go", "x_test.go", "z.go", "b_test.go"]
+
+[phase]
+  id = "reverify-changed-files"
+  title = "reverify-changed-files"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "Re-running `dross verify <phase>` after a completed run, whatever its verdict, mutates only the in-scope files that changed since that run; every other in-scope file keeps its recorded result. When nothing measurable changed, no mutation tool is launched and nothing is dispatched, and the record is rewritten against the current tree. A Stryker.NET leg is re-measured whole or carried whole."
+
+[[criteria]]
+  id = "c-2"
+  text = "A gremlins leg mutates only the phase's in-scope files in each package, on a first verify as well as a re-verify. An in-scope file whose mutants are all not covered keeps them as survivors. A project whose own gremlins config excludes files keeps whole-package runs, and verify prints why."
+
+[[criteria]]
+  id = "c-3"
+  text = "After a partial re-verify, the printed summary, tests.json and verify.toml say which files were re-measured and which were carried, with the tree each carried result was measured at; score, counts and survivors cover both sets."
+
+[[criteria]]
+  id = "c-4"
+  text = "When no usable measurement exists to carry from (no recorded tree, tree gone from this clone, tests.json and verify.toml from different runs, or no per-file counts), or `--full` was passed, verify measures every in-scope file and prints the reason."
+
+[[criteria]]
+  id = "c-5"
+  text = "`dross verify --detach` dispatches only the files to re-measure, and `dross verify results` merges them with the results carried at dispatch, giving the same record an attached re-verify would. An edit or another verify in between does not change what the collected run is merged with. A phase with a changed file that a detached run cannot measure is refused at dispatch, naming the file."
+
+[[criteria]]
+  id = "c-6"
+  text = "Before dispatch, verify prints how many files it will re-measure and how many it carries, and the site counts and ETA cover only the files it will mutate. `--skip-mutation` prints the same block."
+
+[[criteria]]
+  id = "c-7"
+  text = "An acceptance whose file or source text is gone counts as structural and blocks finalize; one whose survivor simply went unreported does not. A test in the survivor package fails if either half is negated."
+  deferred = ["13472582a31b3b6e"]
+
+[[criteria]]
+  id = "c-8"
+  text = "A survivor is only treated as gone when a run actually measured its file: `dross survivor list --stale` never lists an acceptance as no longer reported if no recorded run measured that file, and a routed survivor is never closed by a result carried from before it was found."
+
+[[criteria]]
+  id = "c-9"
+  text = "A run that measures nothing (`--skip-mutation`, a failed leg, a cancelled detached run) never costs the last measured results: the next re-verify still carries from them, and repeating a partial re-verify keeps each carried file's original tree."
+
+[[decisions]]
+  key = "go_test_change"
+  choice = "A Go test change that only adds new functions, with existing code untouched, re-measures that package's in-scope files that hold survivors. An existing test or helper edited or removed re-measures all the package's in-scope files."
+  why = "A new test can only kill more mutants; an edited or deleted one can let killed mutants survive again. Cheap in the common fix-then-re-verify case and still sound."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "stryker_test_change"
+  choice = "A brand-new test file re-measures the Stryker leg's in-scope files that hold survivors. An existing test file changed or deleted re-measures all the leg's in-scope files."
+  why = "Same reasoning as go_test_change, at the level dross can see: any test may cover any source file, and dross does not parse the language."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "full_triggers"
+  choice = "go.mod and go.sum, lockfiles and package manifests, Stryker or gremlins config, and project.toml's [mutation] settings force that language's leg to be full. Testdata counts as an edited test for its package. Any other changed file is carried past, and the summary names it as not re-measured."
+  why = "Those inputs can change results everywhere. Following imports would make most re-verifies in this repo near-full runs."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "neighbour_survivors"
+  choice = "Survivors in files of the same package that the phase did not touch leave the verify report. `dross survivor drain` is the way to find them."
+  why = "Finding them costs most of the leg: about 4,400 of 5,238 internal/cmd mutants in the last verify were outside the phase's files."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "full_run_flag"
+  choice = "A re-verify carries unchanged results by default, with no flag needed. `dross verify --full` re-measures every in-scope file, with --detach too."
+  why = "The milestone promises a cheap re-verify as the normal path; a full run stays one flag away."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:b2d96bf24fd0d48189cef99c2317b893a30587c1f5953cecd0ff2f4103879437"
+
+[[decisions]]
+  key = "per_file_record"
+  choice = "tests.json gains a per-file table for each leg: killed, survived, timeout, errors and not-covered counts, plus the tree and commit the file was measured at and when. Each leg also keeps a fingerprint of its [mutation] settings, and results a later run did not measure stay in a last_measured block. Fields are only added, so older files still load."
+  why = "Carrying a file's result needs its own counts, which today are discarded. tests.json is committed, so carrying also works from another clone when the run measured committed work."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:b3ceb10a7cdcc2c7ce61322d2e009b8cebdfcc6263e55275df364afb4434a734"
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[edges]]
+  class = "empty"
+  outcome = "covered"
+  criteria = ["c-1"]
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-9"]
+
+[[deferred]]
+  id = "c14f11226cd001a3"
+  text = "Carry criterion-to-test judgements in verify.toml across a re-verify when their covering tests haven't changed, so /dross-verify re-judges only the rest."
+  why = "Every re-verify resets all criteria to unknown. It is judgement work rather than measurement, and builds on this phase's record."
+  target = "carry-criterion-mapping"

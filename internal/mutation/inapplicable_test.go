@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -182,6 +183,67 @@ func TestNonArithmeticMutantsOnConstLinesStay(t *testing.T) {
 	DropInapplicable(r, dir)
 	if len(r.Surviving) != 1 {
 		t.Error("a non-arithmetic mutant on a const line was dropped — the filter's evidence covers ARITHMETIC_BASE only")
+	}
+}
+
+// TestSourceDecidesWhatIsInapplicable: with Source set, a line is judged by the
+// text Source returns and never by the file on disk, in Run and Collect alike.
+// Source failing to answer drops nothing, whatever the disk says.
+func TestSourceDecidesWhatIsInapplicable(t *testing.T) {
+	const (
+		constLine = "package x\n\nconst A = 1 + 2\n"
+		funcLine  = "package x\n\nfunc A() int { return 1 + 2 }\n"
+	)
+	payload := `{"files":[{"file_name":"x.go","mutations":[
+		{"line":3,"column":1,"type":"CONDITIONALS_NEGATION","status":"KILLED"},
+		{"line":3,"column":2,"type":"ARITHMETIC_BASE","status":"LIVED"}]}]}`
+	returns := func(src string, err error) func(string) ([]byte, error) {
+		return func(file string) ([]byte, error) {
+			if file != "pkga/x.go" {
+				t.Errorf("Source was asked for %q, want the project-relative pkga/x.go", file)
+			}
+			return []byte(src), err
+		}
+	}
+	for _, tc := range []struct {
+		name, disk string
+		source     func(string) ([]byte, error)
+		want       int
+	}{
+		{"measured as code, const on disk", constLine, returns(funcLine, nil), 1},
+		{"measured as const, code on disk", funcLine, returns(constLine, nil), 0},
+		{"unreadable, const on disk", constLine, returns(constLine, errors.New("git failed")), 1},
+		{"no Source, const on disk", constLine, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer fakeGremlins(t, []byte(payload))()
+			root := t.TempDir()
+			if err := os.Mkdir(filepath.Join(root, "pkga"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "pkga", "x.go"), []byte(tc.disk), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			g := &Gremlins{ProjectRoot: root, Source: tc.source}
+			files := []string{"pkga/x.go"}
+			ran, err := g.Run(files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			steps, err := g.DetachSteps(files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			collected, err := g.Collect(steps, "helicon")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for path, r := range map[string]*Report{"Run": ran, "Collect": collected} {
+				if len(r.Surviving) != tc.want || r.Survived != tc.want {
+					t.Errorf("%s kept %d survivor(s) and counted %d, want %d", path, len(r.Surviving), r.Survived, tc.want)
+				}
+			}
+		})
 	}
 }
 

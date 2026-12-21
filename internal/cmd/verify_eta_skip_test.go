@@ -231,8 +231,12 @@ func TestVerifySkipMutationResolveErrorIsOneNote(t *testing.T) {
 // and prints no gremlins block — not a local estimate of a leg it never
 // dispatches.
 func TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock(t *testing.T) {
-	_, out, err := skipETARun(t, errors.New("helicon refused the grant"), func(string) {
+	_, out, err := skipETARun(t, errors.New("helicon refused the grant"), func(dir string) {
 		mustRunSet(t, "mutation.adapters", "stryker")
+		// With no file for the one leg there is, nothing would be resolved.
+		writeScopeFile(t, dir, "c.ts", "export const c = 1 > 0;\n")
+		mustGit(t, dir, "add", "c.ts")
+		mustGit(t, dir, "commit", "-qm", "phase adds c.ts")
 	})
 	if err != nil {
 		t.Fatalf("verify --skip-mutation: %v\n%s", err, out)
@@ -246,5 +250,35 @@ func TestVerifySkipMutationResolveErrorWithoutGremlinsPrintsNoBlock(t *testing.T
 	}
 	if strings.Contains(out, "estimated on") {
 		t.Errorf("the note claims an estimate no block was printed for:\n%s", out)
+	}
+}
+
+// TestSkipMutationWithNothingToMeasureResolvesNoAdapters: with every file
+// carried there is no leg to estimate, so no host is asked for one. An edit
+// brings the preview back.
+func TestSkipMutationWithNothingToMeasureResolvesNoAdapters(t *testing.T) {
+	const id = "skipcarried"
+	dir := carryRepo(t, id, "a.go", "b.go")
+	leg := goLeg()
+	host := useCarryLegs(t, leg)
+	carryVerify(t, id)
+	leg.last(t)
+
+	host.asked = 0
+	out := carryVerify(t, id, "--skip-mutation")
+	if !strings.Contains(out, "re-measuring 0 file(s), carrying 2\n") {
+		t.Fatalf("fixture: not every file was carried:\n%s", out)
+	}
+	if host.asked != 0 || strings.Contains(out, "would mutate") {
+		t.Errorf("adapters were resolved %d times with nothing to measure, want 0:\n%s", host.asked, out)
+	}
+
+	writeScopeFile(t, dir, "b.go", carrySource("b.go", "2 > 1"))
+	out = carryVerify(t, id, "--skip-mutation")
+	if host.asked != 1 || !strings.Contains(out, "would mutate") {
+		t.Errorf("adapters were resolved %d times with one file to measure, want 1 and a preview:\n%s", host.asked, out)
+	}
+	if len(leg.runs) != 0 {
+		t.Errorf("--skip-mutation launched gremlins over %v", leg.runs)
 	}
 }

@@ -237,6 +237,12 @@ func reportStemToPackage(repoRoot, path string) string {
 	return ""
 }
 
+// isScopedReport reports whether a gremlins report, by its name, is from a run
+// held to some of its package's files.
+func isScopedReport(path string) bool {
+	return strings.HasSuffix(filepath.Base(path), mutation.GremlinsScopedSuffix+".json")
+}
+
 func survivorDrain() *cobra.Command {
 	var reports, packages []string
 	var phaseID string
@@ -395,6 +401,13 @@ func survivorDrain() *cobra.Command {
 // into the normal classify path to be killed or accepted like any other.
 func gatherDrainSurvivors(repoRoot string, reports, packages []string) ([]drainSurvivor, []string, error) {
 	if len(reports) > 0 {
+		for _, path := range reports {
+			if isScopedReport(path) {
+				return nil, nil, fmt.Errorf("%s holds part of a package: `dross verify` measured only its phase's files there, "+
+					"so finding no survivors in it says nothing about the rest. "+
+					"Run `dross survivor drain --packages <package>` to measure the whole package", path)
+			}
+		}
 		var out []drainSurvivor
 		var pkgs []string
 		for _, path := range reports {

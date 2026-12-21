@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/Rivil/dross/internal/changes"
 	"github.com/Rivil/dross/internal/deferred"
@@ -26,10 +27,12 @@ import (
 //
 // A routed survivor is disposed when survivors.toml accepts its key, or when the
 // destination's own verify run measured its file and no longer lists it — the
-// run finalized, newer than the run that found it, its leg free of error, the
-// file inside its scope, and the key in neither its survivors nor its
+// run finalized, its leg free of error, the file inside its scope and measured
+// after the survivor was found, and the key in neither its survivors nor its
 // out-of-scope list. Mutation runs are diff-scoped, so plain absence from a run
-// that never mutated the file proves nothing.
+// that never mutated the file proves nothing. Nor does a result the run carried
+// from before the find: what is compared is when the file was measured, not when
+// the run was.
 //
 // Any other routed item is disposed when its destination is complete and one of
 // that destination's criteria absorbed it (locked absorption_record).
@@ -67,27 +70,21 @@ func survivorDisposed(root string, e deferred.Entry) (bool, string) {
 	if err != nil || v == nil || !v.Verify.Finalized {
 		return false, ""
 	}
-	// The run that found the survivor: a destination run from before it
-	// cannot speak for a survivor it never saw. With no such run on disk the
-	// order cannot be shown, and what cannot be shown is not evidence.
-	found, err := verify.LoadTests(filepath.Join(phase.Dir(root, e.Source), verify.TestsFile))
-	if err != nil || found == nil || !run.GeneratedAt.After(found.GeneratedAt) {
-		return false, ""
-	}
 	if run.Scope == nil || !slices.Contains(run.Scope.Files, file) {
 		return false, ""
 	}
-	leg := -1
-	for i, l := range run.Languages {
-		if slices.Contains(l.Files, file) {
-			leg = i
-			break
-		}
-	}
-	if leg < 0 || run.Languages[leg].Error != "" || run.Languages[leg].Mutation == nil {
+	leg, measuredAt := measuringLeg(run, file)
+	if leg == nil {
 		return false, ""
 	}
-	for _, s := range run.Languages[leg].Mutation.Surviving {
+	// The run that found the survivor: a measurement from before it cannot
+	// speak for a survivor it never saw. With no such run on disk the order
+	// cannot be shown, and what cannot be shown is not evidence.
+	found, err := verify.LoadTests(filepath.Join(phase.Dir(root, e.Source), verify.TestsFile))
+	if err != nil || found == nil || !measuredAt.After(findTime(found, file)) {
+		return false, ""
+	}
+	for _, s := range leg.Mutation.Surviving {
 		// A survivor whose identity did not resolve carries no key. One in
 		// the same file under the same operator may be this very mutant, so
 		// it counts as still surviving rather than as gone.
@@ -101,6 +98,47 @@ func survivorDisposed(root string, e deferred.Entry) (bool, string) {
 		}
 	}
 	return true, fmt.Sprintf("phases/%s/%s measured %s and no longer lists survivor %s", e.Target, verify.TestsFile, file, e.Survivor)
+}
+
+// measuringLeg is the leg of run that measured file, and when it did; nil when
+// none did. A leg that failed, or that was handed the file and has no result for
+// it, measured nothing.
+//
+// Only the run's own legs count. What it keeps in LastMeasured was not part of
+// the run that was finalized.
+func measuringLeg(run *verify.Tests, file string) (*verify.LanguageRun, time.Time) {
+	for i := range run.Languages {
+		l := &run.Languages[i]
+		row, measured := l.FileResults[file]
+		if !measured && !slices.Contains(l.Files, file) {
+			continue
+		}
+		switch {
+		case l.Error != "" || l.Mutation == nil:
+			return nil, time.Time{}
+		case l.FileResults == nil:
+			// Recorded before there were per-file results: the whole leg is as
+			// old as its run.
+			return l, run.GeneratedAt
+		case !measured || row.MeasuredAt.IsZero():
+			// A row with no time was measured at some earlier moment nobody wrote
+			// down, so it cannot be shown to follow the find.
+			return nil, time.Time{}
+		}
+		return l, row.MeasuredAt
+	}
+	return nil, time.Time{}
+}
+
+// findTime is when the run that found a survivor in file measured it. Re-running
+// that phase with the file carried, skipped or failed does not move it. Without
+// a recorded time it is the run's own, which is never earlier than the
+// measurement: an older leg, or a survivor found outside the phase's scope.
+func findTime(found *verify.Tests, file string) time.Time {
+	if prior, ok := verify.PriorResults(found)[file]; ok && !prior.Row.MeasuredAt.IsZero() {
+		return prior.Row.MeasuredAt
+	}
+	return found.GeneratedAt
 }
 
 func absorbedDisposed(root string, e deferred.Entry) (bool, string) {

@@ -61,6 +61,15 @@ type Report struct {
 	//
 	// Not persisted here: the skipped list is the record.
 	Excluded []Exclusion `json:"-"`
+
+	// NotMeasured names the files the leg was handed and could mutate, but
+	// whose result this report cannot vouch for: the package left no readable
+	// report, or the file holds mutants and has no result here. Such a file
+	// looks exactly like a clean one in Files, so a caller about to read "no
+	// survivors" as "survivors gone" has to ask here first.
+	//
+	// Filled by gremlins only. Not persisted.
+	NotMeasured []string `json:"-"`
 }
 
 // ExclusionReason is why a leg left a file it was handed unmutated. It is a

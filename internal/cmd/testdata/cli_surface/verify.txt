@@ -7,6 +7,7 @@ command: verify
   flag: --at (string) default="" usage="with --detach, start the run at HH:MM (next occurrence) or an RFC3339 instant, on the host's clock"
   flag: --reuse-report (bool) default="false" noopt="true" usage="stryker only: parse the report already on disk instead of launching a run (path + mtime are printed; other legs still run)"
   flag: --base (string) default="" usage="diff from this commit instead of the resolved fork point (a merged phase falls back to changes.json's base_commit automatically; use this when it has none)"
+  flag: --full (bool) default="false" noopt="true" usage="measure every in-scope file, instead of carrying the results of the files that have not changed since they were measured"
 command: verify finalize
   use: finalize <phase-id>
   short: Record the resolved verdict from verify.toml as a telemetry outcome event
@@ -16,7 +17,7 @@ command: verify rescore
 command: verify results
   use: results <phase-id>
   short: Collect a detached mutation run and write tests.json + verify.toml
-  flag: --base (string) default="" usage="diff from this commit instead of the resolved fork point; pass the same value the run was dispatched with"
+  flag: --base (string) default="" usage="diff from this commit instead of the resolved fork point; a run keeps the base it was dispatched with, and any other is refused"
 command: verify scope
   use: scope <phase-id>
   short: Print the last verify run's range provenance: in-scope files, raw hunks, and per leg the effective ranges or whole-file fallback

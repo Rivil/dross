@@ -121,6 +121,7 @@
     "retrofit-core-loop": "DRO-1754",
     "retrofit-readmostly-commands": "DRO-1763",
     "retrofit-setup-commands": "DRO-1768",
+    "reverify-changed-files": "DRO-2045",
     "review-comment-ingest": "DRO-903",
     "review-edge-lenses": "DRO-1138",
     "root-robustness": "DRO-1779",
@@ -4833,6 +4834,91 @@
       "issue": "DRO-1777",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "reverify-changed-files/t-1": {
+      "issue": "DRO-2046",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-10": {
+      "issue": "DRO-2056",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-11": {
+      "issue": "DRO-2057",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-12": {
+      "issue": "DRO-2055",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-13": {
+      "issue": "DRO-2058",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-14": {
+      "issue": "DRO-2059",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-15": {
+      "issue": "DRO-2062",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-16": {
+      "issue": "DRO-2060",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-17": {
+      "issue": "DRO-2061",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-2": {
+      "issue": "DRO-2047",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-3": {
+      "issue": "DRO-2048",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-4": {
+      "issue": "DRO-2049",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-5": {
+      "issue": "DRO-2050",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-6": {
+      "issue": "DRO-2051",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-7": {
+      "issue": "DRO-2052",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-8": {
+      "issue": "DRO-2053",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "reverify-changed-files/t-9": {
+      "issue": "DRO-2054",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "review-comment-ingest/t-1": {
       "issue": "DRO-904",

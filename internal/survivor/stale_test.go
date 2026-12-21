@@ -145,7 +145,7 @@ func TestStaleRefusesAnEscapingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rep := StaleAcceptancesAgainst(root, s, map[string]bool{"k-escape": true})
+	rep := StaleAcceptancesAgainst(root, s, Recorded{Observed: map[string]bool{"k-escape": true}})
 	if len(rep.Stale) != 0 {
 		t.Errorf("an escaping entry was classified stale: %+v", rep.Stale)
 	}
@@ -234,5 +234,79 @@ func TestStaleNilStore(t *testing.T) {
 	rep := StaleAcceptances(t.TempDir(), nil)
 	if len(rep.Stale) != 0 || len(rep.Unverifiable) != 0 {
 		t.Errorf("nil store produced %+v, want an empty report", rep)
+	}
+}
+
+// TestIsStructural: the two facts about the source are structural, the one about
+// the runs is not. Finalize blocks on the first two alone.
+func TestIsStructural(t *testing.T) {
+	for reason, want := range map[string]bool{
+		ReasonFileGone:     true,
+		ReasonTextGone:     true,
+		ReasonSurvivorGone: false,
+	} {
+		if got := IsStructural(reason); got != want {
+			t.Errorf("IsStructural(%q) = %v, want %v", reason, got, want)
+		}
+	}
+}
+
+// TestStructuralOrphans: the orphans are the acceptance whose file is gone and
+// the one whose text is, and neither of the two whose source is intact.
+func TestStructuralOrphans(t *testing.T) {
+	root, s := staleFixture(t)
+	got := staleByKey(Report{Stale: StructuralOrphans(root, s)})
+	want := map[string]string{"k-gonefile": ReasonFileGone, "k-gonetext": ReasonTextGone}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("StructuralOrphans = %v, want %v", got, want)
+	}
+
+	// The same store against a run that measured every file and reported nothing
+	// does have more to say, and none of the extra is structural.
+	rec := Recorded{Measured: map[string]bool{"present.go": true, "moved.go": true, "deleted.go": true}}
+	for key, reason := range staleByKey(StaleAcceptancesAgainst(root, s, rec)) {
+		if _, structural := want[key]; IsStructural(reason) != structural {
+			t.Errorf("%s is stale for %q: structural = %v, want %v", key, reason, IsStructural(reason), structural)
+		}
+	}
+}
+
+// TestSurvivorGoneNeedsAMeasuredFile: an unreported survivor is gone only when a
+// run measured its file. Otherwise the acceptance is set apart, not called
+// stale, and one a run does report is neither.
+func TestSurvivorGoneNeedsAMeasuredFile(t *testing.T) {
+	root, s := staleFixture(t)
+	for _, tc := range []struct {
+		name       string
+		rec        Recorded
+		gone       []string
+		unmeasured []string
+	}{
+		{name: "no run", unmeasured: []string{"k-present", "k-moved"}},
+		{name: "another file measured", rec: Recorded{Measured: map[string]bool{"far.go": true}}, unmeasured: []string{"k-present", "k-moved"}},
+		{name: "one of the two measured", rec: Recorded{Measured: map[string]bool{"present.go": true}}, gone: []string{"k-present"}, unmeasured: []string{"k-moved"}},
+		{name: "measured and reported", rec: Recorded{
+			Measured: map[string]bool{"present.go": true, "moved.go": true}, Observed: map[string]bool{"k-present": true},
+		}, gone: []string{"k-moved"}},
+		{name: "reported outside the files measured", rec: Recorded{Observed: map[string]bool{"k-present": true, "k-moved": true}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rep := StaleAcceptancesAgainst(root, s, tc.rec)
+			var gone, unmeasured []string
+			for _, st := range rep.Stale {
+				if st.Reason == ReasonSurvivorGone {
+					gone = append(gone, st.Key)
+				}
+			}
+			for _, a := range rep.Unmeasured {
+				unmeasured = append(unmeasured, a.Key)
+			}
+			if !reflect.DeepEqual(gone, tc.gone) {
+				t.Errorf("no longer reported: %v, want %v", gone, tc.gone)
+			}
+			if !reflect.DeepEqual(unmeasured, tc.unmeasured) {
+				t.Errorf("unmeasured: %v, want %v", unmeasured, tc.unmeasured)
+			}
+		})
 	}
 }

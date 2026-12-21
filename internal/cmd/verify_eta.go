@@ -20,8 +20,9 @@ import (
 
 // The pre-dispatch estimate for the gremlins leg: before a leg that can run
 // for hours starts, verify prints what it is about to mutate — each package
-// with its go/ast mutant-site count, a total — and how long that should take
-// on the machine it runs on, with the basis of the figure stated beside it.
+// with the go/ast mutant sites of the files the leg will mutate there, a total —
+// and how long that should take on the machine it runs on, with the basis of the
+// figure stated beside it.
 //
 // The estimate is advice, never a gate. A package that will not parse, a
 // timing history that cannot be read, a project config that may change the
@@ -62,9 +63,11 @@ type gremlinsETA struct {
 // buildGremlinsETA estimates the gremlins leg over files. ok is false when the
 // run has no gremlins leg, or the leg has no Go package to mutate.
 //
-// The leg's files are picked out with mutation.Dispatch, as RunScoped does,
-// and its packages derived by mutation.GremlinsPackages, as the run itself
-// does — so the block names exactly the packages the leg will mutate.
+// The leg's files are picked out with mutation.Dispatch, as RunScoped does, and
+// its packages derived as the run itself derives them, so the block names
+// exactly the packages the leg will mutate. A leg held to its files is counted
+// over those files alone. Any other is counted over each whole package,
+// subpackages included, because that is what gremlins walks.
 func buildGremlinsETA(repoDir string, files []string, adapters []mutation.Adapter) (gremlinsETA, bool) {
 	var leg mutation.Adapter
 	var legFiles []string
@@ -74,20 +77,14 @@ func buildGremlinsETA(repoDir string, files []string, adapters []mutation.Adapte
 			legFiles = append(legFiles, f)
 		}
 	}
-	pkgs := mutation.GremlinsPackages(legFiles)
-	if leg == nil || len(pkgs) == 0 {
+	if leg == nil {
 		return gremlinsETA{}, false
-	}
-	workers := 0
-	if w, ok := leg.(workerCounter); ok {
-		workers = w.EffectiveWorkers()
 	}
 
 	var notes []string
-	sites := make([]mutationtiming.PackageSites, 0, len(pkgs))
-	for _, p := range pkgs {
-		c, err := mutation.CountSites(repoDir, p)
-		ps := mutationtiming.PackageSites{Package: p, Sites: c.Sites}
+	var sites []mutationtiming.PackageSites
+	add := func(pkg string, c mutation.SiteCount, err error) {
+		ps := mutationtiming.PackageSites{Package: pkg, Sites: c.Sites}
 		if err != nil {
 			// The package line says only that it is uncounted; the cause is
 			// the note, so it is printed once.
@@ -95,6 +92,33 @@ func buildGremlinsETA(repoDir string, files []string, adapters []mutation.Adapte
 			notes = append(notes, err.Error()+" (still mutated; left out of the ETA)")
 		}
 		sites = append(sites, ps)
+	}
+	if legFileScoped(leg) {
+		// A zero adapter derives the steps from the paths alone. It refuses only a
+		// package that looks like a flag, and the leg then refuses it too.
+		steps, _ := (&mutation.Gremlins{}).DetachSteps(legFiles)
+		for _, s := range steps {
+			if len(s.Files) == 0 {
+				continue // nothing but tests: the leg has no step for it
+			}
+			c, err := mutation.CountFileSites(repoDir, s.Files)
+			add(s.Package, c, err)
+		}
+	} else {
+		for _, p := range mutation.GremlinsPackages(legFiles) {
+			c, err := mutation.CountSites(repoDir, p)
+			add(p, c, err)
+		}
+		if why := mutationcfg.WholePackagesWhy(repoDir); why != "" && len(sites) > 0 {
+			notes = append(notes, "gremlins runs over whole packages, not only the phase's files: "+why)
+		}
+	}
+	if len(sites) == 0 {
+		return gremlinsETA{}, false
+	}
+	workers := 0
+	if w, ok := leg.(workerCounter); ok {
+		workers = w.EffectiveWorkers()
 	}
 	if n := mutation.SiteCountConfigNote(repoDir); n != "" {
 		notes = append(notes, n)
@@ -107,6 +131,17 @@ func buildGremlinsETA(repoDir string, files []string, adapters []mutation.Adapte
 		Block: mutationtiming.EstimateGremlins(timingHost(leg), workers, sites, history),
 		Notes: notes,
 	}, true
+}
+
+// legFileScoped reports whether the leg mutates only the files it is handed.
+func legFileScoped(a mutation.Adapter) bool {
+	switch v := a.(type) {
+	case *mutation.Gremlins:
+		return v.FileScoped
+	case unresolvedGremlins:
+		return v.fileScoped
+	}
+	return false
 }
 
 // errUncounted stands in a package line for a count that failed; the note
@@ -142,8 +177,12 @@ func announceGremlinsETA(repoDir string, files []string, adapters []mutation.Ada
 // not be resolved: it picks out the leg's files as gremlins would, and nothing
 // more. It wraps the adapter as the bare interface, so it carries no host (the
 // block reads local) and no worker count (the header names none, and no
-// worker mismatch is claimed against a number nobody resolved).
-type unresolvedGremlins struct{ mutation.Adapter }
+// worker mismatch is claimed against a number nobody resolved). fileScoped is
+// known all the same: the project's own files decide it, not the resolution.
+type unresolvedGremlins struct {
+	mutation.Adapter
+	fileScoped bool
+}
 
 // previewGremlinsETA is --skip-mutation's block: what the gremlins leg would
 // mutate and how long it would take, printed and nothing dispatched.
@@ -167,7 +206,10 @@ func previewGremlinsETA(proj *project.Project, root, phaseID string, wait remote
 			Printf("note: could not resolve the mutation adapters (%s)\n", strings.ReplaceAll(err.Error(), "\n", "; "))
 			return
 		}
-		adapters = []mutation.Adapter{unresolvedGremlins{&mutation.Gremlins{ProjectRoot: repoDir}}}
+		adapters = []mutation.Adapter{unresolvedGremlins{
+			Adapter:    &mutation.Gremlins{ProjectRoot: repoDir},
+			fileScoped: mutationcfg.WholePackagesWhy(repoDir) == "",
+		}}
 		resolveNote = fmt.Sprintf("could not resolve the mutation adapters (%v); estimated on %s", err, timingHostLocal)
 	}
 	e, ok := buildGremlinsETA(repoDir, files, adapters)
@@ -281,24 +323,32 @@ func strykerLegs(files []string, adapters []mutation.Adapter) []mutation.Adapter
 // strykerETALine is one leg's line, labelled with its tool, dir and the host
 // it runs on — read off the adapter, as the gremlins block's is.
 func strykerETALine(a mutation.Adapter, h mutationtiming.History) string {
-	host := timingHost(a)
-	label := fmt.Sprintf("%s (%s) on %s", a.Name(), strykerLegDir(a), host)
 	if reusesReport(a) {
-		return label + ": no ETA - reuses the report on disk, nothing is launched\n"
+		return strykerLabel(a) + ": no ETA - reuses the report on disk, nothing is launched\n"
 	}
-	return mutationtiming.EstimateLeg(host, strykerLegKey(a), h).Render(label)
+	return mutationtiming.EstimateLeg(timingHost(a), strykerLegKey(a), h).Render(strykerLabel(a))
+}
+
+func strykerLabel(a mutation.Adapter) string {
+	return fmt.Sprintf("%s (%s) on %s", a.Name(), strykerLegDir(a), timingHost(a))
 }
 
 // announceStrykerETAs prints one line per Stryker leg before the run
-// dispatches. historyNoted says the gremlins block above already printed the
+// dispatches. partial says, by tool, how much of a leg is measured when that is
+// not all of it: such a leg gets no ETA, because the times recorded for it are a
+// whole leg's. historyNoted says the gremlins block above already printed the
 // store's condition note, so an unreadable history is noted once per run.
-func announceStrykerETAs(repoDir string, files []string, adapters []mutation.Adapter, historyNoted bool) {
+func announceStrykerETAs(repoDir string, files []string, adapters []mutation.Adapter, partial map[string]string, historyNoted bool) {
 	legs := strykerLegs(files, adapters)
 	if len(legs) == 0 {
 		return
 	}
 	history, cond := mutationtiming.Load(repoDir)
 	for _, a := range legs {
+		if of := partial[a.Name()]; of != "" {
+			Printf("%s: no ETA - re-measures %s, and the times on record are for a whole leg\n", strykerLabel(a), of)
+			continue
+		}
 		Printf("%s", strykerETALine(a, history))
 	}
 	if n := cond.Note(); n != "" && !historyNoted {

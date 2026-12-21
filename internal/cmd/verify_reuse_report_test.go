@@ -1,12 +1,17 @@
 package cmd
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/verify"
 )
 
 // reuseReportRepo is a .go-only phase whose configured adapters are a gremlins
@@ -68,4 +73,50 @@ func TestReuseReportWithDetachRefusesThroughTheCommand(t *testing.T) {
 	if stryker.ReuseReport {
 		t.Fatal("the refusal must precede the flag flip")
 	}
+}
+
+// --reuse-report through the command: the Stryker adapter is told to reuse its
+// report, and the run goes on to be recorded.
+func TestReuseReportThroughTheCommandIsRecorded(t *testing.T) {
+	stryker := reuseReportRepo(t)
+	carryVerify(t, "01-reuse", "--reuse-report")
+	if !stryker.ReuseReport {
+		t.Error("--reuse-report left Stryker.ReuseReport off")
+	}
+	root, err := FindRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range recordFiles(root, "01-reuse") {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("the run was not recorded: %v", err)
+		}
+	}
+}
+
+// --reuse-report with no Stryker adapter is refused before any leg runs, and
+// leaves no record.
+func TestReuseReportWithoutStrykerWritesNothing(t *testing.T) {
+	const id = "reusenone"
+	dir := carryRepo(t, id, "a.go")
+	leg := goLeg()
+	useCarryLegs(t, leg)
+	err := runCmd(t, Verify(), id, "--reuse-report")
+	if err == nil || !strings.Contains(err.Error(), "no stryker adapter is configured") {
+		t.Errorf("err = %v, want the flag refused for want of a Stryker adapter", err)
+	}
+	if len(leg.runs) != 0 {
+		t.Errorf("the refused run launched gremlins over %v", leg.runs)
+	}
+	for _, p := range recordFiles(filepath.Join(dir, RootDirName), id) {
+		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the refused run left %s behind (%v)", p, err)
+		}
+	}
+}
+
+// recordFiles is where the phase's two record files go.
+func recordFiles(root, id string) []string {
+	testsPath, verifyPath := verify.FilePaths(root, id)
+	return []string{testsPath, verifyPath}
 }
