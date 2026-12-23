@@ -86,6 +86,7 @@
   criteria = ["c-2"]
 
 [[deferred]]
+  id = "7e1f63426d82fce8"
   text = "Resume an attached `dross verify` leg that was interrupted on its host (Ctrl-C, laptop sleep, lost ssh), reusing the files it had finished."
   why = "Its log and tree are thrown away today. --detach is the answer for long legs, and an attached run would need its own bookkeeping."
 
