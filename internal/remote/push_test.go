@@ -270,7 +270,7 @@ func TestPushKeepsTheChannelPrivate(t *testing.T) {
 		if got := file("mode"); got != "-rw-------\n" {
 			t.Errorf("curl read a config with mode %q", got)
 		}
-		want := `url = "https://canaryserver.example/CANARYTOPIC"` + "\n" + `header = "Authorization: Bearer tk_CANARYTOKEN"` + "\n"
+		want := `url = "https://canaryserver.example/CANARYTOPIC"` + "\n" + `header = "Authorization: Bearer ` + pushToken + `"` + "\n"
 		if got := file("conf"); got != want {
 			t.Errorf("config\n%s\nwant\n%s", got, want)
 		}
