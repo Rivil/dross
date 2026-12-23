@@ -70,6 +70,7 @@ func ParseRunLog(out string) (log []byte, found bool, err error) {
 		case line == runLogUnreadable:
 			return nil, false, fmt.Errorf("remote: the host could not read the run's log")
 		case line == runLogEnd:
+			//dross:taint-cleared the run's own log, taken out of the frames dross put around it; it is only parsed for mutant results, and none of its text is shown
 			log, err := base64.StdEncoding.DecodeString(body.String())
 			if err != nil {
 				return nil, false, fmt.Errorf("remote: the run's log arrived damaged: %w", err)

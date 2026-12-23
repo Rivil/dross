@@ -1161,28 +1161,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		Scope:       scope,
 		Skipped:     c.skipped,
 	}
-	// The same planner the attached path runs, so a collected leg carries the
-	// same provenance an attached one would — whole_file for every file, with
-	// its reason — rather than nothing. A ZERO Gremlins, not the tuned
-	// constructor: PlanRanges is pure and only type-asserts RangeRunner, and
-	// this path must not build anything that could run.
-	//
-	// Only the files gremlins can mutate: the attached path groups by
-	// Dispatch before it plans, so its leg never lists README.md; the
-	// collected leg must say the same, or its whole-file count over-reads by
-	// every non-Go file in scope.
-	legFiles := mutation.Supported(&mutation.Gremlins{}, files)
-	ranges := verify.PlanRanges(&mutation.Gremlins{}, legFiles, scope, nil)
-	leg, dropped := verify.NewLeg(verify.LegResult{
-		Tool: g.Name(),
-		// rec.Host, not the grant: this leg's numbers came off the machine the
-		// dispatch record named, and re-deriving it here would stamp today's
-		// pool onto a report measured hours ago somewhere else.
-		Host:   rec.Host,
-		Files:  legFiles,
-		Plan:   ranges,
-		Report: report,
-	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt, Settings: c.settings})
+	leg, dropped := detachedLeg(*rec, files, report, scope, c.settings)
 	t.Languages = append(t.Languages, leg)
 	t.OutOfScope = append(t.OutOfScope, dropped...)
 
@@ -1228,6 +1207,35 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
 	dropLeftovers(root, dirs)
 	return finishErr
+}
+
+// detachedLeg is the record of what the detached run rec measured of files, and the
+// survivors it found outside scope. A collect and the salvage of a run that did not
+// end well (salvageRun) both build it here, so a file cannot come to be recorded
+// differently by the two.
+//
+// The same planner the attached path runs, so a detached leg carries the same
+// provenance an attached one would — whole_file for every file, with its reason —
+// rather than nothing. A ZERO Gremlins, not the tuned constructor: PlanRanges is
+// pure and only type-asserts RangeRunner, and this path must not build anything
+// that could run.
+//
+// Only the files gremlins can mutate: the attached path groups by Dispatch before
+// it plans, so its leg never lists README.md; the detached leg must say the same,
+// or its whole-file count over-reads by every non-Go file in scope.
+func detachedLeg(rec localstore.DetachedRun, files []string, report *mutation.Report, scope *verify.Scope, settings map[string]string) (verify.LanguageRun, []verify.OutOfScopeMutant) {
+	g := &mutation.Gremlins{}
+	legFiles := mutation.Supported(g, files)
+	return verify.NewLeg(verify.LegResult{
+		Tool: g.Name(),
+		// rec.Host, not the grant: this leg's numbers came off the machine the
+		// dispatch record named, and re-deriving it here would stamp today's
+		// pool onto a report measured hours ago somewhere else.
+		Host:   rec.Host,
+		Files:  legFiles,
+		Plan:   verify.PlanRanges(g, legFiles, scope, nil),
+		Report: report,
+	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt, Settings: settings})
 }
 
 // collection is what collectDetachedFrom needs to know of a run besides its
