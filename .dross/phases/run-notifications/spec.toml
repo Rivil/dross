@@ -1,0 +1,82 @@
+[phase]
+  id = "run-notifications"
+  title = "run-notifications"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "When a detached run finishes, a notification arrives on every configured channel within 5 minutes, with no Claude session, terminal or dross command left open."
+  deferred = ["59d5dcbbcbec81c2"]
+
+[[criteria]]
+  id = "c-2"
+  text = "A run that failed or died (a package with no report, cut short, process gone, host rebooted) also sends a notification, marked failed and giving the same reason `dross verify status` prints."
+
+[[criteria]]
+  id = "c-3"
+  text = "The notification names the project, phase, host, outcome and elapsed time, and the dross command to run next. A finished run is called finished, never passed, because no verdict exists until it is collected."
+
+[[criteria]]
+  id = "c-4"
+  text = "With the laptop asleep, off or offline, a run that finishes or fails still sends its push within 5 minutes. Desktop notifications, and news of a run that died without recording an exit, arrive within 5 minutes of the laptop being back."
+
+[[criteria]]
+  id = "c-5"
+  text = "Channels are configured once per machine and apply to every repo on it. A channel or address named in a repo's tracked files is refused with a message, so a cloned repo can never choose where notifications go."
+
+[[criteria]]
+  id = "c-6"
+  text = "`dross notify test` sends a sample through every configured channel, from the laptop and from the granted host, prints delivered or failed with the reason for each, and exits non-zero if any failed."
+
+[[criteria]]
+  id = "c-7"
+  text = "A notification that can't be delivered never changes the run's state, results or exit code, and `dross verify status` shows the failed delivery with its reason."
+
+[[criteria]]
+  id = "c-8"
+  text = "With no channel configured, `--detach` works as today and prints one line saying no notification will be sent."
+
+[[criteria]]
+  id = "c-9"
+  text = "Each channel gets at most one notification per run, however many times the run's end is noticed, including after a laptop restart."
+
+[[criteria]]
+  id = "c-10"
+  text = "A run that was cancelled, or already collected or replaced, never sends a notification afterwards."
+
+[[decisions]]
+  key = "push_service"
+  choice = "The push channel speaks ntfy: one HTTP POST to a topic, on ntfy.sh or a self-hosted server, with an optional token."
+  why = "One request from the host is enough, the phone apps are free, and helicon can already reach ntfy.sh."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "laptop_watcher"
+  choice = "`--detach` installs a temporary macOS launchd job that checks in-flight runs every few minutes and removes itself once none is in flight. It sends desktop notifications and reports dead runs. On other systems only the host's push is sent."
+  why = "A dead host can't announce itself, and a plain background process would not survive a laptop restart. launchd does, and nothing is left running between runs."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "notify_config"
+  choice = "Channels, ntfy server and topic, and the optional token live in ~/.claude/dross/notify.toml (mode 0600), managed by `dross notify set | show | test | off`. The token is read from stdin and never printed. Each dispatch hands the host a private copy that is deleted once the run is over."
+  why = "launchd can't see the shell's env vars, and a per-machine file is out of reach of a cloned repo."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:fd8709ded30cbab10675cdc97282ccc9eeb954f976540d5aad200be9d9d5b4d3"
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-9"]
+
+[[edges]]
+  class = "concurrency"
+  outcome = "covered"
+  criteria = ["c-10"]
+
+[[deferred]]
+  text = "Email channel for run notifications: an address in the notify config that the ntfy server also delivers each push to."
+  why = "Desktop and push already meet the milestone criterion. Email needs a server with email enabled, and ntfy.sh limits how many it sends."
+  target = "email-notifications"
