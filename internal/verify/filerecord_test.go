@@ -80,7 +80,7 @@ func TestFileResultRowsSumToTheLeg(t *testing.T) {
 	lr := legByTool(t, got, "gremlins")
 
 	stamped := func(r FileResult) FileResult {
-		r.Tree, r.Commit, r.MeasuredAt = recordOrigin.Tree, recordOrigin.Commit, recordOrigin.At
+		r.Tree, r.Commit, r.MeasuredAt, r.MeasuredOn = recordOrigin.Tree, recordOrigin.Commit, recordOrigin.At, "local"
 		return r
 	}
 	want := map[string]FileResult{
@@ -126,7 +126,7 @@ func TestFileResultRowMeansMeasured(t *testing.T) {
 	if want := []string{"a.go", "empty.go"}; !slices.Equal(rowFiles(lr), want) {
 		t.Fatalf("rows for %v, want %v", rowFiles(lr), want)
 	}
-	want := FileResult{Tree: recordOrigin.Tree, Commit: recordOrigin.Commit, MeasuredAt: recordOrigin.At}
+	want := FileResult{Tree: recordOrigin.Tree, Commit: recordOrigin.Commit, MeasuredAt: recordOrigin.At, MeasuredOn: "local"}
 	if lr.FileResults["empty.go"] != want {
 		t.Errorf("empty.go = %+v, want zero counts at the run's tree %+v", lr.FileResults["empty.go"], want)
 	}
@@ -211,7 +211,7 @@ func TestRunStampsItsOwnStartWithoutATime(t *testing.T) {
 }
 
 // TestReusedReportRowsCarryNoTree: a report that was on disk already measured
-// some other tree, so its rows claim none, nor a time or settings. A file it
+// some other tree, so its rows claim none, nor a time, a host or settings. A file it
 // does not name was not vouched for by it. The Go leg of the same run did run.
 func TestReusedReportRowsCarryNoTree(t *testing.T) {
 	root := t.TempDir()
@@ -241,13 +241,50 @@ func TestReusedReportRowsCarryNoTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"tree", "commit", "measured_at", "carried"} {
+	for _, key := range []string{"tree", "commit", "measured_at", "measured_on", "carried"} {
 		if strings.Contains(string(b), key) {
 			t.Errorf("a reused row writes %s: %s", key, b)
 		}
 	}
 	if ran := legByTool(t, got, "gremlins").FileResults["a.go"]; ran.Tree != recordOrigin.Tree || ran.Commit != recordOrigin.Commit || !ran.MeasuredAt.Equal(recordOrigin.At) {
 		t.Errorf("the Go leg's row = %+v, want it at the run's tree", ran)
+	}
+}
+
+// TestRowNamesTheHostOfItsLeg: each row of a finished leg, a file with nothing to
+// mutate included, and the host is there under its key once the file is written.
+func TestRowNamesTheHostOfItsLeg(t *testing.T) {
+	files := []string{"a.go", "empty.go"}
+	for host, want := range map[string]string{"helicon": "helicon", "": "local"} {
+		lr, _ := NewLeg(LegResult{
+			Tool: "gremlins", Host: host, Files: files,
+			Report: reportOf("gremlins", map[string]mutation.FileStat{"a.go": {Killed: 1}}),
+		}, scopeOf(files...), recordOrigin)
+		back := reload(t, &Tests{Languages: []LanguageRun{lr}}).Languages[0]
+		for _, f := range files {
+			if got := back.FileResults[f].MeasuredOn; got != want {
+				t.Errorf("a leg on %q: %s is measured on %q, want %q", host, f, got, want)
+			}
+		}
+		if s := asJSON(t, back.FileResults["a.go"]); !strings.Contains(s, `"measured_on": "`+want+`"`) {
+			t.Errorf("a leg on %q: the row is written as %s", host, s)
+		}
+	}
+}
+
+// TestPriorResultSaysWhichHost: the row's own answer first, and the leg's for a
+// row that has none.
+func TestPriorResultSaysWhichHost(t *testing.T) {
+	for _, tc := range []struct{ row, leg, want string }{
+		{"helicon", "anachryon, helicon", "helicon"},
+		{"", "helicon", "helicon"},
+		{"", "anachryon, helicon", "anachryon, helicon"},
+		{"", "", ""},
+	} {
+		r := PriorResult{Row: FileResult{MeasuredOn: tc.row}, Leg: &LanguageRun{MeasuredOn: tc.leg}}
+		if got := r.MeasuredOn(); got != tc.want {
+			t.Errorf("row %q in leg %q: measured on %q, want %q", tc.row, tc.leg, got, tc.want)
+		}
 	}
 }
 
@@ -349,28 +386,89 @@ const legacyTests = `{
   ]
 }`
 
-// TestLegacyTestsJSONRoundTrips: a file from before this record loads, saves
-// back byte for byte, and is neither flagged nor read as having measured
-// nothing.
+// hostlessTests is a record from before rows named their host, with every other
+// key a leg and a row can have.
+const hostlessTests = `{
+  "phase": "p",
+  "generated_at": "2026-03-01T09:30:00Z",
+  "languages": [
+    {
+      "name": "go",
+      "tool": "gremlins",
+      "files": [
+        "a.go"
+      ],
+      "mutation": {
+        "Tool": "gremlins",
+        "Killed": 1,
+        "Survived": 2,
+        "Timeout": 3,
+        "Errors": 4,
+        "Score": 0.5,
+        "Surviving": null,
+        "NotCovered": 5
+      },
+      "file_results": {
+        "a.go": {
+          "killed": 1,
+          "survived": 2,
+          "timeout": 3,
+          "errors": 4,
+          "not_covered": 5,
+          "tree": "aaaa",
+          "commit": "cccc",
+          "measured_at": "2026-03-01T09:00:00Z",
+          "carried": true
+        }
+      },
+      "settings": "fp-go",
+      "measured_on": "helicon",
+      "error": "boom",
+      "remote_transport": true,
+      "ranges": {
+        "a.go": [
+          {
+            "start": 1,
+            "end": 9,
+            "construct": "func A"
+          }
+        ]
+      },
+      "whole_file": {
+        "a.go": "why"
+      }
+    }
+  ]
+}`
+
+// TestLegacyTestsJSONRoundTrips: a file from before this record, or from before
+// its rows named a host, loads and saves back byte for byte. The first is neither
+// flagged nor read as having measured nothing.
 func TestLegacyTestsJSONRoundTrips(t *testing.T) {
-	p := filepath.Join(t.TempDir(), TestsFile)
-	if err := os.WriteFile(p, []byte(legacyTests), 0o644); err != nil {
-		t.Fatal(err)
+	roundTrip := func(body string) *Tests {
+		t.Helper()
+		p := filepath.Join(t.TempDir(), TestsFile)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		tests, err := LoadTests(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tests.Save(p); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != body {
+			t.Errorf("an older record changed on the way through:\n%s\nwant\n%s", b, body)
+		}
+		return tests
 	}
-	old, err := LoadTests(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := old.Save(p); err != nil {
-		t.Fatal(err)
-	}
-	b, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(b) != legacyTests {
-		t.Errorf("an older record changed on the way through:\n%s", b)
-	}
+	roundTrip(hostlessTests)
+	old := roundTrip(legacyTests)
 	if flags := unmeasuredFlags(old); len(flags) != 0 {
 		t.Errorf("an older record was flagged: %q", flags)
 	}

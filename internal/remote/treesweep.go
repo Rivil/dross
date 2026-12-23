@@ -5,7 +5,7 @@ package remote
 // A leg that ends in the ordinary way drops its own tree. This is for the rest:
 // a leg that was killed, a run that died, and a run dross gave up on while the
 // host could not be reached. It runs at the start of every prepare, and on its
-// own (SweepScript).
+// own (SweepScript). KeepScript is for one run the caller names.
 //
 // A tree is removed only on evidence that its run is over. There is no age rule,
 // because a run may be scheduled for any time and measure for hours, and no
@@ -86,10 +86,67 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 		"__off=" + q(" "+strings.Join(ids, " ")+" ") + "\n" +
 		livenessFunc() + groupLeftFunc + removeFunc +
 		"__dross_host_lock() {\n" + LockStatusScript() + "}\n" +
-		sweepFuncs +
+		keepFunc + sweepFuncs +
 		// The probe is handed the run directory as the job's own script spells it.
 		"if cd " + q(t.Workdir) + "; then __dross_sweep; else __dross_say 'could not enter the workdir, so nothing was swept'; fi\n", nil
 }
+
+// KeepScript builds the script that keeps an ended run's finished package reports
+// and lets its tree go. The reports move into the run directory, where the log is
+// already. The run directory stays until DropScript.
+//
+// It is for a run that ended without a result to collect. A sweep does the same
+// for a dead run, but leaves one with an exit code alone, because its tree may
+// still be wanted.
+//
+// It exits non-zero, with the reason on stdout and the tree in place, unless the
+// run is over, nothing it started is left and every report was moved. The process
+// is asked about before the exit code is read, as a sweep does. A run that cannot
+// be judged by its process is over if it has an exit code. Keeping a run that has
+// no tree succeeds, so a script that was cut off can be run again.
+func KeepScript(t Target, id string) (string, error) {
+	p, err := legPathsOf(t, id)
+	if err != nil {
+		return "", err
+	}
+	run, err := RunDir(id)
+	if err != nil {
+		return "", err
+	}
+	q := shellQuote
+	refuse := func(why string) string { return "{ printf 'keep: %s\n' " + q(why) + "; exit 1; }\n" }
+	return "if [ -L " + q(p.leg) + " ] || [ -L " + q(p.run) + " ]; then " + refuse("run "+id+" is a link, which dross never makes") + "fi\n" +
+		"[ -d " + q(p.leg) + " ] || exit 0\n" +
+		treeLock(p.root, refuse) +
+		livenessFunc() + groupLeftFunc + removeFunc + keepFunc +
+		// The probe is handed the run directory as the job's own script spells it.
+		"cd " + q(t.Workdir) + " || " + refuse("could not enter the workdir") +
+		"__dross_live " + q(run) + "\n" +
+		"[ \"$__live\" != alive ] || " + refuse("run "+id+" is still running") +
+		"[ \"$__live\" != unknown ] || [ -s " + q(path.Join(p.run, "exit")) + " ] || " + refuse("could not tell whether run "+id+" is over") +
+		// A reboot ends everything, and the group with that number is then
+		// somebody else's.
+		"[ \"$__live\" = rebooted ] || [ -z \"$__pid\" ] || ! __dross_group_left || " + refuse("something run "+id+" started may still be running") +
+		"__dross_keep " + q(p.leg) + " " + q(p.run) + " || " + refuse("could not keep the reports of run "+id+", so its tree stays") +
+		"__dross_remove " + q(p.leg) + " || " + refuse("could not remove the tree of run "+id), nil
+}
+
+// keepFunc defines `__dross_keep <leg dir> <run dir>`, which moves an ended run's
+// finished package reports into its run directory. The tool's exit code is
+// written after its report, so a report with none beside it may be cut short and
+// is left to go with the tree. The report is moved first: cut off between the
+// two, the next try still finds the code, and moves it after the report.
+const keepFunc = `__dross_keep() {
+local code report to="$2/reports/gremlins"
+for code in "$1"/tree/reports/gremlins/*.exit; do
+[ -s "$code" ] || continue
+report=${code%.exit}.json
+mkdir -p "$to" || return 1
+if [ -f "$report" ]; then mv -f -- "$report" "$to/" || return 1; fi
+mv -f -- "$code" "$to/" || return 1
+done
+}
+`
 
 // sweepFuncs are the shell functions behind sweepText.
 //
@@ -103,12 +160,6 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 // probed once, and only if there is an attached tree to judge. The probe runs in
 // a subshell, which lets go of the lock as it ends. A probe that got no answer
 // keeps every such tree, and is reported: they pile up for as long as it fails.
-//
-// `__dross_keep <leg dir> <run dir>` moves a dead run's finished package reports
-// into its run directory. The tool's exit code is written after its report, so a
-// report with none beside it may be cut short and is left to go with the tree.
-// The report is moved first: cut off between the two, the next sweep still finds
-// the code, and moves it after the report.
 //
 // `__dross_sweep_one <id> <yes|no, written off>` decides about one run:
 //
@@ -159,16 +210,6 @@ pid=$(printf '%s\n' "$__host" | sed -n 's/^holder\.pid=//p')
 case "$run" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
 case "$pid" in ''|0*|*[!0-9]*) return 1 ;; esac
 [ -d "$__proc/1" ] && [ "$run" != "$1" ]
-}
-__dross_keep() {
-local code report to="$2/reports/gremlins"
-for code in "$1"/tree/reports/gremlins/*.exit; do
-[ -s "$code" ] || continue
-report=${code%.exit}.json
-mkdir -p "$to" || return 1
-if [ -f "$report" ]; then mv -f -- "$report" "$to/" || return 1; fi
-mv -f -- "$code" "$to/" || return 1
-done
 }
 __dross_discard() {
 if __dross_remove "$__root/$1" && __dross_remove "$__runs/$1"; then return 0; fi

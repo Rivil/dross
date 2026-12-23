@@ -188,6 +188,56 @@ func TestCollectFetchesHostLog(t *testing.T) {
 	assertCollectArtefacts(t, dir, id)
 }
 
+// TestCollectedLogHasNoBeats, whether or not the run can be collected. gremlins
+// leaves its coverage line open for minutes, so the first beats stand behind it.
+func TestCollectedLogHasNoBeats(t *testing.T) {
+	beat := func(i int) string { return fmt.Sprintf("dross-log/1 r-1 beat %d\n", 1797799100+i) }
+	const start = "dross-log/1 r-1 start 1797799090 \"./a\"\n"
+	const end = "dross-log/1 r-1 end 1797800100 0 yes \"./a\"\n"
+	host := "lock=acquired\n" + start + "Gathering coverage... "
+	want := host + "done in 5m1s\n"
+	for i := range 30 {
+		host += beat(i)
+	}
+	host += "done in 5m1s\n"
+	for i := 30; i < 100; i++ {
+		result := fmt.Sprintf("      KILLED ARITHMETIC_BASE at a.go:%d:2\n", i)
+		host += result + beat(i)
+		want += result
+	}
+	host, want = host+end, want+end
+
+	for _, tc := range []struct {
+		name string
+		st   remote.RunStatus
+		code int
+	}{
+		{"finished", remote.RunStatus{DirExists: true, State: "finished", HasExit: true}, 0},
+		{"dead", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}, exitResultsFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const id = "collect-log-beats"
+			dir := collectRepo(t, id)
+			stubStatus(t, tc.st, nil)
+			detachFetchLog = func(_ remote.Target, _, local string) error {
+				return os.WriteFile(local, []byte(host), 0o644)
+			}
+			var err error
+			captureStdout(t, func() { err = collectDetached(id) })
+			if (err != nil) != (tc.code != 0) || (err != nil && exitCodeOf(err) != tc.code) {
+				t.Fatalf("collect = %v, want exit %d", err, tc.code)
+			}
+			logs := verifyLogs(t, dir, "verify-"+id+"-gremlins-*.log")
+			if len(logs) != 1 {
+				t.Fatalf("verify logs %v, want one", logs)
+			}
+			if got := readLog(t, logs[0]); got != want {
+				t.Errorf("the local log is\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
 // assertCollectArtefacts fails unless the collect wrote both tests.json and
 // verify.toml: the host log is a convenience, and no outcome of its fetch may
 // cost the phase its verdict.

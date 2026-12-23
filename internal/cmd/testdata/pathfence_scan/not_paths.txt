@@ -525,6 +525,7 @@ verify.CriterionResult.Notes notes
 verify.CriterionResult.Status status
 verify.EffectiveRange.Construct construct
 verify.FileResult.Commit commit
+verify.FileResult.MeasuredOn measured_on
 verify.FileResult.Tree tree
 verify.Finding.Severity severity
 verify.Finding.Text text

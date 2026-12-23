@@ -234,6 +234,10 @@ func TestDispatchRecordsTheHostItDispatchedTo(t *testing.T) {
 	if got.Workdir != target.Workdir {
 		t.Errorf("recorded workdir %q, dispatched to %q", got.Workdir, target.Workdir)
 	}
+	// The log is read by the recorded id, so it has to be marked with that one.
+	if want := "dross-log/1 " + got.RunID + " start"; len(rec.scripts) != 1 || !strings.Contains(rec.scripts[0], want) {
+		t.Errorf("the job does not mark its log with %q:\n%s", want, rec.scripts)
+	}
 	// The granted workdir, so that a suite about to sync there still finds the run
 	// it will compete with.
 	if w := inFlightRunWarning([]localstore.DetachedRun{*got}, *target, time.Minute, func(localstore.DetachedRun) (remote.RunStatus, error) {
@@ -456,7 +460,7 @@ func TestDetachRefusesWithoutAReachableHost(t *testing.T) {
 // gets from os.Remove, and it cannot be skipped because rsync --delete will not
 // clear it (reports/ is gitignored, and the sync filter protects ignored paths).
 func TestDetachSequenceClearsEachReportBeforeItsPackage(t *testing.T) {
-	seq := detachSequence("/tree", "/packages", detachStepsFixture())
+	seq := detachSequence("r-1", "/tree", "/packages", detachStepsFixture())
 	for _, s := range detachStepsFixture() {
 		rm := "rm -f '" + s.ReportRel + "'"
 		if !strings.Contains(seq, rm) {
@@ -476,7 +480,7 @@ func TestDetachSequenceClearsEachReportBeforeItsPackage(t *testing.T) {
 // packages after it — `&&` would report the remainder as unmeasured when they
 // were simply never attempted.
 func TestDetachSequenceSurvivesAFailingPackage(t *testing.T) {
-	seq := detachSequence("/tree", "/packages", detachStepsFixture())
+	seq := detachSequence("r-1", "/tree", "/packages", detachStepsFixture())
 	if strings.Contains(seq, "&&") {
 		t.Errorf("the sequence short-circuits on the first failing package:\n%s", seq)
 	}
@@ -494,12 +498,13 @@ func TestDetachSequenceSurvivesAFailingPackage(t *testing.T) {
 // comes from.
 func TestDetachSequenceRecordsEachPackagesOwnExitCode(t *testing.T) {
 	steps := detachStepsFixture()
-	seq := detachSequence("/tree", "/packages", steps)
+	seq := detachSequence("r-1", "/tree", "/packages", steps)
 
 	for _, s := range steps {
 		record := `'` + s.Package + `'; __c=$?; printf '%s\n' "$__c" > '` + s.ExitRel + `'`
 		// `$?` is whatever ran last, so it is taken immediately after this
-		// package's own argv, which ends with the package.
+		// package's own argv, which ends with the package. A log mark between
+		// them would hand every package the mark's own 0.
 		if !strings.Contains(seq, record) {
 			t.Errorf("the sequence does not record %s's exit code:\n%s", s.Package, seq)
 		}
@@ -530,7 +535,7 @@ func TestDetachSequenceRecordsEachPackagesOwnExitCode(t *testing.T) {
 // quoted twice on its way to the host, and a word that escaped here escapes
 // everywhere downstream.
 func TestDetachSequenceQuotesEveryWord(t *testing.T) {
-	seq := detachSequence("/a 'tree", "/a b/packages", []mutation.PackageStep{{
+	seq := detachSequence("r-1", "/a 'tree", "/a b/packages", []mutation.PackageStep{{
 		Package:   "./a b;c",
 		ReportRel: "reports/gremlins/a b;c.json",
 		Argv:      []string{"gremlins", "unleash", "./a b;c"},
@@ -573,7 +578,7 @@ func TestDetachSequenceCarriesAScopedStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	packages := filepath.Join(bin, "packages")
-	cmd := exec.Command(bash, "-c", detachSequence(root, packages, steps))
+	cmd := exec.Command(bash, "-c", detachSequence("r-1", root, packages, steps))
 	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("the sequence failed: %v\n%s", err, out)

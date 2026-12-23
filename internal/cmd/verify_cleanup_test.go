@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -379,8 +380,8 @@ func TestCollectDropsOnlyAfterTheVerdict(t *testing.T) {
 	}
 }
 
-// TestRefusedCollectRemovesNothing, and stamps the record only where the reports
-// themselves were the reason.
+// TestRefusedCollectRemovesNothing, and stamps the record only where the run is
+// known to have died or failed, or where the reports themselves were the reason.
 func TestRefusedCollectRemovesNothing(t *testing.T) {
 	const id = "collect"
 	finished := remote.RunStatus{DirExists: true, State: "finished", HasExit: true}
@@ -398,10 +399,10 @@ func TestRefusedCollectRemovesNothing(t *testing.T) {
 	}{
 		{"host unreachable", remote.RunStatus{}, errUnreachable, nil, "running"},
 		{"running", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil, nil, "running"},
-		{"dead", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}, nil, nil, "running"},
+		{"dead", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}, nil, nil, stateDead},
 		{"unconfirmed", remote.RunStatus{DirExists: true, State: "running"}, nil, nil, "running"},
 		{"directory gone", remote.RunStatus{}, nil, nil, "running"},
-		{"a package failed", packageFailed, nil, nil, "running"},
+		{"a package failed", packageFailed, nil, nil, stateFailed},
 		{"connection lost while fetching", failed, nil, func(remote.Target, string, []mutation.PackageStep) error {
 			return errUnreachable
 		}, "running"},
@@ -523,6 +524,338 @@ func TestKeptReportsGoFromTheirOwnHost(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// --- a verify that reused the run -------------------------------------------------
+
+// reusable is a phase whose run died once it was done with finished. owed is what the
+// host has of the run.
+func reusable(t *testing.T, finished ...string) (l *twoLegs, run *localstore.DetachedRun, e *earlierRun, owed localstore.HostLeftover) {
+	t.Helper()
+	l = twoLegsRepo(t, "reusable", nil, "pkg/a.go", "pkg/b.go")
+	_, run = l.dispatched()
+	return l, run, l.diedAfter(run.RunID, finished...), hostDirsOf(*run)[0]
+}
+
+// wantKept: the run is on record as run was but for what it came to, and nothing was
+// asked of its host or is owed to it.
+func (l *twoLegs) wantKept(run *localstore.DetachedRun, state string) {
+	l.t.Helper()
+	want := *run
+	want.State = state
+	if got := recordOf(l.t, l.root(), l.id); !reflect.DeepEqual(got, want) {
+		l.t.Errorf("the run's record is %+v, want %+v", got, want)
+	}
+	if len(l.rec.cleanups) != 0 {
+		l.t.Errorf("something was removed from the host: %+v", l.rec.cleanups)
+	}
+	wantLeftovers(l.t, l.root())
+}
+
+// wantDropped: the host was sent the drop of each of these and nothing else.
+func (l *twoLegs) wantDropped(dirs ...localstore.HostLeftover) {
+	l.t.Helper()
+	var want []hostCall
+	for _, d := range dirs {
+		want = append(want, hostCall{remote.Target{Host: d.Host, Workdir: d.Workdir}, dropScriptOf(l.t, d.Host, d.Workdir, d.RunID)})
+	}
+	if !reflect.DeepEqual(l.rec.cleanups, want) {
+		l.t.Errorf("the hosts were sent %+v, want the drops %+v", l.rec.cleanups, want)
+	}
+}
+
+// wantOnlyRetired: the hosts were asked to remove what run has there, and for nothing
+// else: no push, no tree and no start.
+func (l *twoLegs) wantOnlyRetired(run *localstore.DetachedRun) {
+	l.t.Helper()
+	if slices.ContainsFunc(l.rec.order, func(step string) bool { return step != "cleanup" }) {
+		l.t.Errorf("the host saw %v, want cleanups alone", l.rec.order)
+	}
+	l.wantDropped(hostDirsOf(*run)...)
+}
+
+// TestVerifyRetiresTheRunItReused, on a fake host that gets the real scripts, and with
+// the reports that run kept from one before it.
+func TestVerifyRetiresTheRunItReused(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		finished []string
+	}{
+		{"attached", nil, []string{"pkg/a.go"}},
+		{"nothing to dispatch", []string{"--detach"}, []string{"pkg/a.go", "pkg/b.go"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, run, e, _ := reusable(t, tc.finished...)
+			f := newFakeRuns(t)
+			onHost := f.run(l.id, run.RunID, true, map[string]string{"state": "running", "log": "x\n"})
+			run.Host, run.Workdir, run.RunDir, run.TreeDir = onHost.Host, onHost.Workdir, onHost.RunDir, onHost.TreeDir
+			run.Retained = &localstore.RetainedRun{Host: f.tgt.Host, Workdir: f.tgt.Workdir, RunDir: ".dross-runs/r-0"}
+			mustWrite(t, filepath.Join(f.runDir("r-0"), "log"), "x\n")
+			mustWrite(t, filepath.Join(f.runDir("r-9"), "log"), "x\n")
+			rerecord(t, l.root(), *run)
+			e.onStep = func(step string) {
+				if step != "cleanup" {
+					return
+				}
+				// The verdict is on disk, and the run is off the record but noted.
+				tests, _ := carryRecord(t, l.dir, l.id)
+				if row := rowOf(tests, "pkg/a.go"); !row.Carried || row.Killed != 2 {
+					t.Errorf("a.go = %+v when the host is asked to delete, want the run's result", row)
+				}
+				assertRunCleared(t, l.root(), l.id)
+				c := l.rec.cleanups[len(l.rec.cleanups)-1]
+				if left := leftoversIn(t, l.root()); !slices.ContainsFunc(left, func(h localstore.HostLeftover) bool {
+					return c.script == dropScriptOf(t, h.Host, h.Workdir, h.RunID)
+				}) {
+					t.Errorf("what is about to be removed is not noted: %+v", left)
+				}
+				if _, err := remote.ExecScript(c.target, c.script); err != nil {
+					t.Errorf("the drop failed on the host: %v", err)
+				}
+			}
+			out := l.resumed(e, tc.args...)
+
+			if !strings.Contains(out, "recorded the results of run "+run.RunID+" on "+f.tgt.Host+"\n") {
+				t.Errorf("the output does not say what became of the run:\n%s", out)
+			}
+			assertRunCleared(t, l.root(), l.id)
+			wantLeftovers(t, l.root())
+			f.wantGone(f.runDir(run.RunID), f.leg(run.RunID), f.runDir("r-0"))
+			f.wantThere(f.runDir("r-9"), filepath.Join(f.tgt.Workdir, "a.go"))
+
+			again := &earlierRun{}
+			out = l.resumed(again)
+			if strings.Contains(out, "resuming run") || len(l.rec.asked) != 0 || len(again.logs) != 0 {
+				t.Errorf("the next verify still looks at the run (state read from %v, log from %v):\n%s", l.rec.asked, again.logs, out)
+			}
+			l.wantDropped()
+			if tests, _ := carryRecord(t, l.dir, l.id); rowOf(tests, "pkg/a.go").Killed != 2 {
+				t.Errorf("a.go = %+v, want it carried on", rowOf(tests, "pkg/a.go"))
+			}
+		})
+	}
+}
+
+// TestRunOutlivesAVerifyThatRecordedNothing: a file that cannot be written, or a host
+// that is held under --no-wait. The next verify reuses the run then.
+func TestRunOutlivesAVerifyThatRecordedNothing(t *testing.T) {
+	t.Run("the write fails", func(t *testing.T) {
+		l, run, e, _ := reusable(t, "pkg/a.go")
+		// A directory that is not empty cannot be written over.
+		tests, _ := verify.FilePaths(l.root(), l.id)
+		mustWrite(t, filepath.Join(tests, "x"), "")
+		var err error
+		captureStderr(t, func() { _, err = l.over(e) })
+		if err == nil {
+			t.Fatal("the verify wrote its record")
+		}
+		l.wantKept(run, stateDead)
+		if err := os.RemoveAll(tests); err != nil {
+			t.Fatal(err)
+		}
+		if out := l.resumed(e); !strings.Contains(out, "resuming run "+run.RunID+" on helicon: reusing 1 file(s), measuring 1\n") {
+			t.Errorf("the run is not reused again:\n%s", out)
+		}
+	})
+	t.Run("only tests.json is written", func(t *testing.T) {
+		l, run, e, _ := reusable(t, "pkg/a.go")
+		_, toml := verify.FilePaths(l.root(), l.id)
+		mustWrite(t, filepath.Join(toml, "x"), "")
+		var err error
+		captureStderr(t, func() { _, err = l.over(e) })
+		if err == nil {
+			t.Fatal("the verify wrote its record")
+		}
+		l.wantKept(run, stateDead)
+		if err := os.RemoveAll(toml); err != nil {
+			t.Fatal(err)
+		}
+		if p := readProgress(l.root(), *run, died(), nil); !p.resumes {
+			t.Errorf("status says %q, want a resume", p.said)
+		}
+		if out := l.resumed(e); !strings.Contains(out, "resuming run "+run.RunID+" on helicon: reusing 1 file(s), measuring 1\n") {
+			t.Errorf("the run is not reused again:\n%s", out)
+		}
+		assertRunCleared(t, l.root(), l.id)
+	})
+	t.Run("the host is held", func(t *testing.T) {
+		l, run, e, _ := reusable(t, "pkg/a.go")
+		free := configuredAdaptersFn
+		useCarryLegs(t, &busyAdapter{})
+		if _, err := l.over(e, "--no-wait"); exitCodeOf(err) != exitVerifyHostBusy {
+			t.Fatalf("err = %v, want the busy refusal", err)
+		}
+		l.wantKept(run, stateDead)
+		configuredAdaptersFn = free
+		if out := l.resumed(e); !strings.Contains(out, "resuming run "+run.RunID+" on helicon: reusing 1 file(s), measuring 1\n") {
+			t.Errorf("the run is not reused again:\n%s", out)
+		}
+	})
+}
+
+// TestBoardFailureStillRetiresTheRun, and its exit code comes back.
+func TestBoardFailureStillRetiresTheRun(t *testing.T) {
+	l := twoLegsRepo(t, "reusable", nil, "pkg/a.go", "pkg/b.go")
+	countingBoard(t, failingBoard)
+	_, run := l.dispatched()
+	if _, err := l.over(l.diedAfter(run.RunID, "pkg/a.go")); exitCodeOf(err) != exitVerifyBoardFailed {
+		t.Fatalf("err = %v, want exit code %d", err, exitVerifyBoardFailed)
+	}
+	assertRunCleared(t, l.root(), l.id)
+	l.wantDropped(hostDirsOf(*run)...)
+	wantLeftovers(t, l.root())
+}
+
+// TestHostDownAfterTheVerdict costs a note, and not the verify.
+func TestHostDownAfterTheVerdict(t *testing.T) {
+	l, run, e, owed := reusable(t, "pkg/a.go")
+	e.down = "helicon" // its log is still read
+	errOut := captureStderr(t, func() { l.resumed(e) })
+	if !strings.Contains(errOut, "run "+run.RunID+"'s directories may still be on helicon") {
+		t.Errorf("stderr: %q", errOut)
+	}
+	assertRunCleared(t, l.root(), l.id)
+	l.wantDropped(owed)
+	wantLeftovers(t, l.root(), owed)
+}
+
+// TestVerifyLeavesTheReplacement of the run it reused, which another terminal
+// dispatched while this one was measuring. A run that keeps the reused one's reports
+// needs them. One that does not leaves them to this verify.
+func TestVerifyLeavesTheReplacement(t *testing.T) {
+	for _, keeps := range []bool{true, false} {
+		t.Run(fmt.Sprintf("keeps=%v", keeps), func(t *testing.T) {
+			l, run, e, owed := reusable(t, "pkg/a.go")
+			run.Retained = &localstore.RetainedRun{Host: "third", Workdir: "/srv/k", RunDir: ".dross-runs/r-0"}
+			rerecord(t, l.root(), *run)
+			var next detachedRun
+			choose := configuredAdaptersFn
+			configuredAdaptersFn = func(p *project.Project, root string, skip bool, id string, w remote.WaitPolicy) ([]mutation.Adapter, mutationTuning, error) {
+				if keeps {
+					rec := *run
+					rec.RunID, rec.RunDir, rec.TreeDir = "r-2", ".dross-runs/r-2", ""
+					if _, err := recordDispatch(root, rec, &replacedRun{rec: *run, state: stateDead}); err != nil {
+						t.Fatal(err)
+					}
+					next = recordOf(t, root, id)
+				} else {
+					next = replaceMeanwhile(t, root, id)
+				}
+				return choose(p, root, skip, id, w)
+			}
+			errOut := captureStderr(t, func() { l.resumed(e) })
+			if !strings.Contains(errOut, "now has detached run r-2 on helicon") {
+				t.Errorf("the verify does not say that r-2 has taken over: %q", errOut)
+			}
+			if keeps {
+				if next.Retained == nil || next.Retained.RunDir != run.RunDir {
+					t.Fatalf("fixture: r-2 keeps %+v, want the reports of %s", next.Retained, run.RunID)
+				}
+				l.wantDropped()
+				wantReplacementKept(t, l.root(), next, "r-0") // which that dispatch owes
+				return
+			}
+			l.wantDropped(owed)
+			wantReplacementKept(t, l.root(), next)
+		})
+	}
+}
+
+// TestVerifyThatReusedNothingLeavesTheRun, though it writes its record.
+func TestVerifyThatReusedNothingLeavesTheRun(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		stErr error
+		edit  bool
+		state string
+	}{
+		{"--full", []string{"--full"}, nil, false, "scheduled"},
+		{"--skip-mutation", []string{"--skip-mutation"}, nil, false, "scheduled"},
+		{"host unreachable", nil, errUnreachable, false, "scheduled"},
+		{"what it finished has changed", nil, nil, true, stateDead},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, run, e, _ := reusable(t, "pkg/a.go")
+			e.stErr = tc.stErr
+			if tc.edit {
+				l.edit("pkg/a.go", "2 > 1")
+			}
+			l.resumed(e, tc.args...)
+			carryRecord(t, l.dir, l.id)
+			l.wantKept(run, tc.state)
+		})
+	}
+}
+
+// TestFailedLegKeepsWhatWasReused: the results are in last_measured by the time the
+// run goes, and the next verify carries them.
+func TestFailedLegKeepsWhatWasReused(t *testing.T) {
+	l, run, e, owed := reusable(t, "pkg/a.go")
+	leg := goLeg()
+	leg.err = errors.New("the tool broke")
+	useCarryLegs(t, leg, l.ts)
+	checked := false
+	e.onStep = func(step string) {
+		if step != "cleanup" {
+			return
+		}
+		checked = true
+		tests, _ := carryRecord(t, l.dir, l.id)
+		if len(tests.LastMeasured) != 1 || tests.LastMeasured[0].FileResults["pkg/a.go"].Killed != 2 {
+			t.Errorf("last_measured is %+v when the run goes, want a.go's result", tests.LastMeasured)
+		}
+	}
+	l.resumed(e)
+	if !checked {
+		t.Error("the run was not removed")
+	}
+	assertRunCleared(t, l.root(), l.id)
+	l.wantDropped(owed)
+
+	leg.err, leg.runs = nil, nil
+	l.resumed(&earlierRun{})
+	wantFiles(t, "the next verify", leg.last(t), "pkg/b.go")
+	tests, _ := carryRecord(t, l.dir, l.id)
+	if a := rowOf(tests, "pkg/a.go"); !a.Carried || a.Killed != 2 || a.Tree != run.MeasuredTree || a.MeasuredOn != "helicon" {
+		t.Errorf("a.go = %+v, want the dead run's result", a)
+	}
+}
+
+// TestUnreadResultsOutliveAFailedLeg: b.go comes from the plan kept here, and the
+// connection went before the log that has a.go's result was read. With a.go measured
+// after all, the run has nothing more to give. Otherwise it has, and stays.
+func TestUnreadResultsOutliveAFailedLeg(t *testing.T) {
+	for _, fails := range []bool{true, false} {
+		t.Run(fmt.Sprintf("fails=%v", fails), func(t *testing.T) {
+			l := twoLegsRepo(t, "unread", nil, "pkg/a.go", "pkg/b.go")
+			l.attached()
+			l.edit("pkg/a.go", "2 > 1")
+			_, run := l.dispatched()
+			tests, toml := verify.FilePaths(l.root(), l.id)
+			for _, p := range []string{tests, toml} {
+				if err := os.Remove(p); err != nil {
+					t.Fatal(err)
+				}
+			}
+			leg := goLeg()
+			if fails {
+				leg.err = errors.New("the tool broke")
+			}
+			useCarryLegs(t, leg, l.ts)
+			out := l.resumed(&earlierRun{st: died(), logErr: errUnreachable})
+			if !strings.Contains(out, "resuming run "+run.RunID+" on helicon: reusing 1 file(s), measuring 1\n") {
+				t.Fatalf("fixture: b.go is not reused from the plan:\n%s", out)
+			}
+			if fails {
+				l.wantKept(run, stateDead)
+				return
+			}
+			assertRunCleared(t, l.root(), l.id)
+			l.wantDropped(hostDirsOf(*run)...)
+		})
 	}
 }
 

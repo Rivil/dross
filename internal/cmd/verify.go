@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -49,7 +48,8 @@ import (
 //  2. Read phases/<id>/spec.toml + phases/<id>/changes.json
 //  3. Group touched files by language
 //  4. For each language with an adapter: run mutation testing over the files
-//     that changed since an earlier run measured them, or over all with --full
+//     that changed since an earlier run measured them, or over all with --full.
+//     A detached run that died or failed counts as one, for the files it finished
 //  5. Aggregate into tests.json, with the earlier results of the other files
 //  6. Write a verify.toml skeleton (verdict = pending) for /dross-verify
 //     to fill in criterion-to-test mappings + final verdict.
@@ -185,7 +185,13 @@ func Verify() *cobra.Command {
 				return err
 			}
 			settings := verify.SettingsFingerprints(proj.Mutation)
+			// A run that measures nothing reuses nothing either.
+			var earlier *recordedRun
+			if !skipMutation {
+				earlier = readRecordedRun(root, phaseID, detach, full)
+			}
 			run, err := planMeasureRun(proj, root, phaseID, verify.CarryInput{
+				Salvaged: earlier.results(),
 				Tree:     measured.Tree,
 				Files:    files,
 				Scope:    scope,
@@ -195,6 +201,7 @@ func Verify() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			run.recorded = earlier
 			if detach {
 				if len(run.measure()) > 0 || len(run.carry()) == 0 {
 					return detachVerify(proj, root, phaseID, run, dispatchedWith{
@@ -277,7 +284,12 @@ func Verify() *cobra.Command {
 				ran = adapters
 			}
 			t = run.merge(t, scope)
-			return finishVerify(root, phaseID, spec, t, run.measuredOn(ran, tuning, t), gone)
+			err = finishVerify(root, phaseID, spec, t, run.measuredOn(ran, tuning, t), gone)
+			if !run.usedUpRecorded(t) {
+				return err
+			}
+			rec := run.recorded.rec
+			return retireRun(root, rec, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
 		},
 	}
 	c.Flags().BoolVar(&skipMutation, "skip-mutation", false,
@@ -318,7 +330,11 @@ type dispatchedWith struct {
 // has to measure on the granted host, and returns. What run carries stays here,
 // in the dispatch record, until the collect.
 func detachVerify(proj *project.Project, root, phaseID string, run *measureRun, with dispatchedWith) error {
-	// Before a host is asked for anything.
+	old, err := run.recorded.replaces()
+	if err != nil {
+		return err
+	}
+	// Before a host is asked for.
 	if err := run.refuseOtherLegs(phaseID); err != nil {
 		return err
 	}
@@ -355,7 +371,7 @@ func detachVerify(proj *project.Project, root, phaseID string, run *measureRun, 
 	run.print()
 	eta := announceGremlinsETA(repoDir, files, adapters)
 	return dispatchPlanned(root, proj.Project.Name, phaseID, steps, tuning.Target, with.startAt, &plannedDispatch{
-		measured: with.measured, plan: plan, eta: eta,
+		measured: with.measured, plan: plan, eta: eta, old: old,
 	})
 }
 
@@ -481,10 +497,17 @@ func newRunID(now time.Time) string {
 // It is recorded twice. The exit file beside the report is fetched with it at
 // collect. The line in packages is what a status read has, before anything is
 // fetched: the code, whether there is a report, and the package.
-func detachSequence(treeDir, packages string, steps []mutation.PackageStep) string {
-	parts := []string{"cd " + testlane.ShellQuote(treeDir) + " || exit 1", "mkdir -p reports/gremlins"}
+//
+// The log is marked as run runID's: where each package starts and ends, and the
+// time every few seconds in between (see mutation.LogMarks). Should the run die,
+// that is what says which files it had finished. The end mark comes before the
+// packages line, so that the sequence still exits with the last one's status: a
+// line that could not be written must not end in a 0 (see judgeEnded).
+func detachSequence(runID, treeDir, packages string, steps []mutation.PackageStep) string {
+	marks := mutation.LogMarks{RunID: runID}
+	parts := []string{"cd " + testlane.ShellQuote(treeDir) + " || exit 1", "mkdir -p reports/gremlins", marks.Begin()}
 	for _, s := range steps {
-		parts = append(parts, "rm -f "+testlane.ShellQuote(s.ReportRel))
+		parts = append(parts, marks.Start(s.Package), "rm -f "+testlane.ShellQuote(s.ReportRel))
 		if s.ExitRel != "" {
 			// Cleared with the report and for the same reason: a code left by
 			// a previous dispatch would be read as this run's.
@@ -500,9 +523,10 @@ func detachSequence(treeDir, packages string, steps []mutation.PackageStep) stri
 		}
 		parts = append(parts,
 			"if [ -s "+testlane.ShellQuote(s.ReportRel)+" ]; then __r=yes; else __r=no; fi",
+			marks.End(s.Package, "__c", "__r"),
 			"printf '%s %s %s\\n' \"$__c\" \"$__r\" "+testlane.ShellQuote(packageLabel(s.Package))+" >> "+testlane.ShellQuote(packages))
 	}
-	return strings.Join(parts, "; ")
+	return strings.Join(append(parts, marks.Finish()), "; ")
 }
 
 // maxPackageLabel is the longest name, in bytes, that remote.ParseStatus takes
@@ -632,7 +656,8 @@ func abandonDispatch(root string, rec localstore.DetachedRun, started bool, caus
 //
 // A phase whose recorded run is over and cannot be collected has it replaced, and
 // only once the new run is recorded is anything of the old one removed. Any other
-// recorded run is a refusal (see runToReplace).
+// recorded run is a refusal (see runToReplace), and so is one that is not the run
+// the dispatch was planned from (see requirePlannedRun).
 //
 // The host lock's holder is stamped HERE, with the run id this dispatch mints,
 // so the identity a waiter sees on the host is the identity `verify status`
@@ -651,16 +676,26 @@ type plannedDispatch struct {
 	plan     *detachPlan
 	// eta is the estimate that was printed, nil when there was none.
 	eta *gremlinsETA
+	// old is the recorded run plan was made from, which the new one replaces. It is
+	// nil when the phase had none.
+	old *replacedRun
 }
 
 // dispatchPlanned is dispatchDetached for a run that was planned. With p nil it
-// takes the tree itself, and records neither a plan nor an estimate.
+// looks at the recorded run and takes the tree itself, and records neither a plan
+// nor an estimate.
 func dispatchPlanned(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, p *plannedDispatch) error {
 	repoDir := filepath.Dir(root)
 
 	// Checked before the push, which is the expensive part: a phase that
 	// already has a run in flight must not rsync a tree to a host first.
-	old, err := runToReplace(root, phaseID)
+	var old *replacedRun
+	var err error
+	if p == nil {
+		old, err = runToReplace(root, phaseID)
+	} else {
+		old, err = p.old, requirePlannedRun(root, phaseID, p.old)
+	}
 	if err != nil {
 		return err
 	}
@@ -709,7 +744,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		return err
 	}
 	script, err := remote.DetachScript(stamped, runDir, []string{"bash", "-c",
-		detachSequence(tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
+		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
 	if err != nil {
 		return err
 	}
@@ -1055,6 +1090,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			"could not reach %s to read run %s — the run's state is unknown, not failed: %w",
 			rec.Host, rec.RunID, err)}
 	}
+	noteRunOver(root, *rec, st)
 	switch v := judgeRun(*rec, st); v.outcome {
 	case outcomeFinished:
 		// The one outcome there is something to collect from.
@@ -1079,13 +1115,24 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 		// The reports are not fetched, but the host's log is: it is where the
 		// tool said what went wrong. The record stays, since it is what
-		// --cancel finds the run by.
-		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), target, rec.RunDir)
+		// --cancel finds the run by, and what a resume goes by.
+		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), *rec)
+		p := readProgress(root, *rec, st, nil)
+		next := fmt.Sprintf("Dispatch again with `dross verify %s --detach`, which replaces it, or", phaseID)
+		switch {
+		case p.resumes:
+			// The line before has said how to go on.
+			next = "To give up what it finished,"
+		case st.GroupLeft:
+			next = "Dispatch again once that has ended, or"
+		case p.connectionLost:
+			next = "Ask again once " + rec.Host + " answers, or"
+		}
 		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
 			"run %s on %s failed — %s.\n"+
-				"Nothing was collected. Dispatch again with `dross verify %s --detach`, which replaces it, "+
-				"or clear it with `dross verify status --cancel %s`",
-			rec.RunID, rec.Host, v.why, phaseID, phaseID)}
+				"It %s.\n"+
+				"Nothing was collected. %s clear it with `dross verify status --cancel %s`",
+			rec.RunID, rec.Host, v.why, p.said, next, phaseID)}
 	default:
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"run %s on %s can't be confirmed — %s.\n"+
@@ -1123,7 +1170,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"could not fetch run %s's reports from %s: %w", rec.RunID, rec.Host, err)}
 	}
-	collectHostLog(repoDir, phaseID, g.Name(), target, rec.RunDir)
+	collectHostLog(repoDir, phaseID, g.Name(), *rec)
 
 	useMeasuredSource([]mutation.Adapter{g}, repoDir, measured)
 
@@ -1154,28 +1201,15 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		Scope:       scope,
 		Skipped:     c.skipped,
 	}
-	// The same planner the attached path runs, so a collected leg carries the
-	// same provenance an attached one would — whole_file for every file, with
-	// its reason — rather than nothing. A ZERO Gremlins, not the tuned
-	// constructor: PlanRanges is pure and only type-asserts RangeRunner, and
-	// this path must not build anything that could run.
-	//
-	// Only the files gremlins can mutate: the attached path groups by
-	// Dispatch before it plans, so its leg never lists README.md; the
-	// collected leg must say the same, or its whole-file count over-reads by
-	// every non-Go file in scope.
-	legFiles := mutation.Supported(&mutation.Gremlins{}, files)
-	ranges := verify.PlanRanges(&mutation.Gremlins{}, legFiles, scope, nil)
-	leg, dropped := verify.NewLeg(verify.LegResult{
-		Tool: g.Name(),
-		// rec.Host, not the grant: this leg's numbers came off the machine the
-		// dispatch record named, and re-deriving it here would stamp today's
-		// pool onto a report measured hours ago somewhere else.
-		Host:   rec.Host,
-		Files:  legFiles,
-		Plan:   ranges,
-		Report: report,
-	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt, Settings: c.settings})
+	if lost := c.run.takeNewer(root, phaseID, scope); len(lost) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: the phase's record has a newer result than the one run %s reused for %s, but that record can't be used, "+
+			"so nothing is recorded for them: they count as not measured, and the next verify measures them\n", rec.RunID, cappedNames(lost))
+		// In the leg and without a row, like a file the run itself missed.
+		files = slices.Concat(files, lost)
+		slices.Sort(files)
+		report.NotMeasured = slices.Concat(report.NotMeasured, lost)
+	}
+	leg, dropped := detachedLeg(*rec, files, report, scope, c.settings)
 	t.Languages = append(t.Languages, leg)
 	t.OutOfScope = append(t.OutOfScope, dropped...)
 
@@ -1189,38 +1223,79 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	t = c.run.merge(t, scope)
 	// The recorded host once more, and the machines the carried results are from.
 	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
-	// A board failure comes back after the artefacts are written: the run is
-	// collected all the same, so its record is cleared before the failure is
-	// returned — otherwise a 500 on the tracker would strand the run.
-	finishErr := finishVerify(root, phaseID, spec, t, measuredOn, c.gone)
+	return retireRun(root, *rec, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
+		fmt.Sprintf("collected run %s from %s", rec.RunID, rec.Host))
+}
+
+// retireRun ends rec's run once its results are in the phase's record: the run's own
+// record goes, and then its directories. finishErr is what finishVerify returned, and
+// said is printed when the run's record is gone.
+//
+// Nothing is touched unless the verdict is on disk, since until then the host's copy
+// is the only one. A board failure comes after the verdict was written, so the run is
+// retired all the same: otherwise a 500 on the tracker would strand it.
+//
+// An error from here is returned beside the board's, never instead of it: the board's
+// exit code is what tells a caller that the verdict was written.
+func retireRun(root string, rec localstore.DetachedRun, finishErr error, said string) error {
 	var ec *ExitCodeError
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
 	}
-	// Only now, with the verdict on disk, is there nothing left to need the
-	// host's copy for.
-	//
-	// From here an error is returned beside the board's, never instead of it: the
-	// board's exit code is what tells a caller that the verdict was written.
-	dirs := hostDirsOf(*rec)
+	dirs := hostDirsOf(rec)
 	if err := noteLeftovers(root, dirs); err != nil {
 		return errors.Join(finishErr, err)
 	}
 	var replaced *localstore.RunReplacedError
 	// Whether there was still a record is not asked: with the verdict written, one
 	// that a cancel took away meanwhile comes to the same as one cleared here.
-	switch _, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID); {
+	switch _, err := localstore.ClearDetachedRunID(root, filepath.Dir(root), rec.Phase, rec.RunID); {
 	case err == nil:
 	case errors.As(err, &replaced):
-		// The reports this run kept are the new run's to keep or let go.
-		dirs = dirs[:1]
-		fmt.Fprintf(os.Stderr, "warning: run %s was replaced while it was being collected: %v — that run is left as it is\n", rec.RunID, replaced)
+		// The reports this run kept are the new run's to keep or let go, and so are
+		// this run's own when the new one keeps those.
+		needed := hostDirsOf(replaced.Now)
+		dirs = slices.DeleteFunc(dirs[:1], func(d localstore.HostLeftover) bool {
+			return slices.ContainsFunc(needed, func(n localstore.HostLeftover) bool {
+				return n.Host == d.Host && n.Workdir == d.Workdir && n.RunID == d.RunID
+			})
+		})
+		fmt.Fprintf(os.Stderr, "warning: run %s was replaced while its results were being recorded: %v — that run is left as it is\n", rec.RunID, replaced)
 	default:
 		return errors.Join(finishErr, err)
 	}
-	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
+	Printf("%s\n", said)
 	dropLeftovers(root, dirs)
 	return finishErr
+}
+
+// detachedLeg is the record of what the detached run rec measured of files, and the
+// survivors it found outside scope. A collect and the salvage of a run that did not
+// end well (salvageRun) both build it here, so a file cannot come to be recorded
+// differently by the two.
+//
+// The same planner the attached path runs, so a detached leg carries the same
+// provenance an attached one would — whole_file for every file, with its reason —
+// rather than nothing. A ZERO Gremlins, not the tuned constructor: PlanRanges is
+// pure and only type-asserts RangeRunner, and this path must not build anything
+// that could run.
+//
+// Only the files gremlins can mutate: the attached path groups by Dispatch before
+// it plans, so its leg never lists README.md; the detached leg must say the same,
+// or its whole-file count over-reads by every non-Go file in scope.
+func detachedLeg(rec localstore.DetachedRun, files []string, report *mutation.Report, scope *verify.Scope, settings map[string]string) (verify.LanguageRun, []verify.OutOfScopeMutant) {
+	g := &mutation.Gremlins{}
+	legFiles := mutation.Supported(g, files)
+	return verify.NewLeg(verify.LegResult{
+		Tool: g.Name(),
+		// rec.Host, not the grant: this leg's numbers came off the machine the
+		// dispatch record named, and re-deriving it here would stamp today's
+		// pool onto a report measured hours ago somewhere else.
+		Host:   rec.Host,
+		Files:  legFiles,
+		Plan:   verify.PlanRanges(g, legFiles, scope, nil),
+		Report: report,
+	}, scope, verify.Origin{Commit: rec.MeasuredCommit, Tree: rec.MeasuredTree, At: rec.DispatchedAt, Settings: settings})
 }
 
 // collection is what collectDetachedFrom needs to know of a run besides its
@@ -1344,7 +1419,11 @@ var statusNow = time.Now
 // its elapsed time beside it. Any other outcome — finished, failed, gone, or
 // one that can't be confirmed — prints no ETA: there is nothing left to plan
 // around. An unreachable host is the one exception: its recorded ETA is all
-// status has, so it is printed beside the labelled recorded state.
+// status has, so it is printed beside the labelled recorded state, unless that
+// state says that the run is over.
+//
+// A run that died or failed has its log read as well, to say how much of it a
+// resume can use.
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -1370,11 +1449,16 @@ func printDetachedStatus() error {
 			// recorded value unqualified would present a dispatch-time guess
 			// as an observation.
 			Printf("  state    %s (recorded — %s did not answer)\n", r.State, r.Host)
+			if r.State == stateDead || r.State == stateFailed {
+				Printf("  %s\n", readProgress(root, r, st, serr).said)
+				continue
+			}
 			// The ETA is the record's own, so it survives an unreachable
 			// host; elapsed needs the host's clock and does not.
 			Printf("  %s\n", statedETA(r))
 			continue
 		}
+		noteRunOver(root, r, st)
 		switch v := judgeRun(r, st); v.outcome {
 		case outcomeGone:
 			Printf("  state    gone (the run directory is no longer on %s)\n", r.Host)
@@ -1382,6 +1466,7 @@ func printDetachedStatus() error {
 			Printf("  state    finished (exit %d) — collect with `dross verify results %s`\n", st.ExitCode, r.Phase)
 		case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 			Printf("  state    failed — %s\n", v.why)
+			Printf("  %s\n", readProgress(root, r, st, nil).said)
 		case outcomeScheduled:
 			Printf("  state    scheduled\n")
 			// One reason per line: the --at line above already explains a
@@ -1401,6 +1486,76 @@ func printDetachedStatus() error {
 		}
 	}
 	return nil
+}
+
+// runProgress is how far a detached run that died or failed got, for the user.
+type runProgress struct {
+	// said is one line, which reads on from "it " as well as on its own.
+	said string
+	// resumes is whether said promises that --detach uses what the run finished.
+	resumes bool
+	// connectionLost is salvagedRun's: the run may have finished more than said has.
+	connectionLost bool
+}
+
+// readProgress is the runProgress of rec, by what detachStatus says of it: st and
+// statusErr. It writes no file. A phase record that is there and cannot be read is
+// a warning on stderr, the one the verify itself gives (loadEarlierRun).
+//
+// The files are the ones the run was to answer for, those it was told to reuse
+// included. Whether one was edited since is not looked at here. The verify that
+// resumes the run does that, and says so.
+func readProgress(root string, rec localstore.DetachedRun, st remote.RunStatus, statusErr error) runProgress {
+	repoDir := filepath.Dir(root)
+	got := salvageRun(repoDir, rec, st, statusErr)
+	p := runProgress{connectionLost: got.connectionLost}
+	if len(got.finished) == 0 {
+		p.said = "can't be resumed: " + got.reason
+		return p
+	}
+	plan, err := salvagePlan(repoDir, rec)
+	if err != nil {
+		// salvageRun has just read it, so this takes a bug.
+		p.said = "can't be resumed: " + err.Error()
+		return p
+	}
+	files := slices.Concat(plan.Files, plan.Carry)
+	slices.Sort(files)
+	n, m := len(got.finished), len(slices.Compact(files))
+	count := fmt.Sprintf("%d of %d in-scope files", n, m)
+	if got.connectionLost {
+		// No promise: --detach refuses, or goes on without what could not be read.
+		p.said = fmt.Sprintf("finished at least %s: %s", count, got.reason)
+		return p
+	}
+
+	// By the rule a verify goes by (CombinedPrior), which resumes a run only for a
+	// result that the phase's record does not have. A record that cannot be read has
+	// none, there as here. One that needs nothing of the run comes back as it is.
+	var recorded *verify.Tests
+	var verdict *verify.Verify
+	phases, err := phase.List(root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not list the phases to read what is on record for %s: %v\n", rec.Phase, err)
+	}
+	if i := slices.Index(phases, rec.Phase); i >= 0 {
+		// The name as the directory has it: the record's is never made into a path.
+		recorded, verdict, _ = loadEarlierRun(root, phases[i])
+	}
+	combined := verify.CombinedPrior(recorded, verdict, got.legs, plan.Scope)
+	p.resumes = combined != nil && combined != recorded
+	switch {
+	case !p.resumes:
+		p.said = "finished " + count + ", all of them on record already, so there is nothing to resume"
+	case n == m:
+		p.said = fmt.Sprintf("finished all %d in-scope files, so nothing is left to measure; `dross verify %s --detach` writes the record from them", m, rec.Phase)
+	default:
+		p.said = fmt.Sprintf("finished %s; `dross verify %s --detach` resumes it", count, rec.Phase)
+	}
+	if got.reason != "" {
+		p.said += " (" + got.reason + ")"
+	}
+	return p
 }
 
 // statedETA renders the estimate a run's record kept from dispatch: the
@@ -1592,6 +1747,12 @@ func cancelDetached(phaseID string) error {
 // re-deriving it at fetch time would read today's grant rather than the machine
 // whose numbers these are.
 func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measuredOn string, gone []string) error {
+	src := openMeasuredSource(filepath.Dir(root), treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
+	return finishVerifyFrom(src, root, phaseID, spec, t, measuredOn, gone)
+}
+
+// finishVerifyFrom is finishVerify with the survivors identified by what src reads.
+func finishVerifyFrom(src *measuredSource, root, phaseID string, spec *phase.Spec, t *verify.Tests, measuredOn string, gone []string) error {
 	t.MeasuredOn = measuredOn
 	// Deleted paths stay in the record — they are part of what the phase did —
 	// but as a skip with an honest reason rather than as an argument to a
@@ -1613,7 +1774,6 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		return err
 	}
 	repoRoot := filepath.Dir(root)
-	src := openMeasuredSource(repoRoot, treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
 	lc := verify.ApplyLifecycle(t, accepted, routed, src)
 
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
@@ -1977,7 +2137,10 @@ var detachFetchLog = func(t remote.Target, runDir, local string) error {
 // collectHostLog copies a detached run's host-side stream into a fresh verify
 // run log and prints its path. The log is a convenience, never evidence: a
 // fetch that fails is a note, and the collect carries on.
-func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string) {
+//
+// The copy is for a person to read, so the run's beats are left out: there is one
+// every few seconds, for hours.
+func collectHostLog(repoDir, phaseID, leg string, rec localstore.DetachedRun) {
 	dir, err := os.MkdirTemp("", "dross-host-log-")
 	if err != nil {
 		Printf("log unavailable: %v\n", err)
@@ -1985,18 +2148,19 @@ func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string
 	}
 	defer os.RemoveAll(dir)
 	local := filepath.Join(dir, "log")
-	if err := detachFetchLog(t, runDir, local); err != nil {
+	if err := detachFetchLog(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir, local); err != nil {
 		Printf("log unavailable: %v\n", err)
 		return
 	}
-	f, err := os.Open(local)
+	text, err := os.ReadFile(local)
 	if err != nil {
 		Printf("log unavailable: %v\n", err)
 		return
 	}
-	defer f.Close()
 	l := runlog.Open(repoDir, runlog.Name{Kind: runlog.KindVerify, Phase: phaseID, Leg: leg}, runlog.Options{Terminal: runlog.Stderr})
-	io.Copy(l, f)
+	if text = mutation.WithoutLogBeats(text, rec.RunID); len(text) > 0 {
+		l.Write(text)
+	}
 	l.Close()
 	// The log file is created on its first Write, so a fetch that copied an
 	// empty host log leaves no path — and printing nothing would read as a
@@ -2007,7 +2171,7 @@ func collectHostLog(repoDir, phaseID, leg string, t remote.Target, runDir string
 	case p == "":
 		Printf("log unavailable: the host log was empty\n")
 	default:
-		Printf("verify log (%s, from %s): %s\n", leg, t.Host, p)
+		Printf("verify log (%s, from %s): %s\n", leg, rec.Host, p)
 	}
 }
 

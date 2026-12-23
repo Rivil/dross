@@ -16,8 +16,8 @@ import (
 // Every file has one source. A file that is carried takes its counts, survivors,
 // ranges and whole-file reason from prior, whatever fresh says about it, and
 // each leg's totals are added up again from its rows. A carried row keeps the
-// tree, commit and time of its own measurement, so carrying it again does not
-// make it look newer. Where its survivors sit relative to the diff is worked out
+// tree, commit, time and host of its own measurement, so carrying it again does
+// not make it look newer. Where its survivors sit relative to the diff is worked out
 // again, because scope may have moved since.
 //
 // A file the tool itself left out of prior is carried as that skip.
@@ -91,8 +91,9 @@ func MergeCarried(fresh, prior *Tests, carry []string, scope *Scope) *Tests {
 
 // KeepLastMeasured sets next.LastMeasured to every result prior holds for a file
 // that is still in scope and that next has no result for, measured or carried.
-// Each stays exactly as it was recorded, so any number of runs that measure
-// nothing leave it alone, and the next one that can may still carry from it.
+// Each stays as it was recorded, so any number of runs that measure nothing leave
+// it alone, and the next one that can may still carry from it. All that is added
+// is its host, to a row from before rows had one (nameHost).
 //
 // A file the tool itself left out of prior keeps that skip, reason and tree, in
 // next.Skipped. It has no row to keep, and without the skip the next run would
@@ -180,9 +181,27 @@ func cutLeg(lr LanguageRun, scope *Scope, keep func(file string) bool) LanguageR
 		// Empty and not nil, which would say the leg has no rows to read.
 		lr.FileResults = map[string]FileResult{}
 	}
+	nameHost(lr)
 	lr.Mutation = reportFromRows(lr.Mutation.Tool, lr.FileResults,
 		filter(lr.Mutation.Surviving, func(m mutation.Mutant) bool { return keeps(m.File) }))
 	return lr
+}
+
+// nameHost writes lr's host on its rows from before rows had one. It has to
+// happen before the leg is joined to another, which leaves lr naming both hosts.
+// A leg that names several already, or none, cannot say which a row is from.
+//
+// A row without a time is a reused report's, which nobody knows the host of.
+func nameHost(lr LanguageRun) {
+	if lr.MeasuredOn == "" || strings.Contains(lr.MeasuredOn, ", ") {
+		return
+	}
+	for f, row := range lr.FileResults {
+		if row.MeasuredOn == "" && !row.MeasuredAt.IsZero() {
+			row.MeasuredOn = lr.MeasuredOn
+			lr.FileResults[f] = row
+		}
+	}
 }
 
 // joinLegs adds b's files to a. They are two legs of one tool that share no file,
@@ -193,8 +212,8 @@ func joinLegs(a, b LanguageRun) LanguageRun {
 	a.FileResults = union(a.FileResults, b.FileResults)
 	a.Ranges = union(a.Ranges, b.Ranges)
 	a.WholeFile = union(a.WholeFile, b.WholeFile)
-	// Every machine either part was measured on. A part may name several already,
-	// and no row says which of them was its own.
+	// Every machine either part was measured on. A part may name several already.
+	// Which of them measured a file is for its row to say.
 	a.MeasuredOn = MeasuredAcross(append(strings.Split(a.MeasuredOn, ", "), strings.Split(b.MeasuredOn, ", ")...))
 	// One fingerprint cannot stand for two settings. Unknown makes the next run
 	// measure the leg again, where a wrong one would let it carry.

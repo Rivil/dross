@@ -2,8 +2,8 @@ package cmd
 
 // Removing what detached runs leave on their hosts.
 //
-// A collect or a cancel has no more use for the run's directories, but the host
-// that holds them may not answer just then. So every directory is noted as a
+// A collect, a cancel, or a verify that reused the run's results has no more use for
+// its directories, but the host that holds them may not answer just then. So every directory is noted as a
 // leftover before the run's record goes, and the note goes once the host has
 // removed the directory: at no point does one exist that nothing here names.
 // While the record is there a leftover is not swept (see
@@ -18,9 +18,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/verify"
 )
 
 // cleanupScript runs a drop, cancel or sweep script on a host and returns what
@@ -50,8 +52,8 @@ func reportTarget(rec localstore.DetachedRun) remote.Target {
 }
 
 // hostDirsOf is everything rec keeps on a host: the run's own directories
-// first, then the reports of an earlier run that died, if it keeps any. Those
-// are named by the host they are on, which need not be the run's.
+// first, then the log and reports of an earlier run that died or failed, if it keeps
+// any. Those are named by the host they are on, which need not be the run's.
 func hostDirsOf(rec localstore.DetachedRun) []localstore.HostLeftover {
 	dirs := []localstore.HostLeftover{{
 		Host: rec.Host, Workdir: rec.Workdir, RunDir: rec.RunDir, TreeDir: rec.TreeDir, RunID: rec.RunID,
@@ -104,6 +106,24 @@ func dropLeftovers(root string, dirs []localstore.HostLeftover) {
 		}
 		forgetLeftover(root, d)
 	}
+}
+
+// usedUpRecorded reports whether the phase's detached run has nothing left to give
+// once t, the merged record of r, is written. It is false when r reused nothing that
+// only that run had.
+//
+// It is false as well when the connection was lost before the run's own results could
+// be read, and t has no result for a file that r was to measure: the run may hold one.
+// What r did reuse then came from the plan kept here.
+func (r *measureRun) usedUpRecorded(t *verify.Tests) bool {
+	if !r.resumes {
+		return false
+	}
+	if !r.recorded.connectionLost {
+		return true
+	}
+	have := verify.MeasuredFiles(t)
+	return !slices.ContainsFunc(r.measure(), func(f string) bool { return !have[f] })
 }
 
 // cancelOnHost stops rec's run and removes its directories, through

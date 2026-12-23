@@ -261,13 +261,14 @@ type DetachedRun struct {
 	// a run dispatched before there was one.
 	Plan string `toml:"plan,omitempty"`
 
-	// Retained is the phase's last run that died, whose finished package
-	// reports are kept until the phase collects or cancels; nil when none is.
+	// Retained is the phase's last replaced run that died or failed, whose log
+	// and finished package reports are kept until the phase collects or cancels, or
+	// a verify that reused the recorded run has written its record; nil when none is.
 	Retained *RetainedRun `toml:"retained,omitempty"`
 }
 
-// RetainedRun is where a dead run's reports are kept. It names its own host:
-// the run that replaced it may be on another one.
+// RetainedRun is where the log and reports of a run that died or failed are
+// kept. It names its own host: the run that replaced it may be on another one.
 type RetainedRun struct {
 	Host    string `toml:"host"`
 	Workdir string `toml:"workdir"`

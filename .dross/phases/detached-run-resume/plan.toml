@@ -1,0 +1,309 @@
+task_seq = 17
+[phase]
+id = "detached-run-resume"
+
+# Decomposed with --panel (risk / mvp / verification + cold judge); audit trail in panel/.
+# The seven user-facing disagreements were walked with the user (2026-12-21):
+#   1. --detach refuses while the host is unreachable, unless the run was already seen dead (c-5 amended to say so).
+#   2. A dead run's result gives way to a newer one at collect too -> t-13, which no draft had.
+#   3. Results are read from the log only; the retained reports are never read.
+#   4. The final-moments window is 120s.
+#   5. An uncollectable run is dropped on replacement, as before.
+#   6. A failed run's reports move to its run directory and its tree goes (t-3).
+#   7. The cut stays: format apart from judging, detach and attached wired together, the equality proof on its own.
+# The nine code-level ones took the judge's default, recorded in panel/synthesis.md.
+#
+# t-6, t-9, t-10, t-11, t-12 and t-13 all edit internal/cmd/verify.go: write them one after another.
+
+[[task]]
+id = "t-1"
+wave = 1
+title = "Define a timed, run-tagged log format"
+files = [
+  "internal/mutation/gremlins_log.go",
+  "internal/mutation/gremlins_log_test.go",
+]
+description = """
+One new file holds the shell text that writes the format and the Go that reads it. Marks are
+`dross-log/1 <run id> start|end|beat <host epoch> ...`; start and end name the package, end adds its exit code and
+whether it reported. A background loop writes a beat every 10s to the log's own stdout. The reader returns
+per-package sections with each result line's place between marks, and says when a log has no marks.
+"""
+covers = ["c-1", "c-3", "c-5"]
+test_contract = ["the rendered shell, run by real bash around a stub tool, reads back with package, exit code, report yes/no and result order intact; a package path with a space and a quote survives", "the stub's exit code reaches `$?` unchanged with the beat loop running; piping the tool fails this", "with the parent killed by SIGKILL, a lock taken on fd 9 is free at once; dropping `9>&-` from the beat loop fails this", "after the sequence ends, or its shell is SIGKILLed, no beat process is left within one interval; otherwise StatusScript reports GroupLeft and --detach refuses the run", "a tool line that looks like a mark but has another run id, or none, opens and closes no section", "same-named files in two packages, both logged by bare file name, come back as two files", "a torn last line, a block of NULs and an ANSI-coloured result each drop that line only", "`NOT COVERED`, `TIMED OUT` and `NOT VIABLE` parse as two-word statuses; lock and holder lines yield no mutant", "an excerpt of the real 2026-12-20 gremlins log reads as \"no marks\", never as an empty run", "a mark that lands behind unterminated tool text (gremlins leaves `Gathering coverage... ` open until coverage ends, and its ERROR lines have no newline) is still read as a mark, the text before it is kept as tool output, and a result line glued behind such text costs that file only; the fixture is an open coverage line followed by three beats and then `done in`"]
+status = "done"
+
+[[task]]
+id = "t-2"
+wave = 1
+title = "Record the measuring host per file"
+files = ["internal/verify/filerecord.go", "internal/verify/merge.go", "internal/cmd/verify_carry.go", "internal/verify/filerecord_test.go", "internal/verify/merge_test.go", "internal/cmd/verify_carry_test.go", "internal/cmd/testdata/pathfence_scan/not_paths.txt", "internal/cmd/verify_carry_detach_test.go"]
+description = """
+FileResult gains `measured_on` (omitempty), stamped by NewLeg. When a leg is cut from an older record, a row without
+the field takes its leg's host if that names exactly one machine, before a join can blur it. One accessor answers
+"which host", and measureRun.measuredOn uses it.
+"""
+covers = ["c-2"]
+test_contract = [
+  "joining a helicon leg and an anachryon leg keeps each row's own host; copying the joined \"anachryon, helicon\" onto a row fails",
+  "a tests.json without the field loads, reads as the leg's host and carries as before; a row from a leg that already names two hosts stays unstamped",
+  "carrying a row again from a third host does not change its measured_on",
+  "a reused Stryker report's rows carry no measured_on",
+  "every existing JSON key of FileResult and LanguageRun round-trips unchanged (TestLegacyTestsJSONRoundTrips)",
+  "dropping the not_paths.txt row fails the scan in internal/cmd/pathfence_fields_test.go",
+]
+status = "done"
+
+[[task]]
+id = "t-3"
+wave = 1
+title = "Keep an ended run's reports, drop its tree"
+files = [
+  "internal/remote/treesweep.go",
+  "internal/remote/treesweep_test.go",
+]
+description = """
+A script for one named run moves its finished reports into its run directory (the existing `__dross_keep`) and then
+removes its tree. The sweep skips a run that has an exit code, so it never does this for a failed one.
+"""
+covers = ["c-7"]
+test_contract = ["after it runs on a run with an exit file and packages `0 yes ./a` / `2 no ./b`: log and package a's JSON report are in the run directory, the tree is gone, and b's `.exit` came along without a report", "a report with no `.exit` beside it is not kept", "a report that cannot be moved leaves the tree in place and exits non-zero", "while the run, or anything in its process group, is alive it changes nothing", "run twice, the second succeeds and loses nothing", "an id with `..` or a slash is refused with no script returned"]
+status = "done"
+
+[[task]]
+id = "t-4"
+wave = 1
+title = "Read a run's log over ssh"
+files = [
+  "internal/remote/runfiles.go",
+  "internal/remote/runfiles_test.go",
+]
+description = """
+A script that prints the run's log base64-framed with a closing line, or says it is missing, and its parser. It runs
+over the existing ssh script transport: no rsync, nothing written locally.
+"""
+covers = ["c-5"]
+test_contract = [
+  "output with no closing line (connection cut mid-file) is an error, never a short log: truncating it at any point before the closing line makes the parser fail",
+  "an absent log and an empty log are distinguishable; login-banner noise ahead of the first frame is ignored",
+  "a run directory that leaves the granted workdir is refused with ErrUnsafeTarget before a script exists",
+]
+status = "done"
+
+[[task]]
+id = "t-5"
+wave = 2
+title = "Judge which files a log finished"
+files = ["internal/mutation/gremlins_salvage.go", "internal/mutation/sitecount.go", "internal/mutation/gremlins_salvage_test.go", "internal/mutation/testdata/sitecount/edges-scoped.gremlins.log", "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json", "internal/mutation/sitecount_oracle_test.go"]
+description = "Pure function: parsed log, steps, measured sources and \"was the run cut short\" in; a Report of the finished files and\na reason per unfinished one out. A file is finished when each expected (op, line, column) has exactly one trusted\nresult in every step that covers it, in packages that closed as well. When the run died or failed early, everything in\nthe 120s before its last mark is untrusted, across packages; otherwise only a failed package's own last 120s are. The\nwindow is a named constant. Rows go through the existing toReport, re-prefix and dropInapplicable. sitecount.go exports\nits bytes-based count.\nThe scoped oracle's log and JSON are re-recorded together in one run, and the recording recipe in sitecount_oracle_test.go says so."
+covers = ["c-1", "c-3", "c-7"]
+depends_on = ["t-1"]
+test_contract = ["of 12 expected mutants, 11 logged is unfinished and 12 is finished, with a complete sibling file interleaved; a NOT VIABLE line counts as a result, a SKIPPED one does not", "one result 119s before the last mark makes its whole file unfinished; at 121s, with a mark between it and the cut, the file is finished; repeated for LIVED", "a package that closed WITH a report inside the window is distrusted the same way", "a failed-early run (exit 137, not all packages run) gets the run-wide window; a run that reached its end with one failed package loses only that package's tail, and later packages keep every file", "a log shorter than the window yields no finished file", "a host clock that steps back between two marks can shrink what is reused, never grow it", "a result at a position that is no site, or the same mutant twice in one step, makes that file unfinished and leaves the package's other files alone", "after a gremlins `ERROR` line about a mutation not applied or not restored, nothing more of that package is used", "with a project gremlins config in the measured tree, only packages that closed with a report and whose summary counts match their lines count; a log with no result lines (`silent`) yields nothing and never reads as clean", "a file with no mutants is finished once its package closed with exit 0 or has a trusted result, and not when its package never ran; a file whose measured source cannot be read or parsed is not finished", "whole-package mode, `./a` and `./a/b` both covering one file of the inner package: finished in one step only is unfinished; in both, the counts are the sum a normal collect gives", "log and JSON recorded from one real gremlins v0.6.0 run give identical Reports, field by field, a NOT COVERED const-line mutant included"]
+status = "done"
+
+[[task]]
+id = "t-6"
+wave = 2
+title = "Write the marks from the detached sequence"
+files = [
+  "internal/cmd/verify.go",
+  "internal/cmd/verify_detach_test.go",
+  "internal/cmd/verify_isolation_test.go",
+  "internal/cmd/verify_log_test.go",
+]
+description = """
+detachSequence takes the run id and wraps each package in t-1's marks, with the beat loop around the whole.
+collectHostLog leaves the beats out of the copy a person reads.
+"""
+covers = ["c-1", "c-3"]
+depends_on = ["t-1"]
+test_contract = ["a sequence run for real with a stub gremlins leaves a log t-1's reader accepts, one section per step, in order; the exit and packages files are byte-identical to today's", "a failing first package closes its section with its own code, and the second still runs", "a failed `cd` into the tree starts no beat loop and still exits 1", "`__c=$?` stays directly behind the tool's argv; a mark written between them fails", "the local verify log of a 100-beat host log whose first beats sit behind an open `Gathering coverage... ` has no beat text anywhere, keeps the coverage text and keeps every result line; filtering by line prefix fails this", "TestSequenceRecordsEveryPackage and TestDetachSequenceRecordsEachPackagesOwnExitCode are updated, not dropped"]
+status = "done"
+
+[[task]]
+id = "t-7"
+wave = 2
+title = "Plan with a dead run's results, newest wins"
+files = [
+  "internal/verify/carry.go",
+  "internal/verify/carry_test.go",
+]
+description = """
+CarryInput gains the salvaged legs. They join the prior record as extra results, so every existing rule judges them
+unchanged. An absent or unusable record no longer rules out the salvage; `--full` and "no current tree" still rule out
+everything. An exported function returns the combined prior, for the merge, for the next dispatch's plan and for the
+collect in t-13.
+"""
+covers = ["c-4", "c-5", "c-6", "c-9", "c-11"]
+depends_on = ["t-2"]
+test_contract = [
+  "one table run twice, with rows from tests.json and from a dead run, gives the same files and the same reasons: source edited, test edited, test added with and without survivors, testdata, go.mod, settings, base moved, file ignored, tree gone",
+  "with no tests.json, salvaged files are carried and the rest are measured, with the reason printed",
+  "row at T2 in tests.json and at T1 from the dead run: PlanCarry judges, and MergeCarried and KeepLastMeasured write, the T2 row; with the times swapped, T1's; on equal times tests.json wins",
+  "the newer row wins even when tests.json is unusable (verify.toml missing): the file is then measured, and the dead run's older result is not brought back",
+  "a salvaged row with no tree is measured again; `--full` carries nothing; combining changes neither input",
+  "rows from two dead runs are both carried, each with its own tree, time and host",
+]
+status = "done"
+
+[[task]]
+id = "t-8"
+wave = 2
+title = "Retain failed runs, replace known-dead ones"
+files = [
+  "internal/cmd/verify_replace.go",
+  "internal/cmd/verify_replace_test.go",
+  "internal/localstore/store.go",
+]
+description = """
+A failed run is retained like a dead one, through t-3's script, once the new run is recorded; an uncollectable one is
+still dropped. A helper stamps the record's existing `state` when the host has shown a run to be over with nothing of
+it running; an unreachable host then no longer blocks replacing it. t-10 and t-11 call the helper where they read a
+run's status. store.go changes only the comments on Retained and RetainedRun.
+"""
+covers = ["c-5", "c-7"]
+depends_on = ["t-3"]
+test_contract = [
+  "TestWhatAReplacedRunLeaves, rows \"failed\" and \"failed, with a dead one's reports\": Retained names the failed run and the earlier reports are dropped; the uncollectable rows stay as they are",
+  "collect of the new run, and separately its `--cancel`, removes the retained failed run; a sweep in between does not",
+  "a dispatch that fails before its record is written leaves the failed run's tree, reports and record untouched",
+  "keep script fails or its host is down: dispatch succeeds, a warning names the run, the directory stays on record",
+  "stamped dead or failed, host now unreachable: replaced; never seen dead, host unreachable: refused, naming --cancel, record untouched",
+  "dead with its tool still running is not stamped, and refuses as today",
+]
+status = "done"
+
+[[task]]
+id = "t-9"
+wave = 3
+title = "Read a dead or failed run's results"
+files = ["internal/cmd/verify_salvage.go", "internal/cmd/verify.go", "internal/cmd/verify_salvage_test.go", "internal/remote/runfiles.go"]
+description = "salvageRun(record) -> {legs, finished files, reason}. Judges the state with judgeRun, opens the plan, reads the log\nwith t-4 through the `cleanupScript` seam (never `detachFetchLog`, a gated spawn site), takes the measured sources from\nthe DISPATCHED tree, calls t-5, and builds the leg through one helper shared with the collect. Rows the run was told to\nreuse come from its own plan. Every failure is a reason, never an error that stops verify. Writes nothing.\n\nRESUME 2026-12-23 (read first): an earlier writer finished the code and tests above; they are uncommitted in the working\ntree. Do not redo, revert or restyle them. What is left: TestNoSpawnOutputEscapes is red because salvageRun is the first\ncode to feed real ssh output to ParseRunLog. The user approved exactly one `//dross:taint-cleared` marker, directly above\nthe base64 DecodeString in ParseRunLog (internal/remote/runfiles.go), in the form the other markers use. Its reason: the\nrun's own log, in dross's frames, only parsed for mutant results. First check that reason is true of the code in the tree\n(no log text reaches an error, a reason or any output); if it is not, report that instead of writing the marker. No other\nmarker or audit exemption. Then run the tests of internal/remote and internal/cmd that this task touches, the taint audit\nand TestEverySpawnSiteGatedOrExempt included."
+covers = ["c-1", "c-5", "c-6", "c-7"]
+depends_on = ["t-2", "t-4", "t-5"]
+test_contract = ["expected mutants come from the measured tree: a mutant added to file A in the work tree after dispatch does not make file A unfinished", "one row per cause gives no measured legs and its own one-line reason: log missing, log empty, log without marks (\"dispatched by an earlier dross\"), plan missing or invalid, framed output cut short, connection lost after a good status, host unreachable, measured tree gone, died before any package, no file finished", "reports gone but log intact still salvages", "a run told to reuse file B that dies at once still yields file B with its first tree, time and host, even with its own log unreadable, and the reason names that run", "a file both reused by the plan and found in the log counts once", "dead, failed-package and failed-early records recover alike (one table, three outcomes); running, scheduled, finished, uncollectable, unconfirmed, gone and dead-with-something-running yield nothing and fetch no log", "the leg equals the one a collect builds from the same results, whole_file reasons and settings fingerprint included; rows carry the dispatch time and the record's host, not today's grant", "TestEverySpawnSiteGatedOrExempt passes with no new exemption", "the reason says whether the connection was lost or the run itself has nothing to give: connection lost after a good status and host unreachable are the first kind, every other cause the second"]
+status = "done"
+
+[[task]]
+id = "t-10"
+wave = 4
+title = "Resume from the recorded run in verify"
+files = [
+  "internal/cmd/verify_carry.go",
+  "internal/cmd/verify.go",
+  "internal/cmd/verify_replace.go",
+  "internal/cmd/verify_resume_test.go",
+]
+description = "planMeasureRun salvages the phase's recorded run and hands it to t-7, for `--detach` and attached alike. The combined\nprior goes into the dispatch plan, so the next run holds what this one reused. Verify prints the run it resumes with\nboth counts, or why it does not. A dispatch replaces only the run it planned from.\nOn `--detach`, a connection lost while the run's results are read refuses the dispatch instead of falling back.\n\nNOTES FROM EARLIER TASKS: As built in t-9: salvageRun(repoDir, rec, st, statusErr), in internal/cmd/verify_salvage.go. Pass the status already read; do\nnot ask the host twice. The same combined prior that planned the run must also reach MergeCarried and KeepLastMeasured, or\nfiles planned as carried have no result to merge.\n"
+covers = ["c-1", "c-4", "c-5", "c-6", "c-7", "c-8", "c-9", "c-10"]
+depends_on = ["t-7", "t-8", "t-9"]
+test_contract = ["run dies with file A of files A and B finished: `--detach` with no flag dispatches file B only and the saved plan carries file A; the same test runs for a failed package and for a run cut short", "the same dead run given to `verify` and to `verify --detach` yields the same measure and carry lists; the attached adapter is handed file B only", "file A edited since: both are dispatched, with the reason \"it changed since it was measured\"", "every file finished: `--detach` does no push, no spawn and no host selection, and writes tests.json and verify.toml, for a dead run and for a failed one", "run 1 finishes file A, run 2 finishes file B and dies, run 3 dispatches file C only, with run 1's host switched off", "prints \"resuming run <id> on <host>: reusing 1 file(s), measuring 1\" and an ETA equal to file B's alone; a fallback prints \"not resuming run <id>: <reason>\" exactly once and then today's plan", "`--full` and `--skip-mutation` contact no host to salvage; `--full` prints its reason", "attached with the host unreachable, the log unreadable or the run still alive: prints the reason, runs the normal plan, leaves the record alone", "an unreadable tests.json does not re-measure a file that has a salvaged row", "the record is replaced between planning and dispatching: refuses, naming both runs, and pushes nothing; replaced after the start: cancels what it started, and the other's record stands", "a package measured in part by the resumed run records no timing rate", "`--detach`, status says dead, then the log read loses its connection: refuses, says the run's results could not be read and to run it again or pass `--full`, pushes nothing and leaves record, tree and reports alone; the same command run again resumes with the same files reused", "`--detach` with the log missing, or without marks: falls back and dispatches, unlike the lost connection", "`--detach` with a host that never answers: replaced when an earlier command stamped the run dead or failed, refused otherwise; a stamp made by this same command does not count"]
+status = "done"
+
+[[task]]
+id = "t-11"
+wave = 4
+title = "Report resumable progress in status and results"
+files = ["internal/cmd/verify.go", "internal/cmd/verify_status_test.go", "internal/cmd/verify_results_test.go", "internal/cmd/verify_cleanup_test.go"]
+description = "For a dead or failed run both commands salvage and say \"finished N of M in-scope files; `dross verify <p> --detach`\nresumes it\", or why nothing can be reused. Both call t-8's stamp helper.\n\nNOTES FROM EARLIER TASKS: As built in t-9: salvageRun(repoDir, rec, st, statusErr), in internal/cmd/verify_salvage.go. Pass the status already read; do\nnot ask the host twice.\n"
+covers = ["c-8"]
+depends_on = ["t-8", "t-9"]
+test_contract = [
+  "dead with 3 of 5 finished: both commands say 3 of 5 and name the command, for dead, failed package and failed early; files the run was told to reuse are in the 3",
+  "nothing reusable: the reason is printed and no resume is promised",
+  "dead with its tool still running does not promise a resume that `--detach` would refuse",
+  "all finished: says so, and that nothing is left to measure",
+  "status over two runs, one with an unreadable log, prints both states and the reason",
+  "`verify results` still exits 12, a running or scheduled run triggers no log fetch, and neither command writes tests.json, verify.toml or the run's plan",
+  "`verify status` stays outside exec consent (TestEverySpawnSiteGatedOrExempt)",
+]
+status = "done"
+
+[[task]]
+id = "t-12"
+wave = 5
+title = "Retire a reused run once recorded"
+files = ["internal/cmd/verify.go", "internal/cmd/verify_cleanup.go", "internal/cmd/verify_cleanup_test.go", "internal/cmd/verify_resume_test.go", "internal/verify/carry.go", "internal/verify/carry_test.go", "internal/cmd/verify_carry.go", "internal/cmd/verify_replace.go", "internal/localstore/store.go"]
+description = "The end of collectDetachedFrom (note leftovers, clear the record by run id, drop the directories) becomes one helper.\nAn attached or nothing-to-dispatch verify that reused a recorded run calls it after its two files are written. A\ndetached resume retires through its collect.\n\nNOTES FROM EARLIER TASKS: Also fix the hostDirsOf comment in verify_cleanup.go: kept reports now come from a run that died or failed, not only died.\n"
+covers = ["c-9", "c-10", "c-11"]
+depends_on = ["t-10"]
+test_contract = [
+  "after the write, local.toml has no run for the phase, the host has neither its directories nor what it retained, and a second verify prints no \"resuming\" line and asks the host nothing about it",
+  "the write fails, or `--no-wait` refuses with exit 15: record and host directories are untouched, and the next verify reuses the run again",
+  "the board update fails after the write: the run is retired anyway and exit 16 comes back",
+  "host down after the write: record cleared, directory noted as a leftover, verify still succeeds",
+  "another dispatch took the record meanwhile: the new run and its Retained are left alone, with a warning (TestLateCollectLeavesTheReplacement, plus the attached case)",
+  "a verify that reused nothing from the run (`--full`, `--skip-mutation`, host unreachable) leaves it alone",
+  "the attached gremlins leg fails after the salvage: the reused results are in last_measured before the run goes, and the next verify still carries them",
+]
+status = "done"
+
+[[task]]
+id = "t-13"
+wave = 5
+title = "Keep newer results at collect"
+files = [
+  "internal/cmd/verify_carry.go",
+  "internal/cmd/verify.go",
+  "internal/cmd/verify_carry_detach_test.go",
+  "internal/pathfence/fields.go",
+  "internal/pathfence/fields_test.go",
+]
+description = "The dispatch plan lists which carried files came from a dead run. At collect, such a file takes the phase's recorded\nresult instead when that one was measured later, through t-7's combining function. Files carried from an ordinary record\nand files the run measured itself are recorded exactly as before.\n\nNOTES FROM EARLIER TASKS: With an unusable tests.json that holds a newer row, CombinedPrior returns neither row: the collect must handle a carried\nfile with no result.\n"
+covers = ["c-11"]
+depends_on = ["t-7", "t-10"]
+test_contract = ["file A reused from a dead run at T1, measured attached at T2 while the resume was out: the collected record holds the T2 counts, survivors, tree, time and host for file A; with no attached verify in between it holds T1's", "file B, which the resumed run measured, keeps the resumed run's result even though the attached verify measured it later", "TestNothingInBetweenChangesTheCollectedRecord passes unedited: files carried from an ordinary record ignore a verify made in between", "tests.json missing or unreadable at collect: the dead run's row is used and the collect succeeds", "a resumed run that dies in turn passes the list on, so a file reused twice still gives way to a newer result", "a plan whose list names a path outside the repo is refused (detachPlan.check), and dropping the new field from fields.go fails the pathfence scan", "a plan saved without the list collects as it does today"]
+status = "done"
+
+[[task]]
+id = "t-14"
+wave = 5
+title = "Prove resumed equals uninterrupted"
+files = [
+  "internal/cmd/verify_resume_equal_test.go",
+]
+description = """
+Differential test on one repo and one stub gremlins that prints result lines and writes reports: once straight through,
+and once with a death at each interesting point, then resumed and collected.
+"""
+covers = ["c-2", "c-3"]
+depends_on = ["t-6", "t-10"]
+test_contract = ["for death in coverage, mid-file, between files, between packages and after the last report, tests.json and verify.toml match the uninterrupted ones; the comparison lists the fields allowed to differ (generated_at, carried, tree, commit, measured_at, measured_on, the re-measured list, and in whole-package mode only the out_of_scope rows of packages reused in full, which locked neighbour_survivors of reverify-changed-files leaves behind), so any other difference fails", "each reused row has the dead run's tree, dispatch time and host; each re-measured row the second run's", "dead on helicon, resumed on anachryon: rows name one host each and the record names both", "the stub reports KILLED for a true survivor as it is killed: the final record has the survivor; setting the window to 0 fails this", "two deaths before the collect give the same record as one", "the host clock is a `date` stand-in on the fake host's PATH, so the test waits for nothing real", "the whole table runs file-scoped and in whole-package mode (a project gremlins config that sets exclude-files); in-scope survivors are the same in both"]
+status = "done"
+
+[[task]]
+id = "t-15"
+wave = 6
+title = "Document resume and its limits"
+files = ["assets/prompts/_verify.detached.md", "assets/testdata/prompt_instructions.txt", "internal/cmd/verify_prompt_test.go", "internal/cmd/prompt_expand_test.go", "README.md", "ARCHITECTURE.md", "internal/cmd/options_docs_test.go"]
+description = "The `12` branch says: dispatch again, finished files are reused. States what is measured again (final moments, changed\nfiles), when it falls back, when an unreachable host still refuses, that `--cancel` throws the finished files away, that\na newer result beats a reused one at collect, and how a record is retired. ARCHITECTURE: failed_run_retention and the\nlog format.\n\nNOTES FROM EARLIER TASKS, as built (document these as they are):\n- A run is retired by the verify that recorded its results: a collect, an attached verify, or a --detach with nothing left to\n  dispatch (retireRun). It is kept when the connection was lost before its log was read and a file still has no result.\n- At collect, a newer result in a tests.json that can't be used is not recorded: the file counts as not measured, with a\n  warning, and the next verify measures it (measureRun.takeNewer).\n- With a project gremlins config, only a package that ended with a report counts as finished, not single files.\n- When a package is reused in full, its neighbours' out_of_scope rows, and their flags in verify.toml, are not in the record.\n"
+covers = ["c-5", "c-8"]
+depends_on = ["t-11", "t-12", "t-13"]
+test_contract = [
+  "every status, results and dispatch phrase the partial quotes is checked against the function that prints it, so rewording either side fails",
+  "a test refuses the old sentence \"`--detach` replaces a run that died or failed\" without \"resumes\" beside it, and the warning that cancel discards finished files must be there",
+  "the instruction snapshot lists the changed sentences and the size pins move in the same commit",
+]
+status = "done"
+
+[[task]]
+id = "t-16"
+wave = 5
+title = "Warn when status or results cannot read the record"
+files = ["internal/cmd/verify.go", "internal/cmd/verify_status_test.go"]
+description = "readProgress drops the errors of phase.List, verify.LoadTests and verify.LoadVerify, so `dross verify status` and `dross verify results` say nothing where `dross verify` warns (t-11 review FLAG, approved by the user 2026-12-23). Load the record through loadEarlierRun (verify_carry.go), whose stderr warning then is the same one, and warn on stderr when the phases cannot be listed. What is said of the run, the exit codes and stdout do not change. Correct the comment above it."
+covers = ["c-8"]
+test_contract = ["tests.json unreadable, and in another row verify.toml unreadable: both commands print the warning `dross verify` prints for it on stderr, naming the file, and still say how far the run got; without the warning the test fails", "a phase with no record yet prints no warning", "neither command writes anything, and `verify results` still exits 12"]
+status = "done"
+depends_on = ["t-11"]
+
+[[task]]
+id = "t-17"
+wave = 6
+title = "Repoint the moved ARCHITECTURE links"
+files = ["ARCHITECTURE.md"]
+description = "Run `dross architecture check --fix` and nothing else: it rewrites the line of each moved link and leaves unresolved and ambiguous ones alone."
+covers = ["c-8"]
+test_contract = ["`dross architecture check` reports 0 moved, and the diff changes nothing but line numbers"]
+status = "done"
+depends_on = ["t-16"]

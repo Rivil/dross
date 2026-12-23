@@ -144,7 +144,19 @@ func SitesOnLine(projectRoot, file string, line int) ([]Site, error) {
 	return out, nil
 }
 
-// fileSites is the token rule CountSites and SitesOnLine share: every site in
+// SourceSites lists the mutant sites gremlins' default operators find in src, the
+// text of one Go file, in the order SitesOnLine has. It is for a file that is not
+// on disk as it was measured. file is the name each Site gets.
+func SourceSites(file string, src []byte) ([]Site, error) {
+	sites, err := fileSites(file, src)
+	if err != nil {
+		return nil, fmt.Errorf("count sites: %w", err)
+	}
+	sortSites(sites)
+	return sites, nil
+}
+
+// fileSites is the token rule every count here shares: every site in
 // one file's source, in no promised order. name is the file's name in each Site
 // and in a parse error.
 func fileSites(name string, src []byte) ([]Site, error) {

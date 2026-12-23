@@ -78,6 +78,10 @@
   name = "reverify-switch-case"
   reason = "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
 
+[[category]]
+  name = "resume-hand-killed"
+  reason = "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -7161,3 +7165,228 @@
   line = 243
   reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) > 0 -> >= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
   accepted_in = "reverify-changed-files"
+
+[[accepted]]
+  key = "f420df0354005fc1"
+  file = "internal/cmd/verify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case n == m:"
+  line = 1550
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "74b871f497249ee6"
+  file = "internal/cmd/verify_replace.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 161
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "b1dbfa614b7f2101"
+  file = "internal/cmd/verify_replace.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now == nil && old == nil, now != nil && old != nil && now.RunID == old.rec.RunID:"
+  line = 163
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "5cdaa15601712a8e"
+  file = "internal/cmd/verify_replace.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now == nil:"
+  line = 165
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "d8598ad19ffaadb1"
+  file = "internal/cmd/verify_replace.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case old == nil:"
+  line = 167
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "1033981d372624ce"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 162
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "45230e90718a5883"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(log) == 0:"
+  line = 180
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "4c42bd0e508d2187"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(parsed.Marks) == 0:"
+  line = 182
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "cdc592668968c1a2"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(parsed.Sections) == 0:"
+  line = 185
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "8bb26ee2716882bf"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "CutShort: !st.HasExit || st.ExitCode != 0,"
+  line = 197
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "c5688f542cdc78c5"
+  file = "internal/cmd/verify_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 231
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "812872e3007bfd31"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case r.Status == \"SKIPPED\" || r.Status == \"RUNNABLE\":"
+  line = 308
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "7a0ec8827a39d939"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case untried > 0:"
+  line = 315
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "9666633410421172"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case untried > 0:"
+  line = 315
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "8e5442797c632e91"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case configured && len(results) == 0:"
+  line = 317
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "a9a42ba85f8a307a"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case !configured && missing > 0:"
+  line = 319
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "def753d5fb9dab53"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !configured && missing > 0:"
+  line = 319
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "949c9f6c125bd9bd"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case late > 0:"
+  line = 321
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "98ecb3a30b21bde4"
+  file = "internal/mutation/gremlins_salvage.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case late > 0:"
+  line = 321
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "95a2695d0c4463ce"
+  file = "internal/remote/runfiles.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !begun && line == runLogMissing:"
+  line = 66
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "e1e345aeb48c2078"
+  file = "internal/remote/runfiles.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line == runLogUnreadable:"
+  line = 70
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "aa649c7aef4cc35b"
+  file = "internal/remote/runfiles.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line == runLogEnd:"
+  line = 72
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "01efbd423693d040"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case !ok && p.refusal != \"\":"
+  line = 282
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "d02bd6580edb7f3d"
+  file = "internal/verify/carry.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case p.in.Tree == \"\":"
+  line = 288
+  accepted_in = "detached-run-resume"
+  category = "resume-hand-killed"
+
+[[accepted]]
+  key = "be014611ea161602"
+  file = "internal/cmd/verify.go"
+  op = "ARITHMETIC_BASE"
+  text = "p.said = \"can't be resumed: \" + err.Error()"
+  line = 1519
+  accepted_in = "detached-run-resume"
+  category = "nonviable-string-concat"

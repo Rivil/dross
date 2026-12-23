@@ -41,6 +41,8 @@ func finishedStatus() (remote.RunStatus, error) {
 	return remote.RunStatus{DirExists: true, State: "finished", HasExit: true}, nil
 }
 
+func unreadStatus() (remote.RunStatus, error) { return remote.RunStatus{}, errUnreachable }
+
 // leftRunning is a status with a process of the run's group still there.
 func leftRunning(status func() (remote.RunStatus, error)) remote.RunStatus {
 	st, _ := status()
@@ -86,6 +88,8 @@ func TestDetachOverARecordedRun(t *testing.T) {
 		{"failed, empty", "running", st(remote.RunStatus{State: "finished", HasExit: true, ExitCode: 127, HasPackages: true}), "no package wrote a report", nil},
 		{"cut short", "running", st(cutShort()), cutShortReason, nil},
 		{"uncollectable", stateUncollectable, finishedStatus, "a collect found its reports missing or empty", nil},
+		{"seen dead, unreachable", stateDead, unreadStatus, "already recorded as dead; its state could not be read now", nil},
+		{"seen failed, unreachable", stateFailed, unreadStatus, "already recorded as failed; its state could not be read now", nil},
 
 		{"scheduled", "scheduled", st(remote.RunStatus{State: "scheduled", Liveness: remote.LivenessAlive}), "has not started yet", []string{collect, cancel}},
 		{"running", "running", st(remote.RunStatus{State: "running", Liveness: remote.LivenessAlive}), "still running", []string{collect, cancel}},
@@ -96,9 +100,9 @@ func TestDetachOverARecordedRun(t *testing.T) {
 		{"uncollectable, its tool still running", stateUncollectable, st(leftRunning(finishedStatus)), "still running there, though it finished", []string{cancel}},
 		{"unconfirmed", "running", st(remote.RunStatus{State: "running"}), "can't be confirmed", []string{cancel}},
 		{"directory gone", "running", func() (remote.RunStatus, error) { return remote.RunStatus{}, nil }, "no longer there", []string{cancel}},
-		{"unreachable", "running", func() (remote.RunStatus, error) { return remote.RunStatus{}, errUnreachable }, "could not be read", []string{cancel}},
-		// The stamp is about a run that finished. It settles nothing on its own.
-		{"uncollectable, unreachable", stateUncollectable, func() (remote.RunStatus, error) { return remote.RunStatus{}, errUnreachable }, "could not be read", []string{cancel}},
+		{"unreachable", "running", unreadStatus, "could not be read", []string{cancel}},
+		// This stamp is about a run that finished. It settles nothing on its own.
+		{"uncollectable, unreachable", stateUncollectable, unreadStatus, "could not be read", []string{cancel}},
 		{"uncollectable, directory gone", stateUncollectable, func() (remote.RunStatus, error) { return remote.RunStatus{}, nil }, "no longer there", []string{cancel}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -158,17 +162,22 @@ func TestWhatAReplacedRunLeaves(t *testing.T) {
 	here := &localstore.RetainedRun{Host: "helicon", Workdir: detachTarget().Workdir, RunDir: ".dross-runs/r-1"}
 	dropKept := hostCall{remote.Target{Host: "third", Workdir: "/srv/k"}, dropScriptOf(t, "third", "/srv/k", "r-0")}
 	dropOld := hostCall{remote.Target{Host: "anachryon", Workdir: "/srv/old"}, dropScriptOf(t, "anachryon", "/srv/old", "r-1")}
-	// With no id to go by, this removes dead runs' trees and nothing else.
-	sweep, err := remote.SweepScript(dropOld.target, nil)
-	if err != nil {
-		t.Fatal(err)
+	keepOf := func(tg remote.Target) hostCall {
+		script, err := remote.KeepScript(tg, "r-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hostCall{tg, script}
 	}
-	sweepOld := hostCall{dropOld.target, sweep}
+	keepOld := keepOf(dropOld.target)
 	keptDirs := localstore.HostLeftover{Host: "third", Workdir: "/srv/k", RunDir: ".dross-runs/r-0", RunID: "r-0"}
 	oldDirs := localstore.HostLeftover{Host: "anachryon", Workdir: "/srv/old", RunDir: ".dross-runs/r-1",
 		TreeDir: oldRun().TreeDir, RunID: "r-1"}
 	none := func(*detachedRun) {}
 	keeps := func(r *detachedRun) { r.Retained = kept }
+	isHere := func(r *detachedRun) {
+		r.Host, r.Workdir, r.TreeDir = here.Host, here.Workdir, "/var/lib/buildcache/src/.dross-cache/dross.runs/r-1/tree"
+	}
 
 	for _, tc := range []struct {
 		name   string
@@ -178,15 +187,19 @@ func TestWhatAReplacedRunLeaves(t *testing.T) {
 		calls  []hostCall
 		owed   []localstore.HostLeftover
 	}{
-		{"dead", deadStatus, none, mine, []hostCall{sweepOld}, nil},
-		{"dead, with an earlier one's reports", deadStatus, keeps, mine, []hostCall{dropKept, sweepOld}, []localstore.HostLeftover{keptDirs}},
+		{"dead", deadStatus, none, mine, []hostCall{keepOld}, nil},
+		{"dead, with an earlier one's reports", deadStatus, keeps, mine, []hostCall{dropKept, keepOld}, []localstore.HostLeftover{keptDirs}},
 		// The new run's prepare has swept this one.
-		{"dead, on the host dispatched to", deadStatus, func(r *detachedRun) {
-			r.Host, r.Workdir, r.TreeDir = here.Host, here.Workdir, "/var/lib/buildcache/src/.dross-cache/dross.runs/r-1/tree"
-		}, here, nil, nil},
+		{"dead, on the host dispatched to", deadStatus, isHere, here, nil, nil},
 		{"dead, dispatched by an earlier dross", deadStatus, func(r *detachedRun) { r.TreeDir = "" }, mine, nil, nil},
-		{"failed", failedStatus, none, nil, []hostCall{dropOld}, []localstore.HostLeftover{oldDirs}},
-		{"failed, with a dead one's reports", failedStatus, keeps, kept, []hostCall{dropOld}, []localstore.HostLeftover{oldDirs}},
+		{"seen dead, unreachable", unreadStatus, func(r *detachedRun) { r.State = stateDead }, mine, []hostCall{keepOld}, nil},
+		{"failed", failedStatus, none, mine, []hostCall{keepOld}, nil},
+		{"failed, with a dead one's reports", failedStatus, keeps, mine, []hostCall{dropKept, keepOld}, []localstore.HostLeftover{keptDirs}},
+		// No sweep takes this one's tree, because it has an exit code.
+		{"failed, on the host dispatched to", failedStatus, isHere, here,
+			[]hostCall{keepOf(remote.Target{Host: here.Host, Workdir: here.Workdir})}, nil},
+		{"seen failed, unreachable", unreadStatus, func(r *detachedRun) { r.State = stateFailed }, mine, []hostCall{keepOld}, nil},
+		{"uncollectable", finishedStatus, func(r *detachedRun) { r.State = stateUncollectable }, nil, []hostCall{dropOld}, []localstore.HostLeftover{oldDirs}},
 		{"uncollectable, with a dead one's reports", finishedStatus, func(r *detachedRun) { r.State, r.Retained = stateUncollectable, kept },
 			kept, []hostCall{dropOld}, []localstore.HostLeftover{oldDirs}},
 	} {
@@ -225,6 +238,9 @@ func TestWhatAReplacedRunLeaves(t *testing.T) {
 				if got := strings.Count(errOut, "may still be on"); got != len(tc.calls) {
 					t.Errorf("%d warnings for %d hosts that did not answer:\n%s", got, len(tc.calls), errOut)
 				}
+				if len(tc.calls) > 0 && !strings.Contains(errOut, "run r-1") {
+					t.Errorf("no warning names r-1:\n%s", errOut)
+				}
 			})
 		}
 	}
@@ -238,25 +254,99 @@ func TestFailedReplacementLeavesTheOldRun(t *testing.T) {
 		"push":    func(r *detachRecorder) { r.syncErr = errUnreachable },
 		"spawn":   func(r *detachRecorder) { r.spawnErr = errUnreachable },
 	} {
-		t.Run(name, func(t *testing.T) {
+		for came, status := range map[string]func() (remote.RunStatus, error){"dead": deadStatus, "failed": failedStatus} {
+			t.Run(name+"/"+came, func(t *testing.T) {
+				root := chdirDross(t)
+				old := oldRun()
+				old.Retained = &localstore.RetainedRun{Host: "third", Workdir: "/srv/k", RunDir: ".dross-runs/r-0"}
+				rerecord(t, root, old)
+				rec := &detachRecorder{status: status}
+				fail(rec)
+				rec.install(t)
+				if err := redispatch(root); !errors.Is(err, remote.ErrTransport) {
+					t.Fatalf("dispatch = %v, want the lost connection", err)
+				}
+				if got := recordOf(t, root, "p"); !reflect.DeepEqual(got, old) {
+					t.Errorf("the record is now %+v, want %+v", got, old)
+				}
+				if len(rec.cleanups) != 0 {
+					t.Errorf("something was removed all the same: %+v", rec.cleanups)
+				}
+				wantLeftovers(t, root)
+			})
+		}
+	}
+}
+
+// TestNoteRunOver: only a run that died or failed with nothing left running is
+// stamped, and only then does a host that no longer answers let it be replaced.
+func TestNoteRunOver(t *testing.T) {
+	read := func(status func() (remote.RunStatus, error)) remote.RunStatus {
+		st, err := status()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	for _, tc := range []struct {
+		name, state string
+		st          remote.RunStatus
+		want        string
+	}{
+		{"dead", "running", read(deadStatus), "dead"},
+		{"died while scheduled", "scheduled", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessDead}, "dead"},
+		{"rebooted", "running", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessRebooted}, "dead"},
+		{"failed package", "running", read(failedStatus), "failed"},
+		{"cut short", "running", cutShort(), "failed"},
+		{"seen dead before", "dead", read(deadStatus), "dead"},
+
+		{"dead, its tool still running", "running", leftRunning(deadStatus), "running"},
+		{"failed package, its tool still running", "running", leftRunning(failedStatus), "running"},
+		{"scheduled", "scheduled", remote.RunStatus{DirExists: true, State: "scheduled", Liveness: remote.LivenessAlive}, "scheduled"},
+		{"running", "running", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, "running"},
+		{"finished", "running", read(finishedStatus), "running"},
+		{"uncollectable", stateUncollectable, read(finishedStatus), stateUncollectable},
+		{"unconfirmed", "running", remote.RunStatus{DirExists: true, State: "running"}, "running"},
+		{"directory gone", "running", remote.RunStatus{}, "running"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			root := chdirDross(t)
 			old := oldRun()
-			old.Retained = &localstore.RetainedRun{Host: "third", Workdir: "/srv/k", RunDir: ".dross-runs/r-0"}
+			old.State = tc.state
 			rerecord(t, root, old)
-			rec := &detachRecorder{status: deadStatus}
-			fail(rec)
+			if said := captureStderr(t, func() { noteRunOver(root, old, tc.st) }); said != "" {
+				t.Errorf("stderr: %q", said)
+			}
+			noted := old
+			noted.State = tc.want
+			if got := recordOf(t, root, "p"); !reflect.DeepEqual(got, noted) {
+				t.Errorf("the record is %+v, want %+v", got, noted)
+			}
+
+			rec := &detachRecorder{status: unreadStatus}
 			rec.install(t)
-			if err := redispatch(root); !errors.Is(err, remote.ErrTransport) {
-				t.Fatalf("dispatch = %v, want the lost connection", err)
+			var err error
+			captureStdout(t, func() { err = redispatch(root) })
+			if over := tc.want == "dead" || tc.want == "failed"; over != (err == nil) {
+				t.Errorf("dispatch = %v, want the run replaced: %v", err, over)
 			}
-			if got := recordOf(t, root, "p"); !reflect.DeepEqual(got, old) {
-				t.Errorf("the record is now %+v, want %+v", got, old)
-			}
-			if len(rec.cleanups) != 0 {
-				t.Errorf("something was removed all the same: %+v", rec.cleanups)
-			}
-			wantLeftovers(t, root)
 		})
+	}
+}
+
+// TestNoteRunOverLeavesTheReplacement: r-2 took over while r-1's status was read.
+func TestNoteRunOverLeavesTheReplacement(t *testing.T) {
+	root := chdirDross(t)
+	old := oldRun()
+	rerecord(t, root, old)
+	next := replaceMeanwhile(t, root, "p")
+	st, _ := deadStatus()
+	said := captureStderr(t, func() { noteRunOver(root, old, st) })
+	if !strings.Contains(said, "could not record that run r-1 is over") {
+		t.Errorf("stderr: %q", said)
+	}
+	if got := recordOf(t, root, "p"); !reflect.DeepEqual(got, next) {
+		t.Errorf("the record is %+v, want the replacement's %+v", got, next)
 	}
 }
 
@@ -439,7 +529,7 @@ func hostDirs(workdir, id string) (leg, runDir string) {
 		filepath.Join(workdir, ".dross-runs", id)
 }
 
-// keptReport is where a dead run's finished report is kept.
+// keptReport is where a replaced run's finished report is kept.
 func keptReport(workdir, id string) string {
 	_, runDir := hostDirs(workdir, id)
 	return filepath.Join(runDir, "reports", "gremlins", "a.json")
@@ -587,38 +677,147 @@ func TestDeadRunsReportsOutliveAFailedReplacement(t *testing.T) {
 	}
 }
 
-// TestReplacingAnEndedRunSparesKeptReports: a run that ended leaves nothing, and
-// the dead run before it is still the phase's most recent dead one.
-func TestReplacingAnEndedRunSparesKeptReports(t *testing.T) {
-	for _, tc := range []struct {
-		name, state, exit, packages string
-	}{
-		{"failed package", "running", "0\n", "0 yes ./a\n2 no ./b\n"},
-		{"failed, empty", "running", "1\n", ""},
-		{"cut short", "running", "137\n", "0 yes ./a\n"},
-		{"uncollectable", stateUncollectable, "0\n", "0 no ./a\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFakeRuns(t)
-			root := chdirDross(t)
-			old := f.run("p", "r-1", true, map[string]string{"state": "finished", "exit": tc.exit, "packages": tc.packages})
-			old.State = tc.state
-			old.Retained = &localstore.RetainedRun{Host: f.tgt.Host, Workdir: f.tgt.Workdir, RunDir: ".dross-runs/r-0"}
-			kept := keptReport(f.tgt.Workdir, "r-0")
-			mustWrite(t, kept, "the report of r-0")
-			rerecord(t, root, old)
-			dead := false
-			f.jobs(&dead)
+// failed puts phase id's run r-1 on the host as one that ended with these exit code
+// and package lines. Its tree holds package a's report and an exit code for b
+// alone. It keeps the reports of r-0, which died before it.
+func (f *fakeRuns) failed(root, id, exit, packages string) detachedRun {
+	f.t.Helper()
+	rec := f.run(id, "r-1", true, map[string]string{"state": "finished", "exit": exit, "packages": packages, "log": "the log of r-1\n"})
+	reports := filepath.Join(rec.TreeDir, "reports", "gremlins")
+	mustWrite(f.t, filepath.Join(reports, "a.json"), "the report of r-1")
+	mustWrite(f.t, filepath.Join(reports, "a.exit"), "0\n")
+	mustWrite(f.t, filepath.Join(reports, "b.exit"), "2\n")
+	rec.Retained = &localstore.RetainedRun{Host: f.tgt.Host, Workdir: f.tgt.Workdir, RunDir: ".dross-runs/r-0"}
+	mustWrite(f.t, keptReport(f.tgt.Workdir, "r-0"), "the report of r-0")
+	rerecord(f.t, root, rec)
+	return rec
+}
 
-			next := f.redispatch(root, "p", f.tgt.Workdir)
-			f.wantGone(f.leg("r-1"), f.runDir("r-1"))
-			f.wantThere(f.leg(next.RunID), f.runDir(next.RunID))
-			if got := mustRead(t, kept); got != "the report of r-0" || !reflect.DeepEqual(next.Retained, old.Retained) {
-				t.Errorf("the kept report reads %q, and the record names %+v", got, next.Retained)
-			}
-			wantLeftovers(t, root)
-		})
+// TestAFailedRunsResultsAreKept until the phase collects or cancels the run that
+// replaced it. Another phase's dispatch to the same workdir sweeps in between.
+func TestAFailedRunsResultsAreKept(t *testing.T) {
+	const id = "collect"
+	for _, tc := range []struct {
+		name, exit, packages string
+	}{
+		{"failed package", "0\n", "0 yes ./a\n2 no ./b\n"},
+		{"failed, empty", "1\n", ""},
+		{"cut short", "137\n", "0 yes ./a\n"},
+	} {
+		for _, verb := range []string{"collect", "cancel"} {
+			t.Run(tc.name+"/"+verb, func(t *testing.T) {
+				f := newFakeRuns(t)
+				root := collectRepoOnHost(t, id)
+				old := f.failed(root, id, tc.exit, tc.packages)
+				dead := false
+				f.jobs(&dead)
+
+				next := f.redispatch(root, id, f.tgt.Workdir)
+				if want := (&localstore.RetainedRun{Host: old.Host, Workdir: old.Workdir, RunDir: old.RunDir}); !reflect.DeepEqual(next.Retained, want) {
+					t.Errorf("the new record keeps %+v, want %+v", next.Retained, want)
+				}
+				f.wantGone(f.leg("r-1"), f.runDir("r-0"))
+				wantLeftovers(t, root)
+
+				// A note for r-1, as a dispatch killed after recording it leaves.
+				if err := noteLeftovers(root, hostDirsOf(old)[:1]); err != nil {
+					t.Fatal(err)
+				}
+				f.redispatch(root, "other", f.tgt.Workdir)
+				if got := mustRead(t, keptReport(f.tgt.Workdir, "r-1")); got != "the report of r-1" {
+					t.Errorf("r-1's report is kept as %q", got)
+				}
+				if got := mustRead(t, filepath.Join(f.runDir("r-1"), "log")); got != "the log of r-1\n" {
+					t.Errorf("r-1's log is kept as %q", got)
+				}
+
+				if verb == "collect" {
+					collectCapturing(t, id)
+				} else if err := cancelDetached(id); err != nil {
+					t.Fatal(err)
+				}
+				f.wantGone(f.runDir("r-1"), f.runDir(next.RunID), f.leg(next.RunID))
+				assertRunCleared(t, root, id)
+				wantLeftovers(t, root)
+			})
+		}
 	}
+}
+
+// TestAFailedRunThatCannotBeKept: its reports have nowhere to go. The dispatch
+// stands, and the run is on record for its tree to go with it later.
+func TestAFailedRunThatCannotBeKept(t *testing.T) {
+	f := newFakeRuns(t)
+	root := chdirDross(t)
+	old := f.failed(root, "p", "0\n", "0 yes ./a\n2 no ./b\n")
+	mustWrite(t, filepath.Join(f.runDir("r-1"), "reports"), "in the way")
+	dead := false
+	f.jobs(&dead)
+
+	var next detachedRun
+	errOut := captureStderr(t, func() { next = f.redispatch(root, "p", f.tgt.Workdir) })
+	for _, want := range []string{"warning: the sources of run r-1", "could not keep the reports of run r-1"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("stderr does not say %q:\n%s", want, errOut)
+		}
+	}
+	if next.Retained == nil || next.Retained.RunDir != old.RunDir {
+		t.Errorf("the new record keeps %+v, want r-1", next.Retained)
+	}
+	f.wantThere(filepath.Join(old.TreeDir, "reports", "gremlins", "a.json"))
+	if err := cancelDetached("p"); err != nil {
+		t.Fatal(err)
+	}
+	f.wantGone(f.leg("r-1"), f.runDir("r-1"))
+}
+
+// TestAFailedRunOutlivesAFailedReplacement, with the prepare's real sweep having
+// passed over it.
+func TestAFailedRunOutlivesAFailedReplacement(t *testing.T) {
+	f := newFakeRuns(t)
+	root := chdirDross(t)
+	f.failed(root, "p", "0\n", "0 yes ./a\n2 no ./b\n")
+	old := recordOf(t, root, "p")
+	push := detachSync
+	t.Cleanup(func() { detachSync = push })
+	detachSync = func(remote.Target, string) error { return errUnreachable }
+	tgt := f.tgt
+	if err := dispatchDetached(root, "x", "p", detachStepsFixture(), &tgt, time.Time{}); !errors.Is(err, remote.ErrTransport) {
+		t.Fatalf("dispatch = %v, want the lost connection", err)
+	}
+	if got := recordOf(t, root, "p"); !reflect.DeepEqual(got, old) {
+		t.Errorf("the record is %+v, want %+v", got, old)
+	}
+	reports := filepath.Join(old.TreeDir, "reports", "gremlins")
+	f.wantThere(filepath.Join(old.TreeDir, "a.go"), filepath.Join(reports, "a.json"), filepath.Join(reports, "b.exit"),
+		filepath.Join(f.runDir("r-1"), "log"), keptReport(f.tgt.Workdir, "r-0"))
+	f.wantGone(filepath.Join(f.runDir("r-1"), "reports"))
+	// The run that never started may be noted. r-1 and r-0 are still on record.
+	for _, l := range leftoversIn(t, root) {
+		if l.RunID == "r-1" || l.RunID == "r-0" {
+			t.Errorf("%s is noted for cleanup: %+v", l.RunID, l)
+		}
+	}
+}
+
+// TestReplacingAnEndedRunSparesKeptReports: a run that a collect refused leaves
+// nothing, and the run before it is still the phase's most recent with results.
+func TestReplacingAnEndedRunSparesKeptReports(t *testing.T) {
+	f := newFakeRuns(t)
+	root := chdirDross(t)
+	old := f.failed(root, "p", "0\n", "0 no ./a\n")
+	old.State = stateUncollectable
+	rerecord(t, root, old)
+	dead := false
+	f.jobs(&dead)
+
+	next := f.redispatch(root, "p", f.tgt.Workdir)
+	f.wantGone(f.leg("r-1"), f.runDir("r-1"))
+	f.wantThere(f.leg(next.RunID), f.runDir(next.RunID))
+	if got := mustRead(t, keptReport(f.tgt.Workdir, "r-0")); got != "the report of r-0" || !reflect.DeepEqual(next.Retained, old.Retained) {
+		t.Errorf("the kept report reads %q, and the record names %+v", got, next.Retained)
+	}
+	wantLeftovers(t, root)
 }
 
 // --- the source ------------------------------------------------------------------

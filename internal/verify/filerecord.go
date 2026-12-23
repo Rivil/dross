@@ -40,6 +40,11 @@ type FileResult struct {
 	// run, when it was dispatched. Zero, and left out, for a reused report. A
 	// reader comparing times has to take that as unknown, not as long ago.
 	MeasuredAt time.Time `json:"measured_at,omitzero"`
+	// MeasuredOn is the machine that measured the file, spelled as a leg's is.
+	// It is never several. Empty where the row cannot say: for a reused report,
+	// and on a row from before the field whose leg does not name one machine.
+	// PriorResult.MeasuredOn answers for those too.
+	MeasuredOn string `json:"measured_on,omitempty"`
 	// Carried is true when an earlier run measured the file and this one kept
 	// the result.
 	Carried bool `json:"carried,omitempty"`
@@ -112,11 +117,15 @@ func fileResults(r LegResult, kept *mutation.Report, scope *Scope, o Origin) (ro
 	if kept == nil {
 		return nil, nil
 	}
+	host := ""
+	if !r.Reused {
+		host = MeasuredOnHost(r.Host)
+	}
 	rows = map[string]FileResult{}
 	add := func(file string, st mutation.FileStat) {
 		key := rowKey(scope, file)
 		row := rows[key]
-		row.Tree, row.Commit, row.MeasuredAt = o.Tree, o.Commit, o.At
+		row.Tree, row.Commit, row.MeasuredAt, row.MeasuredOn = o.Tree, o.Commit, o.At, host
 		row.Killed += st.Killed
 		row.Survived += st.Survived
 		row.Timeout += st.Timeout
@@ -220,10 +229,20 @@ func MeasuredFiles(t *Tests) map[string]bool {
 }
 
 // PriorResult is one file's recorded result and the leg that holds it, which is
-// where the file's survivors, its ranges, the host and the settings are.
+// where the file's survivors, its ranges and the settings are.
 type PriorResult struct {
 	Row FileResult
 	Leg *LanguageRun
+}
+
+// MeasuredOn is where the file was measured: the host its row names, or what its
+// leg says when the row names none. The leg's answer may be several machines, one
+// of which it was.
+func (r PriorResult) MeasuredOn() string {
+	if r.Row.MeasuredOn != "" {
+		return r.Row.MeasuredOn
+	}
+	return r.Leg.MeasuredOn
 }
 
 // PriorResults is the newest result t holds for each file, from its legs and

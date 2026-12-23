@@ -39,6 +39,24 @@ func goRun(t *testing.T, n int, scope *Scope, rows map[string]mutation.FileStat,
 	return measureAt(t, n, scope, slices.Sorted(maps.Keys(rows)), goAdapter(reportOf("gremlins", rows, surviving...)))
 }
 
+// goRunOn is goRun on host, as a leg that ran there is recorded.
+func goRunOn(t *testing.T, n int, host string, scope *Scope, rows map[string]mutation.FileStat) *Tests {
+	t.Helper()
+	lr, _ := NewLeg(LegResult{
+		Tool: "gremlins", Host: host, Files: slices.Sorted(maps.Keys(rows)), Report: reportOf("gremlins", rows),
+	}, scope, originAt(n))
+	return &Tests{Phase: "p", Scope: scope, GeneratedAt: originAt(n).At, Languages: []LanguageRun{lr}}
+}
+
+// rowHosts is the host each row of lr names.
+func rowHosts(lr LanguageRun) map[string]string {
+	out := map[string]string{}
+	for f, row := range lr.FileResults {
+		out[f] = row.MeasuredOn
+	}
+	return out
+}
+
 func asJSON(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.MarshalIndent(v, "", " ")
@@ -153,14 +171,12 @@ func TestCarriedFileHasOneSource(t *testing.T) {
 // list of hosts, which names each once however often it is joined.
 func TestCarryingAgainKeepsTheFirstMeasurement(t *testing.T) {
 	scope := scopeOf("a.go", "b.go")
-	last := goRun(t, 1, scope, map[string]mutation.FileStat{"a.go": {Killed: 1}, "b.go": {Killed: 5, Survived: 2}})
-	last.Languages[0].MeasuredOn = "beta"
+	last := goRunOn(t, 1, "beta", scope, map[string]mutation.FileStat{"a.go": {Killed: 1}, "b.go": {Killed: 5, Survived: 2}})
 	want := last.Languages[0].FileResults["b.go"]
 	want.Carried = true
 
 	for n := 2; n <= 4; n++ {
-		fresh := goRun(t, n, scope, map[string]mutation.FileStat{"a.go": {Killed: n}})
-		fresh.Languages[0].MeasuredOn = "alpha"
+		fresh := goRunOn(t, n, "alpha", scope, map[string]mutation.FileStat{"a.go": {Killed: n}})
 		last = reload(t, MergeCarried(fresh, last, []string{"b.go"}, scope))
 		lr := legByTool(t, last, "gremlins")
 		if lr.FileResults["b.go"] != want {
@@ -172,6 +188,91 @@ func TestCarryingAgainKeepsTheFirstMeasurement(t *testing.T) {
 		if lr.MeasuredOn != "alpha, beta" {
 			t.Errorf("run %d: measured on %q, want both hosts, once each", n, lr.MeasuredOn)
 		}
+	}
+}
+
+// TestEachRowKeepsItsOwnHost through two joins, the second with a third host: the
+// leg names every machine, and each row only the one that measured it.
+func TestEachRowKeepsItsOwnHost(t *testing.T) {
+	scope := scopeOf("a.go", "b.go", "c.go")
+	one := mutation.FileStat{Killed: 1}
+	check := func(tests *Tests, on string, want map[string]string) {
+		t.Helper()
+		lr := legByTool(t, tests, "gremlins")
+		if got := rowHosts(lr); lr.MeasuredOn != on || !maps.Equal(got, want) {
+			t.Errorf("the leg is on %q with rows from %v, want %q and %v", lr.MeasuredOn, got, on, want)
+		}
+	}
+	first := goRunOn(t, 1, "helicon", scope, map[string]mutation.FileStat{"a.go": one, "b.go": one, "c.go": one})
+
+	second := MergeCarried(goRunOn(t, 2, "anachryon", scope, map[string]mutation.FileStat{"a.go": one}), first, []string{"b.go", "c.go"}, scope)
+	check(second, "anachryon, helicon", map[string]string{"a.go": "anachryon", "b.go": "helicon", "c.go": "helicon"})
+
+	third := MergeCarried(goRunOn(t, 3, "gamma", scope, map[string]mutation.FileStat{"b.go": one}), reload(t, second), []string{"a.go", "c.go"}, scope)
+	check(third, "gamma, anachryon, helicon", map[string]string{"a.go": "anachryon", "b.go": "gamma", "c.go": "helicon"})
+}
+
+// TestRowFromBeforeHostsTakesItsLegs, where that is one machine, both when it is
+// carried beside another host's and when it is kept. The record it comes from is
+// left as it was, and any other row stays without a host.
+func TestRowFromBeforeHostsTakesItsLegs(t *testing.T) {
+	scope := scopeOf("a.go", "b.go")
+	for _, tc := range []struct {
+		name, leg string
+		at        time.Time
+		want      string
+	}{
+		{"one host", "helicon", originAt(1).At, "helicon"},
+		{"this machine", "local", originAt(1).At, "local"},
+		{"two hosts", "anachryon, helicon", originAt(1).At, ""},
+		{"no host", "", originAt(1).At, ""},
+		{"a reused report's row", "local", time.Time{}, ""},
+	} {
+		prior := goRunOn(t, 1, "", scope, map[string]mutation.FileStat{"b.go": {Killed: 5}})
+		lr := &prior.Languages[0]
+		lr.MeasuredOn = tc.leg
+		row := lr.FileResults["b.go"]
+		row.MeasuredOn, row.MeasuredAt = "", tc.at
+		lr.FileResults["b.go"] = row
+		prior = reload(t, prior)
+		was := asJSON(t, prior)
+		if got := PriorResults(prior)["b.go"].MeasuredOn(); got != tc.leg {
+			t.Errorf("%s: reads as measured on %q, want the leg's %q", tc.name, got, tc.leg)
+		}
+
+		row.MeasuredOn = tc.want
+		kept := &Tests{}
+		KeepLastMeasured(kept, prior, scope)
+		if got := kept.LastMeasured[0].FileResults["b.go"]; got != row {
+			t.Errorf("%s: kept as %+v, want %+v", tc.name, got, row)
+		}
+		row.Carried = true
+		merged := MergeCarried(goRunOn(t, 2, "gamma", scope, map[string]mutation.FileStat{"a.go": {Killed: 1}}), prior, []string{"b.go"}, scope)
+		if got := legByTool(t, merged, "gremlins").FileResults["b.go"]; got != row {
+			t.Errorf("%s: carried as %+v, want %+v", tc.name, got, row)
+		}
+		if asJSON(t, prior) != was {
+			t.Errorf("%s: the earlier record was written to", tc.name)
+		}
+	}
+}
+
+// TestReusedRowsNameNoHostBesideCarriedOnes: the merge goes over every leg of the
+// run, and the reused one is on this machine only in that its report was here.
+func TestReusedRowsNameNoHostBesideCarriedOnes(t *testing.T) {
+	scope := scopeOf("a.go", "web/c.ts")
+	prior := goRunOn(t, 1, "helicon", scope, map[string]mutation.FileStat{"a.go": {Killed: 1}})
+	reused, _ := NewLeg(LegResult{
+		Tool: "stryker", Files: []string{"web/c.ts"}, Reused: true,
+		Report: reportOf("stryker", map[string]mutation.FileStat{"web/c.ts": {Killed: 2}}),
+	}, scope, originAt(2))
+
+	got := MergeCarried(&Tests{Languages: []LanguageRun{reused}}, prior, []string{"a.go"}, scope)
+	if row := legByTool(t, got, "stryker").FileResults["web/c.ts"]; row != (FileResult{Killed: 2}) {
+		t.Errorf("the reused row = %+v, want its count alone", row)
+	}
+	if on := legByTool(t, got, "gremlins").FileResults["a.go"].MeasuredOn; on != "helicon" {
+		t.Errorf("the carried row is on %q, want helicon", on)
 	}
 }
 
