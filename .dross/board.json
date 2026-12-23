@@ -2102,6 +2102,16 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "detached-run-resume/t-16": {
+      "issue": "DRO-2082",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-17": {
+      "issue": "DRO-2083",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "detached-run-resume/t-2": {
       "issue": "DRO-2067",
       "plan_status": "done",

@@ -133,6 +133,29 @@
         }
       ]
     },
+    "t-16": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go"
+      ],
+      "commit": "6d3228a3",
+      "completed_at": "2026-12-23T14:19:35.393936Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "readProgress",
+          "loc": "internal/cmd/verify.go:1508",
+          "what": "how far a dead or failed run got as status and results say it and whether --detach resumes it"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "ARCHITECTURE.md"
+      ],
+      "commit": "1c2b6970",
+      "completed_at": "2026-12-23T14:25:59.178149Z"
+    },
     "t-2": {
       "files": [
         "internal/verify/filerecord.go",
@@ -499,6 +522,33 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "TestDocsNeverSayARunIsOnlyReplaced matches only the exact phrase \"`--detach` replaces a run that died or failed\". README words it differently (\"is **replaced**\"), so its resume wording is guarded by TestReadmeSaysWhatASecondDetachDoes instead.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The cannot-list-phases warning is tested only through `verify status` (TestStatusWarnsWhenThePhasesCannotBeListed in internal/cmd/verify_status_test.go). `verify results` reaches the same code in readProgress but has no test of its own for that case; the test_contract does not ask for one.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Some links the tool does not repoint are still stale after this change: `VerifySummary.UnclassifiedInScope` is cited at internal/verify/verify.go:606 but the field is at :647, and `LanguageRun.Error` is cited at :232 but the field is at :255. The task says unresolved and ambiguous links are left alone, so this is outside its scope.",
           "resolution": "non-blocking, left"
         }
       ]

@@ -1,3 +1,4 @@
+task_seq = 17
 [phase]
 id = "detached-run-resume"
 
@@ -284,3 +285,25 @@ test_contract = [
   "the instruction snapshot lists the changed sentences and the size pins move in the same commit",
 ]
 status = "done"
+
+[[task]]
+id = "t-16"
+wave = 5
+title = "Warn when status or results cannot read the record"
+files = ["internal/cmd/verify.go", "internal/cmd/verify_status_test.go"]
+description = "readProgress drops the errors of phase.List, verify.LoadTests and verify.LoadVerify, so `dross verify status` and `dross verify results` say nothing where `dross verify` warns (t-11 review FLAG, approved by the user 2026-12-23). Load the record through loadEarlierRun (verify_carry.go), whose stderr warning then is the same one, and warn on stderr when the phases cannot be listed. What is said of the run, the exit codes and stdout do not change. Correct the comment above it."
+covers = ["c-8"]
+test_contract = ["tests.json unreadable, and in another row verify.toml unreadable: both commands print the warning `dross verify` prints for it on stderr, naming the file, and still say how far the run got; without the warning the test fails", "a phase with no record yet prints no warning", "neither command writes anything, and `verify results` still exits 12"]
+status = "done"
+depends_on = ["t-11"]
+
+[[task]]
+id = "t-17"
+wave = 6
+title = "Repoint the moved ARCHITECTURE links"
+files = ["ARCHITECTURE.md"]
+description = "Run `dross architecture check --fix` and nothing else: it rewrites the line of each moved link and leaves unresolved and ambiguous ones alone."
+covers = ["c-8"]
+test_contract = ["`dross architecture check` reports 0 moved, and the diff changes nothing but line numbers"]
+status = "done"
+depends_on = ["t-16"]
