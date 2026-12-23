@@ -134,28 +134,35 @@ func PlanCarry(in CarryInput, trees TreeReader) CarryPlan {
 // it to be usable (UsablePrior), and beside it the legs salvaged from dead and
 // failed runs. It is nil when there are none, and changes none of its arguments.
 //
-// The newest result of a file stands. On equal times that is prior's, and so it
-// is when prior's has no time, because an unknown time is not an old one. A
-// salvaged result that loses is left out here, not only passed over by the
-// reader: when prior is unusable its newer result cannot be carried, and the
-// file has to be measured rather than go back to an older one.
+// The newest result of a file stands. It is prior's when that has no time, because
+// an unknown time is not an old one. A salvaged result that loses is left out here,
+// not only passed over by the reader: when prior is unusable its newer result
+// cannot be carried, and the file has to be measured rather than go back to an
+// older one.
+//
+// On equal times prior's stands while prior is usable, and the salvaged one when it
+// is not. The two are one measurement then, recorded by a verify that failed before
+// its verify.toml was written, and only the salvaged copy can still be carried.
 //
 // The salvaged legs go in LastMeasured, behind the ones there: like those, they
 // are results the recorded run neither measured nor carried.
 func CombinedPrior(prior *Tests, verdict *Verify, salvaged []LanguageRun, scope *Scope) *Tests {
-	recorded := PriorResults(prior)
+	recorded, usable := PriorResults(prior), UsablePrior(prior, verdict)
 	var newer []LanguageRun
 	eachMeasuredLeg(&Tests{Languages: salvaged}, func(lr *LanguageRun) {
 		leg := cutLeg(*lr, scope, func(f string) bool {
 			row, measured := lr.FileResults[f]
 			was, known := recorded[f]
-			return measured && (!known || !was.Row.MeasuredAt.IsZero() && row.MeasuredAt.After(was.Row.MeasuredAt))
+			if !measured || !known {
+				return measured
+			}
+			at, wasAt := row.MeasuredAt, was.Row.MeasuredAt
+			return !wasAt.IsZero() && (at.After(wasAt) || usable == nil && at.Equal(wasAt))
 		})
 		if len(leg.FileResults) > 0 {
 			newer = append(newer, leg)
 		}
 	})
-	usable := UsablePrior(prior, verdict)
 	if len(newer) == 0 {
 		return usable
 	}

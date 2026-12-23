@@ -202,7 +202,7 @@ func TestAttachedResumesAsDetachDoes(t *testing.T) {
 	useCarryLegs(t, leg, l.ts)
 	attached := l.resumed(l.diedAfter(first.RunID, "pkg/a.go"))
 	wantFiles(t, "attached", leg.last(t), "pkg/b.go")
-	l.wantUntouchedHost()
+	l.wantOnlyRetired(first)
 	if d, a := planBlock(t, detached), planBlock(t, attached); !slices.Equal(d, a) {
 		t.Errorf("--detach plans %q, and an attached verify %q", d, a)
 	}
@@ -255,7 +255,7 @@ func TestDetachWithEverythingFinishedStaysHere(t *testing.T) {
 			asked := l.asked
 			l.hostErr = errors.New("no host answers")
 			out := l.resumed(e, "--detach")
-			l.wantUntouchedHost()
+			l.wantOnlyRetired(first)
 			if l.asked != asked {
 				t.Error("a host was asked for")
 			}
@@ -360,7 +360,7 @@ func TestResumeCountsNothingTheRecordHas(t *testing.T) {
 	t.Run("the run added a file", func(t *testing.T) {
 		l, run := setup(t)
 		out := l.resumed(l.diedAfter(run.RunID, "pkg/a.go"), "--detach")
-		l.wantUntouchedHost()
+		l.wantOnlyRetired(run)
 		if !strings.Contains(out, "reusing 2 file(s), measuring 0\n") {
 			t.Errorf("the count is not of what the run holds:\n%s", out)
 		}

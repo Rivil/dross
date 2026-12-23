@@ -262,8 +262,8 @@ type DetachedRun struct {
 	Plan string `toml:"plan,omitempty"`
 
 	// Retained is the phase's last replaced run that died or failed, whose log
-	// and finished package reports are kept until the phase collects or cancels;
-	// nil when none is.
+	// and finished package reports are kept until the phase collects or cancels, or
+	// a verify that reused the recorded run has written its record; nil when none is.
 	Retained *RetainedRun `toml:"retained,omitempty"`
 }
 

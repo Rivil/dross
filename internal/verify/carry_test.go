@@ -900,7 +900,8 @@ func TestNewestOfRecordedAndSalvaged(t *testing.T) {
 
 // TestUnusableRecordStillOutdatesSalvage: tests.json has no verify.toml, so none
 // of it is carried. Its result for a/a.go says all the same that the dead run's
-// is out of date, when it is the newer one.
+// is out of date, when it is the newer one or nobody knows when it is from. One of
+// the same time is the dead run's own, and says nothing against it.
 func TestUnusableRecordStillOutdatesSalvage(t *testing.T) {
 	files := []string{"a/a.go", "ab/b.go"}
 	scope := scopeOf(files...)
@@ -909,14 +910,20 @@ func TestUnusableRecordStillOutdatesSalvage(t *testing.T) {
 	for _, tc := range []struct {
 		name                   string
 		recordedAt, salvagedAt int
+		untimed                bool // the record's row has no time
 		measured               []string
 	}{
-		{"the record is newer", 2, 1, []string{"a/a.go"}},
-		{"the dead run is newer", 1, 2, nil},
+		{"the record is newer", 2, 1, false, []string{"a/a.go"}},
+		{"the dead run is newer", 1, 2, false, nil},
+		{"same time", 2, 2, false, nil},
+		{"no time in the record", 1, 2, true, []string{"a/a.go"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := carryInput(goRun(t, tc.recordedAt, scope, map[string]mutation.FileStat{"a/a.go": one}), h, scope, files...)
 			in.Verdict = nil
+			if tc.untimed {
+				eachRow(in.Prior, func(r *FileResult) { r.MeasuredAt = time.Time{} })
+			}
 			in.Salvaged = goRun(t, tc.salvagedAt, scope, map[string]mutation.FileStat{"a/a.go": one, "ab/b.go": one}).Languages
 			plan := PlanCarry(in, h)
 			checkPlan(t, plan, files, slices.Clone(tc.measured)...)

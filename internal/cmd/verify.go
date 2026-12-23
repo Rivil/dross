@@ -284,7 +284,12 @@ func Verify() *cobra.Command {
 				ran = adapters
 			}
 			t = run.merge(t, scope)
-			return finishVerify(root, phaseID, spec, t, run.measuredOn(ran, tuning, t), gone)
+			err = finishVerify(root, phaseID, spec, t, run.measuredOn(ran, tuning, t), gone)
+			if !run.usedUpRecorded(t) {
+				return err
+			}
+			rec := run.recorded.rec
+			return retireRun(root, rec, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
 		},
 	}
 	c.Flags().BoolVar(&skipMutation, "skip-mutation", false,
@@ -1210,36 +1215,48 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	t = c.run.merge(t, scope)
 	// The recorded host once more, and the machines the carried results are from.
 	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
-	// A board failure comes back after the artefacts are written: the run is
-	// collected all the same, so its record is cleared before the failure is
-	// returned — otherwise a 500 on the tracker would strand the run.
-	finishErr := finishVerify(root, phaseID, spec, t, measuredOn, c.gone)
+	return retireRun(root, *rec, finishVerify(root, phaseID, spec, t, measuredOn, c.gone),
+		fmt.Sprintf("collected run %s from %s", rec.RunID, rec.Host))
+}
+
+// retireRun ends rec's run once its results are in the phase's record: the run's own
+// record goes, and then its directories. finishErr is what finishVerify returned, and
+// said is printed when the run's record is gone.
+//
+// Nothing is touched unless the verdict is on disk, since until then the host's copy
+// is the only one. A board failure comes after the verdict was written, so the run is
+// retired all the same: otherwise a 500 on the tracker would strand it.
+//
+// An error from here is returned beside the board's, never instead of it: the board's
+// exit code is what tells a caller that the verdict was written.
+func retireRun(root string, rec localstore.DetachedRun, finishErr error, said string) error {
 	var ec *ExitCodeError
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
 	}
-	// Only now, with the verdict on disk, is there nothing left to need the
-	// host's copy for.
-	//
-	// From here an error is returned beside the board's, never instead of it: the
-	// board's exit code is what tells a caller that the verdict was written.
-	dirs := hostDirsOf(*rec)
+	dirs := hostDirsOf(rec)
 	if err := noteLeftovers(root, dirs); err != nil {
 		return errors.Join(finishErr, err)
 	}
 	var replaced *localstore.RunReplacedError
 	// Whether there was still a record is not asked: with the verdict written, one
 	// that a cancel took away meanwhile comes to the same as one cleared here.
-	switch _, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID); {
+	switch _, err := localstore.ClearDetachedRunID(root, filepath.Dir(root), rec.Phase, rec.RunID); {
 	case err == nil:
 	case errors.As(err, &replaced):
-		// The reports this run kept are the new run's to keep or let go.
-		dirs = dirs[:1]
-		fmt.Fprintf(os.Stderr, "warning: run %s was replaced while it was being collected: %v — that run is left as it is\n", rec.RunID, replaced)
+		// The reports this run kept are the new run's to keep or let go, and so are
+		// this run's own when the new one keeps those.
+		needed := hostDirsOf(replaced.Now)
+		dirs = slices.DeleteFunc(dirs[:1], func(d localstore.HostLeftover) bool {
+			return slices.ContainsFunc(needed, func(n localstore.HostLeftover) bool {
+				return n.Host == d.Host && n.Workdir == d.Workdir && n.RunID == d.RunID
+			})
+		})
+		fmt.Fprintf(os.Stderr, "warning: run %s was replaced while its results were being recorded: %v — that run is left as it is\n", rec.RunID, replaced)
 	default:
 		return errors.Join(finishErr, err)
 	}
-	Printf("collected run %s from %s\n", rec.RunID, rec.Host)
+	Printf("%s\n", said)
 	dropLeftovers(root, dirs)
 	return finishErr
 }
@@ -1505,15 +1522,18 @@ func readProgress(root string, rec localstore.DetachedRun, st remote.RunStatus, 
 
 	// By the rule a verify goes by (CombinedPrior), which resumes a run only for a
 	// result that the phase's record does not have. A record that cannot be read has
-	// none, there as here. Without a verdict only the run's own results count.
+	// none, there as here. One that needs nothing of the run comes back as it is.
 	var recorded *verify.Tests
+	var verdict *verify.Verify
 	phases, _ := phase.List(root)
 	if i := slices.Index(phases, rec.Phase); i >= 0 {
 		// The name as the directory has it: the record's is never made into a path.
-		testsPath, _ := verify.FilePaths(root, phases[i])
+		testsPath, verifyPath := verify.FilePaths(root, phases[i])
 		recorded, _ = verify.LoadTests(testsPath)
+		verdict, _ = verify.LoadVerify(verifyPath)
 	}
-	p.resumes = verify.CombinedPrior(recorded, nil, got.legs, plan.Scope) != nil
+	combined := verify.CombinedPrior(recorded, verdict, got.legs, plan.Scope)
+	p.resumes = combined != nil && combined != recorded
 	switch {
 	case !p.resumes:
 		p.said = "finished " + count + ", all of them on record already, so there is nothing to resume"

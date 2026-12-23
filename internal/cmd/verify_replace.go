@@ -11,7 +11,8 @@ package cmd
 // when the host can no longer be asked.
 //
 // What a run that died or failed did finish is kept on its host until the phase
-// collects a run or cancels one (locked failed_run_retention).
+// collects a run or cancels one (locked failed_run_retention), or a verify that
+// reused it has written its record.
 //
 // Nothing of the old run is touched until the new one has been started and
 // recorded. A replacement that fails before that leaves the phase as it was.

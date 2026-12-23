@@ -158,14 +158,14 @@ func planMeasureRun(proj *project.Project, root, phaseID string, in verify.Carry
 // by verify.CombinedPrior, and is only read off here.
 func (r *measureRun) noteReused(in verify.CarryInput) {
 	held := verify.PriorResults(&verify.Tests{Languages: in.Salvaged})
-	standing, recorded := verify.PriorResults(r.prior), verify.PriorResults(in.Prior)
+	standing, recorded := verify.PriorResults(r.prior), verify.PriorResults(verify.UsablePrior(in.Prior, in.Verdict))
 	for _, f := range r.carry() {
 		if h, ok := held[f]; !ok || !h.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
 			continue
 		}
 		r.reused = append(r.reused, f)
-		// On equal times the earlier record's stands, so a time of its own is what
-		// tells a result that only the run has.
+		// On equal times a usable record's stands, so a time of its own is what tells
+		// a result that only the run has. An unusable record has none to stand.
 		if was, ok := recorded[f]; !ok || !was.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
 			r.resumes = true
 		}
