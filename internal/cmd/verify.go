@@ -1085,6 +1085,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 			"could not reach %s to read run %s — the run's state is unknown, not failed: %w",
 			rec.Host, rec.RunID, err)}
 	}
+	noteRunOver(root, *rec, st)
 	switch v := judgeRun(*rec, st); v.outcome {
 	case outcomeFinished:
 		// The one outcome there is something to collect from.
@@ -1109,13 +1110,24 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 		// The reports are not fetched, but the host's log is: it is where the
 		// tool said what went wrong. The record stays, since it is what
-		// --cancel finds the run by.
+		// --cancel finds the run by, and what a resume goes by.
 		collectHostLog(repoDir, phaseID, (&mutation.Gremlins{}).Name(), *rec)
+		p := readProgress(root, *rec, st, nil)
+		next := fmt.Sprintf("Dispatch again with `dross verify %s --detach`, which replaces it, or", phaseID)
+		switch {
+		case p.resumes:
+			// The line before has said how to go on.
+			next = "To give up what it finished,"
+		case st.GroupLeft:
+			next = "Dispatch again once that has ended, or"
+		case p.connectionLost:
+			next = "Ask again once " + rec.Host + " answers, or"
+		}
 		return &ExitCodeError{Code: exitResultsFailed, Err: fmt.Errorf(
 			"run %s on %s failed — %s.\n"+
-				"Nothing was collected. Dispatch again with `dross verify %s --detach`, which replaces it, "+
-				"or clear it with `dross verify status --cancel %s`",
-			rec.RunID, rec.Host, v.why, phaseID, phaseID)}
+				"It %s.\n"+
+				"Nothing was collected. %s clear it with `dross verify status --cancel %s`",
+			rec.RunID, rec.Host, v.why, p.said, next, phaseID)}
 	default:
 		return &ExitCodeError{Code: exitResultsUnreachable, Err: fmt.Errorf(
 			"run %s on %s can't be confirmed — %s.\n"+
@@ -1382,7 +1394,11 @@ var statusNow = time.Now
 // its elapsed time beside it. Any other outcome — finished, failed, gone, or
 // one that can't be confirmed — prints no ETA: there is nothing left to plan
 // around. An unreachable host is the one exception: its recorded ETA is all
-// status has, so it is printed beside the labelled recorded state.
+// status has, so it is printed beside the labelled recorded state, unless that
+// state says that the run is over.
+//
+// A run that died or failed has its log read as well, to say how much of it a
+// resume can use.
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -1408,11 +1424,16 @@ func printDetachedStatus() error {
 			// recorded value unqualified would present a dispatch-time guess
 			// as an observation.
 			Printf("  state    %s (recorded — %s did not answer)\n", r.State, r.Host)
+			if r.State == stateDead || r.State == stateFailed {
+				Printf("  %s\n", readProgress(root, r, st, serr).said)
+				continue
+			}
 			// The ETA is the record's own, so it survives an unreachable
 			// host; elapsed needs the host's clock and does not.
 			Printf("  %s\n", statedETA(r))
 			continue
 		}
+		noteRunOver(root, r, st)
 		switch v := judgeRun(r, st); v.outcome {
 		case outcomeGone:
 			Printf("  state    gone (the run directory is no longer on %s)\n", r.Host)
@@ -1420,6 +1441,7 @@ func printDetachedStatus() error {
 			Printf("  state    finished (exit %d) — collect with `dross verify results %s`\n", st.ExitCode, r.Phase)
 		case outcomeFailedPackage, outcomeFailedEarly, outcomeDead:
 			Printf("  state    failed — %s\n", v.why)
+			Printf("  %s\n", readProgress(root, r, st, nil).said)
 		case outcomeScheduled:
 			Printf("  state    scheduled\n")
 			// One reason per line: the --at line above already explains a
@@ -1439,6 +1461,71 @@ func printDetachedStatus() error {
 		}
 	}
 	return nil
+}
+
+// runProgress is how far a detached run that died or failed got, for the user.
+type runProgress struct {
+	// said is one line, which reads on from "it " as well as on its own.
+	said string
+	// resumes is whether said promises that --detach uses what the run finished.
+	resumes bool
+	// connectionLost is salvagedRun's: the run may have finished more than said has.
+	connectionLost bool
+}
+
+// readProgress is the runProgress of rec, by what detachStatus says of it: st and
+// statusErr. It writes nothing.
+//
+// The files are the ones the run was to answer for, those it was told to reuse
+// included. Whether one was edited since is not looked at here. The verify that
+// resumes the run does that, and says so.
+func readProgress(root string, rec localstore.DetachedRun, st remote.RunStatus, statusErr error) runProgress {
+	repoDir := filepath.Dir(root)
+	got := salvageRun(repoDir, rec, st, statusErr)
+	p := runProgress{connectionLost: got.connectionLost}
+	if len(got.finished) == 0 {
+		p.said = "can't be resumed: " + got.reason
+		return p
+	}
+	plan, err := salvagePlan(repoDir, rec)
+	if err != nil {
+		// salvageRun has just read it, so this takes a bug.
+		p.said = "can't be resumed: " + err.Error()
+		return p
+	}
+	files := slices.Concat(plan.Files, plan.Carry)
+	slices.Sort(files)
+	n, m := len(got.finished), len(slices.Compact(files))
+	count := fmt.Sprintf("%d of %d in-scope files", n, m)
+	if got.connectionLost {
+		// No promise: --detach refuses, or goes on without what could not be read.
+		p.said = fmt.Sprintf("finished at least %s: %s", count, got.reason)
+		return p
+	}
+
+	// By the rule a verify goes by (CombinedPrior), which resumes a run only for a
+	// result that the phase's record does not have. A record that cannot be read has
+	// none, there as here. Without a verdict only the run's own results count.
+	var recorded *verify.Tests
+	phases, _ := phase.List(root)
+	if i := slices.Index(phases, rec.Phase); i >= 0 {
+		// The name as the directory has it: the record's is never made into a path.
+		testsPath, _ := verify.FilePaths(root, phases[i])
+		recorded, _ = verify.LoadTests(testsPath)
+	}
+	p.resumes = verify.CombinedPrior(recorded, nil, got.legs, plan.Scope) != nil
+	switch {
+	case !p.resumes:
+		p.said = "finished " + count + ", all of them on record already, so there is nothing to resume"
+	case n == m:
+		p.said = fmt.Sprintf("finished all %d in-scope files, so nothing is left to measure; `dross verify %s --detach` writes the record from them", m, rec.Phase)
+	default:
+		p.said = fmt.Sprintf("finished %s; `dross verify %s --detach` resumes it", count, rec.Phase)
+	}
+	if got.reason != "" {
+		p.said += " (" + got.reason + ")"
+	}
+	return p
 }
 
 // statedETA renders the estimate a run's record kept from dispatch: the

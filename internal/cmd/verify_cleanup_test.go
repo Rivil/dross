@@ -379,8 +379,8 @@ func TestCollectDropsOnlyAfterTheVerdict(t *testing.T) {
 	}
 }
 
-// TestRefusedCollectRemovesNothing, and stamps the record only where the reports
-// themselves were the reason.
+// TestRefusedCollectRemovesNothing, and stamps the record only where the run is
+// known to have died or failed, or where the reports themselves were the reason.
 func TestRefusedCollectRemovesNothing(t *testing.T) {
 	const id = "collect"
 	finished := remote.RunStatus{DirExists: true, State: "finished", HasExit: true}
@@ -398,10 +398,10 @@ func TestRefusedCollectRemovesNothing(t *testing.T) {
 	}{
 		{"host unreachable", remote.RunStatus{}, errUnreachable, nil, "running"},
 		{"running", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessAlive}, nil, nil, "running"},
-		{"dead", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}, nil, nil, "running"},
+		{"dead", remote.RunStatus{DirExists: true, State: "running", Liveness: remote.LivenessDead}, nil, nil, stateDead},
 		{"unconfirmed", remote.RunStatus{DirExists: true, State: "running"}, nil, nil, "running"},
 		{"directory gone", remote.RunStatus{}, nil, nil, "running"},
-		{"a package failed", packageFailed, nil, nil, "running"},
+		{"a package failed", packageFailed, nil, nil, stateFailed},
 		{"connection lost while fetching", failed, nil, func(remote.Target, string, []mutation.PackageStep) error {
 			return errUnreachable
 		}, "running"},

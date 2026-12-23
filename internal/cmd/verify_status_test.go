@@ -4,11 +4,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/verify"
 )
 
 // stubCancel answers every teardown with a killed run, or with err and nothing
@@ -896,6 +900,224 @@ func TestStatusWaitingBehindAStaleHolder(t *testing.T) {
 		}
 		if strings.Contains(out, "starting (holds the host lock)") || strings.Contains(out, "waiting on proj-b") {
 			t.Errorf("%s: a stale record reads as the current holder:\n%s", id, out)
+		}
+	}
+}
+
+// --- how much of a dead or failed run a resume can use (c-8) -------------------
+
+// bothSay runs `verify status` and `verify results` with e behind the recorded run,
+// each from the record as it is now, and returns what they say. results must exit
+// with code. Neither may write the phase's files or the run's plan, or anything on
+// its record but state. e.logs has the reads of the run's log.
+func (l *twoLegs) bothSay(e *earlierRun, code int, state string) (status, results string) {
+	l.t.Helper()
+	stubStatus(l.t, e.st, e.stErr)
+	stubHostLog(l.t)
+	stubCleanup(l.t, func(c hostCall) (string, error) {
+		if !strings.Contains(c.script, "runlog=") {
+			l.t.Errorf("%s was sent a script that does not read the log:\n%s", c.target.Host, c.script)
+		}
+		e.logs = append(e.logs, c.target.Host)
+		return e.log, e.logErr
+	})
+	files := func() (out [2]string) {
+		tests, toml := verify.FilePaths(l.root(), l.id)
+		for i, path := range []string{tests, toml} {
+			b, err := os.ReadFile(path)
+			if err != nil && !os.IsNotExist(err) {
+				l.t.Fatal(err)
+			}
+			out[i] = string(b)
+		}
+		return out
+	}
+	was, before := *l.record(), files()
+	want := was
+	want.State = state
+	run := func(args ...string) (string, error) {
+		rerecord(l.t, l.root(), was)
+		var out string
+		err := runCmdCapturing(l.t, &out, Verify(), args...)
+		if files() != before {
+			l.t.Errorf("verify %s wrote the phase's files", args[0])
+		}
+		if got := l.record(); got == nil || !reflect.DeepEqual(*got, want) {
+			l.t.Errorf("verify %s left the run's record as %+v, want %+v", args[0], got, want)
+		}
+		return out, err
+	}
+	status, err := run("status")
+	if err != nil {
+		l.t.Fatalf("verify status: %v", err)
+	}
+	if _, err = run("results", l.id); exitCodeOf(err) != code {
+		l.t.Fatalf("verify results exits %d, want %d: %v", exitCodeOf(err), code, err)
+	}
+	return status, err.Error()
+}
+
+// partlyReused is a run over five files that was told to reuse two of them, d.go
+// and e.go, which tests.json has.
+func partlyReused(t *testing.T, id string) (*twoLegs, *localstore.DetachedRun) {
+	t.Helper()
+	l := twoLegsRepo(t, id, nil, "pkg/a.go", "pkg/b.go", "pkg/c.go", "pkg/d.go", "pkg/e.go")
+	l.attached()
+	for _, f := range []string{"pkg/a.go", "pkg/b.go", "pkg/c.go"} {
+		l.edit(f, "2 > 1")
+	}
+	l.dispatched()
+	return l, l.wantPlan([]string{"pkg/a.go", "pkg/b.go", "pkg/c.go"}, []string{"pkg/d.go", "pkg/e.go"})
+}
+
+// TestBothSayHowFarARunGot, however it ended, with the command that goes on from
+// there.
+func TestBothSayHowFarARunGot(t *testing.T) {
+	for name, state := range map[string]string{"dead": stateDead, "failed package": stateFailed, "cut short": stateFailed} {
+		t.Run(name, func(t *testing.T) {
+			l, run := partlyReused(t, "howfar")
+			e := l.endings(run.RunID, "pkg/a.go")[name]
+			status, results := l.bothSay(e, exitResultsFailed, state)
+			const line = "finished 3 of 5 in-scope files; `dross verify howfar --detach` resumes it"
+			if !strings.Contains(status, "state    failed — ") || !strings.HasSuffix(status, "\n  "+line+"\n") {
+				t.Errorf("status does not end with %q:\n%s", line, status)
+			}
+			if !strings.Contains(results, "\nIt "+line+".\n") || strings.Contains(results, "which replaces it") {
+				t.Errorf("results does not say %q alone:\n%s", line, results)
+			}
+			if !strings.Contains(results, "`dross verify status --cancel howfar`") {
+				t.Errorf("results does not say how to give the run up:\n%s", results)
+			}
+			if !slices.Equal(e.logs, []string{"helicon", "helicon"}) {
+				t.Errorf("the log was read from %v, want once by each", e.logs)
+			}
+		})
+	}
+}
+
+// TestNoResumeIsPromisedWithoutResults, and the reason is given instead.
+func TestNoResumeIsPromisedWithoutResults(t *testing.T) {
+	const again = "Ask again once helicon answers, or clear it"
+	for _, tc := range []struct {
+		name string
+		e    earlierRun
+		said string
+		next string // what results says to do
+	}{
+		{"log missing", earlierRun{st: died(), log: "\nrunlog=missing\n"}, "can't be resumed: its log is missing from helicon", "`dross verify nothing --detach`, which replaces it"},
+		{"log empty", earlierRun{st: died(), log: framedLog("")}, "can't be resumed: its log is empty", "`dross verify nothing --detach`, which replaces it"},
+		{"connection lost", earlierRun{st: died(), logErr: errUnreachable}, "can't be resumed: the connection to helicon failed before its log could be read", again},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := twoLegsRepo(t, "nothing", nil, "pkg/a.go", "pkg/b.go")
+			l.dispatched()
+			status, results := l.bothSay(&tc.e, exitResultsFailed, stateDead)
+			if !strings.Contains(status, "\n  "+tc.said) || !strings.Contains(results, "\nIt "+tc.said) {
+				t.Errorf("want both to say %q:\n%s\n%s", tc.said, status, results)
+			}
+			for _, out := range []string{status, results} {
+				if strings.Contains(out, "resumes it") || strings.Contains(out, "in-scope files") {
+					t.Errorf("a resume is promised:\n%s", out)
+				}
+			}
+			if !strings.Contains(results, tc.next) {
+				t.Errorf("results does not say %q:\n%s", tc.next, results)
+			}
+		})
+	}
+}
+
+// TestNoResumeIsPromisedForWhatIsOnRecord: the run died before it measured any file,
+// and tests.json has the two it was told to reuse. The verify after it agrees.
+func TestNoResumeIsPromisedForWhatIsOnRecord(t *testing.T) {
+	l, run := partlyReused(t, "onrecord")
+	status, results := l.bothSay(&earlierRun{st: died(), log: framedLog("")}, exitResultsFailed, stateDead)
+	const said = "finished 2 of 5 in-scope files, all of them on record already, so there is nothing to resume (run "
+	for _, out := range []string{status, results} {
+		if !strings.Contains(out, said) || !strings.Contains(out, "its log is empty") || strings.Contains(out, "resumes it") {
+			t.Errorf("want %q, with the reason:\n%s", said, out)
+		}
+	}
+	out := l.resumed(&earlierRun{st: died(), log: framedLog("")}, "--detach")
+	wantNotResumed(t, out, run.RunID, "its log is empty")
+}
+
+// TestNoResumeIsPromisedWhileItsToolRuns: --detach refuses until that has ended.
+func TestNoResumeIsPromisedWhileItsToolRuns(t *testing.T) {
+	l, run := partlyReused(t, "toolruns")
+	e := l.diedAfter(run.RunID, "pkg/a.go")
+	e.st.GroupLeft = true
+	status, results := l.bothSay(e, exitResultsFailed, run.State)
+	const said = "can't be resumed: something it started is still running on helicon"
+	for _, out := range []string{status, results} {
+		if !strings.Contains(out, said) || strings.Contains(out, "--detach") {
+			t.Errorf("want %q and no dispatch offered:\n%s", said, out)
+		}
+	}
+	if !strings.Contains(results, "Dispatch again once that has ended") {
+		t.Errorf("results does not say what to wait for:\n%s", results)
+	}
+	if _, err := l.over(e, "--detach"); err == nil {
+		t.Error("fixture: --detach goes ahead")
+	}
+}
+
+// TestBothSayWhenEverythingWasFinished.
+func TestBothSayWhenEverythingWasFinished(t *testing.T) {
+	l, run := partlyReused(t, "allofit")
+	e := l.diedAfter(run.RunID, "pkg/a.go", "pkg/b.go", "pkg/c.go")
+	status, results := l.bothSay(e, exitResultsFailed, stateDead)
+	const said = "finished all 5 in-scope files, so nothing is left to measure; `dross verify allofit --detach` writes the record from them"
+	for _, out := range []string{status, results} {
+		if !strings.Contains(out, said) {
+			t.Errorf("want %q:\n%s", said, out)
+		}
+	}
+}
+
+// TestStatusOfAnOverRunOnAHostThatIsOff: an earlier command saw that it had ended,
+// so there is no ETA to wait for. What it was told to reuse is all that can be
+// counted, and the host is not asked again.
+func TestStatusOfAnOverRunOnAHostThatIsOff(t *testing.T) {
+	for _, state := range []string{stateDead, stateFailed} {
+		l, run := partlyReused(t, "hostoff")
+		run.State = state
+		rerecord(t, l.root(), *run)
+		e := &earlierRun{stErr: errUnreachable}
+		status, _ := l.bothSay(e, exitResultsUnreachable, state)
+		if want := "  state    " + state + " (recorded — helicon did not answer)\n  finished at least 2 of 5 in-scope files: "; !strings.Contains(status, want) {
+			t.Errorf("status does not say %q:\n%s", want, status)
+		}
+		if strings.Contains(status, "ETA") || strings.Contains(status, "--detach") || len(e.logs) != 0 {
+			t.Errorf("%d log reads, and status still plans on the run:\n%s", len(e.logs), status)
+		}
+	}
+}
+
+// TestStatusGoesOnPastAnUnreadableLog to the next run.
+func TestStatusGoesOnPastAnUnreadableLog(t *testing.T) {
+	l, run := partlyReused(t, "tworuns")
+	other := *run
+	other.Phase, other.RunID, other.RunDir = "zother", "r-other", ".dross-runs/r-other"
+	other.Host = "anachryon"
+	if err := recordDetachedRun(l.root(), l.dir, other); err != nil {
+		t.Fatal(err)
+	}
+	good := framedLog(l.logThatFinished(other.RunID, "pkg/a.go").String())
+	stubStatus(t, died(), nil)
+	stubCleanup(t, func(c hostCall) (string, error) {
+		if c.target.Host == run.Host {
+			return "runlog=begin\n\nrunlog=unreadable\n", nil
+		}
+		return good, nil
+	})
+	out := statusOut(t)
+	if n := strings.Count(out, "state    failed — process gone"); n != 2 {
+		t.Errorf("%d states are printed, want both:\n%s", n, out)
+	}
+	for _, want := range []string{"could not read the run's log", "finished 3 of 5 in-scope files; `dross verify zother --detach` resumes it\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("status does not say %q:\n%s", want, out)
 		}
 	}
 }

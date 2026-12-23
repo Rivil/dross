@@ -1293,3 +1293,27 @@ func TestResultsWaitingBehindAStaleHolder(t *testing.T) {
 		t.Errorf("the refusal names a stale record as the holder: %v", err)
 	}
 }
+
+// TestNoLogIsReadFromARunThatIsNotOver, by results or by status, though its record
+// has a plan to salvage by.
+func TestNoLogIsReadFromARunThatIsNotOver(t *testing.T) {
+	for state, code := range map[string]int{"scheduled": exitResultsScheduled, "running": exitResultsRunning} {
+		t.Run(state, func(t *testing.T) {
+			l, run := partlyReused(t, "notover")
+			e := &earlierRun{st: remote.RunStatus{DirExists: true, State: state, Liveness: remote.LivenessAlive}}
+			status, results := l.bothSay(e, code, run.State)
+			hostLog := stubHostLog(t)
+			if err := collectDetached(l.id); exitCodeOf(err) != code {
+				t.Errorf("results = %v, want exit code %d", err, code)
+			}
+			if len(e.logs) != 0 || len(*hostLog) != 0 {
+				t.Errorf("the log was read from %v and fetched from %v, want neither", e.logs, *hostLog)
+			}
+			for _, out := range []string{status, results} {
+				if strings.Contains(out, "in-scope files") || strings.Contains(out, "resume") {
+					t.Errorf("a run that is not over speaks of resuming:\n%s", out)
+				}
+			}
+		})
+	}
+}
