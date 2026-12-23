@@ -12,6 +12,7 @@ import (
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
 	"github.com/Rivil/dross/internal/project"
+	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/treefp"
 	"github.com/Rivil/dross/internal/verify"
 )
@@ -33,12 +34,100 @@ type measureRun struct {
 	// the carried files, and the tests and fixtures, which would launch a tool
 	// that has nothing to mutate.
 	files []string
-	// prior is the earlier run's record, nil when nothing of it may be carried.
+	// prior is the results the run may carry, nil when there are none: the earlier
+	// run's record and what the phase's recorded detached run finished
+	// (verify.CombinedPrior).
 	prior *verify.Tests
+	// reused is the carried files whose result the recorded run holds, and resumes
+	// is whether one of them has it from there alone. Otherwise the run adds nothing
+	// to the earlier record, and none of its results is counted on.
+	reused  []string
+	resumes bool
+	// recorded is that detached run, nil when it was not looked at or there is none.
+	recorded *recordedRun
+}
+
+// recordedRun is the detached run that a verify found on record for its phase, and
+// what can be done with it.
+type recordedRun struct {
+	salvagedRun
+	rec localstore.DetachedRun
+	// old and refusal are what a dispatch does about it: take its place, or not go
+	// ahead. An attached verify has no use for either.
+	old     *replacedRun
+	refusal error
+}
+
+// readRecordedRun looks up the detached run phaseID has on record and reads what it
+// finished. It is nil when there is none. A record that cannot be read is a warning,
+// since a verify can do without it. A dispatch cannot, and refuses it later
+// (requirePlannedRun).
+//
+// The host is asked for the run's state once, and that answer decides everything,
+// whether a dispatch may replace the run included. full is --full, which uses no
+// result, so then the state is read only when detach says that there is a dispatch
+// to decide about.
+func readRecordedRun(root, phaseID string, detach, full bool) *recordedRun {
+	repoDir := filepath.Dir(root)
+	rec, err := localstore.FindDetachedRun(root, repoDir, phaseID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not look for a detached run of %s to resume: %v\n", phaseID, err)
+		return nil
+	}
+	if rec == nil {
+		return nil
+	}
+	r := &recordedRun{rec: *rec}
+	if full {
+		r.reason = "--full was passed"
+		if !detach {
+			return r
+		}
+	}
+	st, statusErr := detachStatus(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir)
+	if statusErr == nil {
+		// For the commands after this one. r.rec stays as it was found: that this
+		// command saw the run over does not say so for a host it cannot reach.
+		noteRunOver(root, *rec, st)
+	}
+	if !full {
+		r.salvagedRun = salvageRun(repoDir, *rec, st, statusErr)
+	}
+	if !detach {
+		return r
+	}
+	r.old, r.refusal = judgeReplace(*rec, st, statusErr)
+	if r.refusal == nil && statusErr == nil && r.connectionLost {
+		// The host is there and the run has more to give, perhaps hours of it. A
+		// dispatch would replace the run without it.
+		r.old = nil
+		r.refusal = fmt.Errorf("the results of run %s could not be read: %s.\n"+
+			"Nothing was dispatched, and the run is kept. Run `dross verify %s --detach` again to resume it, "+
+			"or pass `--full` to measure every file without its results", rec.RunID, r.reason, phaseID)
+	}
+	return r
+}
+
+// results is the legs r's run left, none when there is no run.
+func (r *recordedRun) results() []verify.LanguageRun {
+	if r == nil {
+		return nil
+	}
+	return r.legs
+}
+
+// replaces is the run that a dispatch takes the place of, nil when there is none,
+// or the refusal of the dispatch.
+func (r *recordedRun) replaces() (*replacedRun, error) {
+	if r == nil {
+		return nil, nil
+	}
+	return r.old, r.refusal
 }
 
 // planMeasureRun works out the run in describes, which has everything but the
-// earlier record and the adapters. It contacts no host and launches no tool.
+// earlier record and the adapters. It contacts no host and launches no tool: what
+// the phase's detached run finished is read before (readRecordedRun).
 func planMeasureRun(proj *project.Project, root, phaseID string, in verify.CarryInput, reuseReport bool) (*measureRun, error) {
 	adapters, _, err := mutationcfg.Configured(proj, root, false, mutationcfg.Source{})
 	if err != nil {
@@ -48,24 +137,44 @@ func planMeasureRun(proj *project.Project, root, phaseID string, in verify.Carry
 	prior, verdict, unreadable := loadEarlierRun(root, phaseID)
 	in.Prior, in.Verdict = withKeptLegs(prior), verdict
 
-	r := &measureRun{adapters: adapters, prior: verify.UsablePrior(prior, verdict)}
+	// The one that plans the run is also the one its results are merged from.
+	r := &measureRun{adapters: adapters, prior: verify.CombinedPrior(prior, verdict, in.Salvaged, in.Scope)}
 	r.plan = verify.PlanCarry(in, recordedTrees{dir: filepath.Dir(root)})
 	if unreadable != "" && !in.Full {
 		// A file that is there and cannot be read is planned for like one that is
 		// missing, and that is not what to tell the user.
-		r.remeasureAll("", unreadable)
+		r.explainMissing(unreadable)
 	}
 	if reuseReport {
 		// The report on disk answers for the whole leg, whatever is recorded.
 		r.remeasureAll("stryker", "--reuse-report was passed")
 	}
 	r.files = r.handed(in.Files)
+	r.noteReused(in)
 	return r, nil
+}
+
+// noteReused fills in reused and resumes. Which result of a file stands was decided
+// by verify.CombinedPrior, and is only read off here.
+func (r *measureRun) noteReused(in verify.CarryInput) {
+	held := verify.PriorResults(&verify.Tests{Languages: in.Salvaged})
+	standing, recorded := verify.PriorResults(r.prior), verify.PriorResults(in.Prior)
+	for _, f := range r.carry() {
+		if h, ok := held[f]; !ok || !h.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
+			continue
+		}
+		r.reused = append(r.reused, f)
+		// On equal times the earlier record's stands, so a time of its own is what
+		// tells a result that only the run has.
+		if was, ok := recorded[f]; !ok || !was.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
+			r.resumes = true
+		}
+	}
 }
 
 // loadEarlierRun reads the phase's record as it stands. One that cannot be read
 // is a warning: the run goes on without it, and unreadable is the reason to give
-// for measuring every file.
+// for measuring a file that has no other result.
 func loadEarlierRun(root, phaseID string) (prior *verify.Tests, verdict *verify.Verify, unreadable string) {
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)
 	failed := func(name string, err error) {
@@ -97,11 +206,23 @@ func withKeptLegs(prior *verify.Tests) *verify.Tests {
 	return &view
 }
 
-// remeasureAll has every file of tool's leg measured, or of every leg when tool
-// is "", for the reason why.
+// explainMissing gives why as the reason for each file that is measured and has no
+// result in prior.
+func (r *measureRun) explainMissing(why string) {
+	have := verify.PriorResults(r.prior)
+	for _, leg := range r.plan.Legs {
+		for i, m := range leg.Measure {
+			if _, ok := have[m.File]; !ok {
+				leg.Measure[i].Why = why
+			}
+		}
+	}
+}
+
+// remeasureAll has every file of tool's leg measured, for the reason why.
 func (r *measureRun) remeasureAll(tool, why string) {
 	for i, leg := range r.plan.Legs {
-		if tool != "" && leg.Tool != tool {
+		if leg.Tool != tool {
 			continue
 		}
 		files := slices.Clone(leg.Carry)
@@ -172,6 +293,7 @@ func (r *measureRun) carry() []string {
 
 // print says what the run measures and why, and what it does not measure.
 func (r *measureRun) print() {
+	r.printRecorded()
 	Printf("verify: re-measuring %d file(s), carrying %d\n", len(r.measure()), len(r.carry()))
 	var reasons []string
 	files := map[string][]string{}
@@ -188,6 +310,27 @@ func (r *measureRun) print() {
 	}
 	if missed := r.plan.NotRemeasured; len(missed) > 0 {
 		Printf("  changed, but not re-measured: %s\n", cappedNames(missed))
+	}
+}
+
+// printRecorded says that the phase's detached run is resumed, or why it is not.
+// Resuming one that gave no result of its own, only what it was told to reuse,
+// takes both.
+func (r *measureRun) printRecorded() {
+	if r.recorded == nil {
+		return
+	}
+	run, reason := r.recorded.rec, r.recorded.reason
+	if !r.resumes {
+		if reason == "" {
+			reason = "no result of the files it finished can be carried, or each has one as new on record"
+		}
+		Printf("verify: not resuming run %s: %s\n", run.RunID, reason)
+		return
+	}
+	Printf("verify: resuming run %s on %s: reusing %d file(s), measuring %d\n", run.RunID, run.Host, len(r.reused), len(r.measure()))
+	if reason != "" {
+		Printf("  %s\n", reason)
 	}
 }
 

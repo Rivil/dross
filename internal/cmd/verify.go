@@ -48,7 +48,8 @@ import (
 //  2. Read phases/<id>/spec.toml + phases/<id>/changes.json
 //  3. Group touched files by language
 //  4. For each language with an adapter: run mutation testing over the files
-//     that changed since an earlier run measured them, or over all with --full
+//     that changed since an earlier run measured them, or over all with --full.
+//     A detached run that died or failed counts as one, for the files it finished
 //  5. Aggregate into tests.json, with the earlier results of the other files
 //  6. Write a verify.toml skeleton (verdict = pending) for /dross-verify
 //     to fill in criterion-to-test mappings + final verdict.
@@ -184,7 +185,13 @@ func Verify() *cobra.Command {
 				return err
 			}
 			settings := verify.SettingsFingerprints(proj.Mutation)
+			// A run that measures nothing reuses nothing either.
+			var earlier *recordedRun
+			if !skipMutation {
+				earlier = readRecordedRun(root, phaseID, detach, full)
+			}
 			run, err := planMeasureRun(proj, root, phaseID, verify.CarryInput{
+				Salvaged: earlier.results(),
 				Tree:     measured.Tree,
 				Files:    files,
 				Scope:    scope,
@@ -194,6 +201,7 @@ func Verify() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			run.recorded = earlier
 			if detach {
 				if len(run.measure()) > 0 || len(run.carry()) == 0 {
 					return detachVerify(proj, root, phaseID, run, dispatchedWith{
@@ -317,7 +325,11 @@ type dispatchedWith struct {
 // has to measure on the granted host, and returns. What run carries stays here,
 // in the dispatch record, until the collect.
 func detachVerify(proj *project.Project, root, phaseID string, run *measureRun, with dispatchedWith) error {
-	// Before a host is asked for anything.
+	old, err := run.recorded.replaces()
+	if err != nil {
+		return err
+	}
+	// Before a host is asked for.
 	if err := run.refuseOtherLegs(phaseID); err != nil {
 		return err
 	}
@@ -354,7 +366,7 @@ func detachVerify(proj *project.Project, root, phaseID string, run *measureRun, 
 	run.print()
 	eta := announceGremlinsETA(repoDir, files, adapters)
 	return dispatchPlanned(root, proj.Project.Name, phaseID, steps, tuning.Target, with.startAt, &plannedDispatch{
-		measured: with.measured, plan: plan, eta: eta,
+		measured: with.measured, plan: plan, eta: eta, old: old,
 	})
 }
 
@@ -639,7 +651,8 @@ func abandonDispatch(root string, rec localstore.DetachedRun, started bool, caus
 //
 // A phase whose recorded run is over and cannot be collected has it replaced, and
 // only once the new run is recorded is anything of the old one removed. Any other
-// recorded run is a refusal (see runToReplace).
+// recorded run is a refusal (see runToReplace), and so is one that is not the run
+// the dispatch was planned from (see requirePlannedRun).
 //
 // The host lock's holder is stamped HERE, with the run id this dispatch mints,
 // so the identity a waiter sees on the host is the identity `verify status`
@@ -658,16 +671,26 @@ type plannedDispatch struct {
 	plan     *detachPlan
 	// eta is the estimate that was printed, nil when there was none.
 	eta *gremlinsETA
+	// old is the recorded run plan was made from, which the new one replaces. It is
+	// nil when the phase had none.
+	old *replacedRun
 }
 
 // dispatchPlanned is dispatchDetached for a run that was planned. With p nil it
-// takes the tree itself, and records neither a plan nor an estimate.
+// looks at the recorded run and takes the tree itself, and records neither a plan
+// nor an estimate.
 func dispatchPlanned(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, p *plannedDispatch) error {
 	repoDir := filepath.Dir(root)
 
 	// Checked before the push, which is the expensive part: a phase that
 	// already has a run in flight must not rsync a tree to a host first.
-	old, err := runToReplace(root, phaseID)
+	var old *replacedRun
+	var err error
+	if p == nil {
+		old, err = runToReplace(root, phaseID)
+	} else {
+		old, err = p.old, requirePlannedRun(root, phaseID, p.old)
+	}
 	if err != nil {
 		return err
 	}

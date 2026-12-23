@@ -91,21 +91,27 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 	if err != nil || rec == nil {
 		return nil, err
 	}
+	st, err := detachStatus(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir)
+	return judgeReplace(*rec, st, err)
+}
+
+// judgeReplace is runToReplace for the recorded run rec, by what detachStatus says
+// of it: st and statusErr.
+func judgeReplace(rec localstore.DetachedRun, st remote.RunStatus, statusErr error) (*replacedRun, error) {
 	// what is an error so that a lost connection stays recognisable as one.
 	refuse := func(what error, wayOut string) (*replacedRun, error) {
 		return nil, fmt.Errorf("phase %q already has detached run %s on %s (dispatched %s), and %w.\n%s",
-			phaseID, rec.RunID, rec.Host, rec.DispatchedAt.Format(time.RFC3339), what, wayOut)
+			rec.Phase, rec.RunID, rec.Host, rec.DispatchedAt.Format(time.RFC3339), what, wayOut)
 	}
-	collect := fmt.Sprintf("`dross verify results %s`", phaseID)
-	cancel := fmt.Sprintf("`dross verify status --cancel %s`", phaseID)
+	collect := fmt.Sprintf("`dross verify results %s`", rec.Phase)
+	cancel := fmt.Sprintf("`dross verify status --cancel %s`", rec.Phase)
 
-	st, err := detachStatus(remote.Target{Host: rec.Host, Workdir: rec.Workdir}, rec.RunDir)
-	if err != nil {
+	if statusErr != nil {
 		if rec.State == stateDead || rec.State == stateFailed {
-			return &replacedRun{rec: *rec, state: rec.State,
-				why: fmt.Sprintf("was already recorded as %s; its state could not be read now: %v", rec.State, err)}, nil
+			return &replacedRun{rec: rec, state: rec.State,
+				why: fmt.Sprintf("was already recorded as %s; its state could not be read now: %v", rec.State, statusErr)}, nil
 		}
-		return refuse(fmt.Errorf("its state could not be read: %w", err),
+		return refuse(fmt.Errorf("its state could not be read: %w", statusErr),
 			"It may still be running. Dispatch again once "+rec.Host+" answers, or give the run up with "+cancel)
 	}
 	// A run is not over while a tool it started still works in its tree, whatever
@@ -116,9 +122,9 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 				"Dispatch again once that has ended, or give the run up with "+cancel+
 					", which does not stop it: a new run may then have to wait for it")
 		}
-		return &replacedRun{rec: *rec, why: why, state: state}, nil
+		return &replacedRun{rec: rec, why: why, state: state}, nil
 	}
-	switch v := judgeRun(*rec, st); v.outcome {
+	switch v := judgeRun(rec, st); v.outcome {
 	case outcomeDead, outcomeFailedPackage, outcomeFailedEarly:
 		return replace("failed — "+v.why, endedAs(v.outcome))
 	case outcomeFinished:
@@ -128,7 +134,7 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 		return refuse(fmt.Errorf("it finished (exit %d) and has not been collected", st.ExitCode),
 			"Collect it with "+collect+", or give it up with "+cancel)
 	case outcomeScheduled:
-		return refuse(fmt.Errorf("it has not started yet — %s", scheduledReason(*rec, st, time.Now())),
+		return refuse(fmt.Errorf("it has not started yet — %s", scheduledReason(rec, st, time.Now())),
 			"Collect it with "+collect+" once it has finished, or cancel it with "+cancel)
 	case outcomeRunning:
 		return refuse(errors.New("it is still running"),
@@ -142,6 +148,28 @@ func runToReplace(root, phaseID string) (*replacedRun, error) {
 		return refuse(fmt.Errorf("its state can't be confirmed — %s", v.why),
 			"It may still be running. Ask again later, or give it up with "+cancel)
 	}
+}
+
+// requirePlannedRun refuses a dispatch when the run phaseID has on record is not old
+// any more, the one it was planned from (nil for none). What the plan measures, and
+// what it reuses, was worked out for that run. Its host is not asked again: a run that
+// was over stays over.
+func requirePlannedRun(root, phaseID string, old *replacedRun) error {
+	now, err := localstore.FindDetachedRun(root, filepath.Dir(root), phaseID)
+	switch {
+	case err != nil:
+		return err
+	case now == nil && old == nil, now != nil && old != nil && now.RunID == old.rec.RunID:
+		return nil
+	case now == nil:
+		err = fmt.Errorf("run %s on %s is no longer on record", old.rec.RunID, old.rec.Host)
+	case old == nil:
+		err = fmt.Errorf("phase %q now has detached run %s on %s", phaseID, now.RunID, now.Host)
+	default:
+		err = &localstore.RunReplacedError{Want: old.rec.RunID, Now: *now}
+	}
+	return fmt.Errorf("the phase's detached run changed while this one was being planned: %w.\n"+
+		"Nothing was dispatched. Run the same command again to plan from what is on record now", err)
 }
 
 // recordDispatch makes rec its phase's run, in the place of old unless that is
