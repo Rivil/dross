@@ -476,6 +476,8 @@ A collect is **not a second-class verdict**: it goes through the same `finishVer
 - `remote.CancelScript` (signals only a run the liveness probe calls alive, waits for its group to end, then removes the tree and the run directory; the outcome is one of killed / nothing to kill / not ours / could not confirm) — `internal/remote/cancel.go:66`
 - `judgeRun` (the one verdict on a run: exit code first, then failed packages, then liveness; anything in doubt is unconfirmed) — `internal/cmd/verify_outcome.go:66`
 - `livenessFunc` (the shell probe that answers alive, dead, rebooted or unknown; the status read runs it before it reads state and exit code, so a run finishing meanwhile is never reported failed) — `internal/remote/liveness.go:129`
+- `detachSequence` (wraps every package of a detached run in run-tagged start and end marks with a beat between them; the reader is under [resuming a detached run](#resuming-a-detached-run)) — `internal/cmd/verify.go:506`
+- `noteRunOver` (records that the host has shown a run dead or failed, so it can be replaced later while that host is unreachable) — `internal/cmd/verify_replace.go:60`
 - `runToReplace` (which recorded runs a second `--detach` replaces, and the way out it names for the rest) — `internal/cmd/verify_replace.go:90`
 - `remote.PrepareTreeScript` (claims the run id, sweeps, and fills the new tree from the seed and the granted workdir) — `internal/remote/runtree.go:164`
 - `Launcher.prepareTree` (gives an attached leg its own tree; restore, run and fetch all resolve inside it, and `Close` drops it before the host lock is released) — `internal/mutation/launcher.go:674`
@@ -493,7 +495,7 @@ A collect is **not a second-class verdict**: it goes through the same `finishVer
 - `TestExecScriptRefusesBeforeItReachesTheTransport` (the live transport's own guards, which every other test stubs away) — `internal/remote/remote_test.go:1171`
 - `TestReadmeDocumentsDetachedRuns` (README + verify prompt pin the five result states, so an agent never reads a still-running run as a red suite) — `internal/cmd/options_docs_test.go:683`
 
-_introduced remote-run-detach · 6ad6efa · extended cmd-exec-baseline-drain · 9043847 · extended test-summary-parsers · d0976938 · extended detached-run-isolation · 5bd1858a_
+_introduced remote-run-detach · 6ad6efa · extended cmd-exec-baseline-drain · 9043847 · extended test-summary-parsers · d0976938 · extended detached-run-isolation · 5bd1858a · extended detached-run-resume · 5a8cbabd_
 
 ### Resuming a detached run
 
@@ -686,6 +688,7 @@ Re-running `dross verify` after a completed run re-measures only the in-scope fi
 - `GremlinsConfigNames` (the five gremlins config names, any of which forces a full Go leg) — `internal/mutation/sitecount.go:249`
 - `treefp.Ensure` (reads, or rebuilds, the tree an earlier run measured; a tree gone from this clone falls back to a full measure) — `internal/treefp/history.go:185`
 - `NewLeg` (every leg records a result per measured file, stamped with the tree, commit and time it was measured at) — `internal/verify/filerecord.go:87`
+- `PriorResult.MeasuredOn` (each file row names the host that measured it; a row without one falls back to its leg's host) — `internal/verify/filerecord.go:241`
 - `MergeCarried` (joins a partial run with the carried results and keeps measured results nobody used in `last_measured`, so a run that measures nothing never costs them) — `internal/verify/merge.go:28`
 - `LanguageRun.needsPlacing` (a carried NOT COVERED survivor its earlier run never placed is profiled and counted like a fresh one) — `internal/verify/verify.go:1431`
 - `planMeasureRun` (plans which in-scope files an attached verify measures and which it carries, before any host is probed) — `internal/cmd/verify_carry.go:136`
@@ -694,7 +697,7 @@ Re-running `dross verify` after a completed run re-measures only the in-scope fi
 - verify.md parse step (re-runs carry unchanged files; pass `--full` only when asked) — `assets/prompts/verify.md:13`
 - `dross verify --full` man page (a re-run carries unchanged results; `--full` measures every file) — `docs/dross.1:204`
 
-_introduced reverify-changed-files · 34d0d42e_
+_introduced reverify-changed-files · 34d0d42e · extended detached-run-resume · 749833c8_
 
 ### Interaction contract
 
