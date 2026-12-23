@@ -211,10 +211,10 @@
     "ship-body-routed-survivor-noise": "DRO-11"
   },
   "backlog": {
+    "slug:carry-criterion-mapping": "DRO-2063",
     "slug:detached-run-resume": "DRO-1289",
     "slug:lane-host-pinning": "DRO-1292",
     "slug:multi-host-fanout": "DRO-1293",
-    "slug:reverify-changed-files": "DRO-1288",
     "slug:run-notifications": "DRO-1290",
     "slug:toolchain-pinning": "DRO-1291",
     "someday:id:010e057c10c922c6": "DRO-286",
@@ -247,7 +247,6 @@
     "someday:id:121f867fd1bffb0c": "DRO-287",
     "someday:id:12d7c0ffc1d5958c": "DRO-559",
     "someday:id:130a1cf4bc7049f2": "DRO-92",
-    "someday:id:13472582a31b3b6e": "DRO-1988",
     "someday:id:15ce26e96bf0a5da": "DRO-827",
     "someday:id:1708546d27dd3939": "DRO-81",
     "someday:id:17e1ad6227bc1386": "DRO-605",
@@ -462,6 +461,7 @@
     "someday:id:bd34f0c4f23160c8": "DRO-113",
     "someday:id:bd82504b50176b09": "DRO-531",
     "someday:id:c14768500d441497": "DRO-35",
+    "someday:id:c14f11226cd001a3": "DRO-2064",
     "someday:id:c1681da56e037477": "DRO-363",
     "someday:id:c2283c9cada13a63": "DRO-117",
     "someday:id:c2e8101573d02cdd": "DRO-77",
