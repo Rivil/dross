@@ -127,6 +127,7 @@
     "review-edge-lenses": "DRO-1138",
     "root-robustness": "DRO-1779",
     "run-block-pin-currency": "DRO-746",
+    "run-notifications": "DRO-2085",
     "runtime-command-runner": "DRO-1791",
     "scanner-self-exclusion": "DRO-404",
     "scoped-commit-gate": "DRO-1094",

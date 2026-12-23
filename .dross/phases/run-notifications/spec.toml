@@ -42,11 +42,11 @@
 
 [[criteria]]
   id = "c-10"
-  text = "A run that was cancelled, or already collected or replaced, never sends a notification afterwards."
+  text = "A run that was cancelled, or already collected or replaced, never sends a notification afterwards. One exception: when the host can't be reached at that moment, the cancel, collect or replacing dispatch says that the run may still push."
 
 [[decisions]]
   key = "push_service"
-  choice = "The push channel speaks ntfy: one HTTP POST to a topic, on ntfy.sh or a self-hosted server, with an optional token."
+  choice = "The push channel speaks ntfy: one HTTP POST to a topic, on https://ntfy.sh or a self-hosted server, with an optional token."
   why = "One request from the host is enough, the phone apps are free, and helicon can already reach ntfy.sh."
   locked = true
   reversibility = "reversible"
