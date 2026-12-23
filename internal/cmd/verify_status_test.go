@@ -995,6 +995,95 @@ func TestBothSayHowFarARunGot(t *testing.T) {
 	}
 }
 
+// warningsOf is the warnings fn prints on stderr.
+func warningsOf(t *testing.T, fn func()) (warnings []string) {
+	t.Helper()
+	for line := range strings.Lines(captureStderr(t, fn)) {
+		if strings.HasPrefix(line, "warning: ") {
+			warnings = append(warnings, line)
+		}
+	}
+	return warnings
+}
+
+// bothWarn is what `verify status` and `verify results` each warn of, with what
+// bothSay put behind the recorded run still there.
+func (l *twoLegs) bothWarn() (status, results []string) {
+	l.t.Helper()
+	status = warningsOf(l.t, func() { statusOut(l.t) })
+	results = warningsOf(l.t, func() {
+		var out string
+		if err := runCmdCapturing(l.t, &out, Verify(), "results", l.id); exitCodeOf(err) != exitResultsFailed {
+			l.t.Errorf("verify results exits %d, want %d: %v", exitCodeOf(err), exitResultsFailed, err)
+		}
+	})
+	return status, results
+}
+
+// TestBothWarnOfARecordTheyCannotRead, as the verify after them does, and still say
+// how far the run got.
+func TestBothWarnOfARecordTheyCannotRead(t *testing.T) {
+	for i, name := range []string{verify.TestsFile, verify.VerifyFile} {
+		t.Run(name, func(t *testing.T) {
+			l, run := partlyReused(t, "unreadable")
+			tests, toml := verify.FilePaths(l.root(), l.id)
+			mustWrite(t, []string{tests, toml}[i], "{ not a record")
+			e := l.diedAfter(run.RunID, "pkg/a.go")
+
+			status, results := l.bothSay(e, exitResultsFailed, stateDead)
+			const said = "finished 3 of 5 in-scope files; `dross verify unreadable --detach` resumes it"
+			for _, out := range []string{status, results} {
+				if !strings.Contains(out, said) || strings.Contains(out, "warning: ") {
+					t.Errorf("want %q, and no warning but on stderr:\n%s", said, out)
+				}
+			}
+
+			byStatus, byResults := l.bothWarn()
+			byVerify := warningsOf(t, func() { l.resumed(e, "--detach") })
+			if len(byVerify) != 1 || !strings.Contains(byVerify[0], name) {
+				t.Fatalf("fixture: verify warns %q, want one warning that names %s", byVerify, name)
+			}
+			if !slices.Equal(byStatus, byVerify) || !slices.Equal(byResults, byVerify) {
+				t.Errorf("status warns %q and results %q, want %q of both", byStatus, byResults, byVerify)
+			}
+		})
+	}
+}
+
+// TestNoWarningWithoutARecord: a phase that was never verified has nothing to read.
+func TestNoWarningWithoutARecord(t *testing.T) {
+	l := twoLegsRepo(t, "norecord", nil, "pkg/a.go", "pkg/b.go")
+	_, run := l.dispatched()
+	status, _ := l.bothSay(l.diedAfter(run.RunID, "pkg/a.go"), exitResultsFailed, stateDead)
+	if !strings.Contains(status, "finished 1 of 2 in-scope files; ") {
+		t.Fatalf("fixture: the phase's record was not looked for:\n%s", status)
+	}
+	if byStatus, byResults := l.bothWarn(); len(byStatus)+len(byResults) != 0 {
+		t.Errorf("status warns %q and results %q, want nothing", byStatus, byResults)
+	}
+}
+
+// TestStatusWarnsWhenThePhasesCannotBeListed, and goes on as if nothing was on
+// record.
+func TestStatusWarnsWhenThePhasesCannotBeListed(t *testing.T) {
+	l, run := partlyReused(t, "nolist")
+	l.bothSay(l.diedAfter(run.RunID, "pkg/a.go"), exitResultsFailed, stateDead)
+	phases := filepath.Join(l.root(), "phases")
+	if err := os.RemoveAll(phases); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, phases, "")
+
+	var status string
+	warnings := warningsOf(t, func() { status = statusOut(t) })
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "could not list the phases") || !strings.Contains(warnings[0], l.id) {
+		t.Errorf("status warns %q, want one warning that the phases cannot be listed, for %s", warnings, l.id)
+	}
+	if want := "finished 3 of 5 in-scope files; `dross verify nolist --detach` resumes it\n"; !strings.Contains(status, want) {
+		t.Errorf("status does not say %q:\n%s", want, status)
+	}
+}
+
 // TestNoResumeIsPromisedWithoutResults, and the reason is given instead.
 func TestNoResumeIsPromisedWithoutResults(t *testing.T) {
 	const again = "Ask again once helicon answers, or clear it"

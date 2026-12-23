@@ -1499,7 +1499,8 @@ type runProgress struct {
 }
 
 // readProgress is the runProgress of rec, by what detachStatus says of it: st and
-// statusErr. It writes nothing.
+// statusErr. It writes no file. A phase record that is there and cannot be read is
+// a warning on stderr, the one the verify itself gives (loadEarlierRun).
 //
 // The files are the ones the run was to answer for, those it was told to reuse
 // included. Whether one was edited since is not looked at here. The verify that
@@ -1533,12 +1534,13 @@ func readProgress(root string, rec localstore.DetachedRun, st remote.RunStatus, 
 	// none, there as here. One that needs nothing of the run comes back as it is.
 	var recorded *verify.Tests
 	var verdict *verify.Verify
-	phases, _ := phase.List(root)
+	phases, err := phase.List(root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not list the phases to read what is on record for %s: %v\n", rec.Phase, err)
+	}
 	if i := slices.Index(phases, rec.Phase); i >= 0 {
 		// The name as the directory has it: the record's is never made into a path.
-		testsPath, verifyPath := verify.FilePaths(root, phases[i])
-		recorded, _ = verify.LoadTests(testsPath)
-		verdict, _ = verify.LoadVerify(verifyPath)
+		recorded, verdict, _ = loadEarlierRun(root, phases[i])
 	}
 	combined := verify.CombinedPrior(recorded, verdict, got.legs, plan.Scope)
 	p.resumes = combined != nil && combined != recorded
