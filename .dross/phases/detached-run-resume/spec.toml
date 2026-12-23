@@ -88,3 +88,8 @@
 [[deferred]]
   text = "Resume an attached `dross verify` leg that was interrupted on its host (Ctrl-C, laptop sleep, lost ssh), reusing the files it had finished."
   why = "Its log and tree are thrown away today. --detach is the answer for long legs, and an attached run would need its own bookkeeping."
+
+[[deferred]]
+  id = "2e62f6c0dc0e377c"
+  text = "Parallel solo writers: /dross-execute --solo runs a wave's independent tasks (no shared files, dependencies done) at once, each writer in its own git worktree, capped at 2-3. Landing stays serial: the main loop applies, tests, reviews and commits one task at a time, and a task that conflicts when applied goes back to its writer. Needs (a) `dross test` safe from a worktree, whose rsync today clobbers the remote workdir's .git; (b) writer, review and green records kept per task instead of one at a time; (c) /dross-plan splitting a wave's tasks to avoid shared files. Suggested slug: parallel-solo-writers."
+  why = "Raised by the user 2026-12-23 to cut development time. On detached-run-resume a writer pass took about 13-21 min against about 5 min for the full suite and under 1 min for the review, so the writers are the part worth overlapping. The gain depends on file overlap: there, t-12 and t-13 both edit verify.go."

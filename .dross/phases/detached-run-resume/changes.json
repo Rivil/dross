@@ -2,5 +2,715 @@
   "phase": "detached-run-resume",
   "base": "milestone/v1.10",
   "base_commit": "4dab20c12e653d906f330cdf0b86aee582634a87",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/mutation/gremlins_log.go",
+        "internal/mutation/gremlins_log_test.go"
+      ],
+      "commit": "4f05a4fe",
+      "completed_at": "2026-12-21T10:48:01.445461Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "ParseGremlinsLog",
+          "loc": "internal/mutation/gremlins_log.go:147",
+          "what": "run-tagged start/end/beat marks around each package in a detached gremlins log and the reader that places every result line between them"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_resume_test.go"
+      ],
+      "commit": "f3677c73",
+      "completed_at": "2026-12-23T08:43:37.010899Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "readRecordedRun",
+          "loc": "internal/cmd/verify_carry.go:70",
+          "what": "verify resumes the phase's recorded dead or failed run and measures only the files it had not finished"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_status_test.go",
+        "internal/cmd/verify_results_test.go",
+        "internal/cmd/verify_cleanup_test.go"
+      ],
+      "commit": "a1e30a03",
+      "completed_at": "2026-12-23T09:18:25.459416Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "readProgress",
+          "loc": "internal/cmd/verify.go:1482",
+          "what": "status and results say how many in-scope files a dead or failed run finished and whether --detach resumes it"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_cleanup_test.go",
+        "internal/cmd/verify_resume_test.go",
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_replace.go",
+        "internal/localstore/store.go"
+      ],
+      "commit": "8f299e7b",
+      "completed_at": "2026-12-23T10:06:35.49294Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "retireRun",
+          "loc": "internal/cmd/verify.go:1232",
+          "what": "a verify that reused a recorded run clears its record and its host files once the results are written"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_carry_detach_test.go",
+        "internal/pathfence/fields.go",
+        "internal/pathfence/fields_test.go"
+      ],
+      "commit": "7b333d27",
+      "completed_at": "2026-12-23T10:27:31.506736Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "measureRun.takeNewer",
+          "loc": "internal/cmd/verify_carry.go:706",
+          "what": "at collect a file reused from a dead run gives way to a newer recorded result"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/verify_resume_equal_test.go"
+      ],
+      "commit": "70cd465f",
+      "completed_at": "2026-12-23T13:35:14.555547Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "TestResumedRunRecordsWhatAnUninterruptedOneDoes",
+          "loc": "internal/cmd/verify_resume_equal_test.go:415",
+          "what": "a run killed at any point and resumed records what an uninterrupted run does"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "assets/prompts/_verify.detached.md",
+        "assets/testdata/prompt_instructions.txt",
+        "internal/cmd/verify_prompt_test.go",
+        "internal/cmd/prompt_expand_test.go",
+        "README.md",
+        "ARCHITECTURE.md",
+        "internal/cmd/options_docs_test.go"
+      ],
+      "commit": "9bff6d89",
+      "completed_at": "2026-12-23T13:56:17.35351Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "salvageRun",
+          "loc": "internal/cmd/verify_salvage.go:51",
+          "what": "the verify prompt and README and architecture say how a dead or failed run is resumed and when it is not"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/verify/filerecord.go",
+        "internal/verify/merge.go",
+        "internal/cmd/verify_carry.go",
+        "internal/verify/filerecord_test.go",
+        "internal/verify/merge_test.go",
+        "internal/cmd/verify_carry_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/cmd/verify_carry_detach_test.go"
+      ],
+      "commit": "749833c8",
+      "completed_at": "2026-12-21T13:21:39.380705Z",
+      "landmarks": [
+        {
+          "feature": "mutation record",
+          "symbol": "PriorResult.MeasuredOn",
+          "loc": "internal/verify/filerecord.go:241",
+          "what": "each file row in tests.json names the host that measured it and falls back to its leg's host when an older record does not"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/remote/treesweep.go",
+        "internal/remote/treesweep_test.go"
+      ],
+      "commit": "706d61f8",
+      "completed_at": "2026-12-21T11:07:02.019558Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "KeepScript",
+          "loc": "internal/remote/treesweep.go:107",
+          "what": "moves one ended run's finished reports into its run directory and then removes its tree while refusing if anything of it may still run"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/remote/runfiles.go",
+        "internal/remote/runfiles_test.go"
+      ],
+      "commit": "0e605d45",
+      "completed_at": "2026-12-21T11:16:32.300142Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "RunLogScript",
+          "loc": "internal/remote/runfiles.go:37",
+          "what": "prints a run's log base64-framed over ssh so ParseRunLog returns the whole log or an error and never a shortened one"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/mutation/gremlins_salvage.go",
+        "internal/mutation/sitecount.go",
+        "internal/mutation/gremlins_salvage_test.go",
+        "internal/mutation/testdata/sitecount/edges-scoped.gremlins.log",
+        "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json",
+        "internal/mutation/sitecount_oracle_test.go"
+      ],
+      "commit": "6cc157c3",
+      "completed_at": "2026-12-21T11:27:14.056988Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "SalvageLog",
+          "loc": "internal/mutation/gremlins_salvage.go:76",
+          "what": "judges from a detached run's log which files have one believable result for every mutant and reports only those"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_detach_test.go",
+        "internal/cmd/verify_isolation_test.go",
+        "internal/cmd/verify_log_test.go"
+      ],
+      "commit": "e50d017c",
+      "completed_at": "2026-12-21T11:44:08.386292Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "detachSequence",
+          "loc": "internal/cmd/verify.go:489",
+          "what": "wraps every package of a detached run in run-tagged start and end marks with a beat every 10s and leaves the beats out of the local log copy"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/verify/carry.go",
+        "internal/verify/carry_test.go"
+      ],
+      "commit": "09862f38",
+      "completed_at": "2026-12-21T13:38:20.890994Z",
+      "landmarks": [
+        {
+          "feature": "mutation record",
+          "symbol": "CombinedPrior",
+          "loc": "internal/verify/carry.go:145",
+          "what": "joins a dead or failed run's salvaged results to tests.json so the carry rules judge both alike and the newest result per file wins"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_replace_test.go",
+        "internal/localstore/store.go"
+      ],
+      "commit": "5a8cbabd",
+      "completed_at": "2026-12-21T12:06:06.815151Z",
+      "landmarks": [
+        {
+          "feature": "detached mutation runs",
+          "symbol": "noteRunOver",
+          "loc": "internal/cmd/verify_replace.go:59",
+          "what": "keeps a failed run's log and reports like a dead run's and lets a run the host has shown to be over be replaced while its host is unreachable"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/verify_salvage.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_salvage_test.go",
+        "internal/remote/runfiles.go"
+      ],
+      "commit": "8ec545f5",
+      "completed_at": "2026-12-23T08:16:42.810026Z",
+      "landmarks": [
+        {
+          "feature": "detached verify runs",
+          "symbol": "salvageRun",
+          "loc": "internal/cmd/verify_salvage.go:51",
+          "what": "reads the finished files of a dead or failed detached run from its log and plan or says why none can be reused"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Uncommented swallowed errors in internal/mutation/gremlins_log_test.go: line 191 `t.Cleanup(func() { _ = cmd.Process.Kill() })` in startBeating, and line 221 `_, _ = cmd.Process.Wait()` in TestKilledJobLeavesNoLockAndNoBeats. Neither has an adjacent comment saying why the error can be dropped. Add the reason (the process has usually been killed or reaped by then; the wait only reaps the killed shell so that `kill -0 $$` stops succeeding), or check the Wait error.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "LogMarks.Finish (internal/mutation/gremlins_log.go) sends the stderr of both `kill \"$__b\"` and `wait \"$__b\"` to /dev/null, and its doc comment does not say why. If the beat loop never started or died early, the log gives no hint beyond missing beats. State the reason next to the redirect.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The `switch mark.kind` in ParseGremlinsLog has cases for start and end only. The third kind, beat, is fully handled by the append to out.Marks just above the switch, and parseLogMark rejects any other kind, so no value is lost. An explicit `case \"beat\"` would make that visible.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestKilledJobLeavesNoLockAndNoBeats allows 12s for a 2s interval, so it proves the loop ends after SIGKILL but would not catch one that lingers for a few intervals. The slack is explained in a comment as room for a loaded machine.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "WithoutLogBeats is exported and tested but is not mentioned in the task record, and nothing in this diff calls it outside its test.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "WithoutLogBeats (internal/mutation/gremlins_log.go) is exported and tested, but the task description and test_contract do not mention it, and nothing calls it yet. It is presumably for a later task that shows the log to a person.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "ParseGremlinsLog clears a section's entries only when it sees an end mark for a different package. If a NUL block swallows both the end of one package and the start of the next, and the run dies before the second package's end mark, the second package's results stay under the first. This is unlikely because crash NULs normally sit at the log's tail, but the consumer should match results against each file's expected mutants and not just count them.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestFinishLeavesNoBeats ignores the error from stdin.Close() without a comment. A failed close would leave the script blocked in read, and the wantAllGone call on the next line would fail the test, so the error is not hidden.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "In internal/cmd/verify_resume_test.go, the clause 'a stamp made by this same command does not count' is only covered indirectly, by TestDetachWaitsForResultsItCannotRead and TestDetachRefusesAHostThatNeverAnswered. The code guarantees it by reading the state once and judging the record as it was found.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "The lost-connection refusal is raised in detachVerify, so it applies only when something is left to measure. If tests.json already carries every in-scope file, a --detach whose log read loses its connection still writes the record locally. Nothing is dispatched and the old run stays on record, so no results are lost.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/verify.go readProgress: the errors of phase.List and verify.LoadTests are both dropped under the comment 'A record that cannot be read has none'. That matches how a verify plans, but loadEarlierRun (verify_carry.go) also warns on stderr when tests.json is unreadable, while status and results say nothing. A phase.List failure is only covered by implication. Consider a warning, or naming the List case in the comment.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In the !resumes case the wording is 'all of them on record already'. CombinedPrior also returns nil when the record holds results as new or newer for files the run measured, so the message covers that case too. Only the case where the run added nothing is tested here (TestNoResumeIsPromisedForWhatIsOnRecord).",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "For a dead or failed run, verify results now reads the host's log twice: once through collectHostLog to keep a copy, and once through readRunLog to salvage. This follows the t-9 design, where the salvage read must not need exec consent.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_cleanup.go:5-6: the edited package comment was not re-wrapped, so line 6 runs well past the width of the lines around it",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "usedUpRecorded goes beyond the literal contract: it keeps the run when the connection was lost before its log was read and a file it was to measure still has no result. TestUnreadResultsOutliveAFailedLeg covers both outcomes, and this avoids deleting results nobody has read",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "internal/cmd/verify_carry.go collectedSource: when a reused file's own tree is gone from this clone, its text comes from the work tree and own.why is dropped. printWorkTreeReads then says the measured tree does not hold the file ('ignored by git?'), which is not the actual reason. The work-tree read is still reported, so nothing is silent.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-11",
+          "text": "No test covers a reused file whose own tree can no longer be read at collect; TestCollectKeepsANewerResult covers only the case where that tree is available.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "internal/cmd/verify_resume_equal_test.go:346-347: wantSameFields discards both json.MarshalIndent errors (`gj, _ :=` and `wj, _ :=`) with no adjacent comment giving the reason. If marshalling fails, the mismatch is reported with an empty dump and no cause. Handle the errors, or comment why they can be ignored.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In whole-package mode the test writes a .gremlins.yaml with exclude-files but also sets FileScoped: !whole by hand, because configuredAdaptersFn is stubbed. The config therefore drives the salvage rules here, not the choice of mode. That choice is made in internal/mutationcfg/mutationcfg.go:310 and is tested in mutationcfg_test.go.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "On darwin the test rewrites the lock check in the spawn script, and wherever /proc is missing it infers a dead run with kill -0. Lock and liveness behaviour is therefore only exercised unmodified on Linux.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "newResumeHosts sets FileScoped from the test's own `whole` flag, because configuredAdaptersFn is replaced. The .gremlins.yaml it writes is read by the salvage code (LogSalvage.configured), but mutationcfg.WholePackagesWhy, which turns exclude-files into whole-package mode in production, is not exercised here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestResumeOnAnotherHost reads first.MeasuredTree and second.MeasuredTree without checking for nil, though dispatch is documented to return nil when nothing was dispatched. A regression there would panic instead of failing with verify's output.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "In whole-package mode the 'under a mutant that survives' case does not test the salvage window: with a gremlins config, a package that did not end with a report is rejected before lateness is considered. Only the file-scoped case would fail with the window at 0, which is enough for the contract.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The test_contract says the size pins move in the same commit, but the diff moves none. I found no size pin covering _verify.detached.md: promptByteCap skips partials, the execute/quick byte limits do not cover verify.md, and minRows in assets/conservation_test.go is a floor of 25 for verify.md. So nothing had to move, and the partial's growth is unbounded by any test.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestDocsNeverSayARunIsOnlyReplaced matches only the exact phrase \"`--detach` replaces a run that died or failed\". README words it differently (\"is **replaced**\"), so its resume wording is guarded by TestReadmeSaysWhatASecondDetachDoes instead.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "internal/verify/merge.go nameHost detects a leg naming several machines by looking for the literal \", \" separator. MeasuredAcross, joinLegs and measureRun.measuredOn each spell that separator separately, so a change to it in one place would silently break the others. A shared constant or splitter would remove the risk.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "internal/remote/treesweep.go:126-129: when the run has an exit code but no usable pid, the process-group check is skipped, even if the run directory's self file still names the job's pid. A child that outlived such a run would not be noticed before its tree is removed. This is rare: it needs the dispatch to be cut off before the pid was recorded, and the exit code is only written after the tool returns. TestKeepOfAnyRunThatIsOver (\"finished, no pid recorded\") asserts this as intended. The sweep's written-off path also accepts an exit code here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/treesweep.go:117: the refuse format uses \"\\n\" in the Go string, so a literal newline lands inside the single-quoted printf format. The sibling helpers in SweepScript, PrepareTreeScript and RefreshSeedScript use \"\\\\n\". The output is the same; only the spelling is inconsistent.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "An id such as r-1..2 matches legIDRe and is accepted although it contains '..'. It is a single path segment and cannot traverse, so this is harmless. The ids that can traverse ('..', '../r-1', 'r-1/..') are refused and tested.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "KeepScript has no caller outside its tests yet. The task record claims only the script, so this is expected if a sibling task wires it in.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "internal/remote/runfiles.go: the opening frame lines (runlog=begin, runlog=missing) are echoed with no newline ahead of them, although the closing lines have one. If the host's shell startup prints text without a trailing newline (e.g. printf in .bashrc), the first frame line is glued to it, the parser never sees it, and a complete log or a missing one is reported as ErrRunLogCut, i.e. a lost connection, on every attempt. Printing '\\nrunlog=begin\\n' and '\\nrunlog=missing\\n' would fix it. The banner in TestRunLogComesBackWhole ends in newlines, so it does not cover this.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/runfiles.go: `[ ! -e log ]` is also true when a parent directory cannot be searched, so a permission problem on the run directory or workdir reads as a missing log, not an unreadable one.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "logFile = \"log\" is introduced as the name of the detached job's output, but DetachScript in internal/remote/remote.go:420 still spells the literal \"log\", so writer and reader could drift apart.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "internal/remote/runfiles.go: `[ ! -e log ]` is also true when the run directory cannot be searched (permission denied) or the log is a dangling symlink, so those cases are reported as runlog=missing rather than runlog=unreadable. c-5 falls back to the normal plan in both cases, so only the printed reason would be imprecise.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/runfiles.go adds the logFile constant, but DetachScript, which writes the log, still spells the literal \"log\" (internal/remote/remote.go:420). Renaming one would not carry to the other; sharing the constant would tie writer and reader together.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "configured() treats a failed config lookup as 'a config is there'. This is conservative and commented, but the lookup error is dropped: the reasons only mention gremlins' totals or a possible config, so a user would not learn that the measured tree could not be read.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The Salvaged.Finished comment names only files with no mutants as ones Report cannot show. A finished file whose mutants are all NOT VIABLE also gets no row, because toReport counts that status nowhere. Callers should use Finished, not Report.Files, to decide what is done.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "A wall clock set forward by more than the window just before the end would let spoiled results be believed. The SalvageLog comment says so, and the test_contract only requires safety for a clock that steps back.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify.go collectHostLog: l.Write's return is discarded without a comment, but runlog.Log.Write always returns a nil error and records failures in l.Err(), which is checked and printed right after. Nothing is swallowed. Reading the file with os.ReadFile also reports read errors that the old io.Copy dropped.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/verify/carry.go:284: judge consults priorSkip before the newest row, and CombinedPrior compares salvaged rows only with recorded rows, never with recorded skips. If tests.json holds a tool skip for web/gen.ts, the Stryker config is then edited to include the file, and a detached run measures it before dying, the resume judges the old skip, sees the config change and measures the file again, although nothing changed since the dead run. The error is on the safe side (extra measuring, no wrong result), but the newer finished result is not reused. MergeCarried (internal/verify/merge.go:42) also prefers the skip, so a fix would have to drop the outdated skip in CombinedPrior or change both places. TestSalvagedBesideARecordedSkip covers only a skip and a salvaged row for different files.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Nothing outside the tests sets CarryInput.Salvaged or calls CombinedPrior yet. internal/cmd still merges with its own run.prior, so whichever task wires in Salvaged must also pass the combined prior to MergeCarried and KeepLastMeasured, or files planned as carried will have no result to merge.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "noteRunOver has no production caller in this diff; the task record assigns the calls to t-10 and t-11. Until they land, no run is stamped dead or failed, so the unreachable-host replacement path cannot trigger outside tests.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The hostDirsOf comment in internal/cmd/verify_cleanup.go:52-54 still says the retained reports are those of 'an earlier run that died'. They can now also belong to a run that failed. The file is outside this task's list.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "runToReplace accepts a dead or failed stamp on any detachStatus error, not only a lost connection. This is safe because the stamp is only written once the host has shown the run over with nothing left running, and the error is printed in the 'replaces' line.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/runfiles.go:73: the marker's 'none of its text is shown' is accurate for log lines, but stepLog.judge (internal/mutation/gremlins_salvage.go:301,304) does put line and column integers parsed from the log into the unfinished reason, which noneFinished then shows. They are regex-matched integers beside a plan path, so nothing free-form leaks.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_salvage.go measuredByRun: recordedTrees.Ensure can write a pruned measured tree back into the git object store from its commit, so 'none of this writes anything, on either side' holds for dross's records and the work tree but not strictly for .git objects. This is existing Ensure behaviour.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_salvage.go measuredByRun drops detachedLeg's out-of-scope survivors without a comment, where the collect records them in OutOfScope. It is not an error value, and the task record asks only for legs, finished files and a reason.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }

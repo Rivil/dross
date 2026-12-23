@@ -277,6 +277,7 @@
     "someday:id:2a662adc6c7edb5f": "DRO-73",
     "someday:id:2a6681f1b5d09dfa": "DRO-614",
     "someday:id:2d576654430ab9a2": "DRO-93",
+    "someday:id:2e62f6c0dc0e377c": "DRO-2078",
     "someday:id:2e734f46572de8ca": "DRO-110",
     "someday:id:308fe68fbb9505cf": "DRO-516",
     "someday:id:3155eb5a0ec79b20": "DRO-560",
@@ -2065,6 +2066,81 @@
       "issue": "DRO-2024",
       "plan_status": "done",
       "board_state": "task-complete"
+    },
+    "detached-run-resume/t-1": {
+      "issue": "DRO-2066",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-10": {
+      "issue": "DRO-2075",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-11": {
+      "issue": "DRO-2076",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-12": {
+      "issue": "DRO-2077",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-13": {
+      "issue": "DRO-2079",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-14": {
+      "issue": "DRO-2080",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-15": {
+      "issue": "DRO-2081",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-2": {
+      "issue": "DRO-2067",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-3": {
+      "issue": "DRO-2068",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-4": {
+      "issue": "DRO-2069",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-5": {
+      "issue": "DRO-2070",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-6": {
+      "issue": "DRO-2071",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-7": {
+      "issue": "DRO-2073",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-8": {
+      "issue": "DRO-2072",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "detached-run-resume/t-9": {
+      "issue": "DRO-2074",
+      "plan_status": "done",
+      "board_state": "task-in-review"
     },
     "dross-quality/t-1": {
       "issue": "DRO-1499",
