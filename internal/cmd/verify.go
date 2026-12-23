@@ -1201,6 +1201,14 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 		Scope:       scope,
 		Skipped:     c.skipped,
 	}
+	if lost := c.run.takeNewer(root, phaseID, scope); len(lost) > 0 {
+		fmt.Fprintf(os.Stderr, "warning: the phase's record has a newer result than the one run %s reused for %s, but that record can't be used, "+
+			"so nothing is recorded for them: they count as not measured, and the next verify measures them\n", rec.RunID, cappedNames(lost))
+		// In the leg and without a row, like a file the run itself missed.
+		files = slices.Concat(files, lost)
+		slices.Sort(files)
+		report.NotMeasured = slices.Concat(report.NotMeasured, lost)
+	}
 	leg, dropped := detachedLeg(*rec, files, report, scope, c.settings)
 	t.Languages = append(t.Languages, leg)
 	t.OutOfScope = append(t.OutOfScope, dropped...)
@@ -1215,7 +1223,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	t = c.run.merge(t, scope)
 	// The recorded host once more, and the machines the carried results are from.
 	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
-	return retireRun(root, *rec, finishVerify(root, phaseID, spec, t, measuredOn, c.gone),
+	return retireRun(root, *rec, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
 		fmt.Sprintf("collected run %s from %s", rec.RunID, rec.Host))
 }
 
@@ -1737,6 +1745,12 @@ func cancelDetached(phaseID string) error {
 // re-deriving it at fetch time would read today's grant rather than the machine
 // whose numbers these are.
 func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measuredOn string, gone []string) error {
+	src := openMeasuredSource(filepath.Dir(root), treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
+	return finishVerifyFrom(src, root, phaseID, spec, t, measuredOn, gone)
+}
+
+// finishVerifyFrom is finishVerify with the survivors identified by what src reads.
+func finishVerifyFrom(src *measuredSource, root, phaseID string, spec *phase.Spec, t *verify.Tests, measuredOn string, gone []string) error {
 	t.MeasuredOn = measuredOn
 	// Deleted paths stay in the record — they are part of what the phase did —
 	// but as a skip with an honest reason rather than as an argument to a
@@ -1758,7 +1772,6 @@ func finishVerify(root, phaseID string, spec *phase.Spec, t *verify.Tests, measu
 		return err
 	}
 	repoRoot := filepath.Dir(root)
-	src := openMeasuredSource(repoRoot, treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
 	lc := verify.ApplyLifecycle(t, accepted, routed, src)
 
 	testsPath, verifyPath := verify.FilePaths(root, phaseID)

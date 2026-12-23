@@ -324,8 +324,9 @@ var unguessedFields = []Field{
 	},
 	// A detached run's plan: JSON in the dispatch record, decoded into
 	// cmd.detachPlan at collect. The files that were dispatched name the reports
-	// that are read, and the carried ones stand beside them in the rebuilt run, so
-	// both go through containScope first.
+	// that are read, the carried ones stand beside them in the rebuilt run, and the
+	// ones reused from a dead run are read back to identify their survivors, so all
+	// of them go through containScope first.
 	{
 		Struct: "localstore.DetachedRun", Field: "Plan", Tag: "plan", Artifact: "local.toml",
 		Consumed: &ConsumedBy{Carrier: "containScope"},
@@ -336,6 +337,10 @@ var unguessedFields = []Field{
 	},
 	{
 		Struct: "cmd.detachPlan", Field: "Carry", Tag: "carry", Artifact: "local.toml (a detached run's plan)",
+		Consumed: &ConsumedBy{Carrier: "containScope"},
+	},
+	{
+		Struct: "cmd.detachPlan", Field: "Reused", Tag: "reused", Artifact: "local.toml (a detached run's plan)",
 		Consumed: &ConsumedBy{Carrier: "containScope"},
 	},
 

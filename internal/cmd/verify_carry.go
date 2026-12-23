@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,6 +44,10 @@ type measureRun struct {
 	// to the earlier record, and none of its results is counted on.
 	reused  []string
 	resumes bool
+	// deadRuns is the Go files among them that no usable record has the result of,
+	// so that only a run nobody collected vouches for it. Another tool's file is
+	// never one: no detached run measures it, only passes on what a record had.
+	deadRuns []string
 	// recorded is that detached run, nil when it was not looked at or there is none.
 	recorded *recordedRun
 }
@@ -154,13 +159,14 @@ func planMeasureRun(proj *project.Project, root, phaseID string, in verify.Carry
 	return r, nil
 }
 
-// noteReused fills in reused and resumes. Which result of a file stands was decided
-// by verify.CombinedPrior, and is only read off here.
+// noteReused fills in reused, resumes and deadRuns. Which result of a file stands
+// was decided by verify.CombinedPrior, and is only read off here.
 func (r *measureRun) noteReused(in verify.CarryInput) {
 	held := verify.PriorResults(&verify.Tests{Languages: in.Salvaged})
 	standing, recorded := verify.PriorResults(r.prior), verify.PriorResults(verify.UsablePrior(in.Prior, in.Verdict))
 	for _, f := range r.carry() {
-		if h, ok := held[f]; !ok || !h.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
+		h, ok := held[f]
+		if !ok || !h.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
 			continue
 		}
 		r.reused = append(r.reused, f)
@@ -168,6 +174,9 @@ func (r *measureRun) noteReused(in verify.CarryInput) {
 		// a result that only the run has. An unusable record has none to stand.
 		if was, ok := recorded[f]; !ok || !was.Row.MeasuredAt.Equal(standing[f].Row.MeasuredAt) {
 			r.resumes = true
+			if h.Leg.Tool == etaLegName {
+				r.deadRuns = append(r.deadRuns, f)
+			}
 		}
 	}
 }
@@ -452,7 +461,8 @@ func (r *measureRun) refuseOtherLegs(phaseID string) error {
 // detachPlan is what a detached run measures and what it keeps from earlier
 // runs, as its dispatch record holds it. The collect takes all of it from here,
 // so nothing that moves in between can change what the run's record says: not an
-// edit, not a commit that widens the scope, not another verify of the phase.
+// edit, not a commit that widens the scope, not another verify of the phase. The
+// one exception is a file in Reused (measureRun.takeNewer).
 type detachPlan struct {
 	Scope *verify.Scope `json:"scope"`
 	// Files is what was dispatched.
@@ -466,6 +476,10 @@ type detachPlan struct {
 	// Carry and NotRemeasured are the run's verify.CarryPlan, legs put together.
 	Carry         []string `json:"carry,omitempty"`
 	NotRemeasured []string `json:"not_remeasured,omitempty"`
+	// Reused is the files in Carry whose result is from a run that died or failed
+	// (measureRun.deadRuns). The phase's record never had it, so a verify made
+	// while this run is out can put a newer one there.
+	Reused []string `json:"reused,omitempty"`
 	// Settings is verify.SettingsFingerprints.
 	Settings map[string]string `json:"settings,omitempty"`
 	// Sites is how many mutants each of Files could have. It is what tells a file
@@ -483,6 +497,7 @@ func (r *measureRun) detachPlan(repoDir, phaseID string, with dispatchedWith) (*
 		Prior:         keptPrior(r.prior),
 		Carry:         r.carry(),
 		NotRemeasured: r.plan.NotRemeasured,
+		Reused:        r.deadRuns,
 		Settings:      with.settings,
 		Sites:         map[string]int{},
 	}
@@ -600,6 +615,11 @@ func (p *detachPlan) check(repoDir string) error {
 			return fmt.Errorf("it names %q, which is not a path inside the repo", f)
 		}
 	}
+	for _, f := range p.Reused {
+		if !slices.Contains(p.Carry, f) {
+			return fmt.Errorf("it reuses %q, which it does not carry", f)
+		}
+	}
 	// These two are held to more, since the collect works on them: the files that
 	// were dispatched name the reports to fetch and read.
 	_, err := repoPaths(repoDir, slices.Concat(p.Files, p.Carry))
@@ -621,7 +641,7 @@ func repoPaths(repoDir string, files []string) ([]string, error) {
 
 // paths is every path in p.
 func (p *detachPlan) paths() []string {
-	out := slices.Concat(p.Scope.Files, sortedMapKeys(p.Scope.Hunks), p.Files, p.Gone, p.Carry, p.NotRemeasured, sortedMapKeys(p.Sites))
+	out := slices.Concat(p.Scope.Files, sortedMapKeys(p.Scope.Hunks), p.Files, p.Gone, p.Carry, p.NotRemeasured, p.Reused, sortedMapKeys(p.Sites))
 	skips := p.Skipped
 	if p.Prior != nil {
 		skips = slices.Concat(skips, p.Prior.Skipped)
@@ -651,6 +671,10 @@ func (p *detachPlan) collection(repoDir string) (*collection, error) {
 	if err != nil {
 		return nil, err
 	}
+	reused, err := repoPaths(repoDir, p.Reused)
+	if err != nil {
+		return nil, err
+	}
 	return &collection{
 		// KeepUncovered as every leg a project configures has it.
 		g:        &mutation.Gremlins{ProjectRoot: repoDir, KeepUncovered: true, PredictedSites: p.Sites},
@@ -665,9 +689,78 @@ func (p *detachPlan) collection(repoDir string) (*collection, error) {
 				Legs:          []verify.LegPlan{{Carry: carry}},
 				NotRemeasured: p.NotRemeasured,
 			},
-			prior: p.Prior,
+			prior:    p.Prior,
+			deadRuns: reused,
 		},
 	}, nil
+}
+
+// takeNewer readies r, a detached run's, for its collect: in prior, each file in
+// deadRuns gives way to a newer result the phase's record holds by now.
+// verify.CombinedPrior decides which one is newer. Without such files the phase's
+// record is not even read.
+//
+// It returns the files that are left with no result: the record has a newer one, but
+// cannot be used. The older one must not take its place, so they have to be recorded
+// as not measured.
+func (r *measureRun) takeNewer(root, phaseID string, scope *verify.Scope) (lost []string) {
+	if len(r.deadRuns) == 0 {
+		return nil
+	}
+	// Into an empty record, which leaves the results of these files alone.
+	only := func(from *verify.Tests) *verify.Tests {
+		return verify.MergeCarried(&verify.Tests{}, from, r.deadRuns, scope)
+	}
+	reused := only(r.prior)
+	recorded, verdict, _ := loadEarlierRun(root, phaseID)
+	standing := only(verify.CombinedPrior(recorded, verdict, reused.Languages, scope))
+
+	had, has := verify.MeasuredFiles(reused), verify.MeasuredFiles(standing)
+	for _, f := range r.deadRuns {
+		if had[f] && !has[f] {
+			lost = append(lost, f)
+		}
+	}
+	prior := *r.prior
+	prior.Languages = slices.Concat(withoutRows(r.prior.Languages, r.deadRuns), standing.Languages)
+	prior.LastMeasured = withoutRows(r.prior.LastMeasured, r.deadRuns)
+	r.prior = &prior
+	return lost
+}
+
+// collectedSource reads the files behind t, the record of a detached run with the
+// earlier results merged in: from the tree the run measured, except that a file in
+// deadRuns is read from the tree its own result is from. That one can be newer than
+// the run's, and line numbers mean something only in the tree they were taken from.
+func (r *measureRun) collectedSource(repoDir string, t *verify.Tests) *measuredSource {
+	src := openMeasuredSource(repoDir, treefp.Measured{Commit: t.MeasuredCommit, Tree: t.MeasuredTree})
+	results := verify.PriorResults(t)
+	for _, f := range r.deadRuns {
+		row := results[f].Row
+		if row.Survived+row.NotCovered == 0 || row.Tree == t.MeasuredTree {
+			continue // no line of it is looked up, or it is the same tree
+		}
+		own := openMeasuredSource(repoDir, treefp.Measured{Commit: row.Commit, Tree: row.Tree})
+		// An error is kept with the file, for whoever looks it up.
+		_, _ = own.Read(f)
+		for name, read := range own.files {
+			src.files[name] = read
+		}
+	}
+	return src
+}
+
+// withoutRows is legs with no result for files. The row is what makes a file's
+// result count, so the rest of what a leg says of it may stay.
+func withoutRows(legs []verify.LanguageRun, files []string) []verify.LanguageRun {
+	out := slices.Clone(legs)
+	for i := range out {
+		out[i].FileResults = maps.Clone(out[i].FileResults)
+		for _, f := range files {
+			delete(out[i].FileResults, f)
+		}
+	}
+	return out
 }
 
 // recordedTrees reads the trees earlier runs recorded in one repository, for

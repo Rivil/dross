@@ -651,6 +651,8 @@ func TestUnusablePlanRefusesTheCollect(t *testing.T) {
 		{"a dispatched file is absolute", changed(func(p *detachPlan) { p.Files = []string{"/etc/x.go"} }), "/etc/x.go"},
 		{"gone climbs", changed(func(p *detachPlan) { p.Gone = []string{out} }), out},
 		{"carry climbs", changed(func(p *detachPlan) { p.Carry = []string{out} }), out},
+		{"reused climbs", changed(func(p *detachPlan) { p.Reused = []string{out} }), out},
+		{"reuses what it does not carry", changed(func(p *detachPlan) { p.Reused, p.Carry = p.Carry, nil }), "does not carry"},
 		{"not remeasured climbs", changed(func(p *detachPlan) { p.NotRemeasured = []string{out} }), out},
 		{"sites climb", changed(func(p *detachPlan) { p.Sites[out] = 1 }), out},
 		{"a skip climbs", changed(func(p *detachPlan) { p.Skipped = []verify.SkippedFile{{File: out}} }), out},
@@ -677,6 +679,211 @@ func TestUnusablePlanRefusesTheCollect(t *testing.T) {
 			}
 			assertRecordKept(t, l.root(), l.id)
 		})
+	}
+}
+
+// resumeOut is a run over b.go that is out, or done on its host, and reuses what a
+// dead run found of a.go: two kills.
+func resumeOut(t *testing.T, id string) (l *twoLegs, dead, out *localstore.DetachedRun) {
+	t.Helper()
+	l = twoLegsRepo(t, id, nil, "pkg/a.go", "pkg/b.go")
+	_, dead = l.dispatched()
+	l.resumed(l.diedAfter(dead.RunID, "pkg/a.go"), "--detach")
+	out = l.wantPlan([]string{"pkg/b.go"}, []string{"pkg/a.go"})
+	l.hostFinished(l.rec.scripts[0])
+	return l, dead, out
+}
+
+// attachedSince is a verify here of both files, with a.go edited since the dispatch
+// and a survivor in each. It returns what that recorded.
+func (l *twoLegs) attachedSince() *verify.Tests {
+	l.t.Helper()
+	l.edit("pkg/a.go", "2 > 1")
+	l.answer("pkg/a.go", "KILLED", "LIVED")
+	l.answer("pkg/b.go", "KILLED", "LIVED")
+	l.attached()
+	tests, _ := carryRecord(l.t, l.dir, l.id)
+	for _, f := range []string{"pkg/a.go", "pkg/b.go"} {
+		if row := rowOf(tests, f); row.Carried || row.Survived != 1 {
+			l.t.Fatalf("fixture: %s = %+v, want it measured here", f, row)
+		}
+	}
+	return tests
+}
+
+func survivorsOf(tests *verify.Tests, file string) []mutation.Mutant {
+	var out []mutation.Mutant
+	for _, leg := range tests.Languages {
+		for _, m := range leg.Mutation.Surviving {
+			if m.File == file {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+// wantDeadRunsResult: tests has for a.go what the dead run found.
+func wantDeadRunsResult(t *testing.T, tests *verify.Tests, dead *localstore.DetachedRun) {
+	t.Helper()
+	row := rowOf(tests, "pkg/a.go")
+	if !row.Carried || row.Killed != 2 || row.Survived != 0 || row.Tree != dead.MeasuredTree || !row.MeasuredAt.Equal(dead.DispatchedAt) || row.MeasuredOn != "helicon" {
+		t.Errorf("a.go = %+v, want the dead run's result", row)
+	}
+}
+
+// TestCollectKeepsANewerResult the phase's record has by then for a file that was
+// reused from a dead run. The file the run measured itself is the run's.
+func TestCollectKeepsANewerResult(t *testing.T) {
+	l, dead, run := resumeOut(t, "newer")
+	between := l.attachedSince()
+	collectCapturing(t, l.id)
+	tests, v := carryRecord(t, l.dir, l.id)
+
+	got, want := rowOf(tests, "pkg/a.go"), rowOf(between, "pkg/a.go")
+	want.Carried = true
+	if !got.MeasuredAt.Equal(want.MeasuredAt) {
+		t.Errorf("a.go was measured at %v, want %v", got.MeasuredAt, want.MeasuredAt)
+	}
+	got.MeasuredAt = want.MeasuredAt
+	if got != want || got.Tree == dead.MeasuredTree || got.MeasuredOn != "local" {
+		t.Errorf("a.go = %+v, want the newer %+v", got, want)
+	}
+	// Its line is looked up in the tree it was measured in, where it holds other code
+	// than in the run's.
+	gotS, wantS := survivorsOf(tests, "pkg/a.go"), survivorsOf(between, "pkg/a.go")
+	if len(gotS) != 1 || len(wantS) != 1 || wantS[0].Key == "" || gotS[0].Key != wantS[0].Key || gotS[0].Line != wantS[0].Line {
+		t.Errorf("a.go's survivors are %+v, want %+v", gotS, wantS)
+	}
+	if b := rowOf(tests, "pkg/b.go"); b.Carried || b.Killed != 1 || b.Survived != 0 || b.MeasuredOn != "helicon" || !b.MeasuredAt.Equal(run.DispatchedAt) {
+		t.Errorf("b.go = %+v, want what the run measured", b)
+	}
+	if v.Summary.MutantsKilled != 2 || v.Summary.MutantsSurvived != 1 || tests.MeasuredOn != "helicon, local" {
+		t.Errorf("summary %+v, measured on %q; want the two results added up, from both hosts", v.Summary, tests.MeasuredOn)
+	}
+	if len(tests.LastMeasured) != 0 {
+		t.Errorf("last_measured = %+v, want the older result gone", tests.LastMeasured)
+	}
+}
+
+// TestCollectFallsBackToTheDeadRunsResult when there is no newer one it can read.
+func TestCollectFallsBackToTheDeadRunsResult(t *testing.T) {
+	for name, between := range map[string]func(t *testing.T, l *twoLegs, testsPath string){
+		"no verify in between": func(*testing.T, *twoLegs, string) {},
+		"tests.json missing": func(t *testing.T, l *twoLegs, testsPath string) {
+			l.attachedSince()
+			if err := os.Remove(testsPath); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"tests.json unreadable": func(t *testing.T, l *twoLegs, testsPath string) {
+			l.attachedSince()
+			mustWrite(t, testsPath, "{ broken")
+		},
+		"a plan without the list": func(t *testing.T, l *twoLegs, _ string) {
+			l.attachedSince()
+			l.rewritePlan(changedPlan(t, *l.record(), func(p *detachPlan) {
+				if !slices.Equal(p.Reused, []string{"pkg/a.go"}) {
+					t.Errorf("the plan lists %q as reused, want a.go", p.Reused)
+				}
+				p.Reused = nil
+			}))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l, dead, _ := resumeOut(t, "fallbackrow")
+			testsPath, _ := verify.FilePaths(l.root(), l.id)
+			between(t, l, testsPath)
+			captureStderr(t, func() { collectCapturing(t, l.id) })
+			tests, _ := carryRecord(t, l.dir, l.id)
+			wantDeadRunsResult(t, tests, dead)
+			if b := rowOf(tests, "pkg/b.go"); b.Carried || b.Killed != 1 || b.Survived != 0 {
+				t.Errorf("b.go = %+v, want what the run measured", b)
+			}
+		})
+	}
+}
+
+// TestCollectRecordsNoResultForOneItCannotUse: tests.json has a newer result of
+// a.go, and no verify.toml vouches for it. The older one does not take its place.
+func TestCollectRecordsNoResultForOneItCannotUse(t *testing.T) {
+	l, _, run := resumeOut(t, "unusable")
+	l.attachedSince()
+	_, toml := verify.FilePaths(l.root(), l.id)
+	if err := os.Remove(toml); err != nil {
+		t.Fatal(err)
+	}
+	warned := captureStderr(t, func() { collectCapturing(t, l.id) })
+	if !strings.Contains(warned, "pkg/a.go") || !strings.Contains(warned, run.RunID) || !strings.Contains(warned, "not measured") {
+		t.Errorf("the warning does not say what became of a.go:\n%s", warned)
+	}
+
+	tests, leg := recordedLeg(t, l.dir, l.id)
+	if _, ok := verify.PriorResults(tests)["pkg/a.go"]; ok || !slices.Equal(leg.Files, []string{"pkg/a.go", "pkg/b.go"}) {
+		t.Errorf("a.go: rows %+v over %q; want it in the leg with no row anywhere", leg.FileResults, leg.Files)
+	}
+	if b := rowOf(tests, "pkg/b.go"); b.Carried || b.Killed != 1 {
+		t.Errorf("b.go = %+v, want what the run measured", b)
+	}
+	var named bool
+	for _, f := range loadVerifyToml(t, l.dir, l.id).Findings {
+		named = named || strings.Contains(f.Text, "did not measure pkg/a.go")
+	}
+	if !named {
+		t.Error("no finding says that a.go was not measured")
+	}
+	if got := planBlock(t, l.attached())[0]; got != "1 file(s), carrying 1" {
+		t.Errorf("the next verify plans %q, want a.go measured and b.go carried", got)
+	}
+}
+
+// TestFileReusedTwiceGivesWay to a newer result all the same: the run that was told
+// to reuse it died as well, and passed it on.
+func TestFileReusedTwiceGivesWay(t *testing.T) {
+	l := twoLegsRepo(t, "reusedtwice", nil, "pkg/a.go", "pkg/b.go", "pkg/c.go")
+	_, one := l.dispatched()
+	l.resumed(l.diedAfter(one.RunID, "pkg/a.go"), "--detach")
+	two := l.wantPlan([]string{"pkg/b.go", "pkg/c.go"}, []string{"pkg/a.go"})
+	l.resumed(l.diedAfter(two.RunID, "pkg/b.go"), "--detach")
+	l.wantPlan([]string{"pkg/c.go"}, []string{"pkg/a.go", "pkg/b.go"})
+	l.hostFinished(l.rec.scripts[0])
+
+	between := l.attachedSince()
+	collectCapturing(t, l.id)
+	tests, _ := carryRecord(t, l.dir, l.id)
+	for _, f := range []string{"pkg/a.go", "pkg/b.go"} {
+		if got, want := rowOf(tests, f), rowOf(between, f); !got.Carried || got.Survived != 1 || !got.MeasuredAt.Equal(want.MeasuredAt) {
+			t.Errorf("%s = %+v, want the newer %+v", f, got, want)
+		}
+	}
+	if row := rowOf(tests, "pkg/c.go"); row.Carried || row.MeasuredOn != "helicon" {
+		t.Errorf("c.go = %+v, want what the run measured", row)
+	}
+}
+
+// TestOnlyAnUncollectedResultIsListed: b.go's is in the phase's record too, and the
+// run that died was only told to carry it.
+func TestOnlyAnUncollectedResultIsListed(t *testing.T) {
+	l := twoLegsRepo(t, "listed", nil, "pkg/a.go", "pkg/b.go", "pkg/c.go")
+	l.attached()
+	l.edit("pkg/a.go", "2 > 1")
+	l.edit("pkg/c.go", "2 > 1")
+	_, first := l.dispatched()
+	reused := func() []string {
+		t.Helper()
+		plan, err := openDetachPlan(l.dir, *l.record(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan.Reused
+	}
+	if got := reused(); len(got) != 0 {
+		t.Errorf("with no dead run, %q is listed as reused", got)
+	}
+	l.resumed(l.diedAfter(first.RunID, "pkg/a.go"), "--detach")
+	l.wantPlan([]string{"pkg/c.go"}, []string{"pkg/a.go", "pkg/b.go"})
+	if got := reused(); !slices.Equal(got, []string{"pkg/a.go"}) {
+		t.Errorf("%q is listed as reused, want a.go alone", got)
 	}
 }
 
