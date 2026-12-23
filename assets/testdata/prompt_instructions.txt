@@ -78,6 +78,15 @@ verify.md	- **Capture a stated preference as a rule, don't apply it ad hoc.**
 verify.md	- **Don't write tests yourself.**
 verify.md	- **Don't skip the cross-check.**
 verify.md	- **Single pass, no checker loop.**
+verify.md	- **`finished <n> of <m> in-scope files`**
+verify.md	- **`finished all <m> in-scope files`**
+verify.md	- **`finished at least <n> of <m> in-scope files`**
+verify.md	- **`can't be resumed: <reason>`**
+verify.md	- **Some are measured again.**
+verify.md	- **None is reused when the run can't vouch for them.**
+verify.md	- **`--cancel` throws the finished files away.**
+verify.md	- **A newer result beats a reused one at collect.**
+verify.md	- **The run is over once a verify has recorded its results.**
 options.md	dross X set
 options.md	dross interaction show
 options.md	dross rule show

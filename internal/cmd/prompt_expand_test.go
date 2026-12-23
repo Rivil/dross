@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -538,5 +539,34 @@ func allowlistedSplitReads(t *testing.T) []string {
 func TestNoAllowlistedReaderReadsASplitPrompt(t *testing.T) {
 	for _, p := range allowlistedSplitReads(t) {
 		t.Error(p + " — read it through expandedPrompt, or assets.FS for the bare base prompt")
+	}
+}
+
+// TestSnapshotListsTheDetachedLeadIns: the instruction snapshot guards only what is
+// listed in it, so every lead-in of the detached partial has to have its row.
+func TestSnapshotListsTheDetachedLeadIns(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRootFromTest(t), "assets", "testdata", "prompt_instructions.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := strings.Split(string(b), "\n")
+	found := 0
+	for _, line := range strings.Split(verifyPartial(t, "detached"), "\n") {
+		rest, ok := strings.CutPrefix(line, "- **")
+		if !ok {
+			continue
+		}
+		lead, _, ok := strings.Cut(rest, "**")
+		if !ok {
+			t.Errorf("a lead-in does not end on its line, so it can't be listed: %s", line)
+			continue
+		}
+		found++
+		if row := "verify.md\t- **" + lead + "**"; !slices.Contains(rows, row) {
+			t.Errorf("prompt_instructions.txt has no row %q", row)
+		}
+	}
+	if found == 0 {
+		t.Fatal("the detached partial has no lead-ins")
 	}
 }

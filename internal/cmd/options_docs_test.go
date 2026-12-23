@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/assets"
+	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/remote"
 	"github.com/spf13/pflag"
 )
@@ -920,11 +921,59 @@ func TestReadmeSaysWhatASecondDetachDoes(t *testing.T) {
 	row := readmeRow(t, "dross verify <phase> --detach")
 	for _, want := range []string{
 		refused + " while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone from its host, or on a host that does not answer",
+		"A host that does not answer still refuses the dispatch unless dross has already seen the run dead or failed, and so does a connection lost while the run's results are read",
 		"A recorded run that died or failed, or whose reports a collect found missing or empty, is **replaced**",
+		"One that died or failed is also **resumed**, with no flag",
+		"When it had finished every in-scope file, nothing is dispatched and the record is written here",
 		"names the run it replaced",
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the --detach row does not say %q:\n%s", want, row)
+		}
+	}
+}
+
+// TestReadmeSaysWhatEndsADeadRun: a reader who cancels one loses what it finished, and
+// one who verifies in between has to know which result stands.
+func TestReadmeSaysWhatEndsADeadRun(t *testing.T) {
+	for cmd, want := range map[string]string{
+		"dross verify <phase>`":        "once the record is written that run is over, and what it left on its host is removed",
+		"dross verify results <phase>": "a newer result that another verify recorded in between is kept",
+		"dross verify status":          "throws away the files it finished",
+	} {
+		if row := readmeRow(t, cmd); !strings.Contains(row, want) {
+			t.Errorf("the `%s row does not say %q:\n%s", cmd, want, row)
+		}
+	}
+}
+
+// TestArchitectureShowsTheLogFormat: the marks as the entry shows them, filled in,
+// must be marks to the reader of the log.
+func TestArchitectureShowsTheLogFormat(t *testing.T) {
+	entry := sectionOf(readDoc(t, "ARCHITECTURE.md"), "### Resuming a detached run", "### ")
+	_, rest, _ := strings.Cut(entry, "```text\n")
+	marks, _, ok := strings.Cut(rest, "```")
+	if !ok {
+		t.Fatalf("ARCHITECTURE.md has no Resuming entry that shows the marks:\n%s", entry)
+	}
+	filled := strings.NewReplacer("<run id>", "r-1", "<epoch>", "1000", "<exit code>", "3", "<yes|no>", "yes", "<package>", "./pkg").Replace(marks)
+	got := mutation.ParseGremlinsLog([]byte(filled), "r-1")
+	if len(got.Marks) != 3 || len(got.Sections) != 1 {
+		t.Fatalf("%d marks and %d packages are read from what is shown, want 3 and 1:\n%s", len(got.Marks), len(got.Sections), filled)
+	}
+	if s := got.Sections[0]; s.Package != "./pkg" || !s.Closed || s.ExitCode != 3 || !s.Reported {
+		t.Errorf("the package is read back as %+v", s)
+	}
+	for _, want := range []string{
+		"locked `failed_run_retention`",
+		"until a collect or a cancel",
+		"a collect, an attached verify, or a `--detach` with nothing left to dispatch",
+		"when the connection was lost before its log was read and a file still has no result",
+		"only a package that ended with a report counts, not single files",
+		"leaves its neighbours' `out_of_scope` rows, and their flags in verify.toml, out of the record",
+	} {
+		if !strings.Contains(entry, want) {
+			t.Errorf("the Resuming entry does not say %q", want)
 		}
 	}
 }

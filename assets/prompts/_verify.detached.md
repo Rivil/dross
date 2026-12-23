@@ -26,7 +26,8 @@ before the collect changes nothing in the merge, and neither does a commit or
 another verify of the phase. The collect names the files changed since the
 dispatch, and the next `dross verify` takes those changes into account. The collect
 also replaces the record of any verify of the phase made in between, so don't start
-one while its run is out.
+one while its run is out. The one exception is a file reused from a dead or failed
+run (below).
 
 **A changed non-Go file is refused at dispatch.** A detached run measures the Go
 leg only, so when a file of another leg has to be measured (it changed, it was never
@@ -70,19 +71,61 @@ What to do about each, with the state `verify status` prints for it:
   `failed — no report from <package> (exit <n>)`, or
   `failed — exited <n> before all its packages had run (<n> had)`. `verify results`
   pulls the host's log and prints its path: read there what went wrong. Then dispatch
-  again, with no cancel first: `--detach` replaces a run that died or failed, and
-  names the run it replaced.
+  again, with no cancel first: `--detach` replaces a run that died or failed and
+  resumes it, so the files it finished are reused. It names the run it replaced.
 - `13`: the host did not answer, or the state is `can't be confirmed`. The run may
   still be going, so ask again later. `dross verify status --cancel <phase>` gives
-  it up.
+  it up, and what it measured with it.
 - `14`: `gone`. Clear the record with `dross verify status --cancel <phase>`, then
   dispatch again.
 
+**A run that died or failed is resumed, with no flag.** The next `--detach`, or an
+attached `dross verify <phase>`, reuses the files it finished and measures the rest.
+A file is finished when the run has a result for every mutant in it, even if its
+package never completed. With a gremlins config in the project, only the files of a
+package that ended with a report are. `verify status` and `verify results` say how
+far the run got:
+
+- **`finished <n> of <m> in-scope files`** — dispatch again. The verify prints
+  `resuming run <id> on <host>: reusing <n> file(s), measuring <m>`, and its ETA is
+  for the measured files only.
+- **`finished all <m> in-scope files`** — `--detach` dispatches nothing and writes the
+  record from what the run measured. There is no run to collect.
+- **`finished at least <n> of <m> in-scope files`** — the connection was lost before
+  the run's own results could be read. Ask again once the host answers.
+- **`can't be resumed: <reason>`** — or its files are `all of them on record already`.
+  When the reason is a lost connection or a tool still running there, wait and ask
+  again. Otherwise dispatch: the verify makes its normal plan and prints
+  `not resuming run <id>: <reason>`.
+
+What a resume does with the finished files:
+
+- **Some are measured again.** A file with a result from the last two minutes before
+  the run ended is, because a host going down can make a mutant look killed. So is a
+  file that a re-verify would measure for what changed since the dispatch. Status
+  leaves the first kind out of its count, and not the second.
+- **None is reused when the run can't vouch for them.** That is when it finished no
+  file, its log is missing or unreadable, or an earlier dross dispatched it. `--full`
+  reuses nothing either.
+- **`--cancel` throws the finished files away.** Never cancel a dead or failed run
+  that you mean to dispatch again.
+- **A newer result beats a reused one at collect.** That is a result another verify of
+  the phase recorded while the resumed run was out. When its record can't be used, the
+  collect warns and the file counts as not measured until the next verify.
+- **The run is over once a verify has recorded its results.** That verify prints
+  `recorded the results of run <id> on <host>`, or collects the run that resumed it,
+  and the files on the host are removed. It is kept when the connection was lost
+  before its log was read and a file still has no result. A resumed run that dies too
+  is resumed the same way, with the finished files of both.
+
 `--detach` still refuses while the recorded run is scheduled, running, finished
-but not collected, unconfirmed, gone, or on a host that does not answer. It also
+but not collected, unconfirmed, gone, or on a host that does not answer, unless dross
+has already seen the run dead or failed. Then it goes ahead, and measures again what
+that run had measured itself, so wait for the host if that was hours of work. It also
 refuses while something a failed run started is still running on the host, as a
-mutation tool can be after the shell around it was killed. The refusal names the
-way out.
+mutation tool can be after the shell around it was killed, and when the connection is
+lost while a dead run's results are read
+(`the results of run <id> could not be read`). The refusal names the way out.
 
 **Judge a running run by `dross verify status`, not by the clock.** It prints
 `elapsed <d> of ETA ~<x> (<basis>, stated at dispatch)`: compare elapsed against

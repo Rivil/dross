@@ -461,7 +461,7 @@ Run state — host, run directory, dispatched-at — lives in the gitignored [`.
 | `<granted parent>/.dross-cache/<workdir name>.runs/seed/` | the sources the last leg pushed. A new tree starts from these and from the granted workdir, so a push sends only what changed; it compares by content, so neither is trusted |
 | `<granted parent>/.dross-cache/<workdir name>.runs/deps/` | the [dependency cache](#dependency-cache) |
 
-A tree goes after a successful collect, a cancel, or the end of an attached leg. What a host could not remove then is noted in `local.toml`, and the next leg on that workdir sweeps it, along with the tree of any run found dead. A sweep needs evidence that a run is over: it has no age rule and signals no process. A dead run's finished package reports are kept in its run directory until the phase collects a run or cancels (locked `dead_run_retention`). A run dispatched by an earlier dross has no tree, and is still read, collected and cancelled in the granted workdir.
+A tree goes after a successful collect, a cancel, or the end of an attached leg. What a host could not remove then is noted in `local.toml`, and the next leg on that workdir sweeps it, along with the tree of any run found dead. A sweep needs evidence that a run is over: it has no age rule and signals no process. The log and finished package reports of a run that died or failed are kept in its run directory until the phase collects a run or cancels (locked `dead_run_retention`, extended by `failed_run_retention`), or a verify that [reused them](#resuming-a-detached-run) has written its record. A run dispatched by an earlier dross has no tree, and is still read, collected and cancelled in the granted workdir.
 
 **What a run has come to is judged in one place**, from one status read, for status, results and a second `--detach` alike. An exit code means the run ended: it failed when a package failed before its report, each such package named with its code, or when it keeps a package list and exited non-zero, which shows that it was cut short before all its packages had run, and it finished otherwise. Without an exit code the recorded pid is checked against the host's `/proc` and boot id: gone, reused or rebooted is failed, with the reason. A host that holds too little to tell gives "can't be confirmed", which is never failed: results exits as for an unreachable host, and `--detach` and the sweep leave the run alone. They also leave a failed run alone while its process group still has something running, as after only its shell was killed.
 
@@ -494,6 +494,45 @@ A collect is **not a second-class verdict**: it goes through the same `finishVer
 - `TestReadmeDocumentsDetachedRuns` (README + verify prompt pin the five result states, so an agent never reads a still-running run as a red suite) — `internal/cmd/options_docs_test.go:682`
 
 _introduced remote-run-detach · 6ad6efa · extended cmd-exec-baseline-drain · 9043847 · extended test-summary-parsers · d0976938 · extended detached-run-isolation · 5bd1858a_
+
+### Resuming a detached run
+
+A detached run that died or failed is not measured from the start again: the next `dross verify <phase>`, attached or `--detach`, reuses the files it finished and measures the rest, with no flag. The record then says what one uninterrupted run would have, and each reused row in tests.json keeps the tree, time and host (`measured_on`) it was measured at.
+
+**What finished is read from the run's log**, not from reports (locked `finished_file_source`), because gremlins writes a report only when a package ends and one package can be most of a leg. gremlins gives its result lines no time and no run, so the detached sequence marks the log. A mark is one line; the epoch is the host's clock in seconds, and `yes` or `no` is whether the package left a report:
+
+```text
+dross-log/1 <run id> start <epoch> "<package>"
+dross-log/1 <run id> beat <epoch>
+dross-log/1 <run id> end <epoch> <exit code> <yes|no> "<package>"
+```
+
+There is a beat every ten seconds, so a result is placed in time by the marks around it. The beats are left out of the copy of the log a collect puts in `.dross/logs/`. A log without marks is from an earlier dross and is not used.
+
+**A file is finished when the log has one believable result for every mutant** its source holds in the tree the run measured. Results from the last two minutes are not believed, since a host going down makes a mutant look killed: of the whole run when it was cut short, and of the failed package alone when the run got to its end. A project gremlins config can change which mutants there are, so with one only a package that ended with a report counts, not single files. A finished file is then planned like any other earlier result ([incremental re-verify](#incremental-re-verify)): what changed since is measured again, and the newest result of a file stands.
+
+**When nothing can be reused, verify makes its normal plan and prints the reason.** `--detach` is stricter, because a dispatch takes the run's place: an unreachable host refuses it unless the run was already recorded as dead or failed, and a connection lost while its log is read always does, short of `--full`. An attached verify replaces nothing and goes on in both cases.
+
+**How a run's files are let go** (locked `failed_run_retention`). They are kept on the host they are on, and named by the run's record. A run that takes its place names them in its own record, until a collect or a cancel of that one; the reports of a run before that go. `--cancel` throws the finished files away. Otherwise the verify that recorded the run's results retires it: a collect, an attached verify, or a `--detach` with nothing left to dispatch. It is not retired when the connection was lost before its log was read and a file still has no result, because the log may hold that one.
+
+**At collect a newer result beats a reused one.** The phase's record never had a dead run's result, so a verify made while the resumed run was out may have put a newer one there, and that is kept. When the newer one is in a tests.json that can't be used, neither is recorded: the file counts as not measured, with a warning, and the next verify measures it.
+
+One thing differs from an uninterrupted run. With whole-package runs, a package that is reused in full leaves its neighbours' `out_of_scope` rows, and their flags in verify.toml, out of the record.
+
+- `mutation.LogMarks` (the shell text of the marks and of the beat loop, which holds neither the host lock nor a killed run alive) — `internal/mutation/gremlins_log.go:37`
+- `mutation.ParseGremlinsLog` (reads a marked log back; a damaged line costs that line) — `internal/mutation/gremlins_log.go:147`
+- `mutation.SalvageLog` (which files a log finished, and why each other one is not) — `internal/mutation/gremlins_salvage.go:76`
+- `remote.RunLogScript` (prints the log over the ssh connection a status read uses, framed so that a cut-off one is noticed) — `internal/remote/runfiles.go:37`
+- `remote.KeepScript` (moves an ended run's finished reports into its run directory and removes its tree) — `internal/remote/treesweep.go:107`
+- `salvageRun` (what a run that is over can give: its own results by the log, and the ones it was told to reuse) — `internal/cmd/verify_salvage.go:51`
+- `readRecordedRun` (one status read that decides what is reused and whether a dispatch may go ahead) — `internal/cmd/verify_carry.go:75`
+- `CombinedPrior` (joins the recorded results with the salvaged ones, newest first) — `internal/verify/carry.go:149`
+- `readProgress` (the line status and results print on how far the run got) — `internal/cmd/verify.go:1507`
+- `measureRun.takeNewer` (gives way to a newer result at collect) — `internal/cmd/verify_carry.go:706`
+- `retireRun` (ends a run once its results are in the record: its own record goes, then its directories) — `internal/cmd/verify.go:1240`
+- `TestResumedRunRecordsWhatAnUninterruptedOneDoes` (the same record, field by field) — `internal/cmd/verify_resume_equal_test.go:415`
+
+_introduced detached-run-resume · 70cd465f_
 
 ### Doctor diagnostics
 

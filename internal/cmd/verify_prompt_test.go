@@ -931,8 +931,8 @@ func TestVerifyDetachedExplainsRunsThatCameToNothing(t *testing.T) {
 		{"exit 12 includes a failed package", "whose process died, one where a package failed before its report"},
 		{"exit 12 includes a run cut short", "and one that was cut short before all its packages had run"},
 		{"exit 13 includes a run that can't be confirmed", fmt.Sprintf("`%d` includes a run that can't be confirmed", exitResultsUnreachable)},
-		{"--detach replaces a dead run", "`--detach` replaces a run that died or failed"},
-		{"--detach refuses over any other run", "`--detach` still refuses while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone, or on a host that does not answer"},
+		{"--detach resumes a dead run", "`--detach` replaces a run that died or failed and resumes it"},
+		{"--detach refuses over any other run", "`--detach` still refuses while the recorded run is scheduled, running, finished but not collected, unconfirmed, gone, or on a host that does not answer, unless dross has already seen the run dead or failed"},
 		{"--detach waits for what a failed run left", "It also refuses while something a failed run started is still running on the host"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -940,6 +940,182 @@ func TestVerifyDetachedExplainsRunsThatCameToNothing(t *testing.T) {
 				t.Errorf("_verify.detached.md no longer says %q", c.want)
 			}
 		})
+	}
+}
+
+// resumeQuote is one thing dross says about resuming a run, as the docs quote it.
+type resumeQuote struct {
+	// quote is what the docs have between backticks, and printed what fills it in.
+	quote, printed string
+	// readme is the start of the README row that quotes it too, "" for none.
+	readme string
+	// said is what each command that says it printed.
+	said func(t *testing.T) []string
+}
+
+// resumeQuotes run the commands over partlyReused's five files, two of which the
+// run was told to reuse.
+func resumeQuotes() []resumeQuote {
+	const status, detach = "dross verify status", "dross verify <phase> --detach"
+	both := func(finished []string, lost bool) func(t *testing.T) []string {
+		return func(t *testing.T) []string {
+			l, run := partlyReused(t, "quoted")
+			e := l.diedAfter(run.RunID, finished...)
+			if lost {
+				e.logErr = errUnreachable
+			}
+			onStatus, results := l.bothSay(e, exitResultsFailed, stateDead)
+			return []string{onStatus, results}
+		}
+	}
+	// over is one verify after a run that died, which finished a.go unless edit
+	// changes that. The run's id is put as the docs have it.
+	over := func(refused bool, edit func(*earlierRun), args ...string) func(t *testing.T) []string {
+		return func(t *testing.T) []string {
+			l, run := partlyReused(t, "quoted")
+			e := l.diedAfter(run.RunID, "pkg/a.go")
+			edit(e)
+			out, err := l.over(e, args...)
+			if (err != nil) != refused {
+				t.Fatalf("verify %v: err = %v, want a refusal: %v\n%s", args, err, refused, out)
+			}
+			if err != nil {
+				out = err.Error()
+			}
+			return []string{strings.ReplaceAll(out, run.RunID, "<id>")}
+		}
+	}
+	asItIs := func(*earlierRun) {}
+	noLog := func(e *earlierRun) { e.log = "\nrunlog=missing\n" }
+	lostLog := func(e *earlierRun) { e.logErr = errUnreachable }
+	return []resumeQuote{
+		{"finished <n> of <m> in-scope files", "finished 3 of 5 in-scope files", status, both([]string{"pkg/a.go"}, false)},
+		{"finished all <m> in-scope files", "finished all 5 in-scope files", status, both([]string{"pkg/a.go", "pkg/b.go", "pkg/c.go"}, false)},
+		{"finished at least <n> of <m> in-scope files", "finished at least 2 of 5 in-scope files", status, both(nil, true)},
+		{"all of them on record already", "all of them on record already", "", both(nil, false)},
+		{"can't be resumed: <reason>", "can't be resumed: its log is missing from helicon", status, func(t *testing.T) []string {
+			l := twoLegsRepo(t, "quoted", nil, "pkg/a.go")
+			l.dispatched()
+			onStatus, results := l.bothSay(&earlierRun{st: died(), log: "\nrunlog=missing\n"}, exitResultsFailed, stateDead)
+			return []string{onStatus, results}
+		}},
+		{"resuming run <id> on <host>: reusing <n> file(s), measuring <m>",
+			"resuming run <id> on helicon: reusing 3 file(s), measuring 2\n", detach, over(false, asItIs, "--detach")},
+		{"not resuming run <id>: <reason>", "not resuming run <id>: ", detach, over(false, noLog, "--detach")},
+		{"the results of run <id> could not be read", "the results of run <id> could not be read", "", over(true, lostLog, "--detach")},
+		{"recorded the results of run <id> on <host>", "recorded the results of run <id> on helicon\n", "", over(false, asItIs)},
+	}
+}
+
+// TestDocsQuoteWhatResumingPrints compares each quote with both sides, as
+// TestDocsQuoteWhatStatusPrints does. An agent goes by these lines to tell a run
+// worth resuming from one that is lost.
+func TestDocsQuoteWhatResumingPrints(t *testing.T) {
+	for _, q := range resumeQuotes() {
+		t.Run(q.quote, func(t *testing.T) {
+			docs := map[string]string{"_verify.detached.md": detachedPartial(t)}
+			if q.readme != "" {
+				docs["README's "+q.readme+" row"] = readmeRow(t, q.readme)
+			}
+			for doc, body := range docs {
+				if !strings.Contains(body, "`"+q.quote+"`") {
+					t.Errorf("%s does not quote `%s`", doc, q.quote)
+				}
+			}
+			for _, out := range q.said(t) {
+				if !strings.Contains(out, q.printed) {
+					t.Errorf("dross no longer prints %q, which the docs quote:\n%s", q.printed, out)
+				}
+			}
+		})
+	}
+}
+
+// replacedWithoutResume is each place in body that says --detach replaces a run that
+// died or failed, and not right after it that the run is resumed.
+func replacedWithoutResume(body string) []string {
+	const replaces = "`--detach` replaces a run that died or failed"
+	var bad []string
+	for _, after := range strings.Split(body, replaces)[1:] {
+		sentence, _, _ := strings.Cut(after, ". ")
+		if !strings.Contains(sentence, "resumes") {
+			bad = append(bad, replaces+sentence)
+		}
+	}
+	return bad
+}
+
+// TestDocsNeverSayARunIsOnlyReplaced: that was true before runs were resumed. An
+// agent that reads it takes hours of finished work for lost.
+func TestDocsNeverSayARunIsOnlyReplaced(t *testing.T) {
+	const old = "`--detach` replaces a run that died or failed, and names the run it replaced. A resumes B"
+	if len(replacedWithoutResume(old)) != 1 {
+		t.Fatal("the old sentence passes the check")
+	}
+	for doc, body := range map[string]string{
+		"_verify.detached.md": detachedPartial(t),
+		"README.md":           readDoc(t, "README.md"),
+		"ARCHITECTURE.md":     readDoc(t, "ARCHITECTURE.md"),
+	} {
+		for _, bad := range replacedWithoutResume(body) {
+			t.Errorf("%s does not say that the run is resumed: %s", doc, bad)
+		}
+	}
+}
+
+// TestVerifyDetachedExplainsTheResume: without these an agent cancels a run it could
+// have resumed, or takes a file that is measured again, or a result it did not
+// expect, for a fault.
+func TestVerifyDetachedExplainsTheResume(t *testing.T) {
+	partial := detachedPartial(t)
+	for _, c := range []struct{ name, want string }{
+		{"no flag", "**A run that died or failed is resumed, with no flag.**"},
+		{"attached too", "an attached `dross verify <phase>`, reuses the files it finished and measures the rest"},
+		{"what finished means", "a result for every mutant in it, even if its package never completed"},
+		{"a gremlins config", "With a gremlins config in the project, only the files of a package that ended with a report are"},
+		{"the ETA", "its ETA is for the measured files only"},
+		{"everything finished", "`--detach` dispatches nothing and writes the record from what the run measured"},
+		{"the final moments", "A file with a result from the last two minutes before the run ended is"},
+		{"changed files", "So is a file that a re-verify would measure for what changed since the dispatch"},
+		{"the fallback", "it finished no file, its log is missing or unreadable, or an earlier dross dispatched it. `--full` reuses nothing either"},
+		{"cancel", "**`--cancel` throws the finished files away.**"},
+		{"cancel, for a host that does not answer", "`dross verify status --cancel <phase>` gives it up, and what it measured with it"},
+		{"a newer result", "**A newer result beats a reused one at collect.**"},
+		{"the exception to a collect that replaces", "The one exception is a file reused from a dead or failed run"},
+		{"a newer result that can't be used", "the file counts as not measured until the next verify"},
+		{"when a run is over", "**The run is over once a verify has recorded its results.**"},
+		{"a lost connection refuses", "when the connection is lost while a dead run's results are read"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(partial, c.want) {
+				t.Errorf("_verify.detached.md no longer says %q", c.want)
+			}
+		})
+	}
+}
+
+// TestLastTwoMinutesAreMeasuredAgain is the figure the docs give, on both sides of it.
+func TestLastTwoMinutesAreMeasuredAgain(t *testing.T) {
+	const quoted = "last two minutes"
+	for doc, body := range map[string]string{
+		"_verify.detached.md":   detachedPartial(t),
+		"README's --detach row": readmeRow(t, "dross verify <phase> --detach"),
+		"ARCHITECTURE.md":       sectionOf(readDoc(t, "ARCHITECTURE.md"), "### Resuming a detached run", "### "),
+	} {
+		if !strings.Contains(body, quoted) {
+			t.Errorf("%s does not say %q", doc, quoted)
+		}
+	}
+	l := twoLegsRepo(t, "lastminutes", nil, "pkg/a.go")
+	_, run := l.dispatched()
+	for before, finished := range map[int][]string{119: nil, 121: {"pkg/a.go"}} {
+		g := &gremlinsLog{runID: run.RunID}
+		g.start(1000, "./pkg")
+		g.results(l.sitesOf("pkg/a.go"), "KILLED", "KILLED")
+		g.beat(1010)
+		g.beat(1010 + before)
+		l.hostSays(framedLog(g.String()), nil)
+		l.wantFinished(l.salvage(*run, died(), nil), finished...)
 	}
 }
 
