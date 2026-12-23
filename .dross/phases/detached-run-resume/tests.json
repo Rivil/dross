@@ -1,0 +1,2932 @@
+{
+  "phase": "detached-run-resume",
+  "generated_at": "2026-12-23T15:12:06.567104Z",
+  "languages": [
+    {
+      "name": "go",
+      "tool": "gremlins",
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_carry.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_salvage.go",
+        "internal/localstore/store.go",
+        "internal/mutation/gremlins_log.go",
+        "internal/mutation/gremlins_salvage.go",
+        "internal/mutation/sitecount.go",
+        "internal/pathfence/fields.go",
+        "internal/remote/runfiles.go",
+        "internal/remote/treesweep.go",
+        "internal/verify/carry.go",
+        "internal/verify/filerecord.go",
+        "internal/verify/merge.go"
+      ],
+      "mutation": {
+        "Tool": "gremlins",
+        "Killed": 911,
+        "Survived": 100,
+        "Timeout": 0,
+        "Errors": 0,
+        "Score": 0.9010880316518298,
+        "Surviving": [
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 250,
+            "Column": 44,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e369f2e43f28a874",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) \u003e 0 -\u003e \u003e= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 250,
+            "Column": 44,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e7a62c4de5fe5378",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 627,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "87190c8d52667c21",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 629,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "3dfa61bebc7d31da",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1253,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4f41d1ca9dd45790",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1519,
+            "Column": 33,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "test-gap",
+            "Origin": "in-hunk",
+            "Key": "be014611ea161602",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1550,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "f420df0354005fc1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1568,
+            "Column": 20,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f59adae91f76a88d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1568,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "845005fd5cfff4e8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1568,
+            "Column": 38,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "845005fd5cfff4e8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1570,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f74a23af42c08b38",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1570,
+            "Column": 39,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f74a23af42c08b38",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1595,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "1b6dec7e877b414c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1595,
+            "Column": 39,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "1b6dec7e877b414c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1597,
+            "Column": 13,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "6c342180d78f119b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1599,
+            "Column": 12,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "7eb121bfcc85ce36",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1599,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "df1f6177bd79a3bf",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1637,
+            "Column": 28,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "442e63bee38d48c1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a bare switch{}/select{} case-condition, so each arm reports NOT_COVERED even when a test drives it — a tooling attribution limit, not a test gap (see dross_gremlins_switchcase_ceiling). The host-lock arms here are each asserted: verify.go scheduledReason/status arms by TestStatusNamesWhatAScheduledRunWaitsOn, TestScheduledByOwnRunIDIsNotWaiting, TestScheduledWithFreeLockSaysNotStarted, TestEmptyRecordIsNamedAsSuch, TestLockReadErrorKeepsStatusUseful and TestStatusPointsAFinishedRunAtTheCollectVerb; test.go holdHostForSuite arms by TestExpiredWaitSpawnsAnywayNamingTheHolder, TestMissingFlockWarnsAndRuns and TestTestHoldsAcrossSyncAndSuite; doctor.go reportHostLock arms by TestDoctorReportsMissingFlockAsHostTool, TestDoctorNamesTheCurrentHolder and TestDoctorFreeLockIsOneLine; hold.go event arms by TestMissingFlockIsNamed, TestAcquirePrintsTheHolderOnce, TestAcquireExpiredRunsAlongside and TestReleaseClosesStdinThenWaits (the 2s select timeout); lock.go LockPrelude wait forms by TestLockPreludeWaitForms and TestRealBoundedWaitRunsAlongside, and ParseLockStatus arms value-by-value by TestParseLockStatus."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 2169,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4fbaaf26ae024014",
+            "Lifecycle": "accepted",
+            "Note": "gremlins switch-case attribution ceiling: the case condition sits in no go-cover block, so it reads NOT COVERED though tested. go test -coverprofile on 2026-11-03 shows count 1 on the arm body (verify.go:1426, 'case l.Err() != nil:' in collect's host-log switch), run by internal/cmd/verify_log_test.go:TestCollectRunLogErrorSaysSo, which asserts exactly one 'log unavailable:' line carrying the run log's error."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 2171,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "61ea2f8e845f2683",
+            "Lifecycle": "accepted",
+            "Note": "gremlins switch-case attribution ceiling: 'case p == \"\":' in the collect host-log switch sits in no go-cover block. A go test -coverprofile ./internal/cmd -run Collect run on 2026-11-02 reports count 1 for the arm body (verify.go:1428.3,1428.54), driven by TestCollectEmptyHostLogSaysSo which asserts exactly one 'log unavailable' line, while gremlins marks the condition NOT COVERED. No mutant exists to kill: the suite already runs the arm."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 606,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "a51063af4b137315",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 606,
+            "Column": 44,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "a51063af4b137315",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 608,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "725cb8a1ce6d2d82",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 610,
+            "Column": 20,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f638b607670626d0",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 610,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2a4154d82ab9b2a4",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_carry.go",
+            "Line": 610,
+            "Column": 35,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2a4154d82ab9b2a4",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 161,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "74b871f497249ee6",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 163,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 163,
+            "Column": 25,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 163,
+            "Column": 37,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 163,
+            "Column": 51,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 163,
+            "Column": 71,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 165,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "5cdaa15601712a8e",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 167,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "d8598ad19ffaadb1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 162,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "1033981d372624ce",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 180,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "45230e90718a5883",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 182,
+            "Column": 25,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "4c42bd0e508d2187",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 185,
+            "Column": 28,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "cdc592668968c1a2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 197,
+            "Column": 40,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "8bb26ee2716882bf",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_salvage.go",
+            "Line": 231,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "c5688f542cdc78c5",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 308,
+            "Column": 17,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "812872e3007bfd31",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 308,
+            "Column": 42,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "812872e3007bfd31",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 315,
+            "Column": 15,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "7a0ec8827a39d939",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 315,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "9666633410421172",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 317,
+            "Column": 34,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "8e5442797c632e91",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 319,
+            "Column": 30,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "a9a42ba85f8a307a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 319,
+            "Column": 30,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "def753d5fb9dab53",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 321,
+            "Column": 12,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "949c9f6c125bd9bd",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/gremlins_salvage.go",
+            "Line": 321,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "98ecb3a30b21bde4",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/mutation/sitecount.go",
+            "Line": 258,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4083bbb1536bafea",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 101,
+            "Column": 19,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "00055a8a8fa719fd",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 101,
+            "Column": 43,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "00055a8a8fa719fd",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 103,
+            "Column": 19,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4b6cf3537d63041a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 103,
+            "Column": 43,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4b6cf3537d63041a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 105,
+            "Column": 19,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "5d536c93b05cc880",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 109,
+            "Column": 22,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "d068356e35e5acce",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 159,
+            "Column": 76,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "96ef6b73f72cff14",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 158,
+            "Column": 82,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "709e23135976a3e0",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 172,
+            "Column": 83,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "d8daa332659e6358",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 171,
+            "Column": 84,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "95a13781d46e3105",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 183,
+            "Column": 83,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f3267416de3b9515",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 193,
+            "Column": 81,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "d96394c1c8b29972",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 205,
+            "Column": 86,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "003635f8e6a3116a",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 236,
+            "Column": 78,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4b70699c88303253",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 235,
+            "Column": 83,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "afec035a1d99da28",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 244,
+            "Column": 84,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "43e9be2007cbd072",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 254,
+            "Column": 78,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "a779d67c307c9547",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 253,
+            "Column": 73,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2246926ea0d0e284",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 252,
+            "Column": 84,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e310e98a1ee7c205",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 263,
+            "Column": 78,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "a83b7bb9e6714555",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 262,
+            "Column": 76,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1a5ea0c6255471f",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 271,
+            "Column": 83,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "d8a183dbe40db22a",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 387,
+            "Column": 99,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2d460282d0d7ce46",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 434,
+            "Column": 90,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "bce699b195237f10",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 443,
+            "Column": 92,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e820cf07851cb229",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 442,
+            "Column": 89,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "73676f024131ef27",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 449,
+            "Column": 93,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "6c89416b0b5d526d",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 453,
+            "Column": 93,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "3150db5a77b68820",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 457,
+            "Column": 93,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "41a6586b8527289a",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 461,
+            "Column": 98,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "df9e57ef56e0c77a",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/pathfence/fields.go",
+            "Line": 465,
+            "Column": 89,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "c8f5c95a48b5dd56",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/remote/runfiles.go",
+            "Line": 66,
+            "Column": 23,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "95a2695d0c4463ce",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/remote/runfiles.go",
+            "Line": 70,
+            "Column": 13,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e1e345aeb48c2078",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/remote/runfiles.go",
+            "Line": 72,
+            "Column": 13,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "aa649c7aef4cc35b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 183,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "bd663c4e45e616dc",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 185,
+            "Column": 18,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b5cedd0b877e46eb",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 189,
+            "Column": 38,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "552d3f5f78e04ab1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 189,
+            "Column": 78,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "552d3f5f78e04ab1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 193,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "6a1dc9422a942b2f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 282,
+            "Column": 24,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "01efbd423693d040",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 288,
+            "Column": 17,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "d02bd6580edb7f3d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 401,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "3309ead5e4463b49",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 403,
+            "Column": 51,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "597ab8ada9c522df",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 405,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "7a65c19150a200f1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 490,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "eb7068fd8998adf1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 492,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "aea0579e0d6f116b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 492,
+            "Column": 38,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "aea0579e0d6f116b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/carry.go",
+            "Line": 494,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "c90998070e91e30a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/merge.go",
+            "Line": 132,
+            "Column": 10,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "cd7b0b976b483321",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/verify/merge.go",
+            "Line": 132,
+            "Column": 10,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "5cf82498a246e9cb",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          }
+        ],
+        "NotCovered": 100
+      },
+      "file_results": {
+        "internal/cmd/verify.go": {
+          "killed": 335,
+          "survived": 20,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 20,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_carry.go": {
+          "killed": 66,
+          "survived": 6,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 6,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_cleanup.go": {
+          "killed": 18,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_replace.go": {
+          "killed": 37,
+          "survived": 8,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 8,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_salvage.go": {
+          "killed": 23,
+          "survived": 6,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 6,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/localstore/store.go": {
+          "killed": 80,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/mutation/gremlins_log.go": {
+          "killed": 56,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/mutation/gremlins_salvage.go": {
+          "killed": 44,
+          "survived": 9,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 9,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/mutation/sitecount.go": {
+          "killed": 35,
+          "survived": 1,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 1,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/pathfence/fields.go": {
+          "killed": 11,
+          "survived": 31,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 31,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/runfiles.go": {
+          "killed": 21,
+          "survived": 3,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 3,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/treesweep.go": {
+          "killed": 88,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/verify/carry.go": {
+          "killed": 64,
+          "survived": 14,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 14,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/verify/filerecord.go": {
+          "killed": 11,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        },
+        "internal/verify/merge.go": {
+          "killed": 22,
+          "survived": 2,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 2,
+          "tree": "8703f624bac718c230d571c3648d6a835a288168",
+          "commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+          "measured_at": "2026-12-23T14:27:46.925333Z",
+          "measured_on": "helicon"
+        }
+      },
+      "settings": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "measured_on": "helicon",
+      "whole_file": {
+        "internal/cmd/verify.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_carry.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_cleanup.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_replace.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_salvage.go": "adapter-lacks-range-runner",
+        "internal/localstore/store.go": "adapter-lacks-range-runner",
+        "internal/mutation/gremlins_log.go": "adapter-lacks-range-runner",
+        "internal/mutation/gremlins_salvage.go": "adapter-lacks-range-runner",
+        "internal/mutation/sitecount.go": "adapter-lacks-range-runner",
+        "internal/pathfence/fields.go": "adapter-lacks-range-runner",
+        "internal/remote/runfiles.go": "adapter-lacks-range-runner",
+        "internal/remote/treesweep.go": "adapter-lacks-range-runner",
+        "internal/verify/carry.go": "adapter-lacks-range-runner",
+        "internal/verify/filerecord.go": "adapter-lacks-range-runner",
+        "internal/verify/merge.go": "adapter-lacks-range-runner"
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "file": "ARCHITECTURE.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "README.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/prompts/_verify.detached.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/testdata/prompt_instructions.txt",
+      "reason": "no mutation adapter for .txt"
+    },
+    {
+      "file": "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+      "reason": "no mutation adapter for .txt"
+    },
+    {
+      "file": "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json",
+      "reason": "no mutation adapter for .json"
+    },
+    {
+      "file": "internal/mutation/testdata/sitecount/edges-scoped.gremlins.log",
+      "reason": "no mutation adapter for .log"
+    }
+  ],
+  "scope": {
+    "files": [
+      ".dross/board.json",
+      ".dross/phases/detached-run-resume/REVIEW.md",
+      ".dross/phases/detached-run-resume/changes.json",
+      ".dross/phases/detached-run-resume/panel/mvp.md",
+      ".dross/phases/detached-run-resume/panel/risk.md",
+      ".dross/phases/detached-run-resume/panel/synthesis.md",
+      ".dross/phases/detached-run-resume/panel/verification.md",
+      ".dross/phases/detached-run-resume/plan.toml",
+      ".dross/phases/detached-run-resume/spec.toml",
+      ".dross/phases/remote-run-detach/spec.toml",
+      ".dross/project.toml",
+      "ARCHITECTURE.md",
+      "README.md",
+      "assets/prompts/_verify.detached.md",
+      "assets/testdata/prompt_instructions.txt",
+      "internal/cmd/options_docs_test.go",
+      "internal/cmd/prompt_expand_test.go",
+      "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+      "internal/cmd/verify.go",
+      "internal/cmd/verify_carry.go",
+      "internal/cmd/verify_carry_detach_test.go",
+      "internal/cmd/verify_carry_test.go",
+      "internal/cmd/verify_cleanup.go",
+      "internal/cmd/verify_cleanup_test.go",
+      "internal/cmd/verify_detach_test.go",
+      "internal/cmd/verify_isolation_test.go",
+      "internal/cmd/verify_log_test.go",
+      "internal/cmd/verify_prompt_test.go",
+      "internal/cmd/verify_replace.go",
+      "internal/cmd/verify_replace_test.go",
+      "internal/cmd/verify_results_test.go",
+      "internal/cmd/verify_resume_equal_test.go",
+      "internal/cmd/verify_resume_test.go",
+      "internal/cmd/verify_salvage.go",
+      "internal/cmd/verify_salvage_test.go",
+      "internal/cmd/verify_status_test.go",
+      "internal/localstore/store.go",
+      "internal/mutation/gremlins_log.go",
+      "internal/mutation/gremlins_log_test.go",
+      "internal/mutation/gremlins_salvage.go",
+      "internal/mutation/gremlins_salvage_test.go",
+      "internal/mutation/sitecount.go",
+      "internal/mutation/sitecount_oracle_test.go",
+      "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json",
+      "internal/mutation/testdata/sitecount/edges-scoped.gremlins.log",
+      "internal/pathfence/fields.go",
+      "internal/pathfence/fields_test.go",
+      "internal/remote/runfiles.go",
+      "internal/remote/runfiles_test.go",
+      "internal/remote/treesweep.go",
+      "internal/remote/treesweep_test.go",
+      "internal/verify/carry.go",
+      "internal/verify/carry_test.go",
+      "internal/verify/filerecord.go",
+      "internal/verify/filerecord_test.go",
+      "internal/verify/merge.go",
+      "internal/verify/merge_test.go"
+    ],
+    "hunks": {
+      ".dross/board.json": [
+        {
+          "start": 50,
+          "end": 50
+        },
+        {
+          "start": 280,
+          "end": 280
+        },
+        {
+          "start": 2070,
+          "end": 2154
+        }
+      ],
+      ".dross/phases/detached-run-resume/REVIEW.md": [
+        {
+          "start": 1,
+          "end": 48
+        }
+      ],
+      ".dross/phases/detached-run-resume/changes.json": [
+        {
+          "start": 1,
+          "end": 766
+        }
+      ],
+      ".dross/phases/detached-run-resume/panel/mvp.md": [
+        {
+          "start": 1,
+          "end": 215
+        }
+      ],
+      ".dross/phases/detached-run-resume/panel/risk.md": [
+        {
+          "start": 1,
+          "end": 326
+        }
+      ],
+      ".dross/phases/detached-run-resume/panel/synthesis.md": [
+        {
+          "start": 1,
+          "end": 428
+        }
+      ],
+      ".dross/phases/detached-run-resume/panel/verification.md": [
+        {
+          "start": 1,
+          "end": 181
+        }
+      ],
+      ".dross/phases/detached-run-resume/plan.toml": [
+        {
+          "start": 1,
+          "end": 309
+        }
+      ],
+      ".dross/phases/detached-run-resume/spec.toml": [
+        {
+          "start": 1,
+          "end": 95
+        }
+      ],
+      ".dross/phases/remote-run-detach/spec.toml": [
+        {
+          "start": 92,
+          "end": 92
+        }
+      ],
+      ".dross/project.toml": [
+        {
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "ARCHITECTURE.md": [
+        {
+          "start": 287,
+          "end": 287
+        },
+        {
+          "start": 323,
+          "end": 323
+        },
+        {
+          "start": 464,
+          "end": 464
+        },
+        {
+          "start": 470,
+          "end": 470
+        },
+        {
+          "start": 472,
+          "end": 475
+        },
+        {
+          "start": 479,
+          "end": 479
+        },
+        {
+          "start": 481,
+          "end": 481
+        },
+        {
+          "start": 483,
+          "end": 484
+        },
+        {
+          "start": 487,
+          "end": 490
+        },
+        {
+          "start": 493,
+          "end": 494
+        },
+        {
+          "start": 498,
+          "end": 536
+        },
+        {
+          "start": 683,
+          "end": 684
+        },
+        {
+          "start": 686,
+          "end": 686
+        },
+        {
+          "start": 688,
+          "end": 688
+        },
+        {
+          "start": 691,
+          "end": 693
+        },
+        {
+          "start": 783,
+          "end": 783
+        },
+        {
+          "start": 834,
+          "end": 835
+        },
+        {
+          "start": 910,
+          "end": 910
+        },
+        {
+          "start": 962,
+          "end": 964
+        },
+        {
+          "start": 967,
+          "end": 967
+        },
+        {
+          "start": 969,
+          "end": 969
+        },
+        {
+          "start": 973,
+          "end": 974
+        },
+        {
+          "start": 977,
+          "end": 977
+        },
+        {
+          "start": 983,
+          "end": 984
+        },
+        {
+          "start": 987,
+          "end": 989
+        },
+        {
+          "start": 1001,
+          "end": 1001
+        },
+        {
+          "start": 1005,
+          "end": 1005
+        },
+        {
+          "start": 1007,
+          "end": 1010
+        },
+        {
+          "start": 1012,
+          "end": 1012
+        },
+        {
+          "start": 1022,
+          "end": 1022
+        },
+        {
+          "start": 1024,
+          "end": 1028
+        },
+        {
+          "start": 1036,
+          "end": 1036
+        },
+        {
+          "start": 1038,
+          "end": 1039
+        },
+        {
+          "start": 1046,
+          "end": 1046
+        },
+        {
+          "start": 1052,
+          "end": 1053
+        },
+        {
+          "start": 1060,
+          "end": 1062
+        },
+        {
+          "start": 1279,
+          "end": 1280
+        },
+        {
+          "start": 1305,
+          "end": 1305
+        },
+        {
+          "start": 1307,
+          "end": 1307
+        },
+        {
+          "start": 1337,
+          "end": 1338
+        },
+        {
+          "start": 1345,
+          "end": 1345
+        },
+        {
+          "start": 1359,
+          "end": 1360
+        },
+        {
+          "start": 1365,
+          "end": 1365
+        },
+        {
+          "start": 1385,
+          "end": 1386
+        },
+        {
+          "start": 1389,
+          "end": 1389
+        },
+        {
+          "start": 1392,
+          "end": 1392
+        },
+        {
+          "start": 1829,
+          "end": 1830
+        },
+        {
+          "start": 1833,
+          "end": 1836
+        },
+        {
+          "start": 1839,
+          "end": 1839
+        },
+        {
+          "start": 1850,
+          "end": 1850
+        },
+        {
+          "start": 2038,
+          "end": 2038
+        },
+        {
+          "start": 2108,
+          "end": 2108
+        },
+        {
+          "start": 2149,
+          "end": 2150
+        },
+        {
+          "start": 2153,
+          "end": 2157
+        },
+        {
+          "start": 2162,
+          "end": 2167
+        },
+        {
+          "start": 2183,
+          "end": 2187
+        }
+      ],
+      "README.md": [
+        {
+          "start": 229,
+          "end": 232
+        }
+      ],
+      "assets/prompts/_verify.detached.md": [
+        {
+          "start": 29,
+          "end": 30
+        },
+        {
+          "start": 74,
+          "end": 75
+        },
+        {
+          "start": 78,
+          "end": 78
+        },
+        {
+          "start": 82,
+          "end": 120
+        },
+        {
+          "start": 122,
+          "end": 124
+        },
+        {
+          "start": 126,
+          "end": 128
+        }
+      ],
+      "assets/testdata/prompt_instructions.txt": [
+        {
+          "start": 81,
+          "end": 89
+        }
+      ],
+      "internal/cmd/options_docs_test.go": [
+        {
+          "start": 13,
+          "end": 13
+        },
+        {
+          "start": 924,
+          "end": 924
+        },
+        {
+          "start": 926,
+          "end": 927
+        },
+        {
+          "start": 936,
+          "end": 980
+        }
+      ],
+      "internal/cmd/prompt_expand_test.go": [
+        {
+          "start": 12,
+          "end": 12
+        },
+        {
+          "start": 544,
+          "end": 572
+        }
+      ],
+      "internal/cmd/testdata/pathfence_scan/not_paths.txt": [
+        {
+          "start": 528,
+          "end": 528
+        }
+      ],
+      "internal/cmd/verify.go": [
+        {
+          "start": 51,
+          "end": 52
+        },
+        {
+          "start": 188,
+          "end": 192
+        },
+        {
+          "start": 194,
+          "end": 194
+        },
+        {
+          "start": 204,
+          "end": 204
+        },
+        {
+          "start": 287,
+          "end": 292
+        },
+        {
+          "start": 333,
+          "end": 337
+        },
+        {
+          "start": 374,
+          "end": 374
+        },
+        {
+          "start": 500,
+          "end": 508
+        },
+        {
+          "start": 510,
+          "end": 510
+        },
+        {
+          "start": 526,
+          "end": 526
+        },
+        {
+          "start": 529,
+          "end": 529
+        },
+        {
+          "start": 659,
+          "end": 660
+        },
+        {
+          "start": 679,
+          "end": 681
+        },
+        {
+          "start": 685,
+          "end": 686
+        },
+        {
+          "start": 692,
+          "end": 698
+        },
+        {
+          "start": 747,
+          "end": 747
+        },
+        {
+          "start": 1093,
+          "end": 1093
+        },
+        {
+          "start": 1118,
+          "end": 1130
+        },
+        {
+          "start": 1133,
+          "end": 1135
+        },
+        {
+          "start": 1173,
+          "end": 1173
+        },
+        {
+          "start": 1204,
+          "end": 1212
+        },
+        {
+          "start": 1226,
+          "end": 1240
+        },
+        {
+          "start": 1245,
+          "end": 1245
+        },
+        {
+          "start": 1252,
+          "end": 1252
+        },
+        {
+          "start": 1255,
+          "end": 1263
+        },
+        {
+          "start": 1267,
+          "end": 1267
+        },
+        {
+          "start": 1272,
+          "end": 1300
+        },
+        {
+          "start": 1422,
+          "end": 1426
+        },
+        {
+          "start": 1452,
+          "end": 1455
+        },
+        {
+          "start": 1461,
+          "end": 1461
+        },
+        {
+          "start": 1469,
+          "end": 1469
+        },
+        {
+          "start": 1491,
+          "end": 1560
+        },
+        {
+          "start": 1750,
+          "end": 1755
+        },
+        {
+          "start": 2140,
+          "end": 2143
+        },
+        {
+          "start": 2151,
+          "end": 2151
+        },
+        {
+          "start": 2155,
+          "end": 2155
+        },
+        {
+          "start": 2161,
+          "end": 2163
+        },
+        {
+          "start": 2174,
+          "end": 2174
+        }
+      ],
+      "internal/cmd/verify_carry.go": [
+        {
+          "start": 6,
+          "end": 6
+        },
+        {
+          "start": 16,
+          "end": 16
+        },
+        {
+          "start": 38,
+          "end": 40
+        },
+        {
+          "start": 42,
+          "end": 130
+        },
+        {
+          "start": 134,
+          "end": 135
+        },
+        {
+          "start": 145,
+          "end": 146
+        },
+        {
+          "start": 151,
+          "end": 151
+        },
+        {
+          "start": 158,
+          "end": 158
+        },
+        {
+          "start": 162,
+          "end": 183
+        },
+        {
+          "start": 186,
+          "end": 186
+        },
+        {
+          "start": 218,
+          "end": 231
+        },
+        {
+          "start": 234,
+          "end": 234
+        },
+        {
+          "start": 305,
+          "end": 305
+        },
+        {
+          "start": 325,
+          "end": 345
+        },
+        {
+          "start": 420,
+          "end": 420
+        },
+        {
+          "start": 425,
+          "end": 425
+        },
+        {
+          "start": 464,
+          "end": 465
+        },
+        {
+          "start": 479,
+          "end": 482
+        },
+        {
+          "start": 500,
+          "end": 500
+        },
+        {
+          "start": 618,
+          "end": 622
+        },
+        {
+          "start": 644,
+          "end": 644
+        },
+        {
+          "start": 674,
+          "end": 677
+        },
+        {
+          "start": 692,
+          "end": 693
+        },
+        {
+          "start": 698,
+          "end": 765
+        }
+      ],
+      "internal/cmd/verify_carry_detach_test.go": [
+        {
+          "start": 243,
+          "end": 244
+        },
+        {
+          "start": 326,
+          "end": 328
+        },
+        {
+          "start": 654,
+          "end": 655
+        },
+        {
+          "start": 685,
+          "end": 889
+        }
+      ],
+      "internal/cmd/verify_carry_test.go": [
+        {
+          "start": 641,
+          "end": 642
+        },
+        {
+          "start": 644,
+          "end": 670
+        },
+        {
+          "start": 672,
+          "end": 674
+        },
+        {
+          "start": 676,
+          "end": 684
+        }
+      ],
+      "internal/cmd/verify_cleanup.go": [
+        {
+          "start": 5,
+          "end": 6
+        },
+        {
+          "start": 21,
+          "end": 21
+        },
+        {
+          "start": 25,
+          "end": 25
+        },
+        {
+          "start": 55,
+          "end": 56
+        },
+        {
+          "start": 111,
+          "end": 128
+        }
+      ],
+      "internal/cmd/verify_cleanup_test.go": [
+        {
+          "start": 9,
+          "end": 9
+        },
+        {
+          "start": 383,
+          "end": 384
+        },
+        {
+          "start": 402,
+          "end": 402
+        },
+        {
+          "start": 405,
+          "end": 405
+        },
+        {
+          "start": 530,
+          "end": 861
+        }
+      ],
+      "internal/cmd/verify_detach_test.go": [
+        {
+          "start": 237,
+          "end": 240
+        },
+        {
+          "start": 463,
+          "end": 463
+        },
+        {
+          "start": 483,
+          "end": 483
+        },
+        {
+          "start": 501,
+          "end": 501
+        },
+        {
+          "start": 506,
+          "end": 507
+        },
+        {
+          "start": 538,
+          "end": 538
+        },
+        {
+          "start": 581,
+          "end": 581
+        }
+      ],
+      "internal/cmd/verify_isolation_test.go": [
+        {
+          "start": 1059,
+          "end": 1074
+        },
+        {
+          "start": 1076,
+          "end": 1077
+        },
+        {
+          "start": 1080,
+          "end": 1095
+        },
+        {
+          "start": 1098,
+          "end": 1099
+        },
+        {
+          "start": 1103,
+          "end": 1103
+        },
+        {
+          "start": 1111,
+          "end": 1122
+        },
+        {
+          "start": 1132,
+          "end": 1134
+        },
+        {
+          "start": 1136,
+          "end": 1137
+        },
+        {
+          "start": 1147,
+          "end": 1207
+        },
+        {
+          "start": 1214,
+          "end": 1214
+        },
+        {
+          "start": 1217,
+          "end": 1226
+        },
+        {
+          "start": 1231,
+          "end": 1232
+        },
+        {
+          "start": 1234,
+          "end": 1234
+        },
+        {
+          "start": 1258,
+          "end": 1258
+        },
+        {
+          "start": 1260,
+          "end": 1267
+        },
+        {
+          "start": 1269,
+          "end": 1269
+        }
+      ],
+      "internal/cmd/verify_log_test.go": [
+        {
+          "start": 191,
+          "end": 240
+        }
+      ],
+      "internal/cmd/verify_prompt_test.go": [
+        {
+          "start": 934,
+          "end": 935
+        },
+        {
+          "start": 946,
+          "end": 1121
+        }
+      ],
+      "internal/cmd/verify_replace.go": [
+        {
+          "start": 9,
+          "end": 15
+        },
+        {
+          "start": 25,
+          "end": 25
+        },
+        {
+          "start": 32,
+          "end": 69
+        },
+        {
+          "start": 75,
+          "end": 77
+        },
+        {
+          "start": 80,
+          "end": 83
+        },
+        {
+          "start": 95,
+          "end": 101
+        },
+        {
+          "start": 105,
+          "end": 105
+        },
+        {
+          "start": 107,
+          "end": 108
+        },
+        {
+          "start": 110,
+          "end": 115
+        },
+        {
+          "start": 120,
+          "end": 120
+        },
+        {
+          "start": 126,
+          "end": 126
+        },
+        {
+          "start": 128,
+          "end": 130
+        },
+        {
+          "start": 133,
+          "end": 133
+        },
+        {
+          "start": 138,
+          "end": 138
+        },
+        {
+          "start": 154,
+          "end": 175
+        },
+        {
+          "start": 191,
+          "end": 192
+        },
+        {
+          "start": 207,
+          "end": 209
+        },
+        {
+          "start": 212,
+          "end": 212
+        },
+        {
+          "start": 216,
+          "end": 216
+        },
+        {
+          "start": 218,
+          "end": 219
+        },
+        {
+          "start": 222,
+          "end": 222
+        },
+        {
+          "start": 226,
+          "end": 227
+        },
+        {
+          "start": 231,
+          "end": 232
+        }
+      ],
+      "internal/cmd/verify_replace_test.go": [
+        {
+          "start": 44,
+          "end": 45
+        },
+        {
+          "start": 91,
+          "end": 92
+        },
+        {
+          "start": 103,
+          "end": 105
+        },
+        {
+          "start": 165,
+          "end": 170
+        },
+        {
+          "start": 172,
+          "end": 172
+        },
+        {
+          "start": 178,
+          "end": 180
+        },
+        {
+          "start": 190,
+          "end": 191
+        },
+        {
+          "start": 193,
+          "end": 193
+        },
+        {
+          "start": 195,
+          "end": 202
+        },
+        {
+          "start": 241,
+          "end": 243
+        },
+        {
+          "start": 257,
+          "end": 312
+        },
+        {
+          "start": 315,
+          "end": 315
+        },
+        {
+          "start": 317,
+          "end": 318
+        },
+        {
+          "start": 320,
+          "end": 323
+        },
+        {
+          "start": 325,
+          "end": 331
+        },
+        {
+          "start": 337,
+          "end": 352
+        },
+        {
+          "start": 532,
+          "end": 532
+        },
+        {
+          "start": 680,
+          "end": 699
+        },
+        {
+          "start": 701,
+          "end": 701
+        },
+        {
+          "start": 703,
+          "end": 705
+        },
+        {
+          "start": 707,
+          "end": 818
+        },
+        {
+          "start": 820,
+          "end": 820
+        }
+      ],
+      "internal/cmd/verify_results_test.go": [
+        {
+          "start": 1296,
+          "end": 1319
+        }
+      ],
+      "internal/cmd/verify_resume_equal_test.go": [
+        {
+          "start": 1,
+          "end": 503
+        }
+      ],
+      "internal/cmd/verify_resume_test.go": [
+        {
+          "start": 1,
+          "end": 617
+        }
+      ],
+      "internal/cmd/verify_salvage.go": [
+        {
+          "start": 1,
+          "end": 246
+        }
+      ],
+      "internal/cmd/verify_salvage_test.go": [
+        {
+          "start": 1,
+          "end": 527
+        }
+      ],
+      "internal/cmd/verify_status_test.go": [
+        {
+          "start": 7,
+          "end": 8
+        },
+        {
+          "start": 13,
+          "end": 13
+        },
+        {
+          "start": 15,
+          "end": 15
+        },
+        {
+          "start": 906,
+          "end": 1212
+        }
+      ],
+      "internal/localstore/store.go": [
+        {
+          "start": 264,
+          "end": 266
+        },
+        {
+          "start": 270,
+          "end": 271
+        }
+      ],
+      "internal/mutation/gremlins_log.go": [
+        {
+          "start": 1,
+          "end": 288
+        }
+      ],
+      "internal/mutation/gremlins_log_test.go": [
+        {
+          "start": 1,
+          "end": 436
+        }
+      ],
+      "internal/mutation/gremlins_salvage.go": [
+        {
+          "start": 1,
+          "end": 343
+        }
+      ],
+      "internal/mutation/gremlins_salvage_test.go": [
+        {
+          "start": 1,
+          "end": 612
+        }
+      ],
+      "internal/mutation/sitecount.go": [
+        {
+          "start": 147,
+          "end": 159
+        }
+      ],
+      "internal/mutation/sitecount_oracle_test.go": [
+        {
+          "start": 30,
+          "end": 36
+        }
+      ],
+      "internal/mutation/testdata/sitecount/edges-scoped.gremlins.json": [
+        {
+          "start": 1,
+          "end": 1
+        }
+      ],
+      "internal/mutation/testdata/sitecount/edges-scoped.gremlins.log": [
+        {
+          "start": 1,
+          "end": 24
+        }
+      ],
+      "internal/pathfence/fields.go": [
+        {
+          "start": 327,
+          "end": 329
+        },
+        {
+          "start": 342,
+          "end": 345
+        }
+      ],
+      "internal/pathfence/fields_test.go": [
+        {
+          "start": 171,
+          "end": 171
+        },
+        {
+          "start": 331,
+          "end": 331
+        }
+      ],
+      "internal/remote/runfiles.go": [
+        {
+          "start": 1,
+          "end": 84
+        }
+      ],
+      "internal/remote/runfiles_test.go": [
+        {
+          "start": 1,
+          "end": 124
+        }
+      ],
+      "internal/remote/treesweep.go": [
+        {
+          "start": 8,
+          "end": 8
+        },
+        {
+          "start": 89,
+          "end": 89
+        },
+        {
+          "start": 94,
+          "end": 150
+        }
+      ],
+      "internal/remote/treesweep_test.go": [
+        {
+          "start": 546,
+          "end": 718
+        }
+      ],
+      "internal/verify/carry.go": [
+        {
+          "start": 40,
+          "end": 43
+        },
+        {
+          "start": 115,
+          "end": 115
+        },
+        {
+          "start": 120,
+          "end": 121
+        },
+        {
+          "start": 133,
+          "end": 178
+        },
+        {
+          "start": 230,
+          "end": 234
+        },
+        {
+          "start": 279,
+          "end": 282
+        },
+        {
+          "start": 284,
+          "end": 289
+        },
+        {
+          "start": 294,
+          "end": 294
+        },
+        {
+          "start": 324,
+          "end": 324
+        },
+        {
+          "start": 328,
+          "end": 329
+        },
+        {
+          "start": 353,
+          "end": 354
+        },
+        {
+          "start": 370,
+          "end": 370
+        }
+      ],
+      "internal/verify/carry_test.go": [
+        {
+          "start": 751,
+          "end": 1075
+        }
+      ],
+      "internal/verify/filerecord.go": [
+        {
+          "start": 43,
+          "end": 47
+        },
+        {
+          "start": 120,
+          "end": 123
+        },
+        {
+          "start": 128,
+          "end": 128
+        },
+        {
+          "start": 232,
+          "end": 232
+        },
+        {
+          "start": 238,
+          "end": 247
+        }
+      ],
+      "internal/verify/filerecord_test.go": [
+        {
+          "start": 83,
+          "end": 83
+        },
+        {
+          "start": 129,
+          "end": 129
+        },
+        {
+          "start": 214,
+          "end": 214
+        },
+        {
+          "start": 244,
+          "end": 244
+        },
+        {
+          "start": 254,
+          "end": 290
+        },
+        {
+          "start": 389,
+          "end": 446
+        },
+        {
+          "start": 448,
+          "end": 468
+        },
+        {
+          "start": 470,
+          "end": 471
+        }
+      ],
+      "internal/verify/merge.go": [
+        {
+          "start": 19,
+          "end": 20
+        },
+        {
+          "start": 94,
+          "end": 96
+        },
+        {
+          "start": 184,
+          "end": 184
+        },
+        {
+          "start": 190,
+          "end": 206
+        },
+        {
+          "start": 215,
+          "end": 216
+        }
+      ],
+      "internal/verify/merge_test.go": [
+        {
+          "start": 42,
+          "end": 59
+        },
+        {
+          "start": 174,
+          "end": 174
+        },
+        {
+          "start": 179,
+          "end": 179
+        },
+        {
+          "start": 194,
+          "end": 278
+        }
+      ]
+    },
+    "base": "4dab20c12e653d906f330cdf0b86aee582634a87",
+    "source": "git+changes"
+  },
+  "measured_on": "helicon",
+  "measured_commit": "4e98c408f408c1e75fab6fac9e15f631078ebf9c",
+  "measured_tree": "8703f624bac718c230d571c3648d6a835a288168"
+}

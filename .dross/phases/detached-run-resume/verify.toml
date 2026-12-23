@@ -1,0 +1,141 @@
+[verify]
+  phase = "detached-run-resume"
+  generated_at = 2026-12-23T15:12:06.567104Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-23T15:17:37.286683Z
+  measured_commit = "4e98c408f408c1e75fab6fac9e15f631078ebf9c"
+  measured_tree = "8703f624bac718c230d571c3648d6a835a288168"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9010880316518298
+  mutants_killed = 911
+  mutants_survived = 100
+  mutants_not_covered = 100
+  mutants_no_block = 99
+  mutants_test_gap = 1
+  mutants_in_scope = 1011
+  unclassified_in_scope = 0
+  criteria_total = 11
+  criteria_covered = 11
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 911
+    survived = 100
+    timeout = 0
+    in_scope = 1011
+    score = 0.9010880316518298
+    file_count = 15
+    measured_on = "helicon"
+    whole_file = ["internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_carry.go — adapter-lacks-range-runner", "internal/cmd/verify_cleanup.go — adapter-lacks-range-runner", "internal/cmd/verify_replace.go — adapter-lacks-range-runner", "internal/cmd/verify_salvage.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/mutation/gremlins_log.go — adapter-lacks-range-runner", "internal/mutation/gremlins_salvage.go — adapter-lacks-range-runner", "internal/mutation/sitecount.go — adapter-lacks-range-runner", "internal/pathfence/fields.go — adapter-lacks-range-runner", "internal/remote/runfiles.go — adapter-lacks-range-runner", "internal/remote/treesweep.go — adapter-lacks-range-runner", "internal/verify/carry.go — adapter-lacks-range-runner", "internal/verify/filerecord.go — adapter-lacks-range-runner", "internal/verify/merge.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestDetachMeasuresOnlyWhatTheRunHadNotFinished", "internal/mutation/gremlins_salvage_test.go:TestSalvageNeedsAResultForEveryMutant", "internal/cmd/verify_salvage_test.go:TestSalvageFindsTheFinishedFiles", "internal/cmd/verify_salvage_test.go:TestSalvageExpectsTheMutantsOfTheMeasuredTree"]
+  notes = "--detach with no flag dispatches b.go alone; 11 of 12 results is unfinished, 12 is finished, inside a package that never closed. Live: this run's own helicon log, replayed through SalvageLog, gives all 15 files with the collected counts"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_equal_test.go:TestResumedRunRecordsWhatAnUninterruptedOneDoes", "internal/cmd/verify_resume_equal_test.go:TestResumeOnAnotherHost", "internal/cmd/verify_salvage_test.go:TestSalvagedLegIsTheCollectedOne", "internal/verify/merge_test.go:TestEachRowKeepsItsOwnHost"]
+  notes = "both files are compared whole with an uninterrupted run's, for seven ways to die, file-scoped and whole-package; each row's tree, time and host is checked. In whole-package mode an untouched neighbour's out_of_scope rows are left out, as locked neighbour_survivors has it"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/mutation/gremlins_salvage_test.go:TestSalvageDoesNotBelieveTheLastMoments", "internal/mutation/gremlins_salvage_test.go:TestSalvageWindowIsTheFailedPackagesOwn", "internal/mutation/gremlins_salvage_test.go:TestSalvageWithAClockSetBack", "internal/cmd/verify_resume_equal_test.go:TestResumedRunRecordsWhatAnUninterruptedOneDoes"]
+  notes = "119s before the end is measured again and 120s is kept; the case 'under a mutant that survives' has a false kill at death and the record still ends with the survivor"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/verify/carry_test.go:TestPlanCarryJudgesSalvagedRowsAlike", "internal/verify/carry_test.go:TestNewestOfRecordedAndSalvaged", "internal/cmd/verify_resume_test.go:TestResumeMeasuresWhatChangedSince"]
+  notes = "nine kinds of change give the same files and reasons from a dead run's rows as from tests.json; an edited finished file is dispatched again end to end"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestVerifyFallsBackToTheNormalPlan", "internal/cmd/verify_resume_test.go:TestFullAndSkipReuseNothing", "internal/cmd/verify_resume_test.go:TestDetachWaitsForResultsItCannotRead", "internal/cmd/verify_resume_test.go:TestDetachRefusesAHostThatNeverAnswered", "internal/cmd/verify_salvage_test.go:TestSalvageSaysWhyThereIsNothing", "internal/remote/runfiles_test.go:TestRunLogCutAnywhereIsAnError"]
+  notes = "each cause falls back with its reason printed once; an unreachable host refuses unless the run was seen dead or failed; a lost log read refuses and leaves the run on record"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestThirdRunHasWhatBothBeforeItFinished", "internal/cmd/verify_salvage_test.go:TestSalvageKeepsWhatTheRunWasToldToReuse", "internal/verify/carry_test.go:TestSalvagedFromTwoRuns", "internal/cmd/verify_resume_equal_test.go:TestResumedRunRecordsWhatAnUninterruptedOneDoes"]
+  notes = "the third run carries both runs' files with the first host off, and keeps the first run's file when the second finished nothing"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestDetachMeasuresOnlyWhatTheRunHadNotFinished", "internal/cmd/verify_salvage_test.go:TestSalvageOfAFailedPackageInARunCutShort", "internal/mutation/gremlins_salvage_test.go:TestSalvageWindowIsTheFailedPackagesOwn", "internal/cmd/verify_replace_test.go:TestAFailedRunsResultsAreKept", "internal/remote/treesweep_test.go:TestKeepAFailedRun"]
+  notes = "'failed package' and 'cut short' are rows of the same table as 'dead'"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/verify_status_test.go:TestBothSayHowFarARunGot", "internal/cmd/verify_status_test.go:TestNoResumeIsPromisedWithoutResults", "internal/cmd/verify_status_test.go:TestBothSayWhenEverythingWasFinished", "internal/cmd/verify_resume_test.go:TestDetachMeasuresOnlyWhatTheRunHadNotFinished", "internal/cmd/verify_prompt_test.go:TestDocsQuoteWhatResumingPrints"]
+  notes = "both commands say 3 of 5 and that --detach resumes it; the dispatch names the run and both counts, with b.go's 60 minutes alone as the ETA"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestAttachedResumesAsDetachDoes", "internal/cmd/verify_resume_test.go:TestAttachedResumeRecordsNoRate", "internal/cmd/verify_resume_test.go:TestVerifyFallsBackToTheNormalPlan"]
+  notes = "one dead run given to both prints the same plan, and the attached adapter gets b.go alone"
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/cmd/verify_resume_test.go:TestDetachWithEverythingFinishedStaysHere", "internal/cmd/verify_resume_equal_test.go:TestResumedRunRecordsWhatAnUninterruptedOneDoes"]
+  notes = "no host is chosen and nothing dispatched, for a dead and for a failed run; tests.json and verify.toml hold the run's results"
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/cmd/verify_cleanup_test.go:TestVerifyRetiresTheRunItReused", "internal/cmd/verify_cleanup_test.go:TestRunOutlivesAVerifyThatRecordedNothing", "internal/cmd/verify_cleanup_test.go:TestHostDownAfterTheVerdict", "internal/cmd/verify_carry_detach_test.go:TestCollectKeepsANewerResult", "internal/cmd/verify_carry_detach_test.go:TestFileReusedTwiceGivesWay", "internal/verify/carry_test.go:TestNewestOfRecordedAndSalvaged"]
+  notes = "record and host directories are gone after the write and the next verify asks the host nothing; a failed write keeps the run; the newer result wins when planning, merging and collecting"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped ARCHITECTURE.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_verify.detached.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/mutation/testdata/sitecount/edges-scoped.gremlins.json: no mutation adapter for .json"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/mutation/testdata/sitecount/edges-scoped.gremlins.log: no mutation adapter for .log"
+
+[[finding]]
+  severity = "NOTE"
+  text = "internal/cmd/verify.go:1518 is a coverage gap no test closes: readProgress's error branch after salvagePlan, which salvageRun has just run on the same record. Its one mutant puts - between strings, does not compile, and is accepted as nonviable-string-concat"
+
+[[finding]]
+  severity = "NOTE"
+  text = "solo review t-7 (FLAG, left): a recorded tool skip is judged ahead of a newer result from a dead run, so such a file would be measured again. The safe side, and out of reach today: only a Stryker report records a skip with a tree, and a detached run measures the Go leg only"
+
+[[finding]]
+  severity = "NOTE"
+  text = "30 in-diff survivors were accepted in this run: 29 were killed one by one by hand at 4e98c408 (category resume-hand-killed) and one does not compile"
