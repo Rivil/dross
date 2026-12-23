@@ -265,6 +265,60 @@ type DetachedRun struct {
 	// and finished package reports are kept until the phase collects or cancels, or
 	// a verify that reused the recorded run has written its record; nil when none is.
 	Retained *RetainedRun `toml:"retained,omitempty"`
+
+	// Channels are the notification channels the dispatch promised, as
+	// ChannelDesktop and ChannelPush: names only, never an address. Empty when none
+	// was configured, and on a run dispatched before there were any.
+	Channels []string `toml:"channels,omitempty"`
+	// Deliveries is what became of the notifications this machine sent, at most one
+	// entry per channel. A push that the host sent itself is not among them: its
+	// result is in the run's directory there.
+	Deliveries []Delivery `toml:"delivery,omitempty"`
+	// CheckError is why the watcher's last look at the run failed, and empty once
+	// one has succeeded.
+	CheckError string `toml:"check_error,omitempty"`
+}
+
+// The notification channels a run can be promised.
+const (
+	ChannelDesktop = "desktop"
+	ChannelPush    = "push"
+)
+
+// The states of a delivery.
+const (
+	// DeliveryClaimed is a send that has begun and has no result yet.
+	DeliveryClaimed = "claimed"
+	// DeliveryDelivered is a send that the channel accepted.
+	DeliveryDelivered = "delivered"
+	// DeliveryFailed is a send that ended without the channel accepting it.
+	DeliveryFailed = "failed"
+)
+
+// Delivery is one notification that this machine began to send. It is written
+// before the send, so a sender that dies half-way leaves it claimed, and nobody
+// sends that notification again: it may have gone out.
+type Delivery struct {
+	Channel string `toml:"channel"`
+	State   string `toml:"state"`
+	// Reason is why a failed delivery failed.
+	Reason string `toml:"reason,omitempty"`
+	// At is when the delivery got into its state.
+	At time.Time `toml:"at"`
+}
+
+// Describe says how the delivery went. A claimed one reads as cut short, which is
+// only true once its sender is gone: a caller that must tell the two apart reads
+// the record inside gatestate.WithNotify, where no send is under way.
+func (d Delivery) Describe() string {
+	switch d.State {
+	case DeliveryDelivered:
+		return "delivered"
+	case DeliveryFailed:
+		return "failed: " + cmp.Or(d.Reason, "no reason was recorded")
+	default:
+		return "cut short, it may not have arrived"
+	}
 }
 
 // RetainedRun is where the log and reports of a run that died or failed are
@@ -430,6 +484,105 @@ func SetDetachedRunState(root, repoDir, phaseID, runID, state string) error {
 		return true, nil
 	})
 }
+
+// ErrClaimRefused is what every refusal of ClaimNotification wraps: the caller must
+// not send. Any other error from it means that the store could not be read or
+// written, and the caller must not send then either.
+var ErrClaimRefused = errors.New("the notification is not this process's to send")
+
+// ClaimNotification records that the caller is about to send the notification of
+// phaseID's run runID on channel. Only after it has returned nil may the caller
+// send, and at most one caller ever gets that for a run and channel.
+//
+// Refused, with nothing written, are:
+//
+//   - a run that is not the phase's any more, because it was collected, cancelled
+//     or replaced;
+//   - a run whose directories are noted as a leftover. A collect or a cancel notes
+//     them before it clears the record, and may spend minutes on the host in
+//     between. The refusal is not remembered: should the note go and the record
+//     stay, the next claim is judged afresh;
+//   - a channel the run was not promised;
+//   - a channel that has an entry already, whatever its state.
+//
+// All of it is read under the lock that the claim is written under. The caller holds
+// gatestate.WithNotify from before this call until its send has ended.
+func ClaimNotification(root, repoDir, phaseID, runID, channel string, at time.Time) error {
+	refused := func(why error) (bool, error) { return false, fmt.Errorf("%w: %w", ErrClaimRefused, why) }
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i, err := l.currentRun(phaseID, runID)
+		if err != nil {
+			return refused(err)
+		}
+		run := &l.DetachedRuns[i]
+		own := HostLeftover{Host: run.Host, Workdir: run.Workdir, RunID: run.RunID}
+		if slices.ContainsFunc(l.HostLeftovers, own.sameRun) {
+			return refused(fmt.Errorf("run %s is being collected or cancelled", runID))
+		}
+		if !slices.Contains(run.Channels, channel) {
+			return refused(fmt.Errorf("run %s was not promised a notification on %q", runID, channel))
+		}
+		if j := run.delivery(channel); j >= 0 {
+			return refused(fmt.Errorf("the %s notification of run %s is already %s", channel, runID, run.Deliveries[j].State))
+		}
+		run.Deliveries = append(run.Deliveries, Delivery{Channel: channel, State: DeliveryClaimed, At: at})
+		return true, nil
+	})
+}
+
+// FinishNotification records how the send that the caller claimed has ended: d.State
+// is DeliveryDelivered or DeliveryFailed. It touches nothing else in the record, so a
+// notification that failed says nothing about the run.
+//
+// Unlike a claim it is taken while the run is being collected or cancelled: the send
+// has happened by now, whatever becomes of the run.
+func FinishNotification(root, repoDir, phaseID, runID string, d Delivery) error {
+	if d.State != DeliveryDelivered && d.State != DeliveryFailed {
+		return fmt.Errorf("%q is not how a notification ends", d.State)
+	}
+	d.Reason = storable(d.Reason)
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i, err := l.currentRun(phaseID, runID)
+		if err != nil {
+			return false, err
+		}
+		run := &l.DetachedRuns[i]
+		j := run.delivery(d.Channel)
+		if j < 0 || run.Deliveries[j].State != DeliveryClaimed {
+			return false, fmt.Errorf("the %s notification of run %s has no claim to finish", d.Channel, runID)
+		}
+		run.Deliveries[j] = d
+		return true, nil
+	})
+}
+
+// SetCheckError records why the watcher could not look at phaseID's run runID, or
+// with an empty msg that it could. The file is written only when that is news.
+func SetCheckError(root, repoDir, phaseID, runID, msg string) error {
+	msg = storable(msg)
+	return updateUntracked(root, repoDir, func(l *Store) (bool, error) {
+		i, err := l.currentRun(phaseID, runID)
+		if err != nil {
+			return false, err
+		}
+		run := &l.DetachedRuns[i]
+		if run.CheckError == msg {
+			return false, nil
+		}
+		run.CheckError = msg
+		return true, nil
+	})
+}
+
+// delivery is the index of channel's entry, and -1 when it has none.
+func (d *DetachedRun) delivery(channel string) int {
+	return slices.IndexFunc(d.Deliveries, func(e Delivery) bool { return e.Channel == channel })
+}
+
+// storable is text that came from another program, made fit for the store. The TOML
+// encoder writes a byte that is not UTF-8 as it is, and the decoder then refuses the
+// whole file, every run record in it included.
+func storable(s string) string { return strings.ToValidUTF8(s, "?") }
 
 // RunReplacedError says that a phase's recorded run is no longer the one the
 // caller had looked at. Now is the run recorded instead.

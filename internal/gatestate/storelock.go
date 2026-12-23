@@ -12,9 +12,9 @@ import (
 	"github.com/Rivil/dross/internal/pathfence"
 )
 
-// The two locks behind .dross/local.toml's detached-run records.
+// The locks behind .dross/local.toml's detached-run records.
 //
-// Both are OS file locks on files under Dir, like the verify markers: the
+// All are OS file locks on files under Dir, like the verify markers: the
 // kernel drops one when its holder exits for any reason, so a killed process
 // blocks nobody, and the files' bytes are never read. They live here rather
 // than beside local.toml because Dir ignores itself, so they stay out of git in
@@ -22,6 +22,11 @@ import (
 
 // localStoreLockFile is held for the length of one change to local.toml.
 const localStoreLockFile = "local.lock"
+
+// notifyLockFile is held for the length of sending a run's notifications. It is
+// not localStoreLockFile because a send waits on the network, and nobody else's
+// change to local.toml should wait with it.
+const notifyLockFile = "notify.lock"
 
 // DispatchDir holds, under Dir, one file per dispatch this machine is making
 // right now, named by run id.
@@ -37,19 +42,40 @@ var ErrBadRunID = errors.New("run id cannot name a dispatch lock")
 // fn must not call WithLocalStore. Two opens of one file are two holders even
 // in one process, so the inner call would wait for the outer one for ever.
 func WithLocalStore(root string, fn func() error) error {
+	return withLock(root, localStoreLockFile, fn)
+}
+
+// WithNotify runs fn while this process holds the lock on sending notifications
+// from this checkout, waiting for any other holder first.
+//
+// A sender holds it from before its claim until its send has ended. Whoever
+// retires a run clears the run's record first and calls WithNotify second: when
+// that returns, a send that was under way is over, and a sender that comes later
+// finds no record to claim on. The other way round, a sender could claim between
+// the two and still be sending after the retire has returned.
+//
+// fn may call WithLocalStore. It must not call WithNotify, and WithNotify must
+// not be called inside WithLocalStore: either would wait for ever.
+func WithNotify(root string, fn func() error) error {
+	return withLock(root, notifyLockFile, fn)
+}
+
+// withLock runs fn while this process holds the exclusive lock on the named file
+// under Dir.
+func withLock(root, name string, fn func() error) error {
 	if err := ensureDir(root); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(Path(root, localStoreLockFile), os.O_RDWR|os.O_CREATE, 0o644)
+	f, err := os.OpenFile(Path(root, name), os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", rel(localStoreLockFile), err)
+		return fmt.Errorf("open %s: %w", rel(name), err)
 	}
 	// The close error is dropped on purpose: the descriptor is opened for the
 	// lock alone and nothing is written through it, so a failed close loses no
 	// data, and the lock goes with the descriptor either way.
 	defer f.Close()
 	if err := lockExclusive(f.Fd()); err != nil {
-		return fmt.Errorf("lock %s: %w", rel(localStoreLockFile), err)
+		return fmt.Errorf("lock %s: %w", rel(name), err)
 	}
 	return fn()
 }

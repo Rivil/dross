@@ -245,8 +245,8 @@ var writers = []Writer{
 	// The temp file is internal/localstore's: a new local.toml is written here
 	// and renamed into place, so one killed half-way is ignored with the rest.
 	{File: "internal/gatestate/storelock.go", MachineLocal: &MachineLocal{
-		Path: "gate/local.lock", Also: []string{"gate/dispatch/<id>", "gate/.local.toml.<name>.tmp"}, IgnoreSeed: GateIgnoreSeed,
-		Why: "the empty files a writer of local.toml and a running detached dispatch hold locks on, and local.toml's temp file; the locks mean nothing on a clone, and the temp file holds what local.toml does",
+		Path: "gate/local.lock", Also: []string{"gate/notify.lock", "gate/dispatch/<id>", "gate/.local.toml.<name>.tmp"}, IgnoreSeed: GateIgnoreSeed,
+		Why: "the empty files a writer of local.toml, a sender of notifications and a running detached dispatch hold locks on, and local.toml's temp file; the locks mean nothing on a clone, and the temp file holds what local.toml does",
 	}},
 	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
 		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,
