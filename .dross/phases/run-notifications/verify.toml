@@ -1,0 +1,167 @@
+[verify]
+  phase = "run-notifications"
+  generated_at = 2026-12-24T14:05:48.512153Z
+  verdict = "fail"
+  finalized = true
+  finalized_at = 2026-12-24T14:13:54.806151Z
+  measured_commit = "db6a95012508548e0ea6f8c85029d7a2add8008d"
+  measured_tree = "1bf5f35ab3b83775680e62293937282fb4e4c5b8"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.8965986394557823
+  mutants_killed = 1318
+  mutants_survived = 152
+  mutants_not_covered = 152
+  mutants_no_block = 127
+  mutants_test_gap = 25
+  mutants_in_scope = 1470
+  unclassified_in_scope = 2
+  criteria_total = 10
+  criteria_covered = 7
+  criteria_uncovered = 3
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1318
+    survived = 152
+    timeout = 0
+    in_scope = 1470
+    score = 0.8965986394557823
+    file_count = 26
+    measured_on = "helicon"
+    whole_file = ["cmd/dross/main.go — adapter-lacks-range-runner", "internal/argfence/policy.go — adapter-lacks-range-runner", "internal/cmd/notify.go — adapter-lacks-range-runner", "internal/cmd/notify_dispatch.go — adapter-lacks-range-runner", "internal/cmd/notify_sample.go — adapter-lacks-range-runner", "internal/cmd/notify_status.go — adapter-lacks-range-runner", "internal/cmd/notify_watch.go — adapter-lacks-range-runner", "internal/cmd/telemetry.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_cleanup.go — adapter-lacks-range-runner", "internal/cmd/verify_replace.go — adapter-lacks-range-runner", "internal/gatestate/storelock.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/notify/config.go — adapter-lacks-range-runner", "internal/notify/desktop.go — adapter-lacks-range-runner", "internal/notify/launchd.go — adapter-lacks-range-runner", "internal/notify/message.go — adapter-lacks-range-runner", "internal/notify/repofence.go — adapter-lacks-range-runner", "internal/notify/send.go — adapter-lacks-range-runner", "internal/remote/cancel.go — adapter-lacks-range-runner", "internal/remote/push.go — adapter-lacks-range-runner", "internal/remote/pushtext.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/treesweep.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/remote/push_detach_test.go:TestPushFollowsEveryEnd", "internal/remote/push_test.go:TestPushArrivesIntact", "internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce", "internal/remote/push_test.go:TestPushGivesUpWithinFourMinutes", "internal/cmd/notify_watch_test.go:TestWatchLimitsAddUp", "internal/cmd/notify_dispatch_test.go:TestDispatchInstallsTheWatcherLast"]
+  notes = "one push and one desktop per finished run on the real scripts; the time limits add up to under 300s. Live: run r-20261224-131120-912b6bd5 pushed from helicon 0.1s after its exit code, the launchd job sent the desktop notification 2 minutes after it, and then removed itself"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/notify_text_test.go:TestPushTextMatchesTheLaptop", "internal/cmd/notify_watch_test.go:TestWatchTellsOfADeadRun", "internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce"]
+  notes = "the host's text equals judgeRun's reason byte for byte; dead and rebooted runs send both channels, marked failed, with the reason verify status prints"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/notify/message_test.go:TestTextSaysWhatHappenedAndWhatToDo", "internal/notify/message_test.go:TestTextElapsed", "internal/cmd/notify_text_test.go:TestPushTextMatchesTheLaptop"]
+  notes = "every field, the elapsed format and the next command are pinned; 'pass' and 'success' are refused for a finished run"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/notify_e2e_test.go:TestTheHostTellsWithoutTheLaptop", "internal/cmd/notify_watch_test.go:TestWatchTellsOfADeadRun", "internal/cmd/notify_watch_test.go:TestWatchLimitsAddUp"]
+  notes = "with ssh failing for the whole run the host still pushes once, and desktop follows on the first pass after ssh is back. A real sleep and wake was not tried, see the FLAG"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/notify_test.go:TestNotifyConfigIsTheMachines", "internal/notify/repofence_test.go:TestRepoNamingAChannelIsRefused", "internal/notify/repofence_test.go:TestRepoNotifyFileIsRefusedUnparsed", "internal/cmd/notify_dispatch_test.go:TestDispatchRefusesARepoWithAChannel"]
+  notes = "set in one repo, shown in another and outside any; a repo that names a channel is refused before a host is contacted"
+
+[[criterion]]
+  id = "c-6"
+  status = "weak"
+  tests = ["internal/cmd/notify_sample_test.go:TestNotifyTestDelivers", "internal/cmd/notify_sample_test.go:TestNotifyTestOneFailing", "internal/cmd/notify_sample_test.go:TestNotifyTestWithoutAHost"]
+  notes = "each origin and each failure is covered, and all three samples were delivered live. But a repo whose .dross is damaged counts as no repo: its granted host is not tested and the exit can be 0. No test has a damaged .dross with a grant"
+
+[[criterion]]
+  id = "c-7"
+  status = "weak"
+  tests = ["internal/remote/push_detach_test.go:TestPushThatFailsChangesNothing", "internal/cmd/notify_e2e_test.go:TestNotificationsLeaveNoMarkOnTheRecord", "internal/cmd/notify_status_test.go:TestStatusShowsTheHostsPush", "internal/cmd/notify_status_test.go:TestStatusShowsThisMachinesDeliveries", "internal/notify/send_test.go:TestPushFailuresHaveTheirOwnReasons"]
+  notes = "the run is proven untouched and the failure is shown. The reason for a 5xx answer is not pinned: with send.go:81 mutated, a 500 loses its wording and other codes get it, and no test in notify or cmd fails"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/notify_dispatch_test.go:TestDispatchWithoutAChannel", "internal/remote/push_detach_test.go:TestDetachScriptWithoutAPush"]
+  notes = "exact output with the one extra line, no channel in the record, no launchd job, and a script pinned to its bytes"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce", "internal/cmd/notify_watch_test.go:TestWatchTellsOfARunOnce", "internal/cmd/notify_watch_test.go:TestWatchKilledDuringItsPush", "internal/localstore/notify_test.go:TestConcurrentClaimsHaveOneWinner"]
+  notes = "ten passes and a new process give one notification; 20 claims at once have one winner; a killed sender's claim still blocks a second send. Live: one delivery on record per channel"
+
+[[criterion]]
+  id = "c-10"
+  status = "weak"
+  tests = ["internal/cmd/notify_e2e_test.go:TestARetiredRunIsSilent", "internal/remote/push_retire_test.go:TestRetiredRunSendsNothingMore", "internal/cmd/notify_retire_test.go:TestRetiringWaitsForTheSender", "internal/cmd/notify_retire_test.go:TestRetiringSaysThatThePushMayStillCome"]
+  notes = "silence after cancel, collect and replace is covered, and so is the warning for an unreachable host. But when the host answers and the stop itself fails, a push may still come without that warning, and the 'the script failed' row asserts that there is none"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/notify.go:279:14 (CONDITIONALS_BOUNDARY)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/notify/send.go:81:16 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped ARCHITECTURE.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_verify.detached.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped cmd/dross/testdata/cli_tree.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped docs/dross.1: no mutation adapter for .1"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-6: internal/cmd/notify_sample.go:100 reads every FindRoot error as 'no repo', so `dross notify test` in a repo with a damaged .dross (say, project.toml missing) prints 'no host was tested' and exits 0 when the laptop's own sends work, although .dross/local.toml grants a host"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-10: internal/cmd/verify_cleanup.go:122 neverRan takes a cleanup script that ran and failed for one that stopped the push. KeepScript also exits 1 when it could not (treesweep.go:125), and DropScript ignores that failure. The user is then not told that the push may still arrive. An ssh client killed by a signal is read the same way (remote.go Classify, code -1)"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-4: internal/notify/launchd.go:29 says that a check due while the laptop sleeps runs when it wakes. man launchd.plist says that a StartInterval firing during sleep is missed. The next one still fits in 5 minutes by the sum of the limits, but no test or live check covers a sleep"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/notify/config_test.go uses syscall.Umask without a build tag, so the package's tests do not compile on Windows, which is a release target"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/notify/launchd.go loaded() reads any launchctl print failure as 'not loaded', so Remove can report success with the job still loaded"
+
+[[finding]]
+  severity = "FLAG"
+  text = "internal/cmd/notify.go: a bare `dross notify off` replaces a config file that cannot be read without saying so"
+
+[[finding]]
+  severity = "NOTE"
+  text = "three internal/remote tests (TestPushFollowsEveryEnd, TestPushThatFailsChangesNothing, TestKilledJobSendsNothing) fail on this Mac without any change to the code and passed on helicon, where the mutation run needs a green suite; not looked into"
+
+[[finding]]
+  severity = "NOTE"
+  text = "that a notification showed up on the screen or the phone is for the user to confirm: 'delivered' means that macOS or the ntfy server accepted it"
+
+[[finding]]
+  severity = "NOTE"
+  text = "101 of the 103 undecided survivors were accepted after applying each by hand: 58 do not compile, 40 are killed by a test, 3 are equivalent or sit in a seam the tests replace"
