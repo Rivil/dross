@@ -1590,6 +1590,25 @@ func TestParseStatusReadsThePush(t *testing.T) {
 	}
 }
 
+func TestSaidPushStoppedReadsOnlyThatLine(t *testing.T) {
+	for _, tc := range []struct {
+		out  string
+		want bool
+	}{
+		{"notification stopped\n", true},
+		{"welcome\r\nnotification stopped\r\ncancel: killed\n", true},
+		{"notification stopped\nkeep: could not lock it\n", true},
+		{"", false},
+		{"keep: could not stop the notification of run r-1\n", false},
+		{"the notification stopped\n", false},
+		{"notification stopped early\n", false},
+	} {
+		if got := SaidPushStopped(tc.out); got != tc.want {
+			t.Errorf("SaidPushStopped(%q) = %v, want %v", tc.out, got, tc.want)
+		}
+	}
+}
+
 // TestParseStatusReadsWhenTheRunEnded: like started and now, absent is the zero
 // time and garbage is refused by name.
 func TestParseStatusReadsWhenTheRunEnded(t *testing.T) {

@@ -631,7 +631,7 @@ func keepAsSeed(t remote.Target, runID string) {
 // exist, which is when an outcome the host could not confirm is worth a warning.
 func abandonDispatch(root string, rec localstore.DetachedRun, started bool, cause error) error {
 	own := hostDirsOf(rec)[0]
-	outcome, err := cancelOnHost(rec)
+	outcome, _, err := cancelOnHost(rec)
 	switch {
 	case err != nil:
 		warnLeftover(own, err)
@@ -1287,8 +1287,8 @@ func retireRun(root string, rec localstore.DetachedRun, push remote.PushStatus, 
 	}
 	awaitSender(root, rec)
 	Printf("%s\n", said)
-	unasked := dropLeftovers(root, dirs)
-	if pushOpen && slices.ContainsFunc(unasked, func(d localstore.HostLeftover) bool { return d.RunID == rec.RunID }) {
+	unstopped := dropLeftovers(root, dirs)
+	if pushOpen && slices.ContainsFunc(unstopped, func(d localstore.HostLeftover) bool { return d.RunID == rec.RunID }) {
 		warnPush(rec)
 	}
 	return finishErr
@@ -1703,12 +1703,12 @@ func cancelDetached(phaseID string) error {
 	if err := noteLeftovers(root, dirs); err != nil {
 		return fmt.Errorf("run %s was not cancelled: %w", rec.RunID, err)
 	}
-	outcome, cerr := cancelOnHost(*rec)
+	outcome, pushStopped, cerr := cancelOnHost(*rec)
 	if cerr == nil {
 		forgetLeftover(root, dirs[0])
 	}
 
-	pushOpen := neverRan(cerr) && pushIsOpen(root, *rec, remote.PushStatus{})
+	pushOpen := !pushStopped && pushIsOpen(root, *rec, remote.PushStatus{})
 
 	removed, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID)
 	var replaced *localstore.RunReplacedError

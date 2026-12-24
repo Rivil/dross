@@ -575,7 +575,7 @@ func TestKeepAFailedRun(t *testing.T) {
 	s.report("r-1", "cut", "{\"half", "") // its tool never got to its end
 	s.detached("r-2", "running", 102)     // dead too, and not the one named
 	for range 2 {
-		if said, ok := s.keep(); !ok || said != "" || s.stderr != "" {
+		if said, ok := s.keep(); !ok || said != "notification stopped\n" || s.stderr != "" {
 			t.Fatalf("keep said %q, ok %v\n%s", said, ok, s.stderr)
 		}
 		s.want("trees", s.leg, []string{"r-1", "r-2"}, "r-2")
@@ -634,8 +634,9 @@ func TestKeepRefuses(t *testing.T) {
 			s := newSweepHost(t)
 			s.failed()
 			tc.lay(s)
-			if said, ok := s.keep(); ok || !strings.HasPrefix(said, "keep: ") || !strings.Contains(said, tc.says) {
-				t.Errorf("keep said %q, ok %v; want a refusal with %q", said, ok, tc.says)
+			said, ok := s.keep()
+			if why, stopped := strings.CutPrefix(said, "notification stopped\nkeep: "); ok || !stopped || !strings.Contains(why, tc.says) {
+				t.Errorf("keep said %q, ok %v; want the push stopped and a refusal with %q", said, ok, tc.says)
 			}
 			reports := filepath.Join(s.leg("r-1"), "tree/reports/gremlins")
 			s.wantFile(filepath.Join(reports, "a.json"), "report a\n")

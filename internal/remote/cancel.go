@@ -54,6 +54,7 @@ const cancelWaitTries = 15
 //     writing would make them again behind the rm.
 //   - The run's push is stopped before anything else. A run that is sending has
 //     already ended, and killed half-way its push might or might not have arrived.
+//     SaidPushStopped reads whether it is stopped. The rest is done either way.
 //   - TERM is sent on every look, not once. A job caught between its fork and
 //     its setsid is already alive and does not lead a group yet.
 //   - The tree goes before the run directory, as in DropScript.
@@ -92,7 +93,7 @@ func CancelScript(t Target, runDir, treeDir string) (string, error) {
 	b.WriteString(removeFunc)
 	b.WriteString(cancelFuncs)
 	b.WriteString(pushOffFunc)
-	b.WriteString("__dross_push_off " + shellQuote(path.Join(t.Workdir, runDir)) + "\n")
+	b.WriteString("__dross_push_off " + shellQuote(path.Join(t.Workdir, runDir)) + " && " + sayPushStopped + "\n")
 	b.WriteString("__live=unknown; __pid=\n")
 	b.WriteString("if cd " + shellQuote(t.Workdir) + " 2>/dev/null; then\n")
 	b.WriteString("__dross_live " + shellQuote(runDir) + "\n")

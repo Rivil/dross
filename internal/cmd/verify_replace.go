@@ -219,8 +219,8 @@ func recordDispatch(root string, rec localstore.DetachedRun, old *replacedRun) (
 // Nothing here fails the dispatch: the new run is under way, and what a host did
 // not remove is still noted or still named by rec.
 func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []localstore.HostLeftover) {
-	unasked := dropLeftovers(root, owed)
-	if old.pushOpen && slices.ContainsFunc(unasked, func(d localstore.HostLeftover) bool { return d.RunID == old.rec.RunID }) {
+	unstopped := dropLeftovers(root, owed)
+	if old.pushOpen && slices.ContainsFunc(unstopped, func(d localstore.HostLeftover) bool { return d.RunID == old.rec.RunID }) {
 		warnPush(old.rec)
 	}
 	if !old.kept() || old.rec.TreeDir == "" {
@@ -234,8 +234,8 @@ func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []
 		return
 	}
 	script, err := remote.KeepScript(target, old.rec.RunID)
+	var out string
 	if err == nil {
-		var out string
 		out, err = cleanupScript(target, script)
 		if _, why, ok := strings.Cut(out, "keep: "); ok {
 			fmt.Fprintf(os.Stderr, "warning: cleaning up after run %s on %s: %s\n", old.rec.RunID, target.Host, strings.TrimSpace(why))
@@ -244,8 +244,8 @@ func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "warning: the sources of run %s may still be on %s: %v — they go with its reports, once run %s is collected or cancelled\n",
 			old.rec.RunID, target.Host, err, rec.RunID)
-		if old.pushOpen && neverRan(err) {
-			warnPush(old.rec)
-		}
+	}
+	if old.pushOpen && !remote.SaidPushStopped(out) {
+		warnPush(old.rec)
 	}
 }

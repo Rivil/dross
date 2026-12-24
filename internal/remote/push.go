@@ -171,8 +171,8 @@ const pushAttemptEnd = pushAttemptLimit + 2
 //     never writes a result, so the wait is bounded by one attempt.
 //   - A claim the laptop holds is no sender on this host.
 //   - Then the private copy goes, or is emptied, because the run directory may stay.
-//   - It fails when `off` could not be written or the copy is still there. Removing the run directory stops a
-//     sender as well, so only a caller that keeps the directory has to care.
+//   - It fails when `off` could not be written or the copy is still there. The caller
+//     then says nothing of the push (sayPushStopped).
 //   - A link is nothing dross made, and is not written through.
 var pushOffFunc = `__dross_push_off() {
 local i=0 wrote=0
@@ -186,6 +186,27 @@ __dross_push_forget "$1" || wrote=1
 return "$wrote"
 } 2>/dev/null
 ` + pushForgetFunc
+
+// pushStopped is the line a script that retires a run prints on stdout once
+// __dross_push_off has worked. It is the only proof that the run sends nothing any
+// more: an exit code does not say how far the script got.
+const pushStopped = "notification stopped"
+
+// sayPushStopped prints it. In a subshell, because a write to a connection that is
+// gone ends the shell that makes it, and the rest of the script still has to run.
+const sayPushStopped = "( printf '" + pushStopped + "\\n' )"
+
+// SaidPushStopped reports whether out, from a DropScript, KeepScript or CancelScript,
+// says that the run's push is stopped. It holds however the script ended. Other lines
+// are ignored: a login shell may greet first.
+func SaidPushStopped(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == pushStopped {
+			return true
+		}
+	}
+	return false
+}
 
 // pushForgetFunc defines `__dross_push_forget <run directory>`, which removes the
 // host's private copy of the channel, or empties one it cannot remove. It fails

@@ -292,6 +292,90 @@ func TestKeepSaysWhenThePushCannotBeStopped(t *testing.T) {
 	r.want("trees", r.leg, []string{"r-1"}, "r-1")
 }
 
+// TestRetiringSaysWhetherThePushIsStopped. The blocked run directory has directories
+// with something in them where the files go, which stops root as well.
+func TestRetiringSaysWhetherThePushIsStopped(t *testing.T) {
+	scripts := map[string]func(r *retiring) (string, error){
+		"keep":   func(r *retiring) (string, error) { return KeepScript(r.tgt, "r-1") },
+		"drop":   func(r *retiring) (string, error) { return DropScript(r.tgt, "r-1") },
+		"cancel": func(r *retiring) (string, error) { return CancelScript(r.tgt, RunsDirName+"/r-1", r.leg("r-1")) },
+	}
+	for _, tc := range []struct {
+		name    string
+		lay     func(r *retiring)
+		stopped bool
+	}{
+		{"normal", func(*retiring) {}, true},
+		{"missing", func(r *retiring) { r.remove(r.runDir("r-1")) }, true},
+		{"the tree stays", func(r *retiring) {
+			r.put(filepath.Join(r.path, "rm"), "#!"+r.bash+"\n"+
+				"case \"$*\" in *"+shellQuote(r.leg("r-1"))+"*) exit 1 ;; esac\nexec /bin/rm \"$@\"\n")
+		}, true},
+		{"blocked", func(r *retiring) {
+			for _, name := range []string{pushOffFile, pushConfFile} {
+				r.remove(filepath.Join(r.runDir("r-1"), name))
+				r.mkdir(filepath.Join(r.runDir("r-1"), name, "in the way"))
+			}
+		}, false},
+	} {
+		for name, build := range scripts {
+			t.Run(tc.name+", "+name, func(t *testing.T) {
+				r := newRetiring(t)
+				if err := r.jobEnds(); err != nil {
+					t.Fatal(err)
+				}
+				tc.lay(r)
+				script, err := build(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// A function is found ahead of the builtin, so no signal leaves the test.
+				cmd := exec.Command(r.bash, "-s")
+				cmd.Dir, cmd.Env = r.path, r.env()
+				cmd.Stdin = strings.NewReader("kill() { :; }\n" + script)
+				var stderr strings.Builder
+				cmd.Stderr = &stderr
+				out, err := cmd.Output()
+				if got := SaidPushStopped(string(out)); got != tc.stopped {
+					t.Errorf("said that the push is stopped: %v, want %v\n%s%s", got, tc.stopped, out, stderr.String())
+				}
+				if tc.name == "normal" && err != nil {
+					t.Errorf("%v\n%s%s", err, out, stderr.String())
+				}
+				if tc.name == "the tree stays" && err == nil {
+					t.Error("control: the script did not fail at the tree")
+				}
+			})
+		}
+	}
+}
+
+// TestCancelGoesOnWithNobodyListening: the connection is gone by the time the script
+// says that the push is stopped. The run is stopped all the same.
+func TestCancelGoesOnWithNobodyListening(t *testing.T) {
+	r := newRetiring(t)
+	script, err := CancelScript(r.tgt, RunsDirName+"/r-1", r.leg("r-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer write.Close()
+	if err := read.Close(); err != nil {
+		t.Fatal(err)
+	}
+	signalled := filepath.Join(r.path, "signalled")
+	cmd := exec.Command(r.bash, "-s")
+	cmd.Dir, cmd.Env, cmd.Stdout = r.path, r.env(), write
+	cmd.Stdin = strings.NewReader("sleep() { :; }\nkill() { : > " + shellQuote(signalled) + "; }\n" + script)
+	runErr := cmd.Run() // it may well fail: it can't say its outcome either
+	if _, err := os.Stat(signalled); err != nil {
+		t.Errorf("the run was not signalled: %v (the script: %v)", err, runErr)
+	}
+}
+
 // TestWhatIsKeptHoldsNoToken, after a keep and after a sweep of a dead run. The
 // log and the reports are whole.
 func TestWhatIsKeptHoldsNoToken(t *testing.T) {

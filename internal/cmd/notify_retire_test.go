@@ -55,6 +55,20 @@ func (r *retiring) deliver(t *testing.T, channel string) {
 type hostEnd struct {
 	push remote.PushStatus
 	err  error
+	// silent is a script that does not say that the push is stopped.
+	silent bool
+}
+
+// answer is what a script prints and ends with, with rest after what it says of the
+// push. A host that was not reached prints nothing.
+func (h hostEnd) answer(rest string) (string, error) {
+	if errors.Is(h.err, remote.ErrTransport) {
+		return "", h.err
+	}
+	if h.silent {
+		return rest, h.err
+	}
+	return "welcome\nnotification stopped\n" + rest, h.err
 }
 
 var bothChannels = []string{localstore.ChannelDesktop, localstore.ChannelPush}
@@ -73,7 +87,7 @@ func retiringCollect(t *testing.T, channels []string, h hostEnd) *retiring {
 		r.during()
 		return fetch(tg, localRoot, steps)
 	}
-	stubCleanup(t, func(hostCall) (string, error) { return "", h.err })
+	stubCleanup(t, func(hostCall) (string, error) { return h.answer("") })
 	r.run = func() error { return collectDetached(id) }
 	return r
 }
@@ -85,9 +99,9 @@ func retiringCancel(t *testing.T, channels []string, h hostEnd) *retiring {
 	rerecord(t, r.root, r.rec)
 	stubCleanup(t, func(hostCall) (string, error) {
 		if h.err != nil {
-			return "", h.err
+			return h.answer("")
 		}
-		return "cancel: killed\n", nil
+		return h.answer("cancel: killed\n")
 	})
 	r.run = func() error {
 		r.during()
@@ -102,7 +116,7 @@ func retiringReplace(status func() (remote.RunStatus, error), state string) func
 		r := &retiring{root: chdirDross(t), rec: oldRun()}
 		r.rec.Channels, r.rec.State = channels, state
 		rerecord(t, r.root, r.rec)
-		d := &detachRecorder{cleanupErr: h.err, status: func() (remote.RunStatus, error) {
+		d := &detachRecorder{status: func() (remote.RunStatus, error) {
 			st, err := status()
 			st.Push = h.push
 			return st, err
@@ -113,6 +127,7 @@ func retiringReplace(status func() (remote.RunStatus, error), state string) func
 			}
 		}
 		d.install(t)
+		stubCleanup(t, func(hostCall) (string, error) { return h.answer("") })
 		r.run = func() error { return redispatch(r.root) }
 		return r
 	}
@@ -125,12 +140,18 @@ func retiringReuse(t *testing.T, channels []string, h hostEnd) *retiring {
 	rerecord(t, r.root, r.rec)
 	e.st = cutShort()
 	e.st.Push = h.push
-	if h.err != nil {
-		e.down = r.rec.Host
-	}
 	r.run = func() error {
-		_, err := l.over(e)
-		return err
+		// As in twoLegs.over, but a drop is answered by h.
+		l.rec = &detachRecorder{status: func() (remote.RunStatus, error) { return e.st, e.stErr }}
+		l.rec.install(t)
+		stubCleanup(t, func(c hostCall) (string, error) {
+			if strings.Contains(c.script, "runlog=") {
+				return e.log, e.logErr
+			}
+			return h.answer("")
+		})
+		var out string
+		return runCmdCapturing(t, &out, Verify(), l.id)
 	}
 	return r
 }
@@ -239,8 +260,8 @@ func TestCollectOfAFailedRunLeavesItsNotification(t *testing.T) {
 
 // TestRetiringSaysThatThePushMayStillCome: what a command says is compared with what
 // it says of a run that was promised nothing. The one difference there can be is the
-// warning, and it is there only when the host was not told to stop a push that it had
-// still to send.
+// warning, and it is there only when the host did not say that it stopped a push that
+// it had still to send.
 func TestRetiringSaysThatThePushMayStillCome(t *testing.T) {
 	delivered := remote.PushStatus{Claimed: true, Result: remote.PushDelivered}
 	refused := remote.PushStatus{Claimed: true, Result: remote.PushFailedHTTP, Code: 403}
@@ -253,22 +274,28 @@ func TestRetiringSaysThatThePushMayStillCome(t *testing.T) {
 		push     remote.PushStatus
 		laptop   bool // the laptop sends the push while the command is under way
 		hostErr  error
+		silent   bool // the script does not say that the push is stopped
 		warns    bool
 	}
-	promised := variant{"promised", bothChannels, remote.PushStatus{}, false, errUnreachable, true}
-	sending := variant{"claimed by the host", bothChannels, remote.PushStatus{Claimed: true}, false, errUnreachable, true}
-	unpromised := variant{"desktop alone", desktop, remote.PushStatus{}, false, errUnreachable, false}
-	hostSent := variant{"delivered by the host", bothChannels, delivered, false, errUnreachable, false}
-	hostFailed := variant{"failed on the host", bothChannels, refused, false, errUnreachable, false}
-	laptopHas := variant{"claimed for the laptop", bothChannels, remote.PushStatus{Claimed: true, ByLaptop: true}, false, errUnreachable, false}
-	laptopSent := variant{"delivered by the laptop", bothChannels, remote.PushStatus{}, true, errUnreachable, false}
-	// The script stops the push before it does what failed here.
-	scriptRan := variant{"the script failed", bothChannels, remote.PushStatus{}, false, ran, false}
-	reachable := variant{"reachable", bothChannels, remote.PushStatus{}, false, nil, false}
+	promised := variant{"promised", bothChannels, remote.PushStatus{}, false, errUnreachable, false, true}
+	sending := variant{"claimed by the host", bothChannels, remote.PushStatus{Claimed: true}, false, errUnreachable, false, true}
+	unpromised := variant{"desktop alone", desktop, remote.PushStatus{}, false, errUnreachable, false, false}
+	hostSent := variant{"delivered by the host", bothChannels, delivered, false, errUnreachable, false, false}
+	hostFailed := variant{"failed on the host", bothChannels, refused, false, errUnreachable, false, false}
+	laptopHas := variant{"claimed for the laptop", bothChannels, remote.PushStatus{Claimed: true, ByLaptop: true}, false, errUnreachable, false, false}
+	laptopSent := variant{"delivered by the laptop", bothChannels, remote.PushStatus{}, true, errUnreachable, false, false}
+	// The script stopped the push before it did what failed here.
+	scriptRan := variant{"the script failed at the tree", bothChannels, remote.PushStatus{}, false, ran, false, false}
+	reachable := variant{"reachable", bothChannels, remote.PushStatus{}, false, nil, false, false}
+	unstopped := variant{"the script could not stop it", bothChannels, remote.PushStatus{}, false, nil, true, true}
+	unstoppedFailed := variant{"the script could not stop it, and failed", bothChannels, remote.PushStatus{}, false, ran, true, true}
+	killed := variant{"ssh was killed", bothChannels, remote.PushStatus{}, false, remote.Classify("ssh", "helicon", -1), true, true}
+	unpromisedUnstopped := variant{"desktop alone, not stopped", desktop, remote.PushStatus{}, false, nil, true, false}
 	deadRun := promised
 	deadRun.name, deadRun.warns = "never sent by a dead run", false
 
-	all := []variant{promised, sending, unpromised, hostSent, hostFailed, laptopHas, laptopSent, scriptRan, reachable}
+	answered := []variant{scriptRan, reachable, unstopped, unstoppedFailed, killed, unpromisedUnstopped}
+	all := append([]variant{promised, sending, unpromised, hostSent, hostFailed, laptopHas, laptopSent}, answered...)
 	for _, tc := range []struct {
 		name     string
 		setup    func(*testing.T, []string, hostEnd) *retiring
@@ -276,18 +303,18 @@ func TestRetiringSaysThatThePushMayStillCome(t *testing.T) {
 	}{
 		{"collect", retiringCollect, all},
 		// It does not read the state of the run, so only the record can say.
-		{"cancel", retiringCancel, []variant{promised, unpromised, laptopSent, scriptRan, reachable}},
+		{"cancel", retiringCancel, append([]variant{promised, unpromised, laptopSent}, answered...)},
 		{"replace a failed run", retiringReplace(failedStatus, "running"), all},
-		{"replace one seen failed", retiringReplace(unreadStatus, stateFailed), []variant{promised, unpromised, laptopSent}},
+		{"replace one seen failed", retiringReplace(unreadStatus, stateFailed), append([]variant{promised, unpromised, laptopSent}, answered...)},
 		{"replace one that can't be collected", retiringReplace(finishedStatus, stateUncollectable), all},
 		{"replace one seen dead", retiringReplace(unreadStatus, stateDead), []variant{deadRun}},
-		{"verify that used up the results", retiringReuse, []variant{promised, unpromised, reachable}},
+		{"verify that used up the results", retiringReuse, append([]variant{promised, unpromised}, answered...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// said is what the command writes to stderr and returns, and the warning
 			// that may be in it.
 			said := func(t *testing.T, v variant) (string, string) {
-				r := tc.setup(t, v.channels, hostEnd{v.push, v.hostErr})
+				r := tc.setup(t, v.channels, hostEnd{v.push, v.hostErr, v.silent})
 				if v.laptop {
 					r.meanwhile = func() { r.deliver(t, localstore.ChannelPush) }
 				}
@@ -313,7 +340,7 @@ func TestRetiringSaysThatThePushMayStillCome(t *testing.T) {
 				t.Run(v.name, func(t *testing.T) {
 					var plain string
 					t.Run("no channel", func(t *testing.T) {
-						plain, _ = said(t, variant{hostErr: v.hostErr})
+						plain, _ = said(t, variant{hostErr: v.hostErr, silent: v.silent})
 					})
 					got, warning := said(t, v)
 					n := strings.Count(got, warning)

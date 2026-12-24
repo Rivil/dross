@@ -14,7 +14,6 @@ package cmd
 // (prepareDetachedTree).
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -96,31 +95,26 @@ func warnLeftover(d localstore.HostLeftover, err error) {
 // failure is a warning and not an error, because the directory stays noted and
 // whatever the caller did with the run is already done.
 //
-// unasked are the ones whose host never got to run the script (see neverRan).
-func dropLeftovers(root string, dirs []localstore.HostLeftover) (unasked []localstore.HostLeftover) {
+// unstopped are the ones whose host did not say that the run's push is stopped,
+// whether or not the directories went.
+func dropLeftovers(root string, dirs []localstore.HostLeftover) (unstopped []localstore.HostLeftover) {
 	for _, d := range dirs {
 		target := remote.Target{Host: d.Host, Workdir: d.Workdir}
 		script, err := remote.DropScript(target, d.RunID)
+		var out string
 		if err == nil {
-			_, err = cleanupScript(target, script)
+			out, err = cleanupScript(target, script)
+		}
+		if !remote.SaidPushStopped(out) {
+			unstopped = append(unstopped, d)
 		}
 		if err != nil {
 			warnLeftover(d, err)
-			if neverRan(err) {
-				unasked = append(unasked, d)
-			}
 			continue
 		}
 		forgetLeftover(root, d)
 	}
-	return unasked
-}
-
-// neverRan reports whether err, from a cleanup script, leaves open that the script
-// did not run. One that ran and failed has stopped the run's push all the same: that
-// is the first thing it does.
-func neverRan(err error) bool {
-	return err != nil && !errors.Is(err, remote.ErrRemoteCommand)
+	return unstopped
 }
 
 // awaitSender returns once no notification of rec's run is being sent from this
@@ -158,7 +152,10 @@ func pushIsOpen(root string, rec localstore.DetachedRun, push remote.PushStatus)
 	})
 }
 
-// warnPush says that rec's host may still send the run's push.
+// warnPush says that rec's host may still send the run's push. It is for a push that
+// is open (pushIsOpen) when the host did not say that it is stopped
+// (remote.SaidPushStopped). How the script ended is no proof of either: it can fail
+// before it has stopped the push or after, and so can the connection.
 func warnPush(rec localstore.DetachedRun) {
 	fmt.Fprintf(os.Stderr, "warning: %s may still send the push notification of run %s: it could not be told to stop\n", rec.Host, rec.RunID)
 }
@@ -184,21 +181,22 @@ func (r *measureRun) usedUpRecorded(t *verify.Tests) bool {
 // cancelOnHost stops rec's run and removes its directories, through
 // remote.CancelScript.
 //
-// The two answers are separate. The outcome is empty when the host never said
-// what became of the process; the error is nil only when the directories went.
-// A script that stopped the run and then could not remove a file returns both.
-func cancelOnHost(rec localstore.DetachedRun) (remote.CancelOutcome, error) {
+// The three answers are separate. The outcome is empty when the host never said
+// what became of the process; pushStopped is whether it said that the run's push is
+// stopped; the error is nil only when the directories went. A script that stopped
+// the run and then could not remove a file returns all three.
+func cancelOnHost(rec localstore.DetachedRun) (outcome remote.CancelOutcome, pushStopped bool, err error) {
 	target := remote.Target{Host: rec.Host, Workdir: rec.Workdir}
 	script, err := remote.CancelScript(target, rec.RunDir, rec.TreeDir)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	out, err := cleanupScript(target, script)
 	outcome, perr := remote.ParseCancel(out)
 	if err == nil {
 		err = perr
 	}
-	return outcome, err
+	return outcome, remote.SaidPushStopped(out), err
 }
 
 // sweepOwed removes the leftovers owed to target's host and workdir, ahead of

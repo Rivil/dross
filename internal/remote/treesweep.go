@@ -109,7 +109,7 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 // The run is retired, so its push is stopped first, tree or no tree, and the
 // private copy of the channel does not stay with the log. A job that was sending
 // has recorded its exit code and only has to end; it is given a moment for that
-// before it counts as still running.
+// before it counts as still running. SaidPushStopped reads whether the push is stopped.
 func KeepScript(t Target, id string) (string, error) {
 	p, err := legPathsOf(t, id)
 	if err != nil {
@@ -123,6 +123,7 @@ func KeepScript(t Target, id string) (string, error) {
 	refuse := func(why string) string { return "{ printf 'keep: %s\n' " + q(why) + "; exit 1; }\n" }
 	return "if [ -L " + q(p.leg) + " ] || [ -L " + q(p.run) + " ]; then " + refuse("run "+id+" is a link, which dross never makes") + "fi\n" +
 		pushOffFunc + "__dross_push_off " + q(p.run) + " || " + refuse("could not stop the notification of run "+id) +
+		sayPushStopped + "\n" +
 		"[ -d " + q(p.leg) + " ] || exit 0\n" +
 		treeLock(p.root, refuse) +
 		livenessFunc() + groupLeftFunc + removeFunc + keepFunc +
