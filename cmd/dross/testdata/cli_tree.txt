@@ -156,6 +156,7 @@ dross notify set push flag --topic (string) default="" usage="ntfy topic to send
 dross notify show | use="show" short="Print the notification channels; of a token, only whether one is set"
 dross notify show flag --json (bool) default="false" noopt="true" usage="emit the channels as a bare JSON document, a token redacted"
 dross notify test | use="test" short="Send a sample through every channel, from this machine and from each granted host"
+dross notify watch | use="watch <repo>" short="Send word of the repo's detached runs that have ended, once; launchd runs this" hidden
 dross onboard | use="onboard" short="Adopt the existing repo into dross by scanning signal files"
 dross onboard flag --force (bool) default="false" noopt="true" usage="remove existing .dross/ before onboard"
 dross pause | use="pause" short="Handoff helpers — `--auto` merges a mechanical snapshot into .dross/handoff.md"

@@ -47,7 +47,7 @@ func Notify() *cobra.Command {
 		Long: `The channels are this machine's, kept in ~/.claude/dross/notify.toml, and
 apply to every repo on it. A repo whose .dross/ names a channel is refused.`,
 	}
-	c.AddCommand(notifySet(), notifyShow(), notifyTest(), notifyOff())
+	c.AddCommand(notifySet(), notifyShow(), notifyTest(), notifyOff(), notifyWatch())
 	return c
 }
 
@@ -237,7 +237,7 @@ func notifyOff() *cobra.Command {
 }
 
 // notifyPath is this machine's channel config, once the repo has been checked:
-// every `dross notify` verb goes through here first.
+// every `dross notify` verb a person runs goes through here first.
 //
 // The check covers the working directory and everything above it, rather than
 // the one root dross resolves: it must also hold in a half-built .dross/, and

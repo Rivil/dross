@@ -348,3 +348,25 @@ func TestClassifyRealIncompleteRootError(t *testing.T) {
 		})
 	}
 }
+
+// TestTelemetrySkipsTheWatcher: launchd runs it every two minutes. Another notify verb
+// is recorded, whatever became of this one.
+func TestTelemetrySkipsTheWatcher(t *testing.T) {
+	telemetryCovEnable(t)
+	root := &cobra.Command{Use: "dross"}
+	root.AddCommand(Notify())
+	for _, verb := range []string{"watch", "show"} {
+		c, _, err := root.Find([]string{"notify", verb})
+		if err != nil || c.Name() != verb {
+			t.Fatalf("notify %s is %v (%v)", verb, c, err)
+		}
+		RecordCLIEvent(c, time.Millisecond, errors.New("failed"))
+	}
+	evs, err := telemetry.Load(telemetryPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Command != "dross notify show" {
+		t.Errorf("recorded %+v, want `dross notify show` alone", evs)
+	}
+}

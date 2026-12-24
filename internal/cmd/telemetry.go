@@ -29,8 +29,9 @@ func RecordCLIEvent(c *cobra.Command, dur time.Duration, runErr error) {
 	// settings.json still runs, fire on every tool call, and a refusal's text
 	// can name a secret path — neither belongs in a usage log.
 	// Checked before the enabled lookup, which reads a file: these run around
-	// every tool call.
-	if cmdPath == GateCheckHook || cmdPath == GateRecordHook || cmdPath == NudgeHook {
+	// every tool call. The watcher is run by launchd every two minutes, which is
+	// nobody using dross.
+	if cmdPath == GateCheckHook || cmdPath == GateRecordHook || cmdPath == NudgeHook || cmdPath == NotifyWatch {
 		return
 	}
 	if !telemetryEnabled() {
