@@ -14,6 +14,7 @@ package remote
 import (
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -86,7 +87,7 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 		"__off=" + q(" "+strings.Join(ids, " ")+" ") + "\n" +
 		livenessFunc() + groupLeftFunc + removeFunc +
 		"__dross_host_lock() {\n" + LockStatusScript() + "}\n" +
-		keepFunc + sweepFuncs +
+		keepFunc + pushForgetFunc + sweepFuncs +
 		// The probe is handed the run directory as the job's own script spells it.
 		"if cd " + q(t.Workdir) + "; then __dross_sweep; else __dross_say 'could not enter the workdir, so nothing was swept'; fi\n", nil
 }
@@ -104,6 +105,11 @@ func sweepText(t Target, root, preparing string, writtenOff []string) (string, e
 // is asked about before the exit code is read, as a sweep does. A run that cannot
 // be judged by its process is over if it has an exit code. Keeping a run that has
 // no tree succeeds, so a script that was cut off can be run again.
+//
+// The run is retired, so its push is stopped first, tree or no tree, and the
+// private copy of the channel does not stay with the log. A job that was sending
+// has recorded its exit code and only has to end; it is given a moment for that
+// before it counts as still running.
 func KeepScript(t Target, id string) (string, error) {
 	p, err := legPathsOf(t, id)
 	if err != nil {
@@ -116,12 +122,15 @@ func KeepScript(t Target, id string) (string, error) {
 	q := shellQuote
 	refuse := func(why string) string { return "{ printf 'keep: %s\n' " + q(why) + "; exit 1; }\n" }
 	return "if [ -L " + q(p.leg) + " ] || [ -L " + q(p.run) + " ]; then " + refuse("run "+id+" is a link, which dross never makes") + "fi\n" +
+		pushOffFunc + "__dross_push_off " + q(p.run) + " || " + refuse("could not stop the notification of run "+id) +
 		"[ -d " + q(p.leg) + " ] || exit 0\n" +
 		treeLock(p.root, refuse) +
 		livenessFunc() + groupLeftFunc + removeFunc + keepFunc +
 		// The probe is handed the run directory as the job's own script spells it.
 		"cd " + q(t.Workdir) + " || " + refuse("could not enter the workdir") +
-		"__dross_live " + q(run) + "\n" +
+		"__dross_live " + q(run) + "\n__i=0\n" +
+		"while [ \"$__live\" = alive ] && [ -s " + q(path.Join(p.run, "exit")) + " ] && [ \"$__i\" -lt " + strconv.Itoa(keepEndTries) + " ]; do\n" +
+		"sleep 0.2; __i=$((__i + 1)); __dross_live " + q(run) + "\ndone\n" +
 		"[ \"$__live\" != alive ] || " + refuse("run "+id+" is still running") +
 		"[ \"$__live\" != unknown ] || [ -s " + q(path.Join(p.run, "exit")) + " ] || " + refuse("could not tell whether run "+id+" is over") +
 		// A reboot ends everything, and the group with that number is then
@@ -130,6 +139,10 @@ func KeepScript(t Target, id string) (string, error) {
 		"__dross_keep " + q(p.leg) + " " + q(p.run) + " || " + refuse("could not keep the reports of run "+id+", so its tree stays") +
 		"__dross_remove " + q(p.leg) + " || " + refuse("could not remove the tree of run "+id), nil
 }
+
+// keepEndTries is how many times, a fifth of a second apart, a keep looks for a
+// job that has recorded its exit code to end.
+const keepEndTries = 25
 
 // keepFunc defines `__dross_keep <leg dir> <run dir>`, which moves an ended run's
 // finished package reports into its run directory. The tool's exit code is
@@ -177,7 +190,9 @@ done
 //     dispatch was cut off between starting it and writing that down.
 //   - Otherwise only a dead run's tree goes, by the rule ParseStatus has for
 //     dead. Its run directory stays: it says how the run ended, and keeps the
-//     reports.
+//     reports. The private copy of the channel does not: the job that would have
+//     used it is gone. The push itself is left open for the laptop to send, so
+//     neither `off` nor a claim is written.
 //   - A link is nothing dross made.
 //
 // Trees come before run directories, as in DropScript. An attached leg's run
@@ -243,6 +258,10 @@ fi
 case "$__live" in dead|rebooted) ;; *) return 1 ;; esac
 if [ -s "$run/exit" ]; then return 1; fi
 case "$(cat "$run/state" 2>/dev/null)" in scheduled|running) ;; *) return 1 ;; esac
+if ! __dross_push_forget "$run"; then
+__dross_say "could not remove what run $1, which died, had for its notification, so its tree stays"
+return 1
+fi
 if ! __dross_keep "$leg" "$run"; then
 __dross_say "could not keep the reports of run $1, which died, so its tree stays"
 return 1

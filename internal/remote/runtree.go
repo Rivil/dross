@@ -229,12 +229,16 @@ func RefreshSeedScript(t Target, id string) (string, error) {
 // directory. In that order, and the second only when the first worked: a drop
 // that is cut off leaves a run directory for a later sweep to go by, and never a
 // tree with nothing to say whose it is. Dropping what is not there succeeds.
+//
+// The run is retired with it, so its push is stopped first. Whether that could be
+// written down does not matter here: with the run directory gone nothing sends.
 func DropScript(t Target, id string) (string, error) {
 	p, err := legPathsOf(t, id)
 	if err != nil {
 		return "", err
 	}
-	return removeFunc + "__dross_remove " + shellQuote(p.leg) + " && __dross_remove " + shellQuote(p.run) + "\n", nil
+	return pushOffFunc + removeFunc + "__dross_push_off " + shellQuote(p.run) + "\n" +
+		"__dross_remove " + shellQuote(p.leg) + " && __dross_remove " + shellQuote(p.run) + "\n", nil
 }
 
 // removeFunc defines `__dross_remove <path>`. A read-only directory, such as a

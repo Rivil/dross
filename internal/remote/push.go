@@ -149,9 +149,49 @@ __dross_push_end "$d" "$result"
 return 0
 } 2>/dev/null
 __dross_push_end() {
-rm -f "$1/` + pushConfFile + `" || : > "$1/` + pushConfFile + `"
+__dross_push_forget "$1"
 printf '%s\n' "$2" > "$1/` + pushResultFile + `.tmp" && mv -f "$1/` + pushResultFile + `.tmp" "$1/` + pushResultFile + `"
 }
+` + pushForgetFunc
+
+// pushAttemptEnd bounds, in seconds, an attempt together with its record: curl's
+// own limit, and a moment to write the result down.
+const pushAttemptEnd = pushAttemptLimit + 2
+
+// pushOffFunc defines `__dross_push_off <run directory>`, the first step of every
+// script that retires a run. Once it returns, no push of that run is under way
+// and none will start.
+//
+//   - It writes `off`, and then looks for a claim: see pushFunc for why in that
+//     order. With no claim there is nothing to wait for.
+//   - It waits for the attempt that may be under way to end, which push-result
+//     says. A sender between two attempts sees `off` within a second. One that died
+//     never writes a result, so the wait is bounded by one attempt.
+//   - A claim the laptop holds is no sender on this host.
+//   - Then the private copy goes, or is emptied, because the run directory may stay.
+//   - It fails when `off` could not be written or the copy is still there. Removing the run directory stops a
+//     sender as well, so only a caller that keeps the directory has to care.
+//   - A link is nothing dross made, and is not written through.
+var pushOffFunc = `__dross_push_off() {
+local i=0 wrote=0
+[ -d "$1" ] && [ ! -L "$1" ] || return 0
+: > "$1/` + pushOffFile + `" || wrote=1
+while [ -d "$1/` + pushClaimDir + `" ] && [ ! -e "$1/` + pushClaimDir + `/` + pushLaptopFile + `" ] && [ ! -e "$1/` + pushResultFile + `" ] && [ "$i" -lt ` + strconv.Itoa(pushAttemptEnd*5) + ` ]; do
+sleep 0.2
+i=$((i + 1))
+done
+__dross_push_forget "$1" || wrote=1
+return "$wrote"
+} 2>/dev/null
+` + pushForgetFunc
+
+// pushForgetFunc defines `__dross_push_forget <run directory>`, which removes the
+// host's private copy of the channel, or empties one it cannot remove. It fails
+// when it could do neither.
+const pushForgetFunc = `__dross_push_forget() {
+[ -e "$1/` + pushConfFile + `" ] || return 0
+rm -f "$1/` + pushConfFile + `" || : > "$1/` + pushConfFile + `"
+} 2>/dev/null
 `
 
 // PushClaim is what became of the laptop's try to take over a run's push.
