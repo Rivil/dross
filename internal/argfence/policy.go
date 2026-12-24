@@ -116,6 +116,10 @@ var table = map[string]Rule{
 		Kind: Reject,
 		Why:  "sh reads options before -c and honours no end-of-options token, so a command string beginning with a dash is read as a shell option (`-i`, `-x`) rather than as the script; the string itself is the consented runtime.test_command and is never a derived value, but the fence is what keeps that true if a caller ever passes one",
 	},
+	"launchctl": {
+		Kind: Reject,
+		Why:  "launchctl reads a verb's options ahead of its operands and documents no end-of-options token; the operands are dross's own service target and an absolute plist path, and neither begins with a dash",
+	},
 }
 
 // PolicyFor returns the rule for a binary, and whether one exists. It fails
