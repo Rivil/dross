@@ -25,7 +25,7 @@ test_contract = [
   "a CANARY token is in no error, and in neither the JSON nor the %+v rendering of the config",
   "without the not_paths.txt rows TestEveryPathShapedFieldIsDeclared fails; without the writers.go entry the writer enum test fails",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -39,19 +39,13 @@ description = "Shell functions and their Go renderer. Claim by mkdir, send with 
 covers = ["c-1", "c-4", "c-7", "c-9"]
 depends_on = []
 test_contract = ["two senders started together on one run directory make one curl call; a check-then-touch claim fails this", "a timeout after connecting (exit 28), a 403 and a 500 are recorded failed after one call; exits 6 and 7 twice and then a 200 give one delivered push", "every attempt has --max-time, and with a clock stub the sender gives up within 4 minutes", "token, topic and server are in no argv, stdout or stderr; -q is curl's first argument, so the host's .curlrc is not read; a 302 is a failure and is not followed", "the config file is 0600 from its creation, and gone after delivered, failed and giving up", "real curl (skipped when absent) against an httptest server: path, title, body and bearer token arrive intact, with a quote and non-ASCII in the project name", "no curl on PATH: result `failed no-curl`, and the sender exits 0", "with `off` present, or the run directory removed between two attempts, no further call is made and the directory is not made again", "the laptop's claim script prints won, and won again when the laptop already holds the claim (a lost reply must not lose the push); taken when the host claimed first; gone without a run directory; after won, the host never sends and no private copy is left"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-3"
 wave = 1
 title = "Word a run's end once, in shell and Go"
-files = [
-  "internal/notify/message.go",
-  "internal/notify/message_test.go",
-  "internal/remote/pushtext.go",
-  "internal/remote/pushtext_test.go",
-  "internal/cmd/notify_text_test.go",
-]
+files = ["internal/notify/message.go", "internal/notify/message_test.go", "internal/remote/pushtext.go", "internal/remote/pushtext_test.go", "internal/cmd/notify_text_test.go", "internal/remote/push_test.go"]
 description = "internal/notify/message.go builds title and body from project, phase, host, outcome, reason, elapsed and next command. internal/remote/pushtext.go renders shell that builds the same text from the run directory's exit, packages and started files, since the host has no dross. The parity test sits in internal/cmd, beside judgeRun."
 covers = ["c-2", "c-3"]
 depends_on = []
@@ -64,7 +58,7 @@ test_contract = [
   "200 failed packages: the body stays under ntfy's 4096 bytes, keeps phase, host and next command, and says that the reason was cut",
   "a newline or control character in a project name reaches neither title nor headers",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -75,7 +69,7 @@ description = "DetachedRun gains the channels promised at dispatch, one delivery
 covers = ["c-7", "c-9", "c-10"]
 depends_on = ["t-1"]
 test_contract = ["20 concurrent claims for one run and channel: exactly one wins; two channels are claimed independently", "a claim for a cleared run, or one replaced under the same phase, is refused and writes nothing", "a claim is refused while the run is noted in HostLeftovers, which a cancel or collect in progress has done; dropping the check fails this. The refusal leaves no claim: once the note is gone and the record still there, the claim succeeds", "a claim survives reload from disk; one whose holder died stays claimed, and reads as \"cut short, it may not have arrived\"", "recording a failed result leaves State, Plan and every other field as they were; Store.Save from a stale copy keeps the entries", "WithNotify blocks a second caller until the first returns; a killed holder blocks nobody; taking the local store lock inside it does not deadlock", "a record without the new keys loads with no channels, and saving it writes none of them", "deleting a not_paths.txt row fails TestEveryPathShapedFieldIsDeclared", "without the writers.go entry for the new lock file TestEveryFileConstIsDeclared fails"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -103,22 +97,13 @@ test_contract = [
   "two repos get two labels, and removing one leaves the other; on another GOOS both do nothing",
   "launchctl without its argfence entry, its valueTakingFlags entry, its exec-exempt reason or the raised ceiling fails the matching audit",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
 wave = 4
 title = "Send push and desktop from the laptop"
-files = [
-  "internal/notify/send.go",
-  "internal/notify/send_test.go",
-  "internal/notify/desktop.go",
-  "internal/notify/desktop_test.go",
-  "internal/argfence/policy.go",
-  "internal/cmd/subprocargs_audit_test.go",
-  "internal/cmd/external_cli_audit_test.go",
-  "internal/cmd/exempt_budget_test.go",
-]
+files = ["internal/notify/send.go", "internal/notify/send_test.go", "internal/notify/desktop.go", "internal/notify/desktop_test.go", "internal/argfence/policy.go", "internal/argfence/argfence_test.go", "internal/cmd/subprocargs_audit_test.go", "internal/cmd/external_cli_audit_test.go", "internal/cmd/exempt_budget_test.go"]
 description = "One POST to the topic through a client with a 10s limit and no redirects, and one osascript call that takes title and body as arguments of a fixed script. For desktop, delivered means only that macOS accepted it: Focus or a muted app can still hide it. Both return delivered, or failed with a reason from a closed list. The osascript runner is a seam. Exec-exempt ceiling 10 to 11. Tests use: httptest server; stub osascript."
 covers = ["c-1", "c-6", "c-7"]
 depends_on = ["t-1", "t-5"]
@@ -131,7 +116,7 @@ test_contract = [
   "osascript exiting 1 is failed with its exit code and none of its stderr (TestNoSpawnOutputEscapes, with no new marker)",
   "on another GOOS desktop answers \"unsupported\" and spawns nothing",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-7"
@@ -155,7 +140,7 @@ test_contract = [
   "after Keep, and after a sweep keeps a dead run's reports, no file there holds the token, and the log and reports are intact",
   "a sweep does not write `off` for a dead run still on record: its news has not gone out yet",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-8"
@@ -181,7 +166,7 @@ test_contract = [
   "the process is asked about before the push result is read",
   "output without the new lines (an earlier dross's run) parses; an unknown result word is \"unknown\" and its text goes no further",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-9"
@@ -192,7 +177,7 @@ description = "`set desktop`, `set push --topic T [--server URL] [--token-stdin]
 covers = ["c-5"]
 depends_on = ["t-1"]
 test_contract = ["a token on stdin reaches the file and is in no output or error of set, show, show --json or off; show says only whether one is set; no flag takes the token's value", "`set push` without --token-stdin keeps the token for the same server, and drops it and says so for another", "an empty stdin, or one with two lines, is refused and the file is unchanged", "`set desktop` on another GOOS is refused with the reason", "`off push` leaves desktop on; `off` leaves no token in the file, says that runs already dispatched still push from their host, and exits 0 when nothing was configured", "config set in repo A is what show prints in repo B and outside any repo", "in a repo with `[notify]` in project.toml, set and show refuse, naming the file", "show without --json fails TestEveryStructuredShowAcceptsJSON; a command missing from cli_tree.txt fails TestCLITreeGolden", "without a `notify show` row in main_test.go, TestEveryJSONShowEmitsValidJSON fails"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-10"
@@ -203,7 +188,7 @@ description = "One line per channel and origin. The laptop goes through t-6's se
 covers = ["c-6"]
 depends_on = ["t-2", "t-6", "t-7", "t-9"]
 test_contract = ["desktop, push and one granted host: three lines, each delivered, exit 0; the desktop line says that macOS accepted it, and to check that it appeared", "each of the three failing alone: its line says failed with the reason, the others are still tried, and the exit is non-zero; two granted hosts give two host lines", "the host leg runs the shell functions a run uses: a stub curl returning 401 gives the reason status shows", "an unreachable host, and one without curl, is a failed line naming the host; it is not skipped", "no granted host, or no repo: a line says that no host was tested, and the exit follows the rest", "no channel configured: exit non-zero, naming `dross notify set`, and nothing is contacted", "a repo that names a channel stops it before the first send", "the token is in no output, and the host's temp directory is gone after success, failure and a dropped connection", "TestMain makes the launchctl, osascript and push seams fail a test that reaches one without a stub"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-11"
@@ -221,7 +206,7 @@ description = "Hidden `dross notify watch <repo>`: one pass, then exit. For each
 covers = ["c-1", "c-2", "c-4", "c-9", "c-10"]
 depends_on = ["t-3", "t-4", "t-5", "t-6", "t-8", "t-9", "t-10"]
 test_contract = ["ten passes over a finished run, and a pass from a fresh process: one desktop notification", "dead and rebooted: one push and one desktop, marked failed, with exactly the reason that `dross verify status` prints for the same status; elapsed ends at the last log write", "a finished run first seen 8 hours after it ended reports its own duration, not 8 hours more", "host already pushed, or pushed and failed: the laptop sends no push", "exit 59s old with no claim: no push yet; exit 61s old with no claim: one push. A test adds up the constants (60s, the 120s interval, 45s for the status read, 45s for the claim, 10s for the send) and fails at 300s or more", "the run directory is gone with the record still there: one desktop notice saying so, no push, not looked at again", "scheduled, running, unreachable and \"can't be confirmed\": nothing is sent, the job stays, and an unreachable host is stored as the last check error; the next good check clears it", "one host that hangs does not keep another host's news past the limit", "the run is collected, cancelled or replaced while detachStatus is being read, or its cancel is half-way: nothing is sent", "a run recorded after the pass listed the runs, before the removal: the job stays, because the records are read again inside WithNotify", "finished, notified and not collected: the job is removed; repo directory gone: removed; a local.toml that can't be read: it stays", "`dross notify off desktop` since the dispatch: no desktop notification", "an unset name in mutation_remote_env does not stop it (it must not go through ReadRemoteGrants), and it finds the repo with the working directory at /", "a pass writes no telemetry event, and leaves State as it was", "ssh failing at the host's claim leaves no local claim, stores the check error, and the next pass sends one push; the same when the host made the claim and only its reply was lost", "the watcher killed after its local claim: no later pass sends that push, and status says it was cut short"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-12"
@@ -237,7 +222,7 @@ description = "retireRun, cancelDetached and recordDispatch pass through WithNot
 covers = ["c-10"]
 depends_on = ["t-4", "t-7"]
 test_contract = ["for collect, cancel, replace and a verify that used up the run's results: a sender blocked inside WithNotify delays the command's return, and a claim after the return is refused", "a collect refused because the run failed leaves its open notification open", "for cancel, a collect whose DropScript fails, and a dispatch replacing a failed run whose KeepScript fails, with the host unreachable: each names the push that may still come and still completes; with no push promised, or one already delivered, the messages are today's", "WithNotify failing (its file can't be opened) is a warning, and the collect still records its verdict", "verify_cleanup_test.go and verify_replace_test.go pass unchanged"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-13"
@@ -258,7 +243,7 @@ test_contract = [
   "a stored check error prints as \"the watcher could not reach helicon: ...\"",
   "all delivered, no channel, or a run from an earlier dross: exactly today's lines",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-14"
@@ -269,7 +254,7 @@ description = "dispatchPlanned loads the machine config and runs t-1's repo chec
 covers = ["c-1", "c-2", "c-5", "c-7", "c-8", "c-9"]
 depends_on = ["t-1", "t-4", "t-5", "t-8", "t-11", "t-12", "t-13"]
 test_contract = ["no channel: exactly one extra line, naming `dross notify set`; script, probed tools, record and exit are today's and launchctl is not called", "a repo that names a channel is refused before the first probe or sync call, naming the file", "an unreadable ~/.claude/dross/notify.toml, no curl on the host, or a failed launchd install: a warning says which channel won't work; the run is dispatched and recorded, exit 0", "install is called after the record is on disk; before it, a first pass would find no run and remove the job", "a dispatch that fails or is abandoned installs no job; one where every file is carried prints no notification line", "push only still installs the job on macOS; on another GOOS the line says that a run that dies will not be reported", "the token is in the script piped to ssh and not in the record, stdout, stderr or any error, the spawn failure's included", "a replacing dispatch with the real lock file returns; nesting the install inside the lock that recordDispatch holds hangs it, and the test fails on a timeout"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-15"
@@ -289,7 +274,7 @@ test_contract = [
   "after a collect, cancel, replace or delivered dead-run push, no file under the fake host's root holds the CANARY",
   "the body the stub curl got equals the body the laptop would send for the same run",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-16"
@@ -300,4 +285,4 @@ description = "The partial says what --detach prints about notifications, that a
 covers = ["c-3", "c-6", "c-7", "c-8"]
 depends_on = ["t-10", "t-13", "t-14"]
 test_contract = ["each phrase the partial quotes (no-channel line, failed-delivery line) is checked against the function that prints it", "a test fails if the arm-a-watcher instruction is dropped from the partial", "README states: desktop is macOS only, and delivered means macOS accepted it, so Focus or a muted app can still hide it; a dead run is reported once the laptop is back; a run retired while its host is unreachable may still push; anyone who knows an https://ntfy.sh topic can read it; `notify off` does not reach runs already dispatched", "prompt_instructions.txt and the size pins move in the same commit, and every `dross notify` form in the docs resolves (TestReadmeAdvertisesOnlyRealCommands)", "docs/dross.1 lists dross notify with set, show, test and off"]
-status = "pending"
+status = "done"

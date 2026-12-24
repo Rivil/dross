@@ -2,5 +2,834 @@
   "phase": "run-notifications",
   "base": "milestone/v1.10",
   "base_commit": "a66cbc838bceed267899a99c694c9ea948bcfbc3",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/notify/config.go",
+        "internal/notify/config_test.go",
+        "internal/notify/repofence.go",
+        "internal/notify/repofence_test.go",
+        "internal/secretscan/writers.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "2a1fe54b",
+      "completed_at": "2026-12-23T20:08:01.323499Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "Config",
+          "loc": "internal/notify/config.go:113",
+          "what": "per-machine notification channels in ~/.claude/dross/notify.toml and a check that refuses a repo naming one"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/cmd/notify_sample.go",
+        "internal/cmd/notify_sample_test.go",
+        "internal/remote/push.go",
+        "internal/cmd/notify.go",
+        "cmd/dross/testdata/cli_tree.txt",
+        "README.md",
+        "internal/cmd/hermetic_env_test.go"
+      ],
+      "commit": "faff1f5a",
+      "completed_at": "2026-12-24T10:46:57.23083Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "notifyTest",
+          "loc": "internal/cmd/notify_sample.go:32",
+          "what": "dross notify test sends a sample through every channel from the laptop and each granted host and fails if any did"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/cmd/notify_watch.go",
+        "internal/cmd/notify_watch_test.go",
+        "internal/cmd/notify.go",
+        "internal/cmd/telemetry.go",
+        "internal/cmd/telemetry_test.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "e2f7dd84",
+      "completed_at": "2026-12-24T11:16:10.082293Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "watchOnce",
+          "loc": "internal/cmd/notify_watch.go:80",
+          "what": "one launchd pass that notifies about ended runs and pushes only when the host did not and removes the job once no run is open"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/notify_retire_test.go"
+      ],
+      "commit": "f782835b",
+      "completed_at": "2026-12-24T08:58:53.775789Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "awaitSender",
+          "loc": "internal/cmd/verify_cleanup.go:132",
+          "what": "collect and cancel and replace wait for a send in progress after clearing the record and warn when the host could not be told to stop"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/notify_status.go",
+        "internal/cmd/notify_status_test.go"
+      ],
+      "commit": "d8fa92e5",
+      "completed_at": "2026-12-24T10:06:57.125577Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "printNotifications",
+          "loc": "internal/cmd/notify_status.go:24",
+          "what": "verify status prints each failed or cut-short delivery with its reason and the watcher's last check error"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/verify.go",
+        "internal/cmd/notify_dispatch.go",
+        "internal/cmd/notify_dispatch_test.go"
+      ],
+      "commit": "2afe34d7",
+      "completed_at": "2026-12-24T11:35:45.54678Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "noticesFor",
+          "loc": "internal/cmd/notify_dispatch.go:35",
+          "what": "works out which channels a dispatch promises and hands the host its push settings and installs the watcher"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/cmd/notify_e2e_test.go"
+      ],
+      "commit": "7056cacc",
+      "completed_at": "2026-12-24T12:04:42.334438Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "TestEveryEndIsToldOnce",
+          "loc": "internal/cmd/notify_e2e_test.go:437",
+          "what": "drives real jobs on a fake host through every end and retirement and counts each channel's sends"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "ARCHITECTURE.md",
+        "README.md",
+        "assets/prompts/_verify.detached.md",
+        "assets/testdata/prompt_instructions.txt",
+        "docs/dross.1",
+        "internal/cmd/verify_prompt_test.go"
+      ],
+      "commit": "a90a4b4b",
+      "completed_at": "2026-12-24T12:26:56.366987Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "Run notifications",
+          "loc": "README.md:304",
+          "what": "setup and limits of run notifications for users"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "internal/remote/push.go",
+        "internal/remote/push_test.go"
+      ],
+      "commit": "9a7f1eb8",
+      "completed_at": "2026-12-23T20:37:46.077773Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "pushFunc",
+          "loc": "internal/remote/push.go:112",
+          "what": "shell sender on the host that claims a run's push once and sends it with curl from a private config file"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/notify/message.go",
+        "internal/notify/message_test.go",
+        "internal/remote/pushtext.go",
+        "internal/remote/pushtext_test.go",
+        "internal/cmd/notify_text_test.go",
+        "internal/remote/push_test.go"
+      ],
+      "commit": "885adba7",
+      "completed_at": "2026-12-23T21:05:34.640349Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "End.Text",
+          "loc": "internal/notify/message.go:102",
+          "what": "one wording of a run's end that the host's shell and the laptop both produce byte for byte"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/localstore/store.go",
+        "internal/localstore/notify_test.go",
+        "internal/gatestate/storelock.go",
+        "internal/gatestate/storelock_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+        "internal/secretscan/writers.go"
+      ],
+      "commit": "289fce8f",
+      "completed_at": "2026-12-23T21:24:09.887586Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "ClaimNotification",
+          "loc": "internal/localstore/store.go:510",
+          "what": "claims a run's laptop notification per channel in one locked update and refuses a retired or replaced run"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/notify/launchd.go",
+        "internal/notify/launchd_test.go",
+        "internal/argfence/policy.go",
+        "internal/argfence/argfence_test.go",
+        "internal/secretscan/writers.go",
+        "internal/cmd/subprocargs_audit_test.go",
+        "internal/cmd/external_cli_audit_test.go",
+        "internal/cmd/exempt_budget_test.go"
+      ],
+      "commit": "6cf2b22c",
+      "completed_at": "2026-12-24T08:37:51.515795Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "Install",
+          "loc": "internal/notify/launchd.go:73",
+          "what": "installs one temporary LaunchAgent per repo that checks detached runs every 120s and Remove takes it away"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/notify/send.go",
+        "internal/notify/send_test.go",
+        "internal/notify/desktop.go",
+        "internal/notify/desktop_test.go",
+        "internal/argfence/policy.go",
+        "internal/argfence/argfence_test.go",
+        "internal/cmd/subprocargs_audit_test.go",
+        "internal/cmd/external_cli_audit_test.go",
+        "internal/cmd/exempt_budget_test.go"
+      ],
+      "commit": "09efedbe",
+      "completed_at": "2026-12-24T09:24:39.692466Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "Push",
+          "loc": "internal/notify/send.go:40",
+          "what": "sends one push or desktop notification from the laptop and answers delivered or failed with a reason from a closed list"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/remote/runtree.go",
+        "internal/remote/treesweep.go",
+        "internal/remote/cancel.go",
+        "internal/remote/push.go",
+        "internal/remote/push_retire_test.go"
+      ],
+      "commit": "186cf153",
+      "completed_at": "2026-12-24T07:30:36.309895Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "pushOffFunc",
+          "loc": "internal/remote/push.go:175",
+          "what": "first step of drop and keep and cancel that stops a run's push and waits for one under way"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/remote/remote.go",
+        "internal/remote/remote_test.go",
+        "internal/remote/push_detach_test.go"
+      ],
+      "commit": "c3981bc3",
+      "completed_at": "2026-12-24T07:57:49.666227Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "DetachScript",
+          "loc": "internal/remote/remote.go:412",
+          "what": "a detached job sends its own push once its exit and state are on disk and the status read reports how that went"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/cmd/notify.go",
+        "internal/cmd/notify_test.go",
+        "cmd/dross/main.go",
+        "cmd/dross/main_test.go",
+        "cmd/dross/testdata/cli_tree.txt",
+        "README.md"
+      ],
+      "commit": "aca11fb6",
+      "completed_at": "2026-12-24T08:18:23.357811Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "Notify",
+          "loc": "internal/cmd/notify.go:43",
+          "what": "dross notify set and show and off manage this machine's channels and take the token on stdin only"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-5",
+          "text": "Swallowed error: internal/notify/config.go:183 `defer os.Remove(tmp.Name())` discards its error with no adjacent comment. After a successful rename the failure is expected, but after a failed write, sync, close or rename it means a temp file holding all or part of the ntfy token stays in ~/.claude/dross with nothing reported. Surface a removal failure on the error paths, or comment why it is discarded (as internal/cmd/hooks.go:145 and internal/localstore/store.go:935 do). The same function's two `tmp.Close()` calls on the write and sync error paths, `defer f.Close()` in Load, and `_, _ = io.WriteString` in Token.Format are also uncommented discards; they are harmless, but each needs a short reason under the same rule.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/notify/config_test.go uses syscall.Umask with no build constraint, and syscall.Umask does not exist on Windows. .goreleaser.yaml ships a windows build and config.go has a windows branch, so the package's tests cannot compile there. Move the umask tests to a file with a unix build tag.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/notify/config_test.go calls syscall.Umask with no build constraint. That function does not exist on Windows, which .goreleaser.yaml ships, so the notify test package will not compile there (go vet or go test with GOOS=windows). The config.go code has a Windows branch that therefore cannot be tested. Move the umask and mode tests to a file tagged //go:build unix, as internal/mutation/gremlins_log_test.go does.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Load skips the wide-mode refusal on Windows, with a comment giving the reason, so the 0600 guarantee is not enforced on that platform.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-6",
+          "text": "internal/cmd/notify_sample.go sampleHosts treats every FindRoot error as 'no repo'. FindRoot (internal/cmd/root.go:112) also fails for an incomplete .dross root and when ensureState cannot write state.json. In a repo that does have granted hosts, those cases print 'no host was tested' and can still exit 0. The cause is printed and the choice is commented, so it is not silent, but consider limiting the lenient path to a root that is really absent and reporting the others as failed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "samplePushFrom passes every non-delivered result to hostPushReason (internal/cmd/notify_status.go:117), whose default arm words PushResultUnknown and PushStopped as 'no reason was recorded'. An empty push-result, for example when the host's temp disk is full, parses as PushResultUnknown (internal/remote/remote.go:711). The line still says failed and the exit is non-zero, but the reason is vague; hostPushLine words the unknown case separately.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "For PushFailedNoClaim the shared wording is 'the host could not write to the run's directory', but a sample uses a temp directory and has no run.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/notify_watch.go holdNotify holds the WithNotify lock from a parked goroutine so that the spawn-site audit (TestEverySpawnSiteGatedOrExempt) does not see processes started under the lock. The reason is commented and the lock semantics hold, but it works around the audit's call graph instead of teaching the audit about this case. It also makes the comment on settledDeliveries in internal/cmd/notify_status.go (\"nothing run under gatestate's locks starts a process\") untrue.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "look() skips a run only when every promised channel has a local delivery entry. A run whose push the host sent, or whose remaining channel was turned off after dispatch (including a run whose directory is gone), is therefore asked about over ssh on every pass while another run keeps the job alive. Nothing is sent twice. The gone case is still polled only when a channel is off, which the 'not looked at again' test does not cover.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "pushIsOurs: if Ended and Now were both zero, the difference is 0, so the push would wait forever, although the comment says an unknown end cannot be waited for. The status script always prints the host's now, so this is not reachable in practice.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "neverRan (internal/cmd/verify_cleanup.go:119-124) says a cleanup script that ran and failed 'has stopped the run's push all the same'. That is not always true of KeepScript (internal/remote/treesweep.go:124-125): it exits 1 before the push-off when the leg or run directory is a link, and exits 1 when __dross_push_off itself fails ('could not stop the notification of run ...'). In those cases replacedRun.cleanUp skips warnPush although the push was not confirmed stopped. The script's 'keep:' reason is still printed, so it is not silent, but the comment overstates the guarantee and warnPush could cover this refusal.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "cancelDetached passes a zero PushStatus, and the verify that used up a run's results does too. If the host had already delivered the push and then can't be reached, both warn that it may still come. This errs on the safe side, and the verify call site and the test table comment on it. The verify path may have read the status earlier and could pass it through to avoid the false warning.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRetiringWaitsForTheSender holds the lock until the record is cleared and then 400ms longer, so it catches both a missing wait and a wait placed before the clear. It covers all four retire paths plus a collect and a cancel that were replaced meanwhile.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "internal/cmd/notify_status.go hostPushLine treats every liveness other than LivenessAlive as 'nothing sending'. LivenessUnknown (internal/remote/liveness.go) is also what the probe returns when it cannot tell, e.g. a host with no /proc or no usable pid. The host's sender can work for up to pushBudget (240s), so on such a host a push still being sent is reported as 'sending was cut short'. ParseStatus also turns dead into unknown once there is an exit code, so the two cases cannot be told apart here. This follows the PushStatus doc comment and corrects itself on the next status. Consider softer wording or using Now minus Ended against the push budget.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "TestCollectIsTheSameAfterAFailedPush guards its fixture with strings.Contains(out, \"failed\"), which the failed desktop delivery satisfies alone. The guard would not notice if the host's 'failed http 403' were not shown in this scenario. TestStatusShowsTheHostsPush does cover that line; asserting 'push from helicon failed' here would make the guard exact.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "settledDeliveries waits on the notify lock without a time limit when the record holds a claim, so `verify status` can pause for as long as a laptop send is under way. This is deliberate and documented, and laptop push and desktop sends are each limited to 10s.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/verify_detach_test.go is listed in the task's files but is not changed; the new coverage is all in internal/cmd/notify_dispatch_test.go, which reuses detachRecorder as it stands",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "installFor runs while dispatchPlanned still holds the dispatch lock and before the replaced run's cleanUp, so a launchd that keeps refusing the job (about 10s of bootstrap retries) or a watcher pass holding the notify lock delays the command's return, but not the run, which is already started and recorded",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-4",
+          "text": "Swallowed error with no comment: internal/cmd/notify_e2e_test.go:544 `defer os.Remove(h.file(\"down\"))` discards the error. If a Fatal comes before h.open(\"down\") and the removal fails, ssh stays down for the next subtest with nothing reported. On the normal path it always gets not-exist. Report any error other than fs.ErrNotExist, or state the reason in a comment.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Swallowed error with no comment: internal/cmd/notify_e2e_test.go:89 `defer os.Unsetenv(toldJobEnv)` discards the error, although the matching os.Setenv just above is checked. The const's comment relies on the variable being in the job's environment and nothing else's: a leftover would make the stand-in date, curl and gate scripts act for the wrong run. Handle it or comment on why it is safe.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "text": "Quiet fallback with no comment: processEnded, internal/cmd/notify_e2e_test.go:149-152, returns false on any error reading /proc/\u003cpid\u003e/stat. That covers a host without /proc, but also a process that exited between the Kill probe and the read, and a permission error. Nothing is logged and the adjacent comment does not explain it. toldSeams turns this answer into a liveness verdict. State the reason, or treat only the missing /proc case as unknown.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "processEnded (notify_e2e_test.go:146) treats every syscall.Kill error as 'ended'. EPERM means the process exists; only ESRCH means it is gone. This is unlikely for the test's own jobs, but a wrong answer would let jobEnds return early.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "In 'between a pass's look and its claim', verb.run() is called from the swapped detachStatus, which the watcher runs in answerInTime's goroutine. A failing command there reaches h.t.Fatalf outside the test goroutine, which Go does not support: that goroutine exits, and the pass waits out the 45s host limit before carrying on. Return the error, or report it with Errorf.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "For the finished rows end.reason is empty, so strings.Contains(statusOut(t), end.reason) is always true. The status check only tests something for the failed, cut short and killed rows.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "For runs the host pushed, the host's body is compared with the laptop's desktop text, not with a laptop push. That is sound today because watcher.push and the desktop send both use watcher.text, but it would miss a later divergence between the two.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "In TestEveryEndIsToldOnce, 'first seen in a new process' is only driven for the finished, killed and killed-before-send ends. The failed-package and cut-short ends get a new-process pass only after in-process passes have already seen the end. The at-most-once count is still checked for them across processes.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The stub curl in internal/cmd/notify_e2e_test.go picks its call number with an unbounded 'while ! mkdir ... 2\u003e/dev/null' loop. If the sends directory were missing or unwritable it would spin until the cleanup kills the job group, and the test would report only a waitFor timeout. A cap like the one in gate() would make that failure clearer.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "assets/prompts/_verify.detached.md says that when the `no notification will be sent` line goes on with how to turn a channel on, this machine has no channel configured. noticesFor (internal/cmd/notify_dispatch.go:48) also clears a configured desktop channel on a non-macOS machine, and line() then prints the same `turn one on` text. In that rare case the partial's explanation is slightly off, though a stderr warning gives the real reason.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The partial quotes the `notify:` label of the dispatch line, but the new quote test calls dispatchNotices.line directly, so renaming the label printed at internal/cmd/verify.go:840 would not fail that test.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-7",
+          "text": "Swallowed error in internal/remote/push.go, pushFunc: `mkdir \"$d/push-claim\" || return 0` treats every mkdir failure as 'somebody else claimed it'. With a full disk, a permission error or a read-only filesystem no claim exists, no push is sent, no push-result is written, stderr goes to /dev/null and push-conf (with the token) stays. The comments cover only the already-claimed case. PushClaimScript does tell the two apart (`elif [ ! -d claim ]` ... exit 1). After a failed mkdir, check whether the claim directory exists: if it does not and the run directory does, try to record a failure and remove push-conf, or state in a comment why staying silent is right (for example, the laptop can still claim it).",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "BLOCKING",
+          "criterion": "c-7",
+          "text": "Swallowed error in internal/remote/push.go, pushFunc: the result of `rm -f \"$conf\"` before the result is written is ignored, with stderr dropped. The doc comment promises 'a result says that no copy of the token is left', but if rm fails the result is still written and that promise is false. PushClaimScript handles the same failure with `|| exit 1`. Check it here and make the leftover copy visible, or comment the discard and drop the guarantee.",
+          "resolution": "fixed in the fix round"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "PushClaimScript: if mkdir succeeds but writing the `laptop` mark fails, the script exits 1 and leaves an unmarked claim. The next ask then answers `taken`, so neither side sends and the push is lost, although the doc comment says 'asking again is safe'. Removing the claim directory (rmdir) when the mark fails would make the retry work. No test covers this path.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "pushFunc: a failed write or mv of push-result is not reported anywhere (`return 0` follows). The doc says the function always succeeds, but not what a claim with no result means. The reader in the sibling task must treat a claim without a result as an unknown outcome.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "TestPushArrivesIntact: `status` is a plain variable read in the httptest handler goroutine, including after the send on `got`, and written by the subtest. Nothing in Go synchronizes those accesses, and CI runs `go test -race` (.github/workflows/ci.yml:102), so the race detector may report it. Use an atomic or a separate server per case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A host sender killed between its claim and its cleanup leaves push-conf behind, and PushClaimScript answers `taken` without removing it. Deleting the private copy then depends on run-directory cleanup outside this task.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/remote/push_test.go TestPushArrivesIntact: the .curlrc check looks vacuous. The planted .curlrc sets a dead proxy, but the test also exports NO_PROXY=127.0.0.1, and curl applies NO_PROXY to a proxy set by option or .curlrc too. The request would reach the 127.0.0.1 server even if .curlrc were read. The -q contract is still covered by the argv check in TestPushKeepsTheChannelPrivate; a .curlrc setting that NO_PROXY cannot cancel would make this check real.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestPushGivesUpWithinFourMinutes says it covers failures that are quick and failures that take the whole attempt, but the stub always advances the clock by the full --max-time, so only the slow case is driven.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "If the host's sender is killed after claiming, push-conf stays in the run directory, and PushClaimScript's 'taken' branch does not remove it. Whatever retires the run has to remove that copy to satisfy the notify_config decision.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/notify/message.go elapsed() and the shell in internal/remote/pushtext.go both read a missing started stamp as 'it never started', whatever the outcome. If the host could not write the stamp (full disk) but the run still ended with exit 0, the text says it finished and also that it never started. Rare, and both sides agree.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "In internal/remote/pushtext.go a malformed or blank packages line is counted, and may be listed as a failed package, whereas ParseStatus returns an error for it. The two only differ on a corrupted file, and the parity table does not cover that case.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "Delivery.Describe (internal/localstore/store.go:313) handles DeliveryClaimed through the default arm. All three states defined at store.go:289-296 get their intended text, so nothing is unhandled today, but an unknown or later-added state would silently read as 'cut short, it may not have arrived'. An explicit DeliveryClaimed case, with a default that names the unknown state, would surface it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "The SweepableLeftovers comment (store.go:707-709) says a dispatch killed after recording its run leaves that run's own HostLeftovers entry behind. ClaimNotification refuses while that note exists, so such a run gets no laptop notification until the note is removed, and the refusal text wrongly says it is being collected or cancelled. The refusal itself is what the test_contract asks for.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "The existing cancel path (internal/cmd/verify.go:1677-1681) calls forgetLeftover before ClearDetachedRunID, so a claim can succeed in the gap between them. This is safe only if the caller takes WithNotify after clearing, as the WithNotify comment requires. No caller in this diff does so yet, so the task that wires up cancel and collect must.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/notify/launchd.go loaded(): any `launchctl print` failure reads as not loaded, and the comment justifies this only by 'the bootstrap that follows then fails with the reason'. In Remove no bootstrap follows, so if launchctl cannot run, or print fails for another reason, Remove returns nil after deleting the plist while the job may still be loaded. Consider treating only exit code 113 (not found) as absent in Remove, or extend the comment to cover that caller.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The plist embeds the dispatching shell's PATH and SSH_AUTH_SOCK, so a second dispatch from a shell with a different value counts as a changed job and boots out the loaded one, which can end a check in progress. This matches the documented 'would not change' rule, but it is broader than the changed-binary case the tests cover.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRemoveDeletesThePlistFirst calls l.files() from the goroutine running Remove, and that helper can call t.Fatal, which is not valid off the test goroutine. It only matters if ReadDir fails unexpectedly.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/notify/desktop.go: the default arm gives one reason, \"osascript could not be run, or was killed\", for both a missing binary and a signal death. The wording is honest and tested, but the user cannot tell the two apart.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/notify/send_test.go: the unknown-host case swaps http.DefaultTransport for one that returns a synthetic DNSError, so it tests the classification of the error and not a real lookup. The test comments on why, and the choice is reasonable.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "KeepScript (internal/remote/treesweep.go:125) writes `off` and deletes push-conf before it checks whether the run is still alive. If keep then refuses with 'still running' or 'could not tell whether run is over', a live run has permanently lost its push, and the refusal does not say so. The current caller (internal/cmd/verify_replace.go) only keeps runs already judged over, so this is a rare path. The KeepScript doc comment should state that a refusal still retires the push.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "CancelScript (internal/remote/cancel.go:95) ignores the exit status of __dross_push_off. That is sound because the run directory is removed afterwards, and the pushOffFunc doc explains it, but unlike DropScript there is no reason given in CancelScript's own comment.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestRetireWaitsForACallUnderWay covers cancel only for a run with no pid recorded. The order 'wait for the push, then signal' for a live job in mid-call is not directly asserted. The test_contract asks for this only of Drop.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "One bullet in the pushOffFunc doc comment (internal/remote/push.go:172) is not wrapped like the lines around it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "TestPushStartsWhenTheRunIsOver in internal/remote/push_detach_test.go is the only test that fails if `exec 9\u003e\u0026-` is dropped, and it needs a real flock (needFlock). On a machine without flock, such as stock macOS, that property is unproven, so it relies on a Linux run.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "ParseStatus reads a pushclaim value other than host or laptop as unclaimed, with nothing logged. StatusScript only ever emits those two words, so the set is fully handled, and the CANARY table case pins this behaviour.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "internal/cmd/notify.go, notifyOff: a bare `off` on a file that cannot be loaded replaces it without telling the user. The discard is commented and tested, but the output looks like a normal turn-off, so the load error (bad TOML, unknown key, wide mode) is never shown. One printed line saying the unreadable file was replaced would fix it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "`notify show --json` registers its own usage string instead of jsonFlagUsage, whose comment in internal/cmd/jsonout.go says every `show --json` uses it. The shared text says 'instead of toml', which does not fit this command's plain output, so the difference is reasonable, but the comment is no longer accurate.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The repo check walks every ancestor of the working directory, not only the resolved dross root. It is therefore stricter than other commands: a malformed .dross/project.toml in any parent directory also blocks every notify verb, including `off`. This is documented in the notifyPath comment.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }
