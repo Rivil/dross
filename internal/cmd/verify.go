@@ -27,6 +27,7 @@ import (
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
 	"github.com/Rivil/dross/internal/mutationtiming"
+	"github.com/Rivil/dross/internal/notify"
 	"github.com/Rivil/dross/internal/pathfence"
 	"github.com/Rivil/dross/internal/phase"
 	"github.com/Rivil/dross/internal/project"
@@ -123,6 +124,13 @@ func Verify() *cobra.Command {
 			proj, err := project.Load(filepath.Join(root, project.File))
 			if err != nil {
 				return err
+			}
+			if detach {
+				// dispatchPlanned checks this too, but by then a host has been asked
+				// about the recorded run, and the granted one has been probed.
+				if err := notify.RefuseRepoChannels(filepath.Dir(root)); err != nil {
+					return err
+				}
 			}
 			// On the path every flag shares, so --detach and --skip-mutation
 			// take this check too, and before the phase is read, so no adapter
@@ -685,13 +693,20 @@ type plannedDispatch struct {
 // dispatchPlanned is dispatchDetached for a run that was planned. With p nil it
 // looks at the recorded run and takes the tree itself, and records neither a plan
 // nor an estimate.
+//
+// The repo is checked for channels of its own before any host is contacted. Whatever
+// else goes wrong with the notifications of the run costs a warning (see
+// dispatchNotices).
 func dispatchPlanned(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, p *plannedDispatch) error {
 	repoDir := filepath.Dir(root)
+	notices, err := noticesFor(repoDir)
+	if err != nil {
+		return err
+	}
 
 	// Checked before the push, which is the expensive part: a phase that
 	// already has a run in flight must not rsync a tree to a host first.
 	var old *replacedRun
-	var err error
 	if p == nil {
 		old, err = runToReplace(root, phaseID)
 	} else {
@@ -706,7 +721,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 	// doctor wording — not discovered in a host log hours later. The script
 	// itself refuses too (exit 127), but that refusal is only readable after
 	// a status round trip.
-	ready, err := remoteProbeFn(*target, []string{remote.LockTool})
+	ready, err := remoteProbeFn(*target, append([]string{remote.LockTool}, notices.tools()...))
 	if err != nil {
 		return fmt.Errorf("probe %s for %s: %w", target.Host, remote.LockTool, err)
 	}
@@ -716,6 +731,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 				remote.LockTool, target.Host)
 		}
 	}
+	notices.probed(target.Host, ready.Missing)
 
 	// The tree is taken before the push, so the record names what the host
 	// measures: an edit made while the tree crosses lands after the capture
@@ -745,7 +761,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		return err
 	}
 	script, err := remote.DetachScript(stamped, runDir, []string{"bash", "-c",
-		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
+		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore, notices.push()...)
 	if err != nil {
 		return err
 	}
@@ -767,6 +783,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		// Read off the steps dispatched, so it cannot disagree with the report
 		// names they write to.
 		FileScoped: slices.ContainsFunc(steps, func(s mutation.PackageStep) bool { return isScopedReport(s.ReportRel) }),
+		Channels:   notices.channels(),
 	}
 	if p.plan != nil {
 		if err := rec.SetPlan(p.plan); err != nil {
@@ -820,6 +837,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 	if !notBefore.IsZero() {
 		Printf("  starts:  %s (host clock)\n", notBefore.Format(time.RFC3339))
 	}
+	Printf("  notify:  %s\n", notices.line(notices.watch(repoDir)))
 	if old != nil {
 		Printf("  replaces: %s on %s, which %s\n", old.rec.RunID, old.rec.Host, old.why)
 		old.cleanUp(root, rec, owed)
