@@ -1,3 +1,4 @@
+task_seq = 20
 [phase]
 id = "run-notifications"
 
@@ -286,3 +287,47 @@ covers = ["c-3", "c-6", "c-7", "c-8"]
 depends_on = ["t-10", "t-13", "t-14"]
 test_contract = ["each phrase the partial quotes (no-channel line, failed-delivery line) is checked against the function that prints it", "a test fails if the arm-a-watcher instruction is dropped from the partial", "README states: desktop is macOS only, and delivered means macOS accepted it, so Focus or a muted app can still hide it; a dead run is reported once the laptop is back; a run retired while its host is unreachable may still push; anyone who knows an https://ntfy.sh topic can read it; `notify off` does not reach runs already dispatched", "prompt_instructions.txt and the size pins move in the same commit, and every `dross notify` form in the docs resolves (TestReadmeAdvertisesOnlyRealCommands)", "docs/dross.1 lists dross notify with set, show, test and off"]
 status = "done"
+
+[[task]]
+id = "t-17"
+wave = 9
+title = "Fail notify test in a repo with a damaged .dross"
+files = ["internal/cmd/notify_sample.go", "internal/cmd/notify_sample_test.go"]
+description = "sampleHosts reads every FindRoot error as 'no repo', so with a damaged .dross no granted host is tested and the exit can be 0. Only a directory with no .dross in it or above it is 'no repo'. IncompleteRootError unwraps to ErrNoRoot, so ask for it first. Every other failure is a failed line for the granted host, with its reason."
+covers = ["c-6"]
+test_contract = ["project.toml missing beside a local.toml that grants a host: the laptop's samples are still sent, a failed line names what is missing, and the exit is non-zero; asking errors.Is(err, ErrNoRoot) alone fails this", "state.json that is missing and cannot be written: a failed line with the reason, and a non-zero exit", "no .dross here or above: still 'no host was tested', and the exit follows the other lines"]
+status = "pending"
+depends_on = ["t-10"]
+
+[[task]]
+id = "t-18"
+wave = 9
+title = "Warn when the host's push could not be stopped"
+files = ["internal/remote/push.go", "internal/remote/runtree.go", "internal/remote/treesweep.go", "internal/remote/cancel.go", "internal/remote/push_retire_test.go", "internal/remote/runtree_test.go", "internal/remote/treesweep_test.go", "internal/remote/remote_test.go", "internal/cmd/verify.go", "internal/cmd/verify_cleanup.go", "internal/cmd/verify_replace.go", "internal/cmd/notify_retire_test.go"]
+description = "neverRan takes a cleanup script that ran and failed for one that stopped the push. Keep exits 1 when it could not, Drop and Cancel ignore it, and an ssh client killed by a signal (exit code -1) looks the same. Go by proof instead: each script says on stdout that the push is stopped, once __dross_push_off has worked, and the caller warns whenever that word is missing and the push is still open."
+covers = ["c-10"]
+test_contract = ["real bash, for keep, drop and cancel: with a run directory in which off cannot be written and push-conf can be neither removed nor emptied, the script does not say that the push is stopped; with a normal or a missing run directory it does", "collect, cancel and replace, when the script answered without that word: exactly one warning that the push may still arrive, and the command still completes", "the script said that the push is stopped and then failed at the tree: no push warning, as today", "ssh ended by a signal (exit code -1): the warning is there", "an unreachable host, a push already delivered, and a run that was promised no push keep today's messages"]
+status = "pending"
+depends_on = ["t-7", "t-12"]
+
+[[task]]
+id = "t-19"
+wave = 9
+title = "Pin the server-error reason and token limit, say when off replaces a broken file"
+files = ["internal/notify/send_test.go", "internal/cmd/notify.go", "internal/cmd/notify_test.go"]
+description = "Closes the two mutants that the verify of 2026-12-24 left open: send.go:81 (code/100 == 5) and notify.go:279 (len(b) > maxTokenInput). Also makes a bare 'dross notify off' say that it replaced a config file it could not load, and why. The reason never holds a value from the file."
+covers = ["c-5", "c-7"]
+test_contract = ["500 and 503 give 'the server has a problem of its own', and 418 gives 'the server did not accept the push'; changing == 5 to != 5 in HTTPReason fails this", "stdin of exactly 4096 bytes is accepted as a token and 4097 bytes are refused with the file unchanged; changing > to >= in readToken fails this", "a bare off over an unparseable file, and over one that others can read: the output says that the file was replaced and gives the load error, with no CANARY token in it; off over a good file prints today's lines"]
+status = "pending"
+depends_on = ["t-6", "t-9"]
+
+[[task]]
+id = "t-20"
+wave = 9
+title = "Correct the launchd job's edge cases and build the tests for Windows"
+files = ["internal/notify/launchd.go", "internal/notify/launchd_test.go", "internal/notify/config_test.go", "internal/notify/config_unix_test.go"]
+description = "loaded() reads any launchctl print failure as 'not loaded', so Remove can report success with the job still there. Only exit code 113 means that there is no such job (seen on macOS 27.3). The checkInterval comment is wrong too: man launchd.plist says that a StartInterval firing during sleep is missed, so the next one comes up to 120s after the wake. The umask tests move to a file with a unix build tag."
+covers = ["c-4"]
+test_contract = ["Remove when launchctl print fails with a code other than 113, or cannot be run: it returns an error naming launchctl, and the plist is gone already; reading that failure as 'not loaded' fails this", "Remove when print exits 113 succeeds and never calls bootout", "Install when print fails with another code still ends installed, or gives the bootstrap's error", "GOOS=windows go vet ./internal/notify is clean, and the umask and mode tests still run on macOS and Linux"]
+status = "pending"
+depends_on = ["t-1", "t-5"]
