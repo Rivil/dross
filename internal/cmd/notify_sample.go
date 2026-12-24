@@ -95,12 +95,19 @@ func sampleBody(origin string) string {
 // of them. With none, why says so.
 //
 // Without a repo there are no grants, which is no failure: the channels are this
-// machine's and can be tested anywhere. Whatever kept the repo from being found is
-// printed as the why.
+// machine's and can be tested anywhere. A repo with a damaged .dross is still a
+// repo, and may have granted a host that was not tested, so that is an error.
 func sampleHosts() (hosts []*remote.Target, why string, err error) {
-	root, noRepo := FindRoot()
-	if noRepo != nil {
-		return nil, "hosts are granted per repo: " + onOneLine(noRepo.Error()), nil
+	root, err := FindRoot()
+	// Asked for first, because it unwraps to ErrNoRoot.
+	var damaged *IncompleteRootError
+	switch {
+	case errors.As(err, &damaged):
+		return nil, "", err
+	case errors.Is(err, ErrNoRoot):
+		return nil, "hosts are granted per repo: " + onOneLine(err.Error()), nil
+	case err != nil:
+		return nil, "", err
 	}
 	hosts, err = localstore.ReadRemoteGrants(root, filepath.Dir(root))
 	if err == nil && len(hosts) == 0 {

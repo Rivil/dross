@@ -324,6 +324,27 @@ func TestPushConfRefusesUnsafeValues(t *testing.T) {
 	}
 }
 
+func TestPushSampleScriptRefusesWhatItCannotSend(t *testing.T) {
+	host := Target{Host: "helicon", Workdir: "/srv/dross"}
+	for name, tc := range map[string]struct {
+		target Target
+		spec   PushSpec
+	}{
+		"an unsafe host":     {Target{Host: "-oProxyCommand=x", Workdir: "/srv/dross"}, pushSpec},
+		"an unsafe channel":  {host, PushSpec{Server: "http://ntfy.sh", Topic: "t", Token: pushToken}},
+		"no channel to test": {host, PushSpec{}},
+	} {
+		script, err := PushSampleScript(tc.target, tc.spec, "title", "body")
+		if err == nil || script != "" {
+			t.Errorf("%s: script %q, err %v; want only an error", name, script, err)
+		}
+	}
+	script, err := PushSampleScript(host, pushSpec, "title", "body")
+	if err != nil || !strings.Contains(script, "__dross_push . 'title' 'body' once\n") {
+		t.Errorf("a good target and channel: err %v, script:\n%s", err, script)
+	}
+}
+
 // TestPushArrivesIntact through the real curl.
 func TestPushArrivesIntact(t *testing.T) {
 	if _, err := exec.LookPath("curl"); err != nil {

@@ -403,6 +403,43 @@ func TestNotifyTestWithoutAHost(t *testing.T) {
 		})
 	}
 
+	// A damaged .dross is a repo still, and its grant may be sitting right there.
+	for _, tc := range []struct {
+		name   string
+		damage func(*sampler) error
+		want   string
+	}{
+		{"project.toml is missing", func(s *sampler) error {
+			return os.Remove(filepath.Join(s.root, "project.toml"))
+		}, "missing .dross/project.toml"},
+		// A link into a directory that isn't there: missing to a reader, and no write
+		// can create it, not even root's.
+		{"state.json can't be written", func(s *sampler) error {
+			path := filepath.Join(s.root, "state.json")
+			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			return os.Symlink(filepath.Join(s.dir, "not-there", "state.json"), path)
+		}, "state.json: no such file or directory"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSampler(t, "helicon")
+			if err := tc.damage(s); err != nil {
+				t.Fatal(err)
+			}
+			lines, err := s.run()
+			if err == nil || !strings.Contains(err.Error(), "1 of 3") {
+				t.Errorf("err = %v, want one saying 1 of 3", err)
+			}
+			wantSampleLines(t, lines, "desktop from this machine: delivered", "push from this machine: delivered",
+				"push from the granted host: failed: ")
+			wantOutput(t, lines[2], tc.want)
+			if got := s.read("ssh-calls"); got != "" {
+				t.Errorf("contacted %q from a damaged repo", got)
+			}
+		})
+	}
+
 	t.Run("grants that can't be read", func(t *testing.T) {
 		s := newSampler(t, "helicon")
 		b, err := os.ReadFile(localstore.Path(s.root))

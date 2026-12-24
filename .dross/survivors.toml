@@ -7576,15 +7576,6 @@
   category = "notify-hand-killed"
 
 [[accepted]]
-  key = "9c03ac9ccca30d5a"
-  file = "internal/notify/desktop.go"
-  op = "CONDITIONALS_BOUNDARY"
-  text = "case errors.As(err, &exit) && exit.ExitCode() > 0:"
-  line = 43
-  reason = "Equivalent mutant: the arm asks for exit.ExitCode() > 0 on an error that errors.As matched as an exit error. A process that exited 0 gives no error at all and one killed by a signal gives -1, so 0 never reaches the comparison and >= decides the same. Applied by hand on 2026-12-24: the package stays green, as it must."
-  accepted_in = "run-notifications"
-
-[[accepted]]
   key = "ba75c1e1abda300d"
   file = "internal/notify/desktop.go"
   op = "CONDITIONALS_NEGATION"
@@ -7592,24 +7583,6 @@
   line = 43
   accepted_in = "run-notifications"
   category = "notify-hand-killed"
-
-[[accepted]]
-  key = "128d0bfca6061ceb"
-  file = "internal/notify/launchd.go"
-  op = "ARITHMETIC_BASE"
-  text = "var bootstrapPause = 500 * time.Millisecond"
-  line = 41
-  reason = "Tuning knob in a package-level var initializer (bootstrapPause = 500ms), which go-cover gives no block. launchd_test.go sets it to 0 on purpose so the retry tests do not sleep; what the retries do is asserted there, and the length of the pause is not something a test observes."
-  accepted_in = "run-notifications"
-
-[[accepted]]
-  key = "6dd20dbcd331f536"
-  file = "internal/notify/launchd.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "if err != nil {"
-  line = 50
-  reason = "Body of the launchAgentsDir seam, which every test replaces so that none can write to the real ~/Library/LaunchAgents. The mutant returns an empty path whenever the home directory is known. Seen working for real on 2026-12-24: the dispatch of run r-20261224-131120-912b6bd5 wrote its job to ~/Library/LaunchAgents, launchd ran it, and it removed itself."
-  accepted_in = "run-notifications"
 
 [[accepted]]
   key = "7bf3624e149da48a"
@@ -7810,24 +7783,6 @@
   category = "nonviable-string-concat"
 
 [[accepted]]
-  key = "2e6659ee341532d1"
-  file = "internal/remote/push.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "if err := t.Validate(); err != nil {"
-  line = 214
-  accepted_in = "run-notifications"
-  category = "notify-hand-killed"
-
-[[accepted]]
-  key = "05d3a22eca5bcaae"
-  file = "internal/remote/push.go"
-  op = "CONDITIONALS_NEGATION"
-  text = "if err != nil {"
-  line = 219
-  accepted_in = "run-notifications"
-  category = "notify-hand-killed"
-
-[[accepted]]
   key = "df005407d8f3a417"
   file = "internal/remote/push.go"
   op = "ARITHMETIC_BASE"
@@ -7907,3 +7862,30 @@
   line = 225
   accepted_in = "run-notifications"
   category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "9c03ac9ccca30d5a"
+  file = "internal/notify/desktop.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case errors.As(err, &exit) && exit.ExitCode() > 0:"
+  line = 43
+  reason = "Equivalent mutant: the arm asks for exit.ExitCode() > 0 on an error that errors.As matched as an exit error. A process that exited 0 gives no error at all and one killed by a signal gives -1, so 0 never reaches the comparison and >= decides the same. TestDesktopFailureNamesTheExitCodeOnly drives both sides, exit 1 and killed by a signal. Applied by hand on 2026-12-24: the package stays green, as it must."
+  accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "128d0bfca6061ceb"
+  file = "internal/notify/launchd.go"
+  op = "ARITHMETIC_BASE"
+  text = "var bootstrapPause = 500 * time.Millisecond"
+  line = 41
+  reason = "Tuning knob in a package-level var initializer (bootstrapPause = 500ms), which go-cover gives no block. The fake launchd sets it to 0 on purpose so the retry tests do not sleep. What the retries do is asserted by TestInstallWaitsForTheOldJobToUnload; the length of the pause is not something a test observes."
+  accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "6dd20dbcd331f536"
+  file = "internal/notify/launchd.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "if err != nil {"
+  line = 50
+  reason = "Body of the launchAgentsDir seam, which the fake launchd behind TestInstallTwiceLeavesTheJobAlone and every other install test replaces, so that none can write to the real ~/Library/LaunchAgents. The mutant returns an empty path whenever the home directory is known. No test runs this line; it was seen working for real on 2026-12-24: the dispatch of run r-20261224-131120-912b6bd5 wrote its job to ~/Library/LaunchAgents, launchd ran it, and it removed itself."
+  accepted_in = "run-notifications"
