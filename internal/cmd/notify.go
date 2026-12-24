@@ -47,7 +47,7 @@ func Notify() *cobra.Command {
 		Long: `The channels are this machine's, kept in ~/.claude/dross/notify.toml, and
 apply to every repo on it. A repo whose .dross/ names a channel is refused.`,
 	}
-	c.AddCommand(notifySet(), notifyShow(), notifyOff())
+	c.AddCommand(notifySet(), notifyShow(), notifyTest(), notifyOff())
 	return c
 }
 

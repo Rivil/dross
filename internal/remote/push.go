@@ -84,7 +84,7 @@ func writePushConf(runDir string, s PushSpec) (string, error) {
 		"{ rm -f " + conf + "; false; }; } 2>/dev/null", nil
 }
 
-// pushFunc defines `__dross_push <run directory> <title> <body>`, which sends
+// pushFunc defines `__dross_push <run directory> <title> <body> [once]`, which sends
 // the run's push unless somebody else has claimed it. It always succeeds and
 // prints nothing: how it went is in push-result.
 //
@@ -101,6 +101,7 @@ func writePushConf(runDir string, s PushSpec) (string, error) {
 //     any other error the push may have arrived.
 //   - The next attempt has to end inside pushBudget. A clock that went backwards
 //     ends the retries too, since the time spent is no longer known.
+//   - `once` ends it after the first attempt, for a caller somebody is waiting on.
 //   - push-conf goes before the result is written, and one that cannot be removed
 //     is emptied. If that fails too, nothing here can do more: the result is
 //     still written, and the copy goes with the run directory.
@@ -136,6 +137,7 @@ case "$rc:$out" in
 28:"000 0"*) ;;
 *) break ;;
 esac
+[ "$4" != once ] || break
 spent=$(( $(date +%s) - start ))
 [ "$spent" -ge 0 ] && [ "$spent" -le ` + strconv.Itoa(pushBudget-pushAttemptLimit-pushRetryWait) + ` ] || break
 i=0
@@ -193,6 +195,55 @@ const pushForgetFunc = `__dross_push_forget() {
 rm -f "$1/` + pushConfFile + `" || : > "$1/` + pushConfFile + `"
 } 2>/dev/null
 `
+
+// pushSamplePrefix is how the sample script reports its result on stdout.
+const pushSamplePrefix = "sample: "
+
+// PushSampleScript builds the script that sends one push from the host the way a
+// run does, to find out whether the host can. It uses the sender of a run, for a
+// single attempt, on a temp directory in place of a run directory.
+//
+//   - The temp directory goes however the script ends. A signal is trapped so that
+//     bash lets an attempt under way end first. A lost connection that sends none
+//     is met when the result is printed, or not at all; the end is the same.
+//   - The environment is a run's, because a proxy may be set in it. The workdir is
+//     not entered: before the first push of the sources there is none.
+//   - The script works from inside the temp directory, whose name only the host
+//     knows.
+func PushSampleScript(t Target, s PushSpec, title, body string) (string, error) {
+	if err := t.Validate(); err != nil {
+		return "", err
+	}
+	const dir = "."
+	conf, err := writePushConf(dir, s)
+	if err != nil {
+		return "", err
+	}
+	t.Workdir = "/"
+	var b strings.Builder
+	writePreamble(&b, t)
+	return b.String() + " || exit 1\n" +
+		"__tmp=\n" +
+		"trap 'cd / && [ -n \"$__tmp\" ] && rm -rf \"$__tmp\"' EXIT\n" +
+		"trap 'exit 1' HUP INT TERM PIPE\n" +
+		"__tmp=$(mktemp -d \"${TMPDIR:-/tmp}/dross-notify.XXXXXX\") || exit 1\n" +
+		"cd \"$__tmp\" || exit 1\n" +
+		conf + "\n" + pushFunc +
+		"__dross_push " + dir + " " + shellQuote(title) + " " + shellQuote(body) + " once\n" +
+		"printf '" + pushSamplePrefix + "%s\\n' \"$(cat " + pushResultFile + " 2>/dev/null)\"\n", nil
+}
+
+// ParsePushSample reads the result out of PushSampleScript's output, past whatever
+// a login shell printed first.
+func ParsePushSample(out string) (PushStatus, error) {
+	for _, line := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), pushSamplePrefix); ok {
+			result, code := parsePushResult(v)
+			return PushStatus{Claimed: true, Result: result, Code: code}, nil
+		}
+	}
+	return PushStatus{}, errors.New("remote: the host did not say how the push went")
+}
 
 // PushClaim is what became of the laptop's try to take over a run's push.
 type PushClaim string
