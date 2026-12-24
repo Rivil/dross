@@ -13,6 +13,7 @@ import (
 	"github.com/Rivil/dross/assets"
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/mutation"
+	"github.com/Rivil/dross/internal/notify"
 	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/verify"
 )
@@ -1125,6 +1126,206 @@ func TestVerifyDetachedWatchesPastUnconfirmed(t *testing.T) {
 	want := "exits once it is none of `scheduled`, `running` and `" + quotedUnconfirmed + "`"
 	if !strings.Contains(detachedPartial(t), want) {
 		t.Errorf("_verify.detached.md no longer says the watcher %s", want)
+	}
+}
+
+// TestVerifyDetachedArmsAWatcher: a notification reaches the user and never the
+// session, so the watcher is still what brings an agent back to the run.
+func TestVerifyDetachedArmsAWatcher(t *testing.T) {
+	partial := detachedPartial(t)
+	for _, want := range []string{
+		"**Arm a watcher in the same turn as the dispatch — never hand back \"collect it later\".**",
+		"Start a background watcher",
+		"polls `dross verify status` every ~2 minutes",
+		"re-armed on each expiry until the run reaches a final state",
+		"so arm the watcher whatever the dispatch says",
+	} {
+		if !strings.Contains(partial, want) {
+			t.Errorf("_verify.detached.md no longer says %q", want)
+		}
+	}
+}
+
+// notificationQuote is one thing dross prints about notifications, as the detached
+// partial quotes it.
+type notificationQuote struct {
+	// quote is what the partial has between backticks, and printed what fills it in.
+	quote, printed string
+	// said is what dross printed.
+	said func(t *testing.T) string
+}
+
+func notificationQuotes() []notificationQuote {
+	status := func(channel, checkError string, push remote.PushStatus, deliveries ...localstore.Delivery) func(t *testing.T) string {
+		return func(t *testing.T) string {
+			notifiedRun(t, []string{channel}, checkError, deliveries...)
+			st, _ := finishedStatus()
+			st.Push = push
+			stubStatus(t, st, nil)
+			return statusOut(t)
+		}
+	}
+	const desktop, push = localstore.ChannelDesktop, localstore.ChannelPush
+	return []notificationQuote{
+		{"no notification will be sent", "no notification will be sent; turn one on with `dross notify set`",
+			func(*testing.T) string { return (&dispatchNotices{}).line(false) }},
+		{"a run that dies will not be reported", "push; a run that dies will not be reported",
+			func(*testing.T) string {
+				n := &dispatchNotices{cfg: notify.Config{Ntfy: notify.Ntfy{Server: defaultNtfyServer, Topic: "runs"}}}
+				return n.line(false)
+			}},
+		{"push from <host> failed: <reason>", "  push from helicon failed: the server does not allow",
+			status(push, "", remote.PushStatus{Claimed: true, Result: remote.PushFailedHTTP, Code: 403})},
+		{"<channel> notification from this machine failed: <reason>", "  desktop notification from this machine failed: timed out\n",
+			status(desktop, "", remote.PushStatus{}, failedDelivery(desktop, "timed out"))},
+		{"sending was cut short, it may not have arrived", "  push from helicon: sending was cut short, it may not have arrived\n",
+			status(push, "", remote.PushStatus{Claimed: true})},
+		{"sending was cut short, it may not have arrived", "  desktop notification from this machine: sending was cut short, it may not have arrived\n",
+			status(desktop, "", remote.PushStatus{}, claimedDelivery(desktop))},
+		{"the watcher could not reach <host>: <reason>", "  the watcher could not reach helicon: no answer\n",
+			status(desktop, "no answer", remote.PushStatus{})},
+	}
+}
+
+// TestDetachedPartialQuotesWhatNotificationsPrint compares each quote with both
+// sides, as TestDocsQuoteWhatStatusPrints does.
+func TestDetachedPartialQuotesWhatNotificationsPrint(t *testing.T) {
+	partial := detachedPartial(t)
+	for _, q := range notificationQuotes() {
+		t.Run(q.printed, func(t *testing.T) {
+			if !strings.Contains(partial, "`"+q.quote+"`") {
+				t.Errorf("_verify.detached.md does not quote `%s`", q.quote)
+			}
+			if out := q.said(t); !strings.Contains(out, q.printed) {
+				t.Errorf("dross no longer prints %q, which the partial quotes:\n%s", q.printed, out)
+			}
+		})
+	}
+}
+
+// TestVerifyDetachedExplainsNotifications: without these an agent takes a notice that
+// a run finished for a pass, or dispatches a run again because its push failed.
+func TestVerifyDetachedExplainsNotifications(t *testing.T) {
+	partial := detachedPartial(t)
+	collect, ok := strings.CutPrefix(notify.Run{Phase: "<phase>"}.Next(notify.Finished), "Next: ")
+	if !ok {
+		t.Fatal("a notification no longer ends with the command to run next")
+	}
+	for _, want := range []string{
+		"A notification that says `finished` is not a verdict.",
+		"the command it names is `" + collect + "`",
+		"A notification that did not get through changes nothing about the run",
+		"it is no reason to dispatch again",
+	} {
+		if !strings.Contains(partial, want) {
+			t.Errorf("_verify.detached.md no longer says %q", want)
+		}
+	}
+	if title := (notify.Run{Phase: "p", Host: "h"}).Title(notify.Finished); !strings.Contains(title, "finished") {
+		t.Errorf("the title of a finished run is %q, and the partial says it reads `finished`", title)
+	}
+}
+
+// TestReadmeStatesTheLimitsOfNotifications: each one is a notification somebody waits
+// for in vain, or one they did not expect.
+func TestReadmeStatesTheLimitsOfNotifications(t *testing.T) {
+	section := strings.Join(strings.Fields(sectionOf(readDoc(t, "README.md"), "## Run notifications", "## ")), " ")
+	for _, c := range []struct{ name, want string }{
+		{"macOS only", "**Desktop is macOS only.**"},
+		{"what delivered means", "Delivered means that macOS accepted the notification, so Focus or a muted app can still hide it"},
+		{"a dead run", "**A dead run is reported once the laptop is back.**"},
+		{"a retired run", "**A run retired while its host is unreachable may still push.**"},
+		{"who can read a topic", "**Anyone who knows an `https://ntfy.sh` topic can read it.**"},
+		{"notify off", "**`dross notify off` does not reach runs already dispatched.**"},
+		{"finished is no pass", "**Finished** means that there are results to collect, never that the run passed"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !strings.Contains(section, c.want) {
+				t.Errorf("README's Run notifications section does not say %q", c.want)
+			}
+		})
+	}
+}
+
+var (
+	// notifyForm is `dross notify` with the words, placeholders and flags after it.
+	notifyForm = regexp.MustCompile(`dross notify((?: (?:--)?[a-z][a-z-]*| <[a-z]+>)*)`)
+	// manItalic is a placeholder in the man page, and manMarkup what is left to drop.
+	manItalic = regexp.MustCompile(`\\fI([a-z]+)\\fR`)
+	manMarkup = regexp.MustCompile(`\\f[BR]|[\[\]]`)
+)
+
+// badNotifyForm says what of a form's arguments `dross notify` does not have, and is
+// empty when it has them all.
+func badNotifyForm(args []string) string {
+	var words, flags []string
+	for _, arg := range args {
+		if name, ok := strings.CutPrefix(arg, "--"); ok {
+			flags = append(flags, name)
+		} else if !strings.HasPrefix(arg, "<") {
+			words = append(words, arg)
+		}
+	}
+	c, rest, err := Notify().Find(words)
+	if err != nil {
+		return err.Error()
+	}
+	for _, word := range rest {
+		if !slices.Contains(c.ValidArgs, word) {
+			return "no argument " + word
+		}
+	}
+	for _, name := range flags {
+		if c.Flags().Lookup(name) == nil {
+			return "no flag --" + name
+		}
+	}
+	return ""
+}
+
+// TestDocsNameOnlyRealNotifyForms goes below the top-level command, which is as far
+// as TestReadmeAdvertisesOnlyRealCommands looks.
+func TestDocsNameOnlyRealNotifyForms(t *testing.T) {
+	for _, bad := range []string{"mute", "set phone", "off phone", "set push --token"} {
+		if badNotifyForm(strings.Fields(bad)) == "" {
+			t.Errorf("`dross notify %s` passes the check", bad)
+		}
+	}
+	man := manMarkup.ReplaceAllString(manItalic.ReplaceAllString(readDoc(t, "docs", "dross.1"), "<$1>"), "")
+	for doc, body := range map[string]string{
+		"README.md":           readDoc(t, "README.md"),
+		"ARCHITECTURE.md":     readDoc(t, "ARCHITECTURE.md"),
+		"_verify.detached.md": verifyPartial(t, "detached"),
+		"docs/dross.1":        man,
+	} {
+		forms := 0
+		for _, m := range notifyForm.FindAllStringSubmatch(body, -1) {
+			args := strings.Fields(m[1])
+			if len(args) > 0 {
+				forms++
+			}
+			if why := badNotifyForm(args); why != "" {
+				t.Errorf("%s names `%s`: %s", doc, m[0], why)
+			}
+		}
+		if forms == 0 {
+			t.Errorf("%s names no `dross notify` command", doc)
+		}
+	}
+}
+
+// TestManPageListsNotify: every command a person can run has an entry of its own.
+func TestManPageListsNotify(t *testing.T) {
+	section := sectionOf(docsBody(t, "docs", "dross.1"), ".SS Settings and telemetry", ".SH ")
+	for _, form := range []string{"set desktop", "set push", "show", "test", "off"} {
+		if !strings.Contains(section, "\n.B dross notify "+form) {
+			t.Errorf("docs/dross.1 has no entry for `dross notify %s`", form)
+		}
+	}
+	for _, c := range Notify().Commands() {
+		if !c.Hidden && !strings.Contains(section, "\n.B dross notify "+c.Name()) {
+			t.Errorf("docs/dross.1 has no entry for `dross notify %s`", c.Name())
+		}
 	}
 }
 

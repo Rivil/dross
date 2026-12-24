@@ -1445,6 +1445,48 @@ Two-tier (builtin + project) MUST-FOLLOW rules, merged and rendered via `dross r
 
 _c8b346e · extended root-robustness · 6d33d3b · extended survivor-lifecycle · a6b366d_
 
+### Run notifications
+
+Tells the user once, on each channel they turned on, that a [detached run](#detached-mutation-runs) has ended, with nothing left open for it. The channels are the machine's, in `~/.claude/dross/notify.toml` (locked `notify_config`); a repo whose `.dross/` names one is refused before anything is dispatched.
+
+| Notification | Who sends it | When |
+|---|---|---|
+| push, for a run that ended | the run's host, as the last step of the detached job | at once, with the laptop asleep or off |
+| push, for a run that died, or whose host did not claim the push within a minute of the end | the laptop's watcher | at its next pass |
+| desktop, for any end | the laptop's watcher | at its next pass |
+| sample | this machine, and for push every granted host too | on `dross notify test` |
+
+**The host has no dross**, only bash and curl. The dispatch gives it a private copy of the push channel (mode 0600, never in an argv), which is deleted once the run is over, and the shell that words the message. That shell and the Go of the laptop have to give the same text for the same run, and one test compares them.
+
+**The watcher is a launchd job per repo** (locked `laptop_watcher`), so there is one on macOS only. It runs the hidden `dross notify watch <repo>` every two minutes. Each run of it makes one pass over the recorded runs, asking their hosts all at once and each within a time limit, and removes the job when nothing is left to report.
+
+**At most one per channel and run** rests on claims made before sending, which are never given back: a directory on the host for its push, an entry in the run's record for what the laptop sends. The laptop takes the claim on the host first when it sends the push instead. A sender that dies after its claim therefore costs a notification and never doubles one.
+
+**A retired run sends nothing afterwards.** A collect, a cancel or a replacement clears the record, waits for a laptop send in progress, and tells the host to stop before it removes the directories. When the host can't be told, the command says that the push may still come.
+
+**No failure to notify reaches the run.** The push starts after the exit code is recorded and the host lock released, the dispatch only warns about a channel that won't work, and `dross verify status` prints a failed delivery under the state it would have printed anyway.
+
+- `Notify` (`dross notify set`, `show`, `test`, `off`, and the hidden `watch`) — `internal/cmd/notify.go:43`
+- `notify.Load` (the machine's channels; a broken file is an error and never reads as off) — `internal/notify/config.go:113`
+- `notify.RefuseRepoChannels` (turns away a repo that names a channel) — `internal/notify/repofence.go:23`
+- `noticesFor` (what one dispatch does about notifications; its `line` is the dispatch's `notify:` line) — `internal/cmd/notify_dispatch.go:35`
+- `notify.End` (the words of a notification for each outcome) — `internal/notify/message.go:34`
+- `remote.PushText` (the same words, in the host's shell) — `internal/remote/pushtext.go:24`
+- `pushFunc` (the host's sender: claim, attempts, recorded result) — `internal/remote/push.go:113`
+- `pushOffFunc` (stops the host's push; the first step of every script that retires a run) — `internal/remote/push.go:177`
+- `remote.PushClaimScript` (hands a push the host did not send to the laptop) — `internal/remote/push.go:272`
+- `watchOnce` (one pass of the watcher) — `internal/cmd/notify_watch.go:80`
+- `notify.Install` (the launchd job; `Remove` takes it away) — `internal/notify/launchd.go:73`
+- `localstore.ClaimNotification` (the laptop's claim, in the run's record) — `internal/localstore/store.go:510`
+- `gatestate.WithNotify` (the lock a send, an install and a retiring command share) — `internal/gatestate/storelock.go:59`
+- `printNotifications` (failed deliveries in `verify status`) — `internal/cmd/notify_status.go:24`
+- `notifyTest` (samples, from this machine and from each granted host) — `internal/cmd/notify_sample.go:32`
+- `TestPushTextMatchesTheLaptop` (shell and Go word every verdict alike) — `internal/cmd/notify_text_test.go:19`
+- `TestEveryEndIsToldOnce` (one notification per channel for each way a run can end) — `internal/cmd/notify_e2e_test.go:437`
+- `TestARetiredRunIsSilent` (nothing is sent after a cancel, a collect or a replacement) — `internal/cmd/notify_e2e_test.go:569`
+
+_introduced run-notifications · 7056cacc_
+
 ### Scoped commit gate
 
 A repo opts a test lane into vouching for commits: `dross test --files` runs that lane's `relate` once to map changed paths to tests, then one batched run of those tests, and a green records a scoped green that commit-green admits for exactly that tree when every changed path is covered or declared test-exempt — verify and ship still demand a full green, and a repo with no vouching lane keeps the full-green rule unchanged.

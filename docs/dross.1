@@ -395,6 +395,29 @@ Manage env keys in
 .I ~/.claude/settings.json
 \(em values are entered with hidden input and never displayed.
 .TP
+.B dross notify set desktop
+.TQ
+.B dross notify set push --topic \fItopic\fR [\fB--server \fIurl\fR] [\fB--token-stdin\fR]
+Turn on a channel that tells you when a detached verify run has ended: a
+desktop notification (macOS only), or a push through an ntfy topic, on
+https://ntfy.sh unless another server is named. An access token is read from
+stdin only. The channels are kept in
+.I ~/.claude/dross/notify.toml
+and apply to every repo on this machine.
+.TP
+.B dross notify show \fR[\fB--json\fR]
+Print the channels; of a token, only whether one is set.
+.TP
+.B dross notify test
+Send a sample through every channel, from this machine and, for push, from
+each host granted to the repo you are in. Prints delivered or failed with the
+reason for each and exits non-zero if any failed. For desktop, delivered means
+only that macOS accepted it.
+.TP
+.B dross notify off \fR[\fBdesktop\fR|\fBpush\fR]
+Turn one channel off, or all of them. Runs already dispatched still push from
+their host.
+.TP
 .B dross stats \fR{\fBshow\fR|\fBpath\fR|\fBopt-in\fR|\fBopt-out\fR}
 Aggregate views over the local telemetry log; toggle the recorder.
 .TP
@@ -603,6 +626,10 @@ Cross-project defaults.
 .TP
 .I ~/.claude/dross/rules.toml
 Global-tier rules.
+.TP
+.I ~/.claude/dross/notify.toml
+Notification channels of this machine, mode 0600. Written by
+.BR "dross notify" .
 .TP
 .I ~/.claude/dross/prompts/
 Workflow prompt files (symlinked to the checkout by
