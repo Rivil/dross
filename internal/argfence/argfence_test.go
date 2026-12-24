@@ -31,6 +31,7 @@ func TestPolicyFor(t *testing.T) {
 		{"ssh", Reject, true},
 		{"rsync", Reject, true},
 		{"launchctl", Reject, true},
+		{"osascript", Separator, true},
 		// An unlisted binary must never resolve. A permissive default here is
 		// the whole failure mode the table exists to prevent.
 		{"cargo", 0, false},
@@ -59,7 +60,7 @@ func TestPolicyFor(t *testing.T) {
 }
 
 func TestPolicyCoversEveryKnownBinary(t *testing.T) {
-	want := []string{"ast-grep", "dotnet", "gh", "git", "go", "gremlins", "launchctl", "node", "npx", "rsync", "semgrep", "sh", "ssh"}
+	want := []string{"ast-grep", "dotnet", "gh", "git", "go", "gremlins", "launchctl", "node", "npx", "osascript", "rsync", "semgrep", "sh", "ssh"}
 	var got []string
 	for k := range Policy() {
 		got = append(got, k)

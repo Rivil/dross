@@ -56,8 +56,9 @@ import (
 //     `exec.Command("ast-grep", argv[1:]...)`, and the three mutation runners'
 //     `exec.Command(args[0], args[1:]...)` / `(full[0], full[1:]...)` in
 //     gremlins.go, stryker.go and stryker_net.go, plus test.go's
-//     `exec.Command("sh", argv...)` and notify/launchd.go's
-//     `exec.Command("launchctl", args...)`. Every one of them builds its argv through a
+//     `exec.Command("sh", argv...)`, notify/launchd.go's
+//     `exec.Command("launchctl", args...)` and notify/desktop.go's
+//     `exec.CommandContext(ctx, "osascript", args...)`. Every one of them builds its argv through a
 //     fenced builder a few lines above — gitRefArgs/gitPathArgs, astGrepArgv,
 //     shArgv, or an argfence.Fence call — which carries the guarantee this walk
 //     would otherwise check. A spread is invisible to an AST audit by
@@ -117,6 +118,8 @@ var valueTakingFlags = map[string]map[string]bool{
 	"sh": {"-c": true, "-o": true},
 	// The launchctl verbs dross uses take operands only.
 	"launchctl": {},
+	// One -e per line of the script.
+	"osascript": {"-e": true},
 }
 
 // separatorTokens are the end-of-options tokens any tool in the table uses.

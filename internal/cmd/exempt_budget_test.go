@@ -25,9 +25,9 @@ import (
 // tree may carry. cmd-exec-baseline-drain began at 26 and ended at 9 — gitrun's
 // four verbs, codex's ast-grep, ship's gh client, remote's transport seam,
 // update's self-exec and compilefence's test-only compile fence. notify's
-// launchctl seam made it 10. The ceiling is locked at the count: a new exemption
+// launchctl seam made it 10 and its osascript seam 11. The ceiling is locked at the count: a new exemption
 // is a deliberate edit to this number, never a quiet side effect of a move.
-const execExemptCeiling = 10
+const execExemptCeiling = 11
 
 // countExecExemptDirectives parses every non-test .go file under the roots
 // (testdata skipped) and counts the exec-exempt directives that bind a line.

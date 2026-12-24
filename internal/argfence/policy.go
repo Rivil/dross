@@ -120,6 +120,11 @@ var table = map[string]Rule{
 		Kind: Reject,
 		Why:  "launchctl reads a verb's options ahead of its operands and documents no end-of-options token; the operands are dross's own service target and an absolute plist path, and neither begins with a dash",
 	},
+	"osascript": {
+		Kind:  Separator,
+		Token: "--",
+		Why:   "osascript parses its options with getopt, which ends at `--`; the title and body behind it are the script's arguments, and a project name can begin with a dash",
+	},
 }
 
 // PolicyFor returns the rule for a binary, and whether one exists. It fails
