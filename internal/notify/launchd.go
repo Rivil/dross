@@ -27,7 +27,7 @@ import (
 // watcher that is removing the job can undo a dispatch that is installing it.
 
 // checkInterval is the seconds between two checks. One that comes due while the
-// laptop sleeps runs when it wakes.
+// laptop sleeps is missed, so the next may come this long after it wakes.
 const checkInterval = 120
 
 // labelPrefix starts every watcher's launchd label; a hash of the repo path
@@ -87,10 +87,11 @@ func Install(binary, repo string) error {
 		return fmt.Errorf("read the watcher's launchd job: %w", err)
 	}
 	same := err == nil && bytes.Equal(have, want)
-	if loaded(repo) {
-		if same {
-			return nil
-		}
+	known, err := loaded(repo)
+	if known && same {
+		return nil
+	}
+	if known || err != nil { // not being able to tell, it may be there
 		// Before the new plist is written, so that being killed in between leaves
 		// a file that differs, and the next Install starts over. The error is
 		// dropped: if the old job did not go, bootstrap fails and says so.
@@ -127,28 +128,42 @@ func Remove(repo string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove the watcher's launchd job: %w", err)
 	}
-	if !loaded(repo) {
-		return nil
-	}
-	// launchctl also fails when the job is merely still on its way out, or went
-	// between the two calls.
-	if err := runLaunchctl("bootout", serviceTarget(repo)); err != nil && !unloading(err) && loaded(repo) {
+	if known, err := loaded(repo); !known {
 		return err
 	}
-	return nil
+	err = runLaunchctl("bootout", serviceTarget(repo))
+	if err == nil || exitedWith(err, exitUnloading) {
+		return nil
+	}
+	// It also fails when the job went between the two calls.
+	if known, lookErr := loaded(repo); !known && lookErr == nil {
+		return nil
+	}
+	return err
 }
 
-// unloading reports whether launchctl failed with EINPROGRESS, which is how it
-// says that the job has been told to stop and has not stopped yet.
-func unloading(err error) bool {
+const (
+	// exitUnloading is EINPROGRESS, which is how launchctl says that the job has
+	// been told to stop and has not stopped yet.
+	exitUnloading = 36
+	// exitNoJob is how launchctl print says that there is no such job.
+	exitNoJob = 113
+)
+
+// exitedWith reports whether err is launchctl having exited with code.
+func exitedWith(err error, code int) bool {
 	var exit interface{ ExitCode() int }
-	return errors.As(err, &exit) && exit.ExitCode() == 36
+	return errors.As(err, &exit) && exit.ExitCode() == code
 }
 
-// loaded reports whether launchd knows repo's job. Any failure to find out
-// reads as no; the bootstrap that follows then fails with the reason.
-func loaded(repo string) bool {
-	return runLaunchctl("print", serviceTarget(repo)) == nil
+// loaded reports whether launchd knows repo's job. An error means that launchctl
+// did not say, which is not a no.
+func loaded(repo string) (bool, error) {
+	err := runLaunchctl("print", serviceTarget(repo))
+	if exitedWith(err, exitNoJob) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // runLaunchctl runs one launchctl verb. Its error names the verb and the exit

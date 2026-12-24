@@ -33,6 +33,8 @@ type fakeLaunchd struct {
 	refuse int
 	// bootout, when set, answers in place of the usual unloading.
 	bootout func(target string) error
+	// print, when set, is how every print fails.
+	print error
 }
 
 func newFakeLaunchd(t *testing.T) *fakeLaunchd {
@@ -52,6 +54,9 @@ func newFakeLaunchd(t *testing.T) *fakeLaunchd {
 func (l *fakeLaunchd) run(args ...string) error {
 	switch verb := args[0]; verb {
 	case "print":
+		if l.print != nil {
+			return l.print
+		}
 		if !l.loaded[args[1]] {
 			return exitWith(113)
 		}
@@ -86,6 +91,9 @@ func (l *fakeLaunchd) run(args ...string) error {
 		return nil
 	}
 }
+
+// has reports whether repo's job is loaded.
+func (l *fakeLaunchd) has(repo string) bool { return l.loaded[serviceTarget(repo)] }
 
 func (l *fakeLaunchd) install(binary, repo string) {
 	l.t.Helper()
@@ -349,7 +357,7 @@ func TestInstallLoadsAJobThatIsOnlyOnDisk(t *testing.T) {
 	clear(l.loaded)
 	l.install(testBinary, "/repo")
 	l.wantCalls("bootstrap", "bootstrap")
-	if !loaded("/repo") {
+	if !l.has("/repo") {
 		t.Error("the job is not loaded")
 	}
 }
@@ -390,8 +398,72 @@ func TestRemove(t *testing.T) {
 			if files := l.files(); len(files) != 0 {
 				t.Errorf("it left %q", files)
 			}
-			if l.bootout == nil && loaded("/repo") {
+			if l.bootout == nil && l.has("/repo") {
 				t.Error("the job is still loaded")
+			}
+		})
+	}
+}
+
+// printFailures are the ways print fails without saying that there is no job.
+var printFailures = map[string]error{
+	"another exit code": exitWith(1),
+	"cannot be run":     exec.ErrNotFound,
+}
+
+func TestRemoveWhenLaunchctlDoesNotSay(t *testing.T) {
+	for name, fail := range printFailures {
+		t.Run(name, func(t *testing.T) {
+			l := newFakeLaunchd(t)
+			l.install(testBinary, "/repo")
+			l.print = fail
+			err := Remove("/repo")
+			if !errors.Is(err, fail) || !strings.HasPrefix(err.Error(), "launchctl print: ") {
+				t.Errorf("Remove = %v, want launchctl print's failure", err)
+			}
+			if files := l.files(); len(files) != 0 {
+				t.Errorf("it left %q", files)
+			}
+		})
+	}
+	t.Run("only after bootout failed", func(t *testing.T) {
+		l := newFakeLaunchd(t)
+		l.install(testBinary, "/repo")
+		l.bootout = func(string) error { l.print = exitWith(1); return exitWith(5) }
+		if err := Remove("/repo"); err == nil || err.Error() != "launchctl bootout: exit status 5" {
+			t.Errorf("Remove = %v, want bootout's failure", err)
+		}
+	})
+}
+
+func TestRemoveOfNoJobCallsNoBootout(t *testing.T) {
+	l := newFakeLaunchd(t)
+	if err := Remove("/repo"); err != nil {
+		t.Errorf("Remove = %v", err)
+	}
+	l.wantCalls()
+}
+
+func TestInstallWhenLaunchctlDoesNotSay(t *testing.T) {
+	for name, fail := range printFailures {
+		for _, before := range []string{"", testBinary, "/opt/dross"} {
+			t.Run(name+", installed before: "+before, func(t *testing.T) {
+				l := newFakeLaunchd(t)
+				if before != "" {
+					l.install(before, "/repo")
+				}
+				l.print = fail
+				l.install(testBinary, "/repo")
+				if args := parsePlist(t, l.raw())["ProgramArguments"].([]any); !l.has("/repo") || args[0] != testBinary {
+					t.Errorf("loaded: %t, running %v; want the new job", l.has("/repo"), args[0])
+				}
+			})
+		}
+		t.Run(name+", and bootstrap fails", func(t *testing.T) {
+			l := newFakeLaunchd(t)
+			l.print, l.refuse = fail, bootstrapTries
+			if err := Install(testBinary, "/repo"); err == nil || err.Error() != "launchctl bootstrap: exit status 5" {
+				t.Errorf("Install = %v, want bootstrap's failure", err)
 			}
 		})
 	}
@@ -402,7 +474,7 @@ func TestInstallWaitsForTheOldJobToUnload(t *testing.T) {
 	l.refuse = 3
 	l.install(testBinary, "/repo")
 	l.wantCalls("bootstrap", "bootstrap", "bootstrap", "bootstrap")
-	if !loaded("/repo") {
+	if !l.has("/repo") {
 		t.Error("the job is not loaded")
 	}
 }
@@ -437,7 +509,7 @@ func TestTwoReposTwoJobs(t *testing.T) {
 	if args := parsePlist(t, l.raw())["ProgramArguments"].([]any); args[3] != "/b/repo" {
 		t.Errorf("the job left is for %v, want /b/repo", args[3])
 	}
-	if loaded("/a/repo") || !loaded("/b/repo") {
+	if l.has("/a/repo") || !l.has("/b/repo") {
 		t.Errorf("loaded = %v, want only /b/repo's", l.loaded)
 	}
 }
