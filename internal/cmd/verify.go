@@ -1431,6 +1431,9 @@ var statusNow = time.Now
 //
 // A run that died or failed has its log read as well, to say how much of it a
 // resume can use.
+//
+// Notifications that did not get through come last, and change nothing above them
+// (printNotifications).
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -1458,11 +1461,12 @@ func printDetachedStatus() error {
 			Printf("  state    %s (recorded — %s did not answer)\n", r.State, r.Host)
 			if r.State == stateDead || r.State == stateFailed {
 				Printf("  %s\n", readProgress(root, r, st, serr).said)
-				continue
+			} else {
+				// The ETA is the record's own, so it survives an unreachable
+				// host; elapsed needs the host's clock and does not.
+				Printf("  %s\n", statedETA(r))
 			}
-			// The ETA is the record's own, so it survives an unreachable
-			// host; elapsed needs the host's clock and does not.
-			Printf("  %s\n", statedETA(r))
+			printNotifications(root, r, remote.RunStatus{})
 			continue
 		}
 		noteRunOver(root, r, st)
@@ -1491,6 +1495,7 @@ func printDetachedStatus() error {
 		default:
 			Printf("  state    can't be confirmed — %s\n", v.why)
 		}
+		printNotifications(root, r, st)
 	}
 	return nil
 }
