@@ -68,6 +68,7 @@ func newRoot() *cobra.Command {
 		cmd.Reentry(),
 		cmd.Debug(),
 		cmd.Memory(),
+		cmd.Notify(),
 		cmd.Hooks(),
 		cmd.Gate(),
 		cmd.Execute(),
