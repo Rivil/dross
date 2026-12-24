@@ -151,6 +151,68 @@
         }
       ]
     },
+    "t-17": {
+      "files": [
+        "internal/cmd/notify_sample.go",
+        "internal/cmd/notify_sample_test.go",
+        "internal/cmd/incompleteroot_test.go",
+        "internal/remote/push_test.go",
+        ".dross/survivors.toml"
+      ],
+      "commit": "c5bac17a",
+      "completed_at": "2026-12-24T15:07:39.582073Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "sampleHosts",
+          "loc": "internal/cmd/notify_sample.go:100",
+          "what": "notify test fails in a repo whose .dross is damaged instead of saying that there is no repo"
+        }
+      ]
+    },
+    "t-18": {
+      "files": [
+        "internal/remote/push.go",
+        "internal/remote/runtree.go",
+        "internal/remote/treesweep.go",
+        "internal/remote/cancel.go",
+        "internal/remote/push_retire_test.go",
+        "internal/remote/runtree_test.go",
+        "internal/remote/treesweep_test.go",
+        "internal/remote/remote_test.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_replace.go",
+        "internal/cmd/notify_retire_test.go"
+      ],
+      "commit": "b86b4f43",
+      "completed_at": "2026-12-24T15:32:31.837939Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "SaidPushStopped",
+          "loc": "internal/remote/push.go:202",
+          "what": "retiring a run warns that its push may still arrive unless the host said that it is stopped"
+        }
+      ]
+    },
+    "t-19": {
+      "files": [
+        "internal/notify/send_test.go",
+        "internal/cmd/notify.go",
+        "internal/cmd/notify_test.go"
+      ],
+      "commit": "63216d62",
+      "completed_at": "2026-12-24T15:42:12.505996Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "notifyOff",
+          "loc": "internal/cmd/notify.go:194",
+          "what": "notify off says when it replaced a config file it could not load and why"
+        }
+      ]
+    },
     "t-2": {
       "files": [
         "internal/remote/push.go",
@@ -164,6 +226,24 @@
           "symbol": "pushFunc",
           "loc": "internal/remote/push.go:112",
           "what": "shell sender on the host that claims a run's push once and sends it with curl from a private config file"
+        }
+      ]
+    },
+    "t-20": {
+      "files": [
+        "internal/notify/launchd.go",
+        "internal/notify/launchd_test.go",
+        "internal/notify/config_test.go",
+        "internal/notify/config_unix_test.go"
+      ],
+      "commit": "49b7fb6e",
+      "completed_at": "2026-12-24T15:50:17.844489Z",
+      "landmarks": [
+        {
+          "feature": "run notifications",
+          "symbol": "loaded",
+          "loc": "internal/notify/launchd.go:161",
+          "what": "only launchctl exit code 113 means that the watcher job is not loaded and any other failure is reported"
         }
       ]
     },
@@ -575,6 +655,62 @@
         }
       ]
     },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestPushSampleScriptRefusesWhatItCannotSend in internal/remote/push_test.go covers PushSampleScript's refusals, which the task description does not mention; the file is declared in the task and the test asserts real behaviour",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-18": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-10",
+          "text": "abandonDispatch (internal/cmd/verify.go:634) discards the new pushStopped answer with no comment. It is a bool, not an error, and this path gave no push warning before either, so nothing regresses. A started run that is abandoned while its push cannot be stopped still gets no push-specific warning; the task record does not claim this path.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In the drop and cancel scripts the run directory may still be removed after __dross_push_off fails, which stops a sender as well, so the warning can be a false alarm. That is the conservative direction, and it is what the task description asks for.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-19": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-5",
+          "text": "internal/cmd/notify.go:231 prints the load error verbatim after the file has been replaced. For a file others can read, that error (internal/notify/config.go:140) ends in \"run: chmod 600 '\u003cpath\u003e'\", so the user is told to run a fix that is no longer needed: Save has already written a 0600 file with no token. The new test matches only the text before that advice, so it does not show it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-5",
+          "text": "The 'all' subtest of TestNotifyOff now compares the whole output exactly, so a replacement message printed over a good file would fail it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
     "t-2": {
       "outcome": "pass",
       "rounds": 2,
@@ -643,6 +779,28 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "If the host's sender is killed after claiming, push-conf stays in the run directory, and PushClaimScript's 'taken' branch does not remove it. Whatever retires the run has to remove that copy to satisfy the notify_config decision.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-20": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "internal/notify/launchd.go:131: when print fails without saying 113, Remove returns the error without attempting bootout, although Install does attempt it in the same situation. The failure is surfaced and the contract is met, but a best-effort bootout could also unload the job.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "The GOOS=windows go vet contract line was checked only by reading: syscall.Umask was the sole unix-only symbol found in the package's tests, and send.go's syscall.ECONNREFUSED also exists on Windows. The command itself was not run in this review.",
           "resolution": "non-blocking, left"
         }
       ]

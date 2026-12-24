@@ -5342,8 +5342,28 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "run-notifications/t-17": {
+      "issue": "DRO-2102",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "run-notifications/t-18": {
+      "issue": "DRO-2103",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "run-notifications/t-19": {
+      "issue": "DRO-2104",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "run-notifications/t-2": {
       "issue": "DRO-2087",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "run-notifications/t-20": {
+      "issue": "DRO-2105",
       "plan_status": "done",
       "board_state": "task-in-review"
     },
