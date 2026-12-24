@@ -211,6 +211,33 @@ func TestNotifySetPushRefusesBadStdin(t *testing.T) {
 	}
 }
 
+func TestNotifySetPushTokenLimit(t *testing.T) {
+	longest := notify.Token(notifyCanary + strings.Repeat("x", 4096-len(notifyCanary)))
+	path := notifyHome(t)
+	mustNotify(t, string(longest), "set", "push", "--topic", "runs", "--token-stdin")
+	if got := loadChannels(t, path).Ntfy.Token; got != longest {
+		t.Fatalf("saved a token of %d bytes, want all 4096", len(got))
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The line break counts: it is one of the bytes on stdin.
+	for _, over := range []string{"x", "\n"} {
+		_, err = runNotify(t, string(longest)+over, "set", "push", "--topic", "other", "--token-stdin")
+		if err == nil || !strings.Contains(err.Error(), "more than 4096 bytes") {
+			t.Errorf("4097 bytes: err = %v, want them refused", err)
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("the file changed")
+	}
+}
+
 func TestNotifySetPushRefusesATerminal(t *testing.T) {
 	path := notifyHome(t)
 	orig := isTerminal
@@ -291,7 +318,10 @@ func TestNotifyOff(t *testing.T) {
 	})
 	t.Run("all", func(t *testing.T) {
 		path := both(t)
-		wantOutput(t, mustNotify(t, "", "off"), "desktop: off", "push:    off", stillPush)
+		want := "# " + path + "\ndesktop: off\npush:    off\n" + stillPush + "\n"
+		if out := mustNotify(t, "", "off"); out != want {
+			t.Errorf("printed\n%s\nwant\n%s", out, want)
+		}
 		if got := loadChannels(t, path); got.Configured() {
 			t.Errorf("left %+v, want nothing", got)
 		}
@@ -313,7 +343,17 @@ func TestNotifyOff(t *testing.T) {
 		if _, err := runNotify(t, "", "off", "push"); err == nil || !strings.Contains(err.Error(), path) {
 			t.Errorf("off push: err = %v, want one naming the file", err)
 		}
-		mustNotify(t, "", "off")
+		wantOutput(t, mustNotify(t, "", "off"),
+			"Replaced a file that could not be loaded: "+path+" is not valid: TOML error on line 1\n", "push:    off")
+		noToken(t, path)
+	})
+	t.Run("a file that others can read", func(t *testing.T) {
+		path := both(t)
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		wantOutput(t, mustNotify(t, "", "off"),
+			"Replaced a file that could not be loaded: "+path+" holds a token and other users of this machine can reach it", "push:    off")
 		noToken(t, path)
 	})
 	t.Run("an unknown channel", func(t *testing.T) {

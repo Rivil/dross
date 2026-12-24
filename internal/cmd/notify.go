@@ -208,7 +208,7 @@ func notifyOff() *cobra.Command {
 			if err != nil && len(args) > 0 {
 				return err
 			}
-			broken := err != nil
+			loadErr := err
 
 			want := notify.Config{}
 			if len(args) > 0 {
@@ -220,12 +220,15 @@ func notifyOff() *cobra.Command {
 					want.Ntfy = notify.Ntfy{}
 				}
 			}
-			if broken || want != cfg {
+			if loadErr != nil || want != cfg {
 				if err := notify.Save(path, want); err != nil {
 					return err
 				}
 			} else {
 				Print("Already off; nothing changed.")
+			}
+			if loadErr != nil {
+				Printf("Replaced a file that could not be loaded: %v\n", loadErr) // never holds a value from the file
 			}
 			printChannels(path, want)
 			if len(args) == 0 || args[0] == channelPush {

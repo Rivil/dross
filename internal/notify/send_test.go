@@ -114,6 +114,18 @@ func TestPushDoesNotFollowRedirects(t *testing.T) {
 	}
 }
 
+func TestHTTPReasonTellsTheServersFaultFromARefusal(t *testing.T) {
+	for code, want := range map[int]string{
+		500: "the server has a problem of its own (HTTP 500)",
+		503: "the server has a problem of its own (HTTP 503)",
+		418: "the server did not accept the push (HTTP 418)",
+	} {
+		if got := HTTPReason(code); got != want {
+			t.Errorf("HTTPReason(%d) = %q, want %q", code, got, want)
+		}
+	}
+}
+
 func TestPushFailuresHaveTheirOwnReasons(t *testing.T) {
 	const topic = "CANARY-topic"
 	// answer is a server that repeats the request's secrets with this code.
