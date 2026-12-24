@@ -289,7 +289,8 @@ func Verify() *cobra.Command {
 				return err
 			}
 			rec := run.recorded.rec
-			return retireRun(root, rec, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
+			// What the host said of the run's push is not kept that long.
+			return retireRun(root, rec, remote.PushStatus{}, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
 		},
 	}
 	c.Flags().BoolVar(&skipMutation, "skip-mutation", false,
@@ -1223,13 +1224,14 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	t = c.run.merge(t, scope)
 	// The recorded host once more, and the machines the carried results are from.
 	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
-	return retireRun(root, *rec, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
+	return retireRun(root, *rec, st.Push, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
 		fmt.Sprintf("collected run %s from %s", rec.RunID, rec.Host))
 }
 
 // retireRun ends rec's run once its results are in the phase's record: the run's own
-// record goes, and then its directories. finishErr is what finishVerify returned, and
-// said is printed when the run's record is gone.
+// record goes, a notification of it that is being sent is waited for, and then its
+// directories go. push is what the host said of the run's push, finishErr is what
+// finishVerify returned, and said is printed when the run's record is gone.
 //
 // Nothing is touched unless the verdict is on disk, since until then the host's copy
 // is the only one. A board failure comes after the verdict was written, so the run is
@@ -1237,7 +1239,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 //
 // An error from here is returned beside the board's, never instead of it: the board's
 // exit code is what tells a caller that the verdict was written.
-func retireRun(root string, rec localstore.DetachedRun, finishErr error, said string) error {
+func retireRun(root string, rec localstore.DetachedRun, push remote.PushStatus, finishErr error, said string) error {
 	var ec *ExitCodeError
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
@@ -1246,6 +1248,7 @@ func retireRun(root string, rec localstore.DetachedRun, finishErr error, said st
 	if err := noteLeftovers(root, dirs); err != nil {
 		return errors.Join(finishErr, err)
 	}
+	pushOpen := pushIsOpen(root, rec, push)
 	var replaced *localstore.RunReplacedError
 	// Whether there was still a record is not asked: with the verdict written, one
 	// that a cancel took away meanwhile comes to the same as one cleared here.
@@ -1264,8 +1267,12 @@ func retireRun(root string, rec localstore.DetachedRun, finishErr error, said st
 	default:
 		return errors.Join(finishErr, err)
 	}
+	awaitSender(root, rec)
 	Printf("%s\n", said)
-	dropLeftovers(root, dirs)
+	unasked := dropLeftovers(root, dirs)
+	if pushOpen && slices.ContainsFunc(unasked, func(d localstore.HostLeftover) bool { return d.RunID == rec.RunID }) {
+		warnPush(rec)
+	}
 	return finishErr
 }
 
@@ -1678,9 +1685,17 @@ func cancelDetached(phaseID string) error {
 		forgetLeftover(root, dirs[0])
 	}
 
+	pushOpen := neverRan(cerr) && pushIsOpen(root, *rec, remote.PushStatus{})
+
 	removed, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID)
 	var replaced *localstore.RunReplacedError
-	if errors.As(err, &replaced) {
+	if err == nil || errors.As(err, &replaced) {
+		awaitSender(root, *rec)
+	}
+	if pushOpen {
+		warnPush(*rec)
+	}
+	if replaced != nil {
 		if cerr != nil {
 			warnLeftover(dirs[0], cerr)
 		}

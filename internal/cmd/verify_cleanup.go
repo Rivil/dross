@@ -14,12 +14,14 @@ package cmd
 // (prepareDetachedTree).
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 
+	"github.com/Rivil/dross/internal/gatestate"
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/verify"
@@ -93,7 +95,9 @@ func warnLeftover(d localstore.HostLeftover, err error) {
 // one host that does not answer must not cost the others their cleanup. A
 // failure is a warning and not an error, because the directory stays noted and
 // whatever the caller did with the run is already done.
-func dropLeftovers(root string, dirs []localstore.HostLeftover) {
+//
+// unasked are the ones whose host never got to run the script (see neverRan).
+func dropLeftovers(root string, dirs []localstore.HostLeftover) (unasked []localstore.HostLeftover) {
 	for _, d := range dirs {
 		target := remote.Target{Host: d.Host, Workdir: d.Workdir}
 		script, err := remote.DropScript(target, d.RunID)
@@ -102,10 +106,61 @@ func dropLeftovers(root string, dirs []localstore.HostLeftover) {
 		}
 		if err != nil {
 			warnLeftover(d, err)
+			if neverRan(err) {
+				unasked = append(unasked, d)
+			}
 			continue
 		}
 		forgetLeftover(root, d)
 	}
+	return unasked
+}
+
+// neverRan reports whether err, from a cleanup script, leaves open that the script
+// did not run. One that ran and failed has stopped the run's push all the same: that
+// is the first thing it does.
+func neverRan(err error) bool {
+	return err != nil && !errors.Is(err, remote.ErrRemoteCommand)
+}
+
+// awaitSender returns once no notification of rec's run is being sent from this
+// checkout and none will be. The run's record must have been cleared or replaced
+// before the call: that is what a later sender is refused by (gatestate.WithNotify).
+//
+// A run that was promised no channel has no sender to wait for. A lock that cannot be
+// taken is only said, because the run is retired by now.
+func awaitSender(root string, rec localstore.DetachedRun) {
+	if len(rec.Channels) == 0 {
+		return
+	}
+	if err := gatestate.WithNotify(filepath.Dir(root), func() error { return nil }); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not check whether a notification of run %s is being sent: %v — one may still arrive\n", rec.RunID, err)
+	}
+}
+
+// pushIsOpen reports whether the host may still send the push of rec's run, by the
+// run's record as it is now and by push, the host's last word on it: zero when that
+// was not read. It has to be asked while the record still stands.
+//
+// The host sends none for a run that died, since the job is what sends it. Nor does it
+// once the laptop has an entry for the push, however that went: the laptop claims it
+// on the host first.
+func pushIsOpen(root string, rec localstore.DetachedRun, push remote.PushStatus) bool {
+	if !slices.Contains(rec.Channels, localstore.ChannelPush) || push.Result != "" || push.ByLaptop {
+		return false
+	}
+	// rec may have been read long ago. If it cannot be read again it has to do.
+	if now, err := localstore.FindDetachedRun(root, filepath.Dir(root), rec.Phase); err == nil && now != nil && now.RunID == rec.RunID {
+		rec = *now
+	}
+	return rec.State != stateDead && !slices.ContainsFunc(rec.Deliveries, func(d localstore.Delivery) bool {
+		return d.Channel == localstore.ChannelPush
+	})
+}
+
+// warnPush says that rec's host may still send the run's push.
+func warnPush(rec localstore.DetachedRun) {
+	fmt.Fprintf(os.Stderr, "warning: %s may still send the push notification of run %s: it could not be told to stop\n", rec.Host, rec.RunID)
 }
 
 // usedUpRecorded reports whether the phase's detached run has nothing left to give
