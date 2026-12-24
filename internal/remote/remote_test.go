@@ -1548,3 +1548,66 @@ func TestParseStatusReadsStartedAndNow(t *testing.T) {
 		}
 	}
 }
+
+// TestParseStatusReadsThePush: every word push.go's sender records, and who took
+// the sending on. What it does not know is "unknown", and the host's text is
+// neither kept nor made an error, so a push can not make a run unreadable.
+func TestParseStatusReadsThePush(t *testing.T) {
+	const run = "dir=yes\nstate=finished\nexit=0\npid=7\n"
+	for lines, push := range map[string]PushStatus{
+		"":                                 {}, // an earlier dross's run
+		"push=\n":                          {},
+		"pushclaim=host\n":                 {Claimed: true},
+		"pushclaim=laptop\n":               {Claimed: true, ByLaptop: true},
+		"pushclaim=CANARY\n":               {},
+		"pushclaim=host\npush=delivered\n": {Claimed: true, Result: PushDelivered},
+		"push=stopped\n":                   {Result: PushStopped},
+		"push=failed http 403\n":           {Result: PushFailedHTTP, Code: 403},
+		"push=failed curl 28\n":            {Result: PushFailedCurl, Code: 28},
+		"push=failed no-curl\n":            {Result: PushFailedNoCurl},
+		"push=failed no-config\n":          {Result: PushFailedNoConfig},
+		"push=failed no-claim\n":           {Result: PushFailedNoClaim},
+		"push=CANARY https://x/topic\n":    {Result: PushResultUnknown},
+		"push=failed http CANARY\n":        {Result: PushResultUnknown},
+		"push=failed http\n":               {Result: PushResultUnknown},
+		"push=failed http 1000\n":          {Result: PushResultUnknown},
+		"push=failed curl 256\n":           {Result: PushResultUnknown},
+		"push=failed curl -1\n":            {Result: PushResultUnknown},
+		"push=delivered CANARY\n":          {Result: PushResultUnknown},
+	} {
+		got, err := ParseStatus(run + lines)
+		if err != nil {
+			t.Errorf("ParseStatus(%q) = %v", lines, err)
+			continue
+		}
+		want := RunStatus{DirExists: true, State: "finished", HasExit: true, PID: 7, Push: push}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("ParseStatus(%q) = %+v, want %+v", lines, got, want)
+		}
+		if text := fmt.Sprintf("%+v", got); strings.Contains(text, "CANARY") {
+			t.Errorf("the host's own text is in the status: %s", text)
+		}
+	}
+}
+
+// TestParseStatusReadsWhenTheRunEnded: like started and now, absent is the zero
+// time and garbage is refused by name.
+func TestParseStatusReadsWhenTheRunEnded(t *testing.T) {
+	st, err := ParseStatus("dir=yes\nended=1700000100\nlogged=1700000090\nnow=1700000160\n")
+	if err != nil {
+		t.Fatalf("ParseStatus = %v", err)
+	}
+	if ago := st.Now.Sub(st.Ended); ago != time.Minute || !st.LastLog.Equal(time.Unix(1700000090, 0)) {
+		t.Errorf("ended %v ago, last log %v", ago, st.LastLog)
+	}
+	for _, out := range []string{"dir=yes\n", "dir=yes\nended=\nlogged=\n"} {
+		if st, err := ParseStatus(out); err != nil || !st.Ended.IsZero() || !st.LastLog.IsZero() {
+			t.Errorf("ParseStatus(%q) = %+v, %v; want both zero", out, st, err)
+		}
+	}
+	for _, key := range []string{"ended", "logged"} {
+		if _, err := ParseStatus("dir=yes\n" + key + "=soon\n"); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("%s=soon: %v, want a refusal naming it", key, err)
+		}
+	}
+}
