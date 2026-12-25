@@ -86,6 +86,10 @@
   name = "notify-hand-killed"
   reason = "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
 
+[[category]]
+  name = "notify-fixes-hand-killed"
+  reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-25 at bffeabf5 by applying each mutant by hand (go test -overlay), with the unmutated files green under the same tests: every one was killed. notify.go by TestNotifySetPushTokenLimit; notify_sample.go by TestNotifyTestWithoutAHost; send.go by TestHTTPReasonTellsTheServersFaultFromARefusal."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -7889,3 +7893,30 @@
   line = 50
   reason = "Body of the launchAgentsDir seam, which the fake launchd behind TestInstallTwiceLeavesTheJobAlone and every other install test replaces, so that none can write to the real ~/Library/LaunchAgents. The mutant returns an empty path whenever the home directory is known. No test runs this line; it was seen working for real on 2026-12-24: the dispatch of run r-20261224-131120-912b6bd5 wrote its job to ~/Library/LaunchAgents, launchd ran it, and it removed itself."
   accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "bdbbd8535c337729"
+  file = "internal/cmd/notify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(b) > maxTokenInput:"
+  line = 282
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"
+
+[[accepted]]
+  key = "780f68fa80323d3e"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 109
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"
+
+[[accepted]]
+  key = "8455364a037adf5a"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code/100 == 5:"
+  line = 81
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"
