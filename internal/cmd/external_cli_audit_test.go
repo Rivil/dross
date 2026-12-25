@@ -59,6 +59,8 @@ var unvendoredCLIs = map[string]string{
 	"ast-grep":    "structural search",
 	"osv-scanner": "dependency scanner",
 	"minisign":    "release signing",
+	"launchctl":   "launchd control, macOS only",
+	"osascript":   "AppleScript runner, macOS only",
 }
 
 // externalCLISeams names the overridable package-level var each CLI is
@@ -69,7 +71,9 @@ var unvendoredCLIs = map[string]string{
 // TestExternalCLIAuditSeamsAreNamed asserts every entry resolves to a real
 // package-level var — so an entry cannot be added to wave a bypass through.
 var externalCLISeams = map[string]string{
-	"gh": "internal/ship:ghCommand",
+	"gh":        "internal/ship:ghCommand",
+	"launchctl": "internal/notify:launchctl",
+	"osascript": "internal/notify:osascript",
 }
 
 // externalCLIRoots are the trees walked. Both are scanned because the bug this

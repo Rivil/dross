@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/Rivil/dross/internal/gitrun"
+	"github.com/Rivil/dross/internal/notify"
 	"github.com/Rivil/dross/internal/pathfence"
 )
 
@@ -394,7 +395,21 @@ func RunDir(runID string) (string, error) {
 // is belt and braces — but the belt is on the laptop and the braces are here,
 // and a refusal that only lived on one side would be lost the day the other
 // side's check was refactored away.
-func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (string, error) {
+//
+// push is optional: at most one PushSpec, for a run whose end the host announces
+// itself (see pushFunc). Without one the script is the same as it ever was. With
+// one, the sending is text after the job's own, so it can change nothing about
+// the run, and it is reached on all three ways out: ran, no flock, lock not taken.
+//
+//   - The channel is written to its private file by the outer script, which
+//     arrives on stdin. The job's text is its argv, which any user of the host can
+//     read. A file that could not be written does not stop the run: the sender
+//     finds none and records that.
+//   - The exit code and the state are on disk first. A run is over when it is
+//     over, however long its push takes.
+//   - The host lock is let go before the first attempt. The sender may retry for
+//     minutes, and the next run must not wait for that.
+func DetachScript(t Target, runDir string, argv []string, notBefore time.Time, push ...PushSpec) (string, error) {
 	if err := t.Validate(); err != nil {
 		return "", err
 	}
@@ -414,6 +429,17 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	lock, err := LockPrelude(LockSpec{Holder: t.Lock.Holder, Wait: Forever})
 	if err != nil {
 		return "", err
+	}
+
+	var pushConf string
+	switch len(push) {
+	case 0:
+	case 1:
+		if pushConf, err = writePushConf(runDir, push[0]); err != nil {
+			return "", err
+		}
+	default:
+		return "", fmt.Errorf("remote: a run sends one push, not %d", len(push))
 	}
 
 	q := func(s string) string { return shellQuote(s) }
@@ -469,8 +495,17 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// file is only moved to finished once the code is durably recorded — a
 	// reader that saw finished with no exit file would have to guess. fd 9
 	// stays open across the tool and is released when this shell exits: no
-	// unlock is written here, on purpose (see LockPrelude).
+	// unlock is written here, on purpose (see LockPrelude). Only a job that goes
+	// on to send a push closes it, once the run is recorded as over.
 	inner.WriteString("; __c=$?; " + setExit("\"$__c\"") + "; " + setState("finished") + "; fi")
+	if pushConf != "" {
+		// The names the laptop would use for this run: the holder is stamped with
+		// the project and phase the run record is made from.
+		r := notify.Run{Project: t.Lock.Holder.Project, Phase: t.Lock.Holder.Phase, Host: t.Host}
+		inner.WriteString("\nexec 9>&-\n" + pushFunc + PushText(r) +
+			"__dross_push_text " + q(runDir) + "\n" +
+			"__dross_push " + q(runDir) + " \"$__title\" \"$__body\"")
+	}
 
 	initial := "scheduled"
 
@@ -494,6 +529,10 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 	// Unguarded: a host with no boot id still runs the job. It only loses the
 	// ability to say afterwards that a reboot is what ended it.
 	b.WriteString(recordBoot(runDir) + "\n")
+	if pushConf != "" {
+		// Unguarded too: a run that cannot be announced is still wanted.
+		b.WriteString(pushConf + "\n")
+	}
 	b.WriteString("setsid nohup bash -c " + q(inner.String()) +
 		" > " + logPath + " 2>&1 < /dev/null &\n")
 	// `$!` is the detached job's pid, recorded so a cancel has a process group
@@ -520,6 +559,9 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time) (
 //     was already gone had written its exit code, if it ever would, before the
 //     code is looked for. Asked the other way round, a run finishing between
 //     the two reads has no code yet and then no process either.
+//   - The push is asked about after the process, for the same reason: a claim with
+//     no result beside a process that was already gone is a push cut short, not
+//     one whose result was about to be written.
 //   - packages is read after exit, so a status carrying an exit code carries
 //     every package line written before it.
 //   - dir is read last. A collect or cancel elsewhere removes the directory,
@@ -558,6 +600,15 @@ func StatusScript(t Target, runDir string) (string, error) {
 	// cut off without a newline cannot run into the line printed next.
 	b.WriteString("\nawk '{ print \"package=\" $0 }' " + packages + " 2>/dev/null")
 	cat("started")
+	claim := path.Join(runDir, pushClaimDir)
+	b.WriteString("\nif [ -e " + q(path.Join(claim, pushLaptopFile)) + " ]; then echo pushclaim=laptop; " +
+		"elif [ -d " + q(claim) + " ]; then echo pushclaim=host; fi")
+	b.WriteString("\nawk 'NR == 1 { print \"push=\" $0 }' " + q(path.Join(runDir, pushResultFile)) + " 2>/dev/null")
+	written := func(key, file string) {
+		b.WriteString("\nprintf '" + key + "=%s\\n' \"$(date -r " + q(path.Join(runDir, file)) + " +%s 2>/dev/null)\"")
+	}
+	written("ended", "exit")
+	written("logged", logFile)
 	b.WriteString("\nprintf 'dir=%s\\n' \"$([ -d " + q(runDir) + " ] && echo yes || echo no)\"")
 	// The host's now, from the same round trip as started: elapsed is the
 	// difference of two readings of ONE clock, never the laptop's against
@@ -611,6 +662,68 @@ type RunStatus struct {
 	// that wrote no started stamp, or a status script too old to emit them.
 	Started time.Time
 	Now     time.Time
+	// Ended is when the exit code was written and LastLog when the log last was,
+	// both on the host's clock, so Now − Ended is how long the run has been over.
+	// Each is the zero time when its file is not there, or the status script was
+	// too old to ask.
+	Ended   time.Time
+	LastLog time.Time
+	// Push is what became of the run's push. Zero is a run that has not come to
+	// sending one, or was never asked to.
+	Push PushStatus
+}
+
+// PushStatus is a run's push as the host's files tell it.
+//
+// A host's claim with no result is a sender at work while the run's process is
+// alive. Otherwise it was cut short, and the push may or may not have arrived.
+type PushStatus struct {
+	// Claimed is whether somebody has taken on the sending, and ByLaptop whether
+	// that is the laptop and not the host.
+	Claimed  bool
+	ByLaptop bool
+	// Result is how the host's sending went, empty when it recorded nothing.
+	Result PushResult
+	// Code is the server's answer for PushFailedHTTP and curl's exit code for
+	// PushFailedCurl.
+	Code int
+}
+
+// PushResult is what the host's sender recorded, without its code. It is always
+// one of these words, never text of the host's.
+type PushResult string
+
+const (
+	PushDelivered      PushResult = "delivered"
+	PushStopped        PushResult = "stopped"
+	PushFailedHTTP     PushResult = "failed http"
+	PushFailedCurl     PushResult = "failed curl"
+	PushFailedNoCurl   PushResult = "failed no-curl"
+	PushFailedNoConfig PushResult = "failed no-config"
+	PushFailedNoClaim  PushResult = "failed no-claim"
+	// PushResultUnknown stands for anything else the file held.
+	PushResultUnknown PushResult = "unknown"
+)
+
+// parsePushResult reads the line a sender recorded; push.go lists them. A word it
+// does not know is unknown rather than an error, because how a push went must not
+// keep the run from being read.
+func parsePushResult(v string) (PushResult, int) {
+	for _, r := range []PushResult{PushDelivered, PushStopped, PushFailedNoCurl, PushFailedNoConfig, PushFailedNoClaim} {
+		if v == string(r) {
+			return r, 0
+		}
+	}
+	for r, limit := range map[PushResult]int{PushFailedHTTP: 999, PushFailedCurl: 255} {
+		digits, ok := strings.CutPrefix(v, string(r)+" ")
+		if !ok {
+			continue
+		}
+		if n, err := strconv.Atoi(digits); err == nil && n >= 0 && n <= limit {
+			return r, n
+		}
+	}
+	return PushResultUnknown, 0
 }
 
 // ParseStatus reads StatusScript's output.
@@ -686,6 +799,29 @@ func ParseStatus(out string) (RunStatus, error) {
 					return RunStatus{}, unreadableField("host now", v)
 				}
 				s.Now = time.Unix(n, 0)
+			}
+		case "ended":
+			if v != "" {
+				n, err := strconv.ParseInt(v, 10, 64)
+				if err != nil {
+					return RunStatus{}, unreadableField("ended time", v)
+				}
+				s.Ended = time.Unix(n, 0)
+			}
+		case "logged":
+			if v != "" {
+				n, err := strconv.ParseInt(v, 10, 64)
+				if err != nil {
+					return RunStatus{}, unreadableField("logged time", v)
+				}
+				s.LastLog = time.Unix(n, 0)
+			}
+		case "pushclaim":
+			s.Push.Claimed = v == "host" || v == "laptop"
+			s.Push.ByLaptop = v == "laptop"
+		case "push":
+			if v != "" {
+				s.Push.Result, s.Push.Code = parsePushResult(v)
 			}
 		}
 	}

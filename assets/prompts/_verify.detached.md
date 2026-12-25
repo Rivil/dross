@@ -49,6 +49,35 @@ multi-hour leg — the harness may reap it before the run ends. When the watcher
 reports a final state, collect with `dross verify results <phase>` and carry on
 with the criterion mapping.
 
+**A notification is for the user, not for this session.** When the run ends, dross
+can tell the user on their desktop or phone. Nothing of that reaches you, so arm the
+watcher whatever the dispatch says. Its `notify:` line names the channels to expect,
+`desktop`, `push` or both, or says what is missing:
+
+- **`no notification will be sent`** — when it goes on with how to turn one on, this
+  machine has no channel configured. Tell the user once that `dross notify set` does
+  that, and go on: the run is not affected. Otherwise a warning gives the reason.
+- **`a run that dies will not be reported`** — the host sends its push when the run
+  ends, but a run that dies there sends none, and nothing on this machine will.
+
+A notification that says `finished` is not a verdict. It means there are results to
+collect, and the command it names is `dross verify results <phase>`.
+
+A notification that did not get through changes nothing about the run: its state, its
+results and the exit codes below are the same. `verify status` shows it under the
+run's state, and it is no reason to dispatch again:
+
+- **`push from <host> failed: <reason>`** — the host could not send the push.
+- **`<channel> notification from this machine failed: <reason>`** — this machine could
+  not send it.
+- **`sending was cut short, it may not have arrived`** — the sender was stopped before
+  it recorded a result.
+- **`the watcher could not reach <host>: <reason>`** — this machine's background check
+  got no answer from the host. It tries again every two minutes.
+
+Give the user the reason. `dross notify test` sends a sample through every channel, so
+they can check a fix before the next run.
+
 `verify results` writes the same two artefacts an attached run does, through the
 same pipeline, so everything below — the criterion mapping, the survivor
 cross-check, the verdict — is unchanged. A detached verdict is not a second-class

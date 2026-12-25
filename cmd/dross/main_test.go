@@ -561,6 +561,7 @@ func TestEveryJSONShowEmitsValidJSON(t *testing.T) {
 		"defaults":  {"defaults", "show", "--json"},
 		"profile":   {"profile", "show", "--json"},
 		"state":     {"state", "show", "--json"},
+		"notify":    {"notify", "show", "--json"},
 	}
 	for parent, c := range showSubcommands(newRoot()) {
 		if c.Flags().Lookup("json") == nil {
@@ -597,7 +598,7 @@ func TestReadmeDocumentsJSONShows(t *testing.T) {
 	}
 	lines := strings.Split(string(b), "\n")
 
-	for _, name := range []string{"project", "milestone", "phase", "task", "changes", "stats", "stack", "defaults", "profile"} {
+	for _, name := range []string{"project", "milestone", "phase", "task", "changes", "stats", "stack", "defaults", "profile", "notify"} {
 		prefix := "| `dross " + name
 		found := false
 		for _, l := range lines {

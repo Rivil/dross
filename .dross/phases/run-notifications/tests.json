@@ -1,0 +1,3010 @@
+{
+  "phase": "run-notifications",
+  "generated_at": "2026-12-25T09:30:19.144693Z",
+  "languages": [
+    {
+      "name": "go",
+      "tool": "gremlins",
+      "files": [
+        "cmd/dross/main.go",
+        "internal/argfence/policy.go",
+        "internal/cmd/notify.go",
+        "internal/cmd/notify_dispatch.go",
+        "internal/cmd/notify_sample.go",
+        "internal/cmd/notify_status.go",
+        "internal/cmd/notify_watch.go",
+        "internal/cmd/telemetry.go",
+        "internal/cmd/verify.go",
+        "internal/cmd/verify_cleanup.go",
+        "internal/cmd/verify_replace.go",
+        "internal/gatestate/storelock.go",
+        "internal/localstore/store.go",
+        "internal/notify/config.go",
+        "internal/notify/desktop.go",
+        "internal/notify/launchd.go",
+        "internal/notify/message.go",
+        "internal/notify/repofence.go",
+        "internal/notify/send.go",
+        "internal/remote/cancel.go",
+        "internal/remote/push.go",
+        "internal/remote/pushtext.go",
+        "internal/remote/remote.go",
+        "internal/remote/runtree.go",
+        "internal/remote/treesweep.go",
+        "internal/secretscan/writers.go"
+      ],
+      "mutation": {
+        "Tool": "gremlins",
+        "Killed": 1354,
+        "Survived": 130,
+        "Timeout": 0,
+        "Errors": 0,
+        "Score": 0.9123989218328841,
+        "Surviving": [
+          {
+            "File": "internal/cmd/notify.go",
+            "Line": 282,
+            "Column": 14,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "bdbbd8535c337729",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify.go",
+            "Line": 282,
+            "Column": 14,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "478dc73aa162ea00",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify.go",
+            "Line": 284,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "93f2b075a5f98658",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_dispatch.go",
+            "Line": 145,
+            "Column": 25,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "a92d16f8373358a6",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_dispatch.go",
+            "Line": 147,
+            "Column": 18,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "62abe487ce1cb044",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_dispatch.go",
+            "Line": 149,
+            "Column": 18,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "8a24429f9cd726d1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 24,
+            "Column": 26,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "567be922b359f345",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 73,
+            "Column": 14,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "f4d73ac98f199b5c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 75,
+            "Column": 14,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "58ce6090d50a76fc",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 109,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "780f68fa80323d3e",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 147,
+            "Column": 13,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "f39687c0c0b8745c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 152,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "6a604e562cd37637",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_sample.go",
+            "Line": 154,
+            "Column": 19,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e68bec7fc976c906",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_status.go",
+            "Line": 68,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "8729280e6d4ef1c6",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_status.go",
+            "Line": 71,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "1258cb6588c82c34",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/notify_status.go",
+            "Line": 71,
+            "Column": 31,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "1258cb6588c82c34",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 258,
+            "Column": 44,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e369f2e43f28a874",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports this arm NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-20 by applying the mutant by hand (len(run.measure()) \u003e 0 -\u003e \u003e= 0) at ead7c669: TestSkipMutationWithNothingToMeasureResolvesNoAdapters went red (adapters resolved with nothing to measure) and is green on the unmutated line."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 258,
+            "Column": 44,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "e7a62c4de5fe5378",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch{} case-condition, so each of these reports NOT COVERED although a test drives the arm. Checked rather than assumed: on 2026-12-20 each mutant was applied by hand, one at a time, in a clone of 6fe20e30, and its package tests went red for every one of them (TestDisposedSurvivorByMeasurementTime, TestPlanIsPrintedBeforeTheRun, TestUnusablePlanRefusesTheCollect, TestNothingInBetweenChangesTheCollectedRecord, TestProjectExclusionsTurnFileScopingOff, TestPlanCarryFullReasons, TestPlanCarryGoTests, TestPlanCarryStrykerTests, TestGoTestChangeAddedOnly, TestKeepLastMeasuredKeepsTheToolsOwnSkips)."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 636,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "87190c8d52667c21",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 638,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "3dfa61bebc7d31da",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1274,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4f41d1ca9dd45790",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1549,
+            "Column": 33,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "test-gap",
+            "Origin": "inherited",
+            "Key": "be014611ea161602",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1580,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f420df0354005fc1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1598,
+            "Column": 20,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f59adae91f76a88d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1598,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "845005fd5cfff4e8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1598,
+            "Column": 38,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "845005fd5cfff4e8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1600,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f74a23af42c08b38",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1600,
+            "Column": 39,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "f74a23af42c08b38",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1625,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "1b6dec7e877b414c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1625,
+            "Column": 39,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "1b6dec7e877b414c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1627,
+            "Column": 13,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "6c342180d78f119b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1629,
+            "Column": 12,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "7eb121bfcc85ce36",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1629,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "df1f6177bd79a3bf",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 1667,
+            "Column": 28,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "442e63bee38d48c1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a bare switch{}/select{} case-condition, so each arm reports NOT_COVERED even when a test drives it — a tooling attribution limit, not a test gap (see dross_gremlins_switchcase_ceiling). The host-lock arms here are each asserted: verify.go scheduledReason/status arms by TestStatusNamesWhatAScheduledRunWaitsOn, TestScheduledByOwnRunIDIsNotWaiting, TestScheduledWithFreeLockSaysNotStarted, TestEmptyRecordIsNamedAsSuch, TestLockReadErrorKeepsStatusUseful and TestStatusPointsAFinishedRunAtTheCollectVerb; test.go holdHostForSuite arms by TestExpiredWaitSpawnsAnywayNamingTheHolder, TestMissingFlockWarnsAndRuns and TestTestHoldsAcrossSyncAndSuite; doctor.go reportHostLock arms by TestDoctorReportsMissingFlockAsHostTool, TestDoctorNamesTheCurrentHolder and TestDoctorFreeLockIsOneLine; hold.go event arms by TestMissingFlockIsNamed, TestAcquirePrintsTheHolderOnce, TestAcquireExpiredRunsAlongside and TestReleaseClosesStdinThenWaits (the 2s select timeout); lock.go LockPrelude wait forms by TestLockPreludeWaitForms and TestRealBoundedWaitRunsAlongside, and ParseLockStatus arms value-by-value by TestParseLockStatus."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 2207,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4fbaaf26ae024014",
+            "Lifecycle": "accepted",
+            "Note": "gremlins switch-case attribution ceiling: the case condition sits in no go-cover block, so it reads NOT COVERED though tested. go test -coverprofile on 2026-11-03 shows count 1 on the arm body (verify.go:1426, 'case l.Err() != nil:' in collect's host-log switch), run by internal/cmd/verify_log_test.go:TestCollectRunLogErrorSaysSo, which asserts exactly one 'log unavailable:' line carrying the run log's error."
+          },
+          {
+            "File": "internal/cmd/verify.go",
+            "Line": 2209,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "61ea2f8e845f2683",
+            "Lifecycle": "accepted",
+            "Note": "gremlins switch-case attribution ceiling: 'case p == \"\":' in the collect host-log switch sits in no go-cover block. A go test -coverprofile ./internal/cmd -run Collect run on 2026-11-02 reports count 1 for the arm body (verify.go:1428.3,1428.54), driven by TestCollectEmptyHostLogSaysSo which asserts exactly one 'log unavailable' line, while gremlins marks the condition NOT COVERED. No mutant exists to kill: the suite already runs the arm."
+          },
+          {
+            "File": "internal/cmd/verify_cleanup.go",
+            "Line": 130,
+            "Column": 87,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "7d3c635a04f4484c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 166,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "74b871f497249ee6",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 168,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 168,
+            "Column": 25,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 168,
+            "Column": 37,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 168,
+            "Column": 51,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 168,
+            "Column": 71,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "b1dbfa614b7f2101",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 170,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "5cdaa15601712a8e",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/cmd/verify_replace.go",
+            "Line": 172,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "d8598ad19ffaadb1",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 81,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3b7d40c5a031426c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 81,
+            "Column": 69,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3b7d40c5a031426c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 82,
+            "Column": 18,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "ca9df436592827b7",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 82,
+            "Column": 46,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "ca9df436592827b7",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 84,
+            "Column": 19,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e5648f12d3ec84f2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 92,
+            "Column": 20,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2f8ad1be13db2f5a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/config.go",
+            "Line": 92,
+            "Column": 43,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2f8ad1be13db2f5a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/desktop.go",
+            "Line": 39,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "9cee400e6ab12aa4",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/desktop.go",
+            "Line": 41,
+            "Column": 17,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "0c79c9c91daf9a22",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/desktop.go",
+            "Line": 43,
+            "Column": 48,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "9c03ac9ccca30d5a",
+            "Lifecycle": "accepted",
+            "Note": "Equivalent mutant: the arm asks for exit.ExitCode() \u003e 0 on an error that errors.As matched as an exit error. A process that exited 0 gives no error at all and one killed by a signal gives -1, so 0 never reaches the comparison and \u003e= decides the same. TestDesktopFailureNamesTheExitCodeOnly drives both sides, exit 1 and killed by a signal. Applied by hand on 2026-12-24: the package stays green, as it must."
+          },
+          {
+            "File": "internal/notify/desktop.go",
+            "Line": 43,
+            "Column": 48,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "ba75c1e1abda300d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/launchd.go",
+            "Line": 41,
+            "Column": 26,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "128d0bfca6061ceb",
+            "Lifecycle": "accepted",
+            "Note": "Tuning knob in a package-level var initializer (bootstrapPause = 500ms), which go-cover gives no block. The fake launchd sets it to 0 on purpose so the retry tests do not sleep. What the retries do is asserted by TestInstallWaitsForTheOldJobToUnload; the length of the pause is not something a test observes."
+          },
+          {
+            "File": "internal/notify/launchd.go",
+            "Line": 50,
+            "Column": 9,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "test-gap",
+            "Origin": "in-hunk",
+            "Key": "6dd20dbcd331f536",
+            "Lifecycle": "accepted",
+            "Note": "Body of the launchAgentsDir seam, which the fake launchd behind TestInstallTwiceLeavesTheJobAlone and every other install test replaces, so that none can write to the real ~/Library/LaunchAgents. The mutant returns an empty path whenever the home directory is known. No test runs this line; it was seen working for real on 2026-12-24: the dispatch of run r-20261224-131120-912b6bd5 wrote its job to ~/Library/LaunchAgents, launchd ran it, and it removed itself."
+          },
+          {
+            "File": "internal/notify/message.go",
+            "Line": 113,
+            "Column": 17,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "7bf3624e149da48a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 71,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "dfbb44638a276783",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 71,
+            "Column": 11,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "fffcac3078a21e3e",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 73,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "4d11827b27d08348",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 75,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "0f21e03927c3b99a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 77,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "952b5021aafdec3c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 79,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "6f6e4b3bab97ce8c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 81,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "8455364a037adf5a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/notify/send.go",
+            "Line": 81,
+            "Column": 11,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3d2390e94b86f932",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/cancel.go",
+            "Line": 145,
+            "Column": 52,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4a11fd752df0a0bf",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/cancel.go",
+            "Line": 145,
+            "Column": 20,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "4a11fd752df0a0bf",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 157,
+            "Column": 3,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "90af8070ba25079e",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 118,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 101,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 86,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 69,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 45,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 155,
+            "Column": 28,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b210181622aa11b5",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 145,
+            "Column": 43,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2af10fb3d120c9c3",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 145,
+            "Column": 29,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2af10fb3d120c9c3",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 144,
+            "Column": 50,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e23a5d13aac80dc1",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 144,
+            "Column": 20,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e23a5d13aac80dc1",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 98,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "14dc35b157f5c84f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 40,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "14dc35b157f5c84f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 126,
+            "Column": 126,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "c1ca16b789751815",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 126,
+            "Column": 109,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "c1ca16b789751815",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 126,
+            "Column": 76,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "c1ca16b789751815",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 123,
+            "Column": 29,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3dd00ec3a44f71cf",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 123,
+            "Column": 15,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3dd00ec3a44f71cf",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 116,
+            "Column": 44,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "654beb490d7a4877",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 116,
+            "Column": 29,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "654beb490d7a4877",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 115,
+            "Column": 33,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "5a13d81e0abcc2af",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 115,
+            "Column": 18,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "5a13d81e0abcc2af",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 114,
+            "Column": 40,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2a068a3831cd30cc",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 114,
+            "Column": 25,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2a068a3831cd30cc",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 82,
+            "Op": "INVERT_NEGATIVES",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2faf2041684f1caa",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 82,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "14dc35b157f5c84f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 65,
+            "Op": "INVERT_NEGATIVES",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "2faf2041684f1caa",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 142,
+            "Column": 65,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "14dc35b157f5c84f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 188,
+            "Column": 3,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "30badfccaba0e891",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 190,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 157,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 134,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 117,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 94,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 77,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 71,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 56,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 33,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 18,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 180,
+            "Column": 25,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "be9278a0a22454bc",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 180,
+            "Column": 11,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "be9278a0a22454bc",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/remote/push.go",
+            "Line": 181,
+            "Column": 186,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "770523aeabe558a9",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1119,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "cfe3741c8c0ef9a8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1121,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1121,
+            "Column": 31,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1121,
+            "Column": 45,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1121,
+            "Column": 59,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1121,
+            "Column": 73,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1125,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1125,
+            "Column": 31,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1125,
+            "Column": 45,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/runtree.go",
+            "Line": 140,
+            "Column": 16,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "5d3f694aa90e779b",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 91,
+            "Column": 21,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "7bba35982355e11b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 96,
+            "Column": 23,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "1f12c32ce7150371",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 93,
+            "Column": 23,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2c0a7db8fbe6a218",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 120,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2e34f2e6c7f6e32b",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 122,
+            "Column": 12,
+            "Op": "CONDITIONALS_BOUNDARY",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "9b0da82a3806bf2a",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 122,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "2fe69242a047572f",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 124,
+            "Column": 21,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "75a19da200419cbc",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 133,
+            "Column": 23,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "acd159f1b6fcc5d5",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/secretscan/writers.go",
+            "Line": 148,
+            "Column": 23,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "21ad5b02cbd71e9d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          }
+        ],
+        "NotCovered": 130
+      },
+      "file_results": {
+        "cmd/dross/main.go": {
+          "killed": 2,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "1bf5f35ab3b83775680e62293937282fb4e4c5b8",
+          "commit": "db6a95012508548e0ea6f8c85029d7a2add8008d",
+          "measured_at": "2026-12-24T13:11:23.828328Z",
+          "measured_on": "helicon",
+          "carried": true
+        },
+        "internal/argfence/policy.go": {
+          "killed": 0,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "1bf5f35ab3b83775680e62293937282fb4e4c5b8",
+          "commit": "db6a95012508548e0ea6f8c85029d7a2add8008d",
+          "measured_at": "2026-12-24T13:11:23.828328Z",
+          "measured_on": "helicon",
+          "carried": true
+        },
+        "internal/cmd/notify.go": {
+          "killed": 37,
+          "survived": 3,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 3,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/notify_dispatch.go": {
+          "killed": 14,
+          "survived": 3,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 3,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/notify_sample.go": {
+          "killed": 21,
+          "survived": 7,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 7,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/notify_status.go": {
+          "killed": 15,
+          "survived": 3,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 3,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/notify_watch.go": {
+          "killed": 45,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/telemetry.go": {
+          "killed": 15,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify.go": {
+          "killed": 340,
+          "survived": 20,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 20,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_cleanup.go": {
+          "killed": 25,
+          "survived": 1,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 1,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/cmd/verify_replace.go": {
+          "killed": 39,
+          "survived": 8,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 8,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/gatestate/storelock.go": {
+          "killed": 11,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "1bf5f35ab3b83775680e62293937282fb4e4c5b8",
+          "commit": "db6a95012508548e0ea6f8c85029d7a2add8008d",
+          "measured_at": "2026-12-24T13:11:23.828328Z",
+          "measured_on": "helicon",
+          "carried": true
+        },
+        "internal/localstore/store.go": {
+          "killed": 93,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "1bf5f35ab3b83775680e62293937282fb4e4c5b8",
+          "commit": "db6a95012508548e0ea6f8c85029d7a2add8008d",
+          "measured_at": "2026-12-24T13:11:23.828328Z",
+          "measured_on": "helicon",
+          "carried": true
+        },
+        "internal/notify/config.go": {
+          "killed": 33,
+          "survived": 7,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 7,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/notify/desktop.go": {
+          "killed": 2,
+          "survived": 4,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 4,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/notify/launchd.go": {
+          "killed": 48,
+          "survived": 2,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 2,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/notify/message.go": {
+          "killed": 30,
+          "survived": 1,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 1,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/notify/repofence.go": {
+          "killed": 6,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/notify/send.go": {
+          "killed": 8,
+          "survived": 8,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 8,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/cancel.go": {
+          "killed": 38,
+          "survived": 2,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 2,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/push.go": {
+          "killed": 85,
+          "survived": 42,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 42,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/pushtext.go": {
+          "killed": 39,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/remote.go": {
+          "killed": 174,
+          "survived": 9,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 9,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/runtree.go": {
+          "killed": 116,
+          "survived": 1,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 1,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/remote/treesweep.go": {
+          "killed": 105,
+          "survived": 0,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 0,
+          "tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f",
+          "commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+          "measured_at": "2026-12-25T08:46:03.426323Z",
+          "measured_on": "helicon"
+        },
+        "internal/secretscan/writers.go": {
+          "killed": 13,
+          "survived": 9,
+          "timeout": 0,
+          "errors": 0,
+          "not_covered": 9,
+          "tree": "1bf5f35ab3b83775680e62293937282fb4e4c5b8",
+          "commit": "db6a95012508548e0ea6f8c85029d7a2add8008d",
+          "measured_at": "2026-12-24T13:11:23.828328Z",
+          "measured_on": "helicon",
+          "carried": true
+        }
+      },
+      "settings": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "measured_on": "helicon",
+      "whole_file": {
+        "cmd/dross/main.go": "adapter-lacks-range-runner",
+        "internal/argfence/policy.go": "adapter-lacks-range-runner",
+        "internal/cmd/notify.go": "adapter-lacks-range-runner",
+        "internal/cmd/notify_dispatch.go": "adapter-lacks-range-runner",
+        "internal/cmd/notify_sample.go": "adapter-lacks-range-runner",
+        "internal/cmd/notify_status.go": "adapter-lacks-range-runner",
+        "internal/cmd/notify_watch.go": "adapter-lacks-range-runner",
+        "internal/cmd/telemetry.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_cleanup.go": "adapter-lacks-range-runner",
+        "internal/cmd/verify_replace.go": "adapter-lacks-range-runner",
+        "internal/gatestate/storelock.go": "adapter-lacks-range-runner",
+        "internal/localstore/store.go": "adapter-lacks-range-runner",
+        "internal/notify/config.go": "adapter-lacks-range-runner",
+        "internal/notify/desktop.go": "adapter-lacks-range-runner",
+        "internal/notify/launchd.go": "adapter-lacks-range-runner",
+        "internal/notify/message.go": "adapter-lacks-range-runner",
+        "internal/notify/repofence.go": "adapter-lacks-range-runner",
+        "internal/notify/send.go": "adapter-lacks-range-runner",
+        "internal/remote/cancel.go": "adapter-lacks-range-runner",
+        "internal/remote/push.go": "adapter-lacks-range-runner",
+        "internal/remote/pushtext.go": "adapter-lacks-range-runner",
+        "internal/remote/remote.go": "adapter-lacks-range-runner",
+        "internal/remote/runtree.go": "adapter-lacks-range-runner",
+        "internal/remote/treesweep.go": "adapter-lacks-range-runner",
+        "internal/secretscan/writers.go": "adapter-lacks-range-runner"
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "file": "ARCHITECTURE.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "README.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/prompts/_verify.detached.md",
+      "reason": "no mutation adapter for .md"
+    },
+    {
+      "file": "assets/testdata/prompt_instructions.txt",
+      "reason": "no mutation adapter for .txt"
+    },
+    {
+      "file": "cmd/dross/testdata/cli_tree.txt",
+      "reason": "no mutation adapter for .txt"
+    },
+    {
+      "file": "docs/dross.1",
+      "reason": "no mutation adapter for .1"
+    },
+    {
+      "file": "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+      "reason": "no mutation adapter for .txt"
+    }
+  ],
+  "scope": {
+    "files": [
+      ".dross/board.json",
+      ".dross/milestones/v1.10.toml",
+      ".dross/phases/remote-run-detach/spec.toml",
+      ".dross/phases/run-notifications/REVIEW.md",
+      ".dross/phases/run-notifications/changes.json",
+      ".dross/phases/run-notifications/panel/mvp.md",
+      ".dross/phases/run-notifications/panel/risk.md",
+      ".dross/phases/run-notifications/panel/synthesis.md",
+      ".dross/phases/run-notifications/panel/verification.md",
+      ".dross/phases/run-notifications/plan.toml",
+      ".dross/phases/run-notifications/spec.toml",
+      ".dross/phases/run-notifications/tests.json",
+      ".dross/phases/run-notifications/verify.toml",
+      ".dross/project.toml",
+      ".dross/survivors.toml",
+      "ARCHITECTURE.md",
+      "README.md",
+      "assets/prompts/_verify.detached.md",
+      "assets/testdata/prompt_instructions.txt",
+      "cmd/dross/main.go",
+      "cmd/dross/main_test.go",
+      "cmd/dross/testdata/cli_tree.txt",
+      "docs/dross.1",
+      "internal/argfence/argfence_test.go",
+      "internal/argfence/policy.go",
+      "internal/cmd/exempt_budget_test.go",
+      "internal/cmd/external_cli_audit_test.go",
+      "internal/cmd/hermetic_env_test.go",
+      "internal/cmd/incompleteroot_test.go",
+      "internal/cmd/notify.go",
+      "internal/cmd/notify_dispatch.go",
+      "internal/cmd/notify_dispatch_test.go",
+      "internal/cmd/notify_e2e_test.go",
+      "internal/cmd/notify_retire_test.go",
+      "internal/cmd/notify_sample.go",
+      "internal/cmd/notify_sample_test.go",
+      "internal/cmd/notify_status.go",
+      "internal/cmd/notify_status_test.go",
+      "internal/cmd/notify_test.go",
+      "internal/cmd/notify_text_test.go",
+      "internal/cmd/notify_watch.go",
+      "internal/cmd/notify_watch_test.go",
+      "internal/cmd/subprocargs_audit_test.go",
+      "internal/cmd/telemetry.go",
+      "internal/cmd/telemetry_test.go",
+      "internal/cmd/testdata/pathfence_scan/not_paths.txt",
+      "internal/cmd/verify.go",
+      "internal/cmd/verify_cleanup.go",
+      "internal/cmd/verify_prompt_test.go",
+      "internal/cmd/verify_replace.go",
+      "internal/gatestate/storelock.go",
+      "internal/gatestate/storelock_test.go",
+      "internal/localstore/notify_test.go",
+      "internal/localstore/store.go",
+      "internal/notify/config.go",
+      "internal/notify/config_test.go",
+      "internal/notify/config_unix_test.go",
+      "internal/notify/desktop.go",
+      "internal/notify/desktop_test.go",
+      "internal/notify/launchd.go",
+      "internal/notify/launchd_test.go",
+      "internal/notify/message.go",
+      "internal/notify/message_test.go",
+      "internal/notify/repofence.go",
+      "internal/notify/repofence_test.go",
+      "internal/notify/send.go",
+      "internal/notify/send_test.go",
+      "internal/remote/cancel.go",
+      "internal/remote/push.go",
+      "internal/remote/push_detach_test.go",
+      "internal/remote/push_retire_test.go",
+      "internal/remote/push_test.go",
+      "internal/remote/pushtext.go",
+      "internal/remote/pushtext_test.go",
+      "internal/remote/remote.go",
+      "internal/remote/remote_test.go",
+      "internal/remote/runtree.go",
+      "internal/remote/runtree_test.go",
+      "internal/remote/treesweep.go",
+      "internal/remote/treesweep_test.go",
+      "internal/secretscan/writers.go"
+    ],
+    "hunks": {
+      ".dross/board.json": [
+        {
+          "start": 130,
+          "end": 130
+        },
+        {
+          "start": 5305,
+          "end": 5404
+        }
+      ],
+      ".dross/milestones/v1.10.toml": [
+        {
+          "start": 1,
+          "end": 1
+        }
+      ],
+      ".dross/phases/remote-run-detach/spec.toml": [
+        {
+          "start": 82,
+          "end": 82
+        }
+      ],
+      ".dross/phases/run-notifications/REVIEW.md": [
+        {
+          "start": 1,
+          "end": 51
+        }
+      ],
+      ".dross/phases/run-notifications/changes.json": [
+        {
+          "start": 1,
+          "end": 993
+        }
+      ],
+      ".dross/phases/run-notifications/panel/mvp.md": [
+        {
+          "start": 1,
+          "end": 208
+        }
+      ],
+      ".dross/phases/run-notifications/panel/risk.md": [
+        {
+          "start": 1,
+          "end": 377
+        }
+      ],
+      ".dross/phases/run-notifications/panel/synthesis.md": [
+        {
+          "start": 1,
+          "end": 450
+        }
+      ],
+      ".dross/phases/run-notifications/panel/verification.md": [
+        {
+          "start": 1,
+          "end": 310
+        }
+      ],
+      ".dross/phases/run-notifications/plan.toml": [
+        {
+          "start": 1,
+          "end": 333
+        }
+      ],
+      ".dross/phases/run-notifications/spec.toml": [
+        {
+          "start": 1,
+          "end": 82
+        }
+      ],
+      ".dross/phases/run-notifications/tests.json": [
+        {
+          "start": 1,
+          "end": 3206
+        }
+      ],
+      ".dross/phases/run-notifications/verify.toml": [
+        {
+          "start": 1,
+          "end": 167
+        }
+      ],
+      ".dross/project.toml": [
+        {
+          "start": 3,
+          "end": 3
+        }
+      ],
+      ".dross/survivors.toml": [
+        {
+          "start": 85,
+          "end": 88
+        },
+        {
+          "start": 7397,
+          "end": 7891
+        }
+      ],
+      "ARCHITECTURE.md": [
+        {
+          "start": 1448,
+          "end": 1489
+        }
+      ],
+      "README.md": [
+        {
+          "start": 116,
+          "end": 116
+        },
+        {
+          "start": 231,
+          "end": 231
+        },
+        {
+          "start": 233,
+          "end": 233
+        },
+        {
+          "start": 253,
+          "end": 253
+        },
+        {
+          "start": 304,
+          "end": 329
+        }
+      ],
+      "assets/prompts/_verify.detached.md": [
+        {
+          "start": 52,
+          "end": 80
+        }
+      ],
+      "assets/testdata/prompt_instructions.txt": [
+        {
+          "start": 90,
+          "end": 95
+        }
+      ],
+      "cmd/dross/main.go": [
+        {
+          "start": 71,
+          "end": 71
+        }
+      ],
+      "cmd/dross/main_test.go": [
+        {
+          "start": 564,
+          "end": 564
+        },
+        {
+          "start": 601,
+          "end": 601
+        }
+      ],
+      "cmd/dross/testdata/cli_tree.txt": [
+        {
+          "start": 148,
+          "end": 159
+        }
+      ],
+      "docs/dross.1": [
+        {
+          "start": 398,
+          "end": 420
+        },
+        {
+          "start": 630,
+          "end": 633
+        }
+      ],
+      "internal/argfence/argfence_test.go": [
+        {
+          "start": 33,
+          "end": 34
+        },
+        {
+          "start": 63,
+          "end": 63
+        }
+      ],
+      "internal/argfence/policy.go": [
+        {
+          "start": 119,
+          "end": 127
+        }
+      ],
+      "internal/cmd/exempt_budget_test.go": [
+        {
+          "start": 27,
+          "end": 30
+        }
+      ],
+      "internal/cmd/external_cli_audit_test.go": [
+        {
+          "start": 62,
+          "end": 63
+        },
+        {
+          "start": 74,
+          "end": 76
+        }
+      ],
+      "internal/cmd/hermetic_env_test.go": [
+        {
+          "start": 9,
+          "end": 9
+        },
+        {
+          "start": 17,
+          "end": 17
+        },
+        {
+          "start": 82,
+          "end": 85
+        },
+        {
+          "start": 87,
+          "end": 92
+        },
+        {
+          "start": 231,
+          "end": 328
+        }
+      ],
+      "internal/cmd/incompleteroot_test.go": [
+        {
+          "start": 173,
+          "end": 175
+        },
+        {
+          "start": 179,
+          "end": 179
+        }
+      ],
+      "internal/cmd/notify.go": [
+        {
+          "start": 1,
+          "end": 313
+        }
+      ],
+      "internal/cmd/notify_dispatch.go": [
+        {
+          "start": 1,
+          "end": 155
+        }
+      ],
+      "internal/cmd/notify_dispatch_test.go": [
+        {
+          "start": 1,
+          "end": 404
+        }
+      ],
+      "internal/cmd/notify_e2e_test.go": [
+        {
+          "start": 1,
+          "end": 735
+        }
+      ],
+      "internal/cmd/notify_retire_test.go": [
+        {
+          "start": 1,
+          "end": 381
+        }
+      ],
+      "internal/cmd/notify_sample.go": [
+        {
+          "start": 1,
+          "end": 158
+        }
+      ],
+      "internal/cmd/notify_sample_test.go": [
+        {
+          "start": 1,
+          "end": 513
+        }
+      ],
+      "internal/cmd/notify_status.go": [
+        {
+          "start": 1,
+          "end": 166
+        }
+      ],
+      "internal/cmd/notify_status_test.go": [
+        {
+          "start": 1,
+          "end": 341
+        }
+      ],
+      "internal/cmd/notify_test.go": [
+        {
+          "start": 1,
+          "end": 439
+        }
+      ],
+      "internal/cmd/notify_text_test.go": [
+        {
+          "start": 1,
+          "end": 118
+        }
+      ],
+      "internal/cmd/notify_watch.go": [
+        {
+          "start": 1,
+          "end": 442
+        }
+      ],
+      "internal/cmd/notify_watch_test.go": [
+        {
+          "start": 1,
+          "end": 752
+        }
+      ],
+      "internal/cmd/subprocargs_audit_test.go": [
+        {
+          "start": 59,
+          "end": 61
+        },
+        {
+          "start": 119,
+          "end": 122
+        }
+      ],
+      "internal/cmd/telemetry.go": [
+        {
+          "start": 32,
+          "end": 34
+        }
+      ],
+      "internal/cmd/telemetry_test.go": [
+        {
+          "start": 351,
+          "end": 372
+        }
+      ],
+      "internal/cmd/testdata/pathfence_scan/not_paths.txt": [
+        {
+          "start": 174,
+          "end": 179
+        },
+        {
+          "start": 240,
+          "end": 244
+        }
+      ],
+      "internal/cmd/verify.go": [
+        {
+          "start": 30,
+          "end": 30
+        },
+        {
+          "start": 128,
+          "end": 134
+        },
+        {
+          "start": 300,
+          "end": 301
+        },
+        {
+          "start": 634,
+          "end": 634
+        },
+        {
+          "start": 696,
+          "end": 699
+        },
+        {
+          "start": 702,
+          "end": 705
+        },
+        {
+          "start": 724,
+          "end": 724
+        },
+        {
+          "start": 734,
+          "end": 734
+        },
+        {
+          "start": 764,
+          "end": 764
+        },
+        {
+          "start": 786,
+          "end": 786
+        },
+        {
+          "start": 840,
+          "end": 840
+        },
+        {
+          "start": 1245,
+          "end": 1245
+        },
+        {
+          "start": 1250,
+          "end": 1252
+        },
+        {
+          "start": 1260,
+          "end": 1260
+        },
+        {
+          "start": 1269,
+          "end": 1269
+        },
+        {
+          "start": 1288,
+          "end": 1288
+        },
+        {
+          "start": 1290,
+          "end": 1293
+        },
+        {
+          "start": 1452,
+          "end": 1454
+        },
+        {
+          "start": 1482,
+          "end": 1485
+        },
+        {
+          "start": 1487,
+          "end": 1487
+        },
+        {
+          "start": 1516,
+          "end": 1516
+        },
+        {
+          "start": 1706,
+          "end": 1706
+        },
+        {
+          "start": 1711,
+          "end": 1712
+        },
+        {
+          "start": 1715,
+          "end": 1721
+        }
+      ],
+      "internal/cmd/verify_cleanup.go": [
+        {
+          "start": 23,
+          "end": 23
+        },
+        {
+          "start": 97,
+          "end": 100
+        },
+        {
+          "start": 104,
+          "end": 104
+        },
+        {
+          "start": 106,
+          "end": 109
+        },
+        {
+          "start": 117,
+          "end": 160
+        },
+        {
+          "start": 184,
+          "end": 188
+        },
+        {
+          "start": 192,
+          "end": 192
+        },
+        {
+          "start": 199,
+          "end": 199
+        }
+      ],
+      "internal/cmd/verify_prompt_test.go": [
+        {
+          "start": 16,
+          "end": 16
+        },
+        {
+          "start": 1132,
+          "end": 1331
+        }
+      ],
+      "internal/cmd/verify_replace.go": [
+        {
+          "start": 25,
+          "end": 25
+        },
+        {
+          "start": 79,
+          "end": 82
+        },
+        {
+          "start": 131,
+          "end": 131
+        },
+        {
+          "start": 183,
+          "end": 184
+        },
+        {
+          "start": 209,
+          "end": 214
+        },
+        {
+          "start": 222,
+          "end": 225
+        },
+        {
+          "start": 237,
+          "end": 237
+        },
+        {
+          "start": 248,
+          "end": 250
+        }
+      ],
+      "internal/gatestate/storelock.go": [
+        {
+          "start": 15,
+          "end": 15
+        },
+        {
+          "start": 17,
+          "end": 17
+        },
+        {
+          "start": 26,
+          "end": 30
+        },
+        {
+          "start": 45,
+          "end": 65
+        },
+        {
+          "start": 69,
+          "end": 69
+        },
+        {
+          "start": 71,
+          "end": 71
+        },
+        {
+          "start": 78,
+          "end": 78
+        }
+      ],
+      "internal/gatestate/storelock_test.go": [
+        {
+          "start": 6,
+          "end": 6
+        },
+        {
+          "start": 11,
+          "end": 11
+        },
+        {
+          "start": 224,
+          "end": 230
+        },
+        {
+          "start": 236,
+          "end": 359
+        }
+      ],
+      "internal/localstore/notify_test.go": [
+        {
+          "start": 1,
+          "end": 440
+        }
+      ],
+      "internal/localstore/store.go": [
+        {
+          "start": 268,
+          "end": 321
+        },
+        {
+          "start": 488,
+          "end": 586
+        }
+      ],
+      "internal/notify/config.go": [
+        {
+          "start": 1,
+          "end": 209
+        }
+      ],
+      "internal/notify/config_test.go": [
+        {
+          "start": 1,
+          "end": 318
+        }
+      ],
+      "internal/notify/config_unix_test.go": [
+        {
+          "start": 1,
+          "end": 60
+        }
+      ],
+      "internal/notify/desktop.go": [
+        {
+          "start": 1,
+          "end": 58
+        }
+      ],
+      "internal/notify/desktop_test.go": [
+        {
+          "start": 1,
+          "end": 126
+        }
+      ],
+      "internal/notify/launchd.go": [
+        {
+          "start": 1,
+          "end": 293
+        }
+      ],
+      "internal/notify/launchd_test.go": [
+        {
+          "start": 1,
+          "end": 540
+        }
+      ],
+      "internal/notify/message.go": [
+        {
+          "start": 1,
+          "end": 144
+        }
+      ],
+      "internal/notify/message_test.go": [
+        {
+          "start": 1,
+          "end": 121
+        }
+      ],
+      "internal/notify/repofence.go": [
+        {
+          "start": 1,
+          "end": 64
+        }
+      ],
+      "internal/notify/repofence_test.go": [
+        {
+          "start": 1,
+          "end": 117
+        }
+      ],
+      "internal/notify/send.go": [
+        {
+          "start": 1,
+          "end": 102
+        }
+      ],
+      "internal/notify/send_test.go": [
+        {
+          "start": 1,
+          "end": 191
+        }
+      ],
+      "internal/remote/cancel.go": [
+        {
+          "start": 55,
+          "end": 57
+        },
+        {
+          "start": 95,
+          "end": 96
+        }
+      ],
+      "internal/remote/push.go": [
+        {
+          "start": 1,
+          "end": 333
+        }
+      ],
+      "internal/remote/push_detach_test.go": [
+        {
+          "start": 1,
+          "end": 429
+        }
+      ],
+      "internal/remote/push_retire_test.go": [
+        {
+          "start": 1,
+          "end": 421
+        }
+      ],
+      "internal/remote/push_test.go": [
+        {
+          "start": 1,
+          "end": 615
+        }
+      ],
+      "internal/remote/pushtext.go": [
+        {
+          "start": 1,
+          "end": 65
+        }
+      ],
+      "internal/remote/pushtext_test.go": [
+        {
+          "start": 1,
+          "end": 118
+        }
+      ],
+      "internal/remote/remote.go": [
+        {
+          "start": 32,
+          "end": 32
+        },
+        {
+          "start": 398,
+          "end": 412
+        },
+        {
+          "start": 434,
+          "end": 444
+        },
+        {
+          "start": 498,
+          "end": 499
+        },
+        {
+          "start": 501,
+          "end": 508
+        },
+        {
+          "start": 532,
+          "end": 535
+        },
+        {
+          "start": 562,
+          "end": 564
+        },
+        {
+          "start": 603,
+          "end": 611
+        },
+        {
+          "start": 665,
+          "end": 726
+        },
+        {
+          "start": 803,
+          "end": 825
+        }
+      ],
+      "internal/remote/remote_test.go": [
+        {
+          "start": 1551,
+          "end": 1632
+        }
+      ],
+      "internal/remote/runtree.go": [
+        {
+          "start": 232,
+          "end": 235
+        },
+        {
+          "start": 241,
+          "end": 243
+        }
+      ],
+      "internal/remote/runtree_test.go": [
+        {
+          "start": 638,
+          "end": 641
+        }
+      ],
+      "internal/remote/treesweep.go": [
+        {
+          "start": 17,
+          "end": 17
+        },
+        {
+          "start": 90,
+          "end": 90
+        },
+        {
+          "start": 108,
+          "end": 112
+        },
+        {
+          "start": 125,
+          "end": 126
+        },
+        {
+          "start": 132,
+          "end": 134
+        },
+        {
+          "start": 144,
+          "end": 147
+        },
+        {
+          "start": 194,
+          "end": 196
+        },
+        {
+          "start": 262,
+          "end": 265
+        }
+      ],
+      "internal/remote/treesweep_test.go": [
+        {
+          "start": 578,
+          "end": 578
+        },
+        {
+          "start": 637,
+          "end": 639
+        }
+      ],
+      "internal/secretscan/writers.go": [
+        {
+          "start": 248,
+          "end": 249
+        },
+        {
+          "start": 286,
+          "end": 287
+        }
+      ]
+    },
+    "base": "a66cbc838bceed267899a99c694c9ea948bcfbc3",
+    "source": "git+changes"
+  },
+  "measured_on": "helicon",
+  "measured_commit": "bffeabf5bcbcb58c3ffff9db6da874f91b46c004",
+  "measured_tree": "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f"
+}

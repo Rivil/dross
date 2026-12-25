@@ -171,7 +171,12 @@ gatestate.Writer.Task task
 hooks.hookCommand.Command command
 hooks.hookCommand.Type type
 
-# ---- localstore — local.toml's machine-local settings, detached-run records and host leftovers: hosts, env-var names, worker counts, ids, states, dispatch ETA bases
+# ---- localstore — local.toml's machine-local settings, detached-run records and host leftovers: hosts, env-var names, worker counts, ids, states, dispatch ETA bases, notification channel names, delivery failure reasons, the watcher's last error
+localstore.Delivery.Channel channel
+localstore.Delivery.Reason reason
+localstore.Delivery.State state
+localstore.DetachedRun.Channels channels
+localstore.DetachedRun.CheckError check_error
 localstore.DetachedRun.ETABasis eta_basis
 localstore.DetachedRun.Host host
 localstore.DetachedRun.MeasuredCommit measured_commit
@@ -231,6 +236,11 @@ mutation.strykerReport.SchemaVersion schemaversion
 # ---- mutationtiming — the machine-local timing store's run ids
 mutationtiming.legDoc.Run run
 mutationtiming.sampleDoc.Run run
+
+# ---- notify — notify.toml's push channel: a server URL, a topic name and an access token
+notify.Ntfy.Server server
+notify.Ntfy.Token token
+notify.Ntfy.Topic topic
 
 # ---- phase — spec and plan ids, the prose the fact check does not scan (decision whys, reversibility tags and confirmation hashes, edge records, deferred items, task reasons, precondition whys), titles, statuses, precondition COMMANDS and timeouts; the scanned prose is in pathfence.Fields()
 phase.Criterion.Deferred deferred

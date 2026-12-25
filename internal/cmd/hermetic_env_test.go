@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/internal/defaults"
+	"github.com/Rivil/dross/internal/notify"
 	"github.com/Rivil/dross/internal/pincheck"
 	"github.com/Rivil/dross/internal/protect"
 	"github.com/Rivil/dross/internal/ship"
@@ -77,7 +79,17 @@ func TestMain(m *testing.M) {
 	}
 	pinResolver = countingPinResolver{}
 	stubBranchProtection()
+	if err := guardNotifications(home); err != nil {
+		fmt.Fprintf(os.Stderr, "hermetic notifications: %v\n", err)
+		os.Exit(1)
+	}
 	code := m.Run()
+	if err := notificationErr(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		if code == 0 {
+			code = 1
+		}
+	}
 	if err := pinDialErr(pinDials.Load()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if code == 0 {
@@ -213,6 +225,104 @@ func TestHermeticBranchProtection_NeverDials(t *testing.T) {
 	}
 	if _, err := ship.AdoptPRFunc(opts, 1); !errors.Is(err, ship.ErrAdoptUnsupported) {
 		t.Errorf("stubbed AdoptPR err = %v, want ErrAdoptUnsupported (narrated as a skip)", err)
+	}
+}
+
+// notificationLog has a line for every notification or launchd call that no stub
+// caught. TestMain fails the binary when there is one.
+var notificationLog string
+
+// guardNotifications keeps the suite from showing a notification on the developer's
+// Mac, loading a launchd job there, or pushing to anybody's phone.
+//
+// The two senders are replaced by ones that only log. launchctl and osascript are
+// kept off by programs first on PATH as well, since internal/notify's own seams
+// cannot be set from here: whatever way a test comes to them, it gets these. A
+// test installs its stubs over the senders, or its own programs before these.
+func guardNotifications(home string) error {
+	notificationLog = filepath.Join(home, "notifications.log")
+	bin := filepath.Join(home, "guard-bin")
+	if err := os.Mkdir(bin, 0o755); err != nil {
+		return err
+	}
+	for _, name := range []string{"launchctl", "osascript"} {
+		script := "#!/bin/sh\necho '" + name + "' \"$1\" >> '" + notificationLog + "'\nexit 1\n"
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			return err
+		}
+	}
+	if err := os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
+		return err
+	}
+	sendDesktop = func(title, _ string) notify.Result { return unstubbed("sendDesktop", title) }
+	sendPush = func(_ notify.Ntfy, title, _ string) notify.Result { return unstubbed("sendPush", title) }
+	return nil
+}
+
+// unstubbed logs a send that reached the guard, and fails it.
+func unstubbed(seam, title string) notify.Result {
+	f, err := os.OpenFile(notificationLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = fmt.Fprintf(f, "%s %q\n", seam, title)
+		err = errors.Join(err, f.Close())
+	}
+	if err != nil {
+		panic(fmt.Sprintf("hermetic test binary: %s reached without a stub, and that could not be logged: %v", seam, err))
+	}
+	return notify.Result{Reason: "hermetic test binary: " + seam + " has no stub"}
+}
+
+// notificationErr is TestMain's verdict on the log.
+func notificationErr() error {
+	b, err := os.ReadFile(notificationLog)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("hermetic notifications: %w", err)
+	}
+	return fmt.Errorf("hermetic notifications: a test reached these without a stub:\n%s", b)
+}
+
+// TestHermeticNotifications proves that the guard is in place and can fire. What it
+// logs here is taken back, so the binary stays green.
+func TestHermeticNotifications(t *testing.T) {
+	if b, err := os.ReadFile(notificationLog); err == nil {
+		t.Fatalf("an earlier test reached these without a stub:\n%s", b)
+	}
+	// The guard's own program, on every system. The real one is never started here.
+	program := func(name string) func(*testing.T) bool {
+		return func(t *testing.T) bool {
+			p, err := exec.LookPath(name)
+			if err != nil || filepath.Dir(p) != filepath.Join(filepath.Dir(notificationLog), "guard-bin") {
+				t.Fatalf("%s is %q (%v), want the guard's", name, p, err)
+			}
+			return exec.Command(p, "print").Run() == nil
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		reach func(*testing.T) bool // reports whether it was let through
+	}{
+		{"launchctl", program("launchctl")},
+		{"osascript", program("osascript")},
+		{"sendDesktop", func(*testing.T) bool { return sendDesktop("t", "b").Delivered }},
+		{"sendPush", func(*testing.T) bool { return sendPush(notify.Ntfy{}, "t", "b").Delivered }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.reach(t) {
+				t.Error("it succeeded")
+			}
+			if err := notificationErr(); err == nil || !strings.Contains(err.Error(), tc.name) {
+				t.Errorf("TestMain's verdict = %v, want one naming %s", err, tc.name)
+			}
+			if err := os.Remove(notificationLog); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if err := notificationErr(); err != nil {
+				t.Errorf("verdict on no log = %v", err)
+			}
+		})
 	}
 }
 

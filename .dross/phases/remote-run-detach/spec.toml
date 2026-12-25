@@ -79,6 +79,7 @@
   id = "59d5dcbbcbec81c2"
   text = "Notify on completion — push, email or a desktop notification when a detached run lands, instead of the user checking `dross verify status`."
   why = "A separate surface with its own transport and its own credentials. The status verb closes the loop first; notification is a convenience on top of a loop that already works."
+  target = "run-notifications"
 
 [[deferred]]
   id = "58ecc7ff9f2a5c15"

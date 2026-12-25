@@ -82,6 +82,14 @@
   name = "resume-hand-killed"
   reason = "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a multi-line closure in the same literal (verify_salvage.go CutShort), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-23 by applying each mutant by hand (go test -overlay), one at a time, at 4e98c408, with the unmutated files green under the same tests: every one was killed. verify.go readProgress by TestBothSayHowFarARunGot; verify_replace.go requirePlannedRun by TestDispatchReplacesOnlyTheRunItPlannedFrom and TestDetachMeasuresOnlyWhatTheRunHadNotFinished; verify_salvage.go by TestSalvageFindsTheFinishedFiles and TestSalvageOfAFailedPackageInARunCutShort; gremlins_salvage.go by TestSalvageNeedsAResultForEveryMutant and TestSalvageWithAProjectConfig; runfiles.go ParseRunLog by TestRunLogComesBackWhole; carry.go judge by TestPlanCarryComparesFiles."
 
+[[category]]
+  name = "notify-hand-killed"
+  reason = "gremlins attributes no go-cover block to a switch case-condition or to a package-level var or const initializer, and does not see that internal/cmd tests run internal/remote code, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-24 by applying each mutant by hand (go test -overlay), one at a time, in a clone of db6a9501, with the unmutated files green under the same tests: every viable one was killed. config.go by TestValidate and TestSaveRoundTrip; desktop.go by TestDesktopFailureNamesTheExitCodeOnly and TestDesktopTimesOut; message.go by TestTextElapsed; send.go by TestPushFailuresHaveTheirOwnReasons and TestPushDoesNotFollowRedirects; notify.go and notify_dispatch.go by TestDispatchNotices; notify_sample.go and push.go PushSampleScript by TestNotifyTestDelivers; notify_status.go by TestStatusShowsThisMachinesDeliveries; verify_cleanup.go by TestRetiringWithoutTheNotifyLock; push.go budget arithmetic by TestPushGivesUpWithinFourMinutes and the wait of __dross_push_off by TestDropWaitsOnlyForASender. The string + on those two push.go lines does not compile as -."
+
+[[category]]
+  name = "notify-fixes-hand-killed"
+  reason = "gremlins attributes no go-cover block to a switch case-condition, so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-25 at bffeabf5 by applying each mutant by hand (go test -overlay), with the unmutated files green under the same tests: every one was killed. notify.go by TestNotifySetPushTokenLimit; notify_sample.go by TestNotifyTestWithoutAHost; send.go by TestHTTPReasonTellsTheServersFaultFromARefusal."
+
 [[accepted]]
   key = "742de35850fac7e6"
   file = "internal/cmd/survivor.go"
@@ -7390,3 +7398,525 @@
   line = 1519
   accepted_in = "detached-run-resume"
   category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "478dc73aa162ea00"
+  file = "internal/cmd/notify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(b) > maxTokenInput:"
+  line = 279
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "93f2b075a5f98658"
+  file = "internal/cmd/notify.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case line == \"\":"
+  line = 281
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "567be922b359f345"
+  file = "internal/cmd/notify_sample.go"
+  op = "ARITHMETIC_BASE"
+  text = "var sampleHostLimit = 45 * time.Second"
+  line = 24
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "f4d73ac98f199b5c"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 73
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "58ce6090d50a76fc"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case why != \"\":"
+  line = 75
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "f39687c0c0b8745c"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case a.err != nil:"
+  line = 140
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "6a604e562cd37637"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 145
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "e68bec7fc976c906"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case push.Result == remote.PushDelivered:"
+  line = 147
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "7d3c635a04f4484c"
+  file = "internal/cmd/verify_cleanup.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "if err := gatestate.WithNotify(filepath.Dir(root), func() error { return nil }); err != nil {"
+  line = 136
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "a92d16f8373358a6"
+  file = "internal/cmd/notify_dispatch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(n.channels()) == 0:"
+  line = 145
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "62abe487ce1cb044"
+  file = "internal/cmd/notify_dispatch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(works) == 0 && !watched:"
+  line = 147
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "8a24429f9cd726d1"
+  file = "internal/cmd/notify_dispatch.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case len(works) == 0:"
+  line = 149
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "8729280e6d4ef1c6"
+  file = "internal/cmd/notify_status.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 68
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "1258cb6588c82c34"
+  file = "internal/cmd/notify_status.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case now == nil || now.RunID != rec.RunID:"
+  line = 71
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "3b7d40c5a031426c"
+  file = "internal/notify/config.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil || !plainASCII(c.Ntfy.Server) || server.Hostname() == \"\" ||"
+  line = 81
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "ca9df436592827b7"
+  file = "internal/notify/config.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "(server.Scheme != \"https\" && server.Scheme != \"http\"):"
+  line = 82
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "e5648f12d3ec84f2"
+  file = "internal/notify/config.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case server.User != nil:"
+  line = 84
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "2f8ad1be13db2f5a"
+  file = "internal/notify/config.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case c.Ntfy.Token != \"\" && server.Scheme != \"https\":"
+  line = 92
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "9cee400e6ab12aa4"
+  file = "internal/notify/desktop.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err == nil:"
+  line = 39
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "0c79c9c91daf9a22"
+  file = "internal/notify/desktop.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case ctx.Err() != nil:"
+  line = 41
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "ba75c1e1abda300d"
+  file = "internal/notify/desktop.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case errors.As(err, &exit) && exit.ExitCode() > 0:"
+  line = 43
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "7bf3624e149da48a"
+  file = "internal/notify/message.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case e.Outcome == Gone || (!e.Started.IsZero() && e.Ended.IsZero()):"
+  line = 113
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "dfbb44638a276783"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code/100 == 3:"
+  line = 71
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "fffcac3078a21e3e"
+  file = "internal/notify/send.go"
+  op = "ARITHMETIC_BASE"
+  text = "case code/100 == 3:"
+  line = 71
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "4d11827b27d08348"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == http.StatusUnauthorized:"
+  line = 73
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "0f21e03927c3b99a"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == http.StatusForbidden:"
+  line = 75
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "952b5021aafdec3c"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == http.StatusNotFound:"
+  line = 77
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "6f6e4b3bab97ce8c"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code == http.StatusTooManyRequests:"
+  line = 79
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "3d2390e94b86f932"
+  file = "internal/notify/send.go"
+  op = "ARITHMETIC_BASE"
+  text = "case code/100 == 5:"
+  line = 81
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "90af8070ba25079e"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "` + pushForgetFunc"
+  line = 157
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "b210181622aa11b5"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "printf '%s\\n' \"$2\" > \"$1/` + pushResultFile + `.tmp\" && mv -f \"$1/` + pushResultFile + `.tmp\" \"$1/` + pushResultFile + `\""
+  line = 155
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "2af10fb3d120c9c3"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "[ -d \"$d\" ] && [ ! -e \"$d/` + pushOffFile + `\" ] || continue 2"
+  line = 145
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "e23a5d13aac80dc1"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "while [ \"$i\" -lt ` + strconv.Itoa(pushRetryWait) + ` ]; do"
+  line = 144
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "14dc35b157f5c84f"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "[ \"$spent\" -ge 0 ] && [ \"$spent\" -le ` + strconv.Itoa(pushBudget-pushAttemptLimit-pushRetryWait) + ` ] || break"
+  line = 142
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "c1ca16b789751815"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "out=$(printf '%s' \"$3\" | curl -q -sS -g --proto '=http,https' --max-time ` + strconv.Itoa(pushAttemptLimit) + ` -K \"$conf\" ` +"
+  line = 126
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "3dd00ec3a44f71cf"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "if [ -e \"$d/` + pushOffFile + `\" ]; then result=stopped; break; fi"
+  line = 123
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "654beb490d7a4877"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "[ -d \"$d\" ] && [ ! -d \"$d/` + pushClaimDir + `\" ] || return 0"
+  line = 116
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "5a13d81e0abcc2af"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "if ! mkdir \"$d/` + pushClaimDir + `\"; then"
+  line = 115
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "2a068a3831cd30cc"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "local d=\"$1\" conf=\"$1/` + pushConfFile + `\" start spent out rc result i"
+  line = 114
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "2faf2041684f1caa"
+  file = "internal/remote/push.go"
+  op = "INVERT_NEGATIVES"
+  text = "[ \"$spent\" -ge 0 ] && [ \"$spent\" -le ` + strconv.Itoa(pushBudget-pushAttemptLimit-pushRetryWait) + ` ] || break"
+  line = 142
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "30badfccaba0e891"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "` + pushForgetFunc"
+  line = 188
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "770523aeabe558a9"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "while [ -d \"$1/` + pushClaimDir + `\" ] && [ ! -e \"$1/` + pushClaimDir + `/` + pushLaptopFile + `\" ] && [ ! -e \"$1/` + pushResultFile + `\" ] && [ \"$i\" -lt ` + strconv.Itoa(pushAttemptEnd*5) + ` ]; do"
+  line = 181
+  accepted_in = "run-notifications"
+  category = "notify-hand-killed"
+
+[[accepted]]
+  key = "be9278a0a22454bc"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = ": > \"$1/` + pushOffFile + `\" || wrote=1"
+  line = 180
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "df005407d8f3a417"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"printf '\" + pushSamplePrefix + \"%s\\\\n' \\\"$(cat \" + pushResultFile + \" 2>/dev/null)\\\"\\n\", nil"
+  line = 233
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "3e09d6b258c06c00"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"__dross_push \" + dir + \" \" + shellQuote(title) + \" \" + shellQuote(body) + \" once\\n\" +"
+  line = 232
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "a1c321fe2f3a7cba"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "conf + \"\\n\" + pushFunc +"
+  line = 231
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "5ff09f2a237ee56c"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"cd \\\"$__tmp\\\" || exit 1\\n\" +"
+  line = 230
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "11753e33d316c790"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"__tmp=$(mktemp -d \\\"${TMPDIR:-/tmp}/dross-notify.XXXXXX\\\") || exit 1\\n\" +"
+  line = 229
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "d01bd8f60b198b19"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"trap 'exit 1' HUP INT TERM PIPE\\n\" +"
+  line = 228
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "5030baecbdd348b6"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"trap 'cd / && [ -n \\\"$__tmp\\\" ] && rm -rf \\\"$__tmp\\\"' EXIT\\n\" +"
+  line = 227
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "71942d33b3935578"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "\"__tmp=\\n\" +"
+  line = 226
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "e2e3219481ba9b23"
+  file = "internal/remote/push.go"
+  op = "ARITHMETIC_BASE"
+  text = "return b.String() + \" || exit 1\\n\" +"
+  line = 225
+  accepted_in = "run-notifications"
+  category = "nonviable-string-concat"
+
+[[accepted]]
+  key = "9c03ac9ccca30d5a"
+  file = "internal/notify/desktop.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case errors.As(err, &exit) && exit.ExitCode() > 0:"
+  line = 43
+  reason = "Equivalent mutant: the arm asks for exit.ExitCode() > 0 on an error that errors.As matched as an exit error. A process that exited 0 gives no error at all and one killed by a signal gives -1, so 0 never reaches the comparison and >= decides the same. TestDesktopFailureNamesTheExitCodeOnly drives both sides, exit 1 and killed by a signal. Applied by hand on 2026-12-24: the package stays green, as it must."
+  accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "128d0bfca6061ceb"
+  file = "internal/notify/launchd.go"
+  op = "ARITHMETIC_BASE"
+  text = "var bootstrapPause = 500 * time.Millisecond"
+  line = 41
+  reason = "Tuning knob in a package-level var initializer (bootstrapPause = 500ms), which go-cover gives no block. The fake launchd sets it to 0 on purpose so the retry tests do not sleep. What the retries do is asserted by TestInstallWaitsForTheOldJobToUnload; the length of the pause is not something a test observes."
+  accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "6dd20dbcd331f536"
+  file = "internal/notify/launchd.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "if err != nil {"
+  line = 50
+  reason = "Body of the launchAgentsDir seam, which the fake launchd behind TestInstallTwiceLeavesTheJobAlone and every other install test replaces, so that none can write to the real ~/Library/LaunchAgents. The mutant returns an empty path whenever the home directory is known. No test runs this line; it was seen working for real on 2026-12-24: the dispatch of run r-20261224-131120-912b6bd5 wrote its job to ~/Library/LaunchAgents, launchd ran it, and it removed itself."
+  accepted_in = "run-notifications"
+
+[[accepted]]
+  key = "bdbbd8535c337729"
+  file = "internal/cmd/notify.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "case len(b) > maxTokenInput:"
+  line = 282
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"
+
+[[accepted]]
+  key = "780f68fa80323d3e"
+  file = "internal/cmd/notify_sample.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case err != nil:"
+  line = 109
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"
+
+[[accepted]]
+  key = "8455364a037adf5a"
+  file = "internal/notify/send.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case code/100 == 5:"
+  line = 81
+  accepted_in = "run-notifications"
+  category = "notify-fixes-hand-killed"

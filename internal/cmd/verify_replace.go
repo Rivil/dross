@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -75,6 +76,10 @@ type replacedRun struct {
 	// state is what the run came to: stateDead, stateFailed or
 	// stateUncollectable.
 	state string
+	// push is what the host said of the run's push, zero when it was not asked.
+	push remote.PushStatus
+	// pushOpen is whether the host may still send it. recordDispatch sets it.
+	pushOpen bool
 }
 
 // kept is whether the run's log and finished reports stay on its host. One that a
@@ -123,7 +128,7 @@ func judgeReplace(rec localstore.DetachedRun, st remote.RunStatus, statusErr err
 				"Dispatch again once that has ended, or give the run up with "+cancel+
 					", which does not stop it: a new run may then have to wait for it")
 		}
-		return &replacedRun{rec: rec, why: why, state: state}, nil
+		return &replacedRun{rec: rec, why: why, state: state, push: st.Push}, nil
 	}
 	switch v := judgeRun(rec, st); v.outcome {
 	case outcomeDead, outcomeFailedPackage, outcomeFailedEarly:
@@ -175,7 +180,8 @@ func requirePlannedRun(root, phaseID string, old *replacedRun) error {
 
 // recordDispatch makes rec its phase's run, in the place of old unless that is
 // nil. It returns the directories that nothing needs any more from then on, which
-// it has noted as leftovers.
+// it has noted as leftovers. By then no notification of old is being sent from here,
+// and none will be.
 //
 // Of two dispatches that judged the same run replaceable, one gets the record.
 // The other's error names that one, and its caller has a started run to cancel.
@@ -200,7 +206,12 @@ func recordDispatch(root string, rec localstore.DetachedRun, old *replacedRun) (
 	if err := noteLeftovers(root, owed); err != nil {
 		return nil, err
 	}
-	return owed, localstore.ReplaceDetachedRun(root, repoDir, old.rec.RunID, rec)
+	old.pushOpen = pushIsOpen(root, old.rec, old.push)
+	if err := localstore.ReplaceDetachedRun(root, repoDir, old.rec.RunID, rec); err != nil {
+		return owed, err
+	}
+	awaitSender(root, old.rec)
+	return owed, nil
 }
 
 // cleanUp removes what is left of the replaced run on its host, once rec has
@@ -208,7 +219,10 @@ func recordDispatch(root string, rec localstore.DetachedRun, old *replacedRun) (
 // Nothing here fails the dispatch: the new run is under way, and what a host did
 // not remove is still noted or still named by rec.
 func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []localstore.HostLeftover) {
-	dropLeftovers(root, owed)
+	unstopped := dropLeftovers(root, owed)
+	if old.pushOpen && slices.ContainsFunc(unstopped, func(d localstore.HostLeftover) bool { return d.RunID == old.rec.RunID }) {
+		warnPush(old.rec)
+	}
 	if !old.kept() || old.rec.TreeDir == "" {
 		return
 	}
@@ -220,8 +234,8 @@ func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []
 		return
 	}
 	script, err := remote.KeepScript(target, old.rec.RunID)
+	var out string
 	if err == nil {
-		var out string
 		out, err = cleanupScript(target, script)
 		if _, why, ok := strings.Cut(out, "keep: "); ok {
 			fmt.Fprintf(os.Stderr, "warning: cleaning up after run %s on %s: %s\n", old.rec.RunID, target.Host, strings.TrimSpace(why))
@@ -230,5 +244,8 @@ func (old *replacedRun) cleanUp(root string, rec localstore.DetachedRun, owed []
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "warning: the sources of run %s may still be on %s: %v — they go with its reports, once run %s is collected or cancelled\n",
 			old.rec.RunID, target.Host, err, rec.RunID)
+	}
+	if old.pushOpen && !remote.SaidPushStopped(out) {
+		warnPush(old.rec)
 	}
 }

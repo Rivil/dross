@@ -27,6 +27,7 @@ import (
 	"github.com/Rivil/dross/internal/mutation"
 	"github.com/Rivil/dross/internal/mutationcfg"
 	"github.com/Rivil/dross/internal/mutationtiming"
+	"github.com/Rivil/dross/internal/notify"
 	"github.com/Rivil/dross/internal/pathfence"
 	"github.com/Rivil/dross/internal/phase"
 	"github.com/Rivil/dross/internal/project"
@@ -123,6 +124,13 @@ func Verify() *cobra.Command {
 			proj, err := project.Load(filepath.Join(root, project.File))
 			if err != nil {
 				return err
+			}
+			if detach {
+				// dispatchPlanned checks this too, but by then a host has been asked
+				// about the recorded run, and the granted one has been probed.
+				if err := notify.RefuseRepoChannels(filepath.Dir(root)); err != nil {
+					return err
+				}
 			}
 			// On the path every flag shares, so --detach and --skip-mutation
 			// take this check too, and before the phase is read, so no adapter
@@ -289,7 +297,8 @@ func Verify() *cobra.Command {
 				return err
 			}
 			rec := run.recorded.rec
-			return retireRun(root, rec, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
+			// What the host said of the run's push is not kept that long.
+			return retireRun(root, rec, remote.PushStatus{}, err, fmt.Sprintf("verify: recorded the results of run %s on %s", rec.RunID, rec.Host))
 		},
 	}
 	c.Flags().BoolVar(&skipMutation, "skip-mutation", false,
@@ -622,7 +631,7 @@ func keepAsSeed(t remote.Target, runID string) {
 // exist, which is when an outcome the host could not confirm is worth a warning.
 func abandonDispatch(root string, rec localstore.DetachedRun, started bool, cause error) error {
 	own := hostDirsOf(rec)[0]
-	outcome, err := cancelOnHost(rec)
+	outcome, _, err := cancelOnHost(rec)
 	switch {
 	case err != nil:
 		warnLeftover(own, err)
@@ -684,13 +693,20 @@ type plannedDispatch struct {
 // dispatchPlanned is dispatchDetached for a run that was planned. With p nil it
 // looks at the recorded run and takes the tree itself, and records neither a plan
 // nor an estimate.
+//
+// The repo is checked for channels of its own before any host is contacted. Whatever
+// else goes wrong with the notifications of the run costs a warning (see
+// dispatchNotices).
 func dispatchPlanned(root, projectName, phaseID string, steps []mutation.PackageStep, target *remote.Target, notBefore time.Time, p *plannedDispatch) error {
 	repoDir := filepath.Dir(root)
+	notices, err := noticesFor(repoDir)
+	if err != nil {
+		return err
+	}
 
 	// Checked before the push, which is the expensive part: a phase that
 	// already has a run in flight must not rsync a tree to a host first.
 	var old *replacedRun
-	var err error
 	if p == nil {
 		old, err = runToReplace(root, phaseID)
 	} else {
@@ -705,7 +721,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 	// doctor wording — not discovered in a host log hours later. The script
 	// itself refuses too (exit 127), but that refusal is only readable after
 	// a status round trip.
-	ready, err := remoteProbeFn(*target, []string{remote.LockTool})
+	ready, err := remoteProbeFn(*target, append([]string{remote.LockTool}, notices.tools()...))
 	if err != nil {
 		return fmt.Errorf("probe %s for %s: %w", target.Host, remote.LockTool, err)
 	}
@@ -715,6 +731,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 				remote.LockTool, target.Host)
 		}
 	}
+	notices.probed(target.Host, ready.Missing)
 
 	// The tree is taken before the push, so the record names what the host
 	// measures: an edit made while the tree crosses lands after the capture
@@ -744,7 +761,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		return err
 	}
 	script, err := remote.DetachScript(stamped, runDir, []string{"bash", "-c",
-		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore)
+		detachSequence(runID, tree.Workdir, path.Join(target.Workdir, runDir, "packages"), steps)}, notBefore, notices.push()...)
 	if err != nil {
 		return err
 	}
@@ -766,6 +783,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 		// Read off the steps dispatched, so it cannot disagree with the report
 		// names they write to.
 		FileScoped: slices.ContainsFunc(steps, func(s mutation.PackageStep) bool { return isScopedReport(s.ReportRel) }),
+		Channels:   notices.channels(),
 	}
 	if p.plan != nil {
 		if err := rec.SetPlan(p.plan); err != nil {
@@ -819,6 +837,7 @@ func dispatchPlanned(root, projectName, phaseID string, steps []mutation.Package
 	if !notBefore.IsZero() {
 		Printf("  starts:  %s (host clock)\n", notBefore.Format(time.RFC3339))
 	}
+	Printf("  notify:  %s\n", notices.line(notices.watch(repoDir)))
 	if old != nil {
 		Printf("  replaces: %s on %s, which %s\n", old.rec.RunID, old.rec.Host, old.why)
 		old.cleanUp(root, rec, owed)
@@ -1223,13 +1242,14 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 	t = c.run.merge(t, scope)
 	// The recorded host once more, and the machines the carried results are from.
 	measuredOn := c.run.measuredOn([]mutation.Adapter{&mutation.Gremlins{Remote: &target}}, mutationTuning{}, t)
-	return retireRun(root, *rec, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
+	return retireRun(root, *rec, st.Push, finishVerifyFrom(c.run.collectedSource(repoDir, t), root, phaseID, spec, t, measuredOn, c.gone),
 		fmt.Sprintf("collected run %s from %s", rec.RunID, rec.Host))
 }
 
 // retireRun ends rec's run once its results are in the phase's record: the run's own
-// record goes, and then its directories. finishErr is what finishVerify returned, and
-// said is printed when the run's record is gone.
+// record goes, a notification of it that is being sent is waited for, and then its
+// directories go. push is what the host said of the run's push, finishErr is what
+// finishVerify returned, and said is printed when the run's record is gone.
 //
 // Nothing is touched unless the verdict is on disk, since until then the host's copy
 // is the only one. A board failure comes after the verdict was written, so the run is
@@ -1237,7 +1257,7 @@ func collectDetachedFrom(phaseID, baseOverride string) error {
 //
 // An error from here is returned beside the board's, never instead of it: the board's
 // exit code is what tells a caller that the verdict was written.
-func retireRun(root string, rec localstore.DetachedRun, finishErr error, said string) error {
+func retireRun(root string, rec localstore.DetachedRun, push remote.PushStatus, finishErr error, said string) error {
 	var ec *ExitCodeError
 	if finishErr != nil && !(errors.As(finishErr, &ec) && ec.Code == exitVerifyBoardFailed) {
 		return finishErr
@@ -1246,6 +1266,7 @@ func retireRun(root string, rec localstore.DetachedRun, finishErr error, said st
 	if err := noteLeftovers(root, dirs); err != nil {
 		return errors.Join(finishErr, err)
 	}
+	pushOpen := pushIsOpen(root, rec, push)
 	var replaced *localstore.RunReplacedError
 	// Whether there was still a record is not asked: with the verdict written, one
 	// that a cancel took away meanwhile comes to the same as one cleared here.
@@ -1264,8 +1285,12 @@ func retireRun(root string, rec localstore.DetachedRun, finishErr error, said st
 	default:
 		return errors.Join(finishErr, err)
 	}
+	awaitSender(root, rec)
 	Printf("%s\n", said)
-	dropLeftovers(root, dirs)
+	unstopped := dropLeftovers(root, dirs)
+	if pushOpen && slices.ContainsFunc(unstopped, func(d localstore.HostLeftover) bool { return d.RunID == rec.RunID }) {
+		warnPush(rec)
+	}
 	return finishErr
 }
 
@@ -1424,6 +1449,9 @@ var statusNow = time.Now
 //
 // A run that died or failed has its log read as well, to say how much of it a
 // resume can use.
+//
+// Notifications that did not get through come last, and change nothing above them
+// (printNotifications).
 func printDetachedStatus() error {
 	root, err := FindRoot()
 	if err != nil {
@@ -1451,11 +1479,12 @@ func printDetachedStatus() error {
 			Printf("  state    %s (recorded — %s did not answer)\n", r.State, r.Host)
 			if r.State == stateDead || r.State == stateFailed {
 				Printf("  %s\n", readProgress(root, r, st, serr).said)
-				continue
+			} else {
+				// The ETA is the record's own, so it survives an unreachable
+				// host; elapsed needs the host's clock and does not.
+				Printf("  %s\n", statedETA(r))
 			}
-			// The ETA is the record's own, so it survives an unreachable
-			// host; elapsed needs the host's clock and does not.
-			Printf("  %s\n", statedETA(r))
+			printNotifications(root, r, remote.RunStatus{})
 			continue
 		}
 		noteRunOver(root, r, st)
@@ -1484,6 +1513,7 @@ func printDetachedStatus() error {
 		default:
 			Printf("  state    can't be confirmed — %s\n", v.why)
 		}
+		printNotifications(root, r, st)
 	}
 	return nil
 }
@@ -1673,14 +1703,22 @@ func cancelDetached(phaseID string) error {
 	if err := noteLeftovers(root, dirs); err != nil {
 		return fmt.Errorf("run %s was not cancelled: %w", rec.RunID, err)
 	}
-	outcome, cerr := cancelOnHost(*rec)
+	outcome, pushStopped, cerr := cancelOnHost(*rec)
 	if cerr == nil {
 		forgetLeftover(root, dirs[0])
 	}
 
+	pushOpen := !pushStopped && pushIsOpen(root, *rec, remote.PushStatus{})
+
 	removed, err := localstore.ClearDetachedRunID(root, repoDir, phaseID, rec.RunID)
 	var replaced *localstore.RunReplacedError
-	if errors.As(err, &replaced) {
+	if err == nil || errors.As(err, &replaced) {
+		awaitSender(root, *rec)
+	}
+	if pushOpen {
+		warnPush(*rec)
+	}
+	if replaced != nil {
 		if cerr != nil {
 			warnLeftover(dirs[0], cerr)
 		}

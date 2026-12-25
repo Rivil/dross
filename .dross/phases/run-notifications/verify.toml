@@ -1,0 +1,149 @@
+[verify]
+  phase = "run-notifications"
+  generated_at = 2026-12-25T09:30:19.144693Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-25T09:31:27.537912Z
+  measured_commit = "bffeabf5bcbcb58c3ffff9db6da874f91b46c004"
+  measured_tree = "dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9123989218328841
+  mutants_killed = 1354
+  mutants_survived = 130
+  mutants_not_covered = 130
+  mutants_no_block = 128
+  mutants_test_gap = 2
+  mutants_in_scope = 1484
+  unclassified_in_scope = 0
+  criteria_total = 10
+  criteria_covered = 10
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1354
+    survived = 130
+    timeout = 0
+    in_scope = 1484
+    score = 0.9123989218328841
+    file_count = 26
+    measured_on = "helicon"
+    whole_file = ["cmd/dross/main.go — adapter-lacks-range-runner", "internal/argfence/policy.go — adapter-lacks-range-runner", "internal/cmd/notify.go — adapter-lacks-range-runner", "internal/cmd/notify_dispatch.go — adapter-lacks-range-runner", "internal/cmd/notify_sample.go — adapter-lacks-range-runner", "internal/cmd/notify_status.go — adapter-lacks-range-runner", "internal/cmd/notify_watch.go — adapter-lacks-range-runner", "internal/cmd/telemetry.go — adapter-lacks-range-runner", "internal/cmd/verify.go — adapter-lacks-range-runner", "internal/cmd/verify_cleanup.go — adapter-lacks-range-runner", "internal/cmd/verify_replace.go — adapter-lacks-range-runner", "internal/gatestate/storelock.go — adapter-lacks-range-runner", "internal/localstore/store.go — adapter-lacks-range-runner", "internal/notify/config.go — adapter-lacks-range-runner", "internal/notify/desktop.go — adapter-lacks-range-runner", "internal/notify/launchd.go — adapter-lacks-range-runner", "internal/notify/message.go — adapter-lacks-range-runner", "internal/notify/repofence.go — adapter-lacks-range-runner", "internal/notify/send.go — adapter-lacks-range-runner", "internal/remote/cancel.go — adapter-lacks-range-runner", "internal/remote/push.go — adapter-lacks-range-runner", "internal/remote/pushtext.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/treesweep.go — adapter-lacks-range-runner", "internal/secretscan/writers.go — adapter-lacks-range-runner"]
+    measured = ["internal/cmd/notify.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/notify_dispatch.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/notify_sample.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/notify_status.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/notify_watch.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/telemetry.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/verify.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/verify_cleanup.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/cmd/verify_replace.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/config.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/desktop.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/launchd.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/message.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/repofence.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/notify/send.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/cancel.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/push.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/pushtext.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/remote.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/runtree.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f", "internal/remote/treesweep.go — dd4c97daf5fae47f2c204f8a5f5622bf6156eb7f"]
+    carried = ["cmd/dross/main.go — 1bf5f35ab3b83775680e62293937282fb4e4c5b8", "internal/argfence/policy.go — 1bf5f35ab3b83775680e62293937282fb4e4c5b8", "internal/gatestate/storelock.go — 1bf5f35ab3b83775680e62293937282fb4e4c5b8", "internal/localstore/store.go — 1bf5f35ab3b83775680e62293937282fb4e4c5b8", "internal/secretscan/writers.go — 1bf5f35ab3b83775680e62293937282fb4e4c5b8"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/remote/push_detach_test.go:TestPushFollowsEveryEnd", "internal/remote/push_test.go:TestPushArrivesIntact", "internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce", "internal/remote/push_test.go:TestPushGivesUpWithinFourMinutes", "internal/cmd/notify_watch_test.go:TestWatchLimitsAddUp", "internal/cmd/notify_dispatch_test.go:TestDispatchInstallsTheWatcherLast"]
+  notes = "one push and one desktop per finished run on the real scripts; the time limits add up to under 300s. Live: run r-20261224-131120-912b6bd5 pushed from helicon 0.1s after its exit code, the launchd job sent the desktop notification 2 minutes after it, and then removed itself"
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/notify_text_test.go:TestPushTextMatchesTheLaptop", "internal/cmd/notify_watch_test.go:TestWatchTellsOfADeadRun", "internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce"]
+  notes = "the host's text equals judgeRun's reason byte for byte; dead and rebooted runs send both channels, marked failed, with the reason verify status prints"
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/notify/message_test.go:TestTextSaysWhatHappenedAndWhatToDo", "internal/notify/message_test.go:TestTextElapsed", "internal/cmd/notify_text_test.go:TestPushTextMatchesTheLaptop"]
+  notes = "every field, the elapsed format and the next command are pinned; 'pass' and 'success' are refused for a finished run"
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/notify_e2e_test.go:TestTheHostTellsWithoutTheLaptop", "internal/cmd/notify_watch_test.go:TestWatchTellsOfADeadRun", "internal/cmd/notify_watch_test.go:TestWatchLimitsAddUp"]
+  notes = "with ssh failing for the whole run the host still pushes once, and desktop follows on the first pass after ssh is back. The limits count a whole check interval after a wake. A real sleep and wake was not tried, see the NOTE"
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/notify_test.go:TestNotifyConfigIsTheMachines", "internal/notify/repofence_test.go:TestRepoNamingAChannelIsRefused", "internal/notify/repofence_test.go:TestRepoNotifyFileIsRefusedUnparsed", "internal/cmd/notify_dispatch_test.go:TestDispatchRefusesARepoWithAChannel"]
+  notes = "set in one repo, shown in another and outside any; a repo that names a channel is refused before a host is contacted"
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/cmd/notify_sample_test.go:TestNotifyTestDelivers", "internal/cmd/notify_sample_test.go:TestNotifyTestOneFailing", "internal/cmd/notify_sample_test.go:TestNotifyTestWithoutAHost"]
+  notes = "each origin and each failure is covered, and all three samples were delivered live. A repo with a damaged .dross now gives a failed line and a non-zero exit; both kinds of damage are tested"
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/remote/push_detach_test.go:TestPushThatFailsChangesNothing", "internal/cmd/notify_e2e_test.go:TestNotificationsLeaveNoMarkOnTheRecord", "internal/cmd/notify_status_test.go:TestStatusShowsTheHostsPush", "internal/cmd/notify_status_test.go:TestStatusShowsThisMachinesDeliveries", "internal/notify/send_test.go:TestPushFailuresHaveTheirOwnReasons", "internal/notify/send_test.go:TestHTTPReasonTellsTheServersFaultFromARefusal"]
+  notes = "the run is proven untouched and the failure is shown with its reason. The 5xx wording is pinned: send.go:81 mutated by hand fails the new test"
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/notify_dispatch_test.go:TestDispatchWithoutAChannel", "internal/remote/push_detach_test.go:TestDetachScriptWithoutAPush"]
+  notes = "exact output with the one extra line, no channel in the record, no launchd job, and a script pinned to its bytes"
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/notify_e2e_test.go:TestEveryEndIsToldOnce", "internal/cmd/notify_watch_test.go:TestWatchTellsOfARunOnce", "internal/cmd/notify_watch_test.go:TestWatchKilledDuringItsPush", "internal/localstore/notify_test.go:TestConcurrentClaimsHaveOneWinner"]
+  notes = "ten passes and a new process give one notification; 20 claims at once have one winner; a killed sender's claim still blocks a second send. Live: one delivery on record per channel"
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/cmd/notify_e2e_test.go:TestARetiredRunIsSilent", "internal/remote/push_retire_test.go:TestRetiredRunSendsNothingMore", "internal/cmd/notify_retire_test.go:TestRetiringWaitsForTheSender", "internal/cmd/notify_retire_test.go:TestRetiringSaysThatThePushMayStillCome", "internal/remote/push_retire_test.go:TestRetiringSaysWhetherThePushIsStopped", "internal/remote/remote_test.go:TestSaidPushStoppedReadsOnlyThatLine"]
+  notes = "silence after cancel, collect and replace is covered. The warning now goes by what the host's script says, so it also comes when the stop fails or ssh is killed, and all three paths are tested"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped ARCHITECTURE.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_verify.detached.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped cmd/dross/testdata/cli_tree.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped docs/dross.1: no mutation adapter for .1"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "dross notify off (internal/cmd/notify.go:231): after replacing a file that others can read, it repeats the load error, which ends in advice to run chmod 600. The new file is already 0600, so the advice is needless but does no harm. The task reviewer called this a FLAG"
+
+[[finding]]
+  severity = "NOTE"
+  text = "abandonDispatch (internal/cmd/verify.go:634): a dispatch that failed after its run may have started does not say that the push may still arrive. c-10 covers cancelled, collected and replaced runs only; the user is told that the run may still be going"
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-4: no real sleep and wake of the laptop was tried. launchd misses a check that falls due during sleep, and TestWatchLimitsAddUp counts a whole interval after the wake"
+
+[[finding]]
+  severity = "NOTE"
+  text = "TestNotifyTestHostThatHangs left a looping stub behind on every run, and one held helicon's host lock and stalled this verify. Fixed in bffeabf5; no stub was left by the full suite or by this mutation run"
+
+[[finding]]
+  severity = "NOTE"
+  text = "three internal/remote tests (TestPushFollowsEveryEnd, TestPushThatFailsChangesNothing, TestKilledJobSendsNothing) failed on this Mac in the verify of 2026-12-24 without any change to the code; the suite is green on helicon"
+
+[[finding]]
+  severity = "NOTE"
+  text = "the 3 survivors this run left undecided were each applied by hand and killed by a test, then accepted as gremlins' switch-case limit"

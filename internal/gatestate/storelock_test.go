@@ -3,10 +3,12 @@ package gatestate
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -219,10 +221,139 @@ func TestStoreLocksStayOutOfGit(t *testing.T) {
 	if err := WithLocalStore(root, func() error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(Path(root, localStoreLockFile)); err != nil {
-		t.Fatalf("no lock file, so its absence from git status proves nothing: %v", err)
+	if err := WithNotify(root, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{localStoreLockFile, notifyLockFile} {
+		if _, err := os.Stat(Path(root, name)); err != nil {
+			t.Fatalf("no lock file, so its absence from git status proves nothing: %v", err)
+		}
 	}
 	if out := git("status", "--porcelain", "--untracked-files=all"); out != "" {
 		t.Errorf("the lock files show in git status:\n%s", out)
+	}
+}
+
+// notifyHelperEnv makes TestNotifyHoldHelper, re-executed alone, a process that is
+// inside WithNotify for the repo root it names, until it is killed.
+const notifyHelperEnv = "DROSS_GATESTATE_NOTIFY_HELPER"
+
+// TestNotifyHoldHelper is not a test: TestKilledNotifyHolderBlocksNobody runs the
+// test binary with only this function selected and notifyHelperEnv set. Without the
+// variable it returns at once.
+func TestNotifyHoldHelper(t *testing.T) {
+	root := os.Getenv(notifyHelperEnv)
+	if root == "" {
+		return
+	}
+	// The write errors are dropped, as in TestDispatchHoldHelper: the parent fails
+	// its test when the line it waits for does not arrive.
+	err := WithNotify(root, func() error {
+		_, _ = os.Stdout.WriteString("held\n")
+		time.Sleep(10 * time.Minute)
+		return nil
+	})
+	_, _ = os.Stdout.WriteString("not killed: " + strconv.Quote(fmt.Sprint(err)) + "\n")
+	os.Exit(2)
+}
+
+// enterNotify calls WithNotify on another goroutine and reports when it is done.
+func enterNotify(root string) <-chan error {
+	done := make(chan error, 1)
+	go func() { done <- WithNotify(root, func() error { return nil }) }()
+	return done
+}
+
+func mustStillWait(t *testing.T, done <-chan error) {
+	t.Helper()
+	select {
+	case err := <-done:
+		t.Fatalf("a second caller did not wait for the first (err %v)", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+func mustFinish(t *testing.T, done <-chan error, what string) {
+	t.Helper()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal(what)
+	}
+}
+
+// TestWithNotifyWaitsForTheFirstCaller: whoever retires a run relies on this to
+// return only after a send that is under way.
+func TestWithNotifyWaitsForTheFirstCaller(t *testing.T) {
+	root := t.TempDir()
+	var second <-chan error
+	err := WithNotify(root, func() error {
+		second = enterNotify(root)
+		mustStillWait(t, second)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustFinish(t, second, "the second caller still waits after the first has returned")
+
+	boom := errors.New("boom")
+	if err := WithNotify(root, func() error { return boom }); err != boom {
+		t.Fatalf("err = %v, want the one fn returned", err)
+	}
+	mustFinish(t, enterNotify(root), "the lock is still held after a failed call")
+}
+
+// TestKilledNotifyHolderBlocksNobody: a sender that is killed must not keep every
+// later collect and cancel waiting.
+func TestKilledNotifyHolderBlocksNobody(t *testing.T) {
+	root := t.TempDir()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(self, "-test.run=^TestNotifyHoldHelper$")
+	cmd.Env = append(os.Environ(), notifyHelperEnv+"="+root)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// Best-effort teardown for a failed run; the test has usually killed and
+		// reaped the helper by now, so both calls are expected to fail.
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line != "held\n" {
+		t.Fatalf("helper did not report holding: %q, %v", line, err)
+	}
+	waiting := enterNotify(root)
+	mustStillWait(t, waiting)
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	mustFinish(t, waiting, "a killed holder still blocks the next caller")
+}
+
+// TestLocalStoreLockInsideNotify: a sender changes the run's record while it holds
+// the notify lock, so the two cannot be one lock.
+func TestLocalStoreLockInsideNotify(t *testing.T) {
+	root := t.TempDir()
+	ran := false
+	done := make(chan error, 1)
+	go func() {
+		done <- WithNotify(root, func() error {
+			return WithLocalStore(root, func() error { ran = true; return nil })
+		})
+	}()
+	mustFinish(t, done, "the local store's lock can't be taken inside WithNotify")
+	if !ran {
+		t.Error("neither call failed, and the inner function never ran")
 	}
 }

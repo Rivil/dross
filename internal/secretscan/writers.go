@@ -245,8 +245,8 @@ var writers = []Writer{
 	// The temp file is internal/localstore's: a new local.toml is written here
 	// and renamed into place, so one killed half-way is ignored with the rest.
 	{File: "internal/gatestate/storelock.go", MachineLocal: &MachineLocal{
-		Path: "gate/local.lock", Also: []string{"gate/dispatch/<id>", "gate/.local.toml.<name>.tmp"}, IgnoreSeed: GateIgnoreSeed,
-		Why: "the empty files a writer of local.toml and a running detached dispatch hold locks on, and local.toml's temp file; the locks mean nothing on a clone, and the temp file holds what local.toml does",
+		Path: "gate/local.lock", Also: []string{"gate/notify.lock", "gate/dispatch/<id>", "gate/.local.toml.<name>.tmp"}, IgnoreSeed: GateIgnoreSeed,
+		Why: "the empty files a writer of local.toml, a sender of notifications and a running detached dispatch hold locks on, and local.toml's temp file; the locks mean nothing on a clone, and the temp file holds what local.toml does",
 	}},
 	{File: "internal/mutationtiming/store.go", MachineLocal: &MachineLocal{
 		Path: "mutation-timing.json", IgnoreSeed: TimingIgnoreSeed,
@@ -283,6 +283,8 @@ var writers = []Writer{
 	{File: "internal/cmd/install.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/skills/<name>/SKILL.md", "~/.claude/dross/prompts/<name>.md"}, Why: "embedded skills and prompts re-linked into ~/.claude"}},
 	{File: "internal/cmd/reviewer_agent.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/agents/dross-<name>.md"}, Why: "embedded agent definitions (the solo task reviewer) installed where Claude Code reads user agents — $CLAUDE_CONFIG_DIR/agents when set"}},
 	{File: "internal/defaults/defaults.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/dross/defaults.toml"}, Why: "user-level defaults under ~/.claude/dross"}},
+	{File: "internal/notify/config.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/dross/notify.toml"}, Why: "user-level notification channels and the ntfy token, mode 0600; outside every repo, so a repo can never choose where notifications go"}},
+	{File: "internal/notify/launchd.go", OutsideDross: &OutsideDross{Paths: []string{"~/Library/LaunchAgents/com.github.rivil.dross.notify.<id>.plist"}, Why: "the watcher's launchd job for one repo: paths, PATH and SSH_AUTH_SOCK, never a channel or the token"}},
 	{File: "internal/telemetry/telemetry.go", OutsideDross: &OutsideDross{Paths: []string{"~/.claude/dross/telemetry.jsonl"}, Why: "append-only user-level telemetry log; never under a repo"}},
 	{File: "internal/update/update.go", OutsideDross: &OutsideDross{Paths: []string{"<bin>/dross"}, Why: "the verified release binary, swapped in beside the running one"}},
 	{File: "internal/remote/remote.go", OutsideDross: &OutsideDross{Paths: []string{"<tmp>/dross-rsync-exclude-*"}, Why: "an rsync exclude list in the OS temp dir, removed after the transfer"}},

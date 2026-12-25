@@ -635,7 +635,10 @@ func TestDropRemovesOneRun(t *testing.T) {
 	if err := os.Chmod(sealed, 0o555); err != nil {
 		t.Fatal(err)
 	}
-	l.drop("r-1")
+	// An attached leg shows it on the terminal.
+	if out := l.do(remote.DropScript(l.tgt, "r-1")); out != "" {
+		t.Errorf("the drop of an attached leg said %q", out)
+	}
 	for _, gone := range []string{filepath.Dir(l.tree("r-1")), l.run("r-1")} {
 		if l.exists(gone) {
 			t.Errorf("%s survived the drop", gone)

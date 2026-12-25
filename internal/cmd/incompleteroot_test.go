@@ -170,9 +170,13 @@ func TestRootHelperCallersAreAllowlisted(t *testing.T) {
 
 	// Subset, not equality: swallowing ErrNoRoot is a licence, and a file may
 	// legitimately stop needing it. Adding a new one is what must not pass.
+	//
+	// notify_sample.go swallows nothing in silence: `notify test` prints a line
+	// saying that no host was tested, and fails on an incomplete root.
 	allowedSwallowers := map[string]bool{
 		"root.go": true, "reentry.go": true, "status.go": true,
 		"state.go": true, "pause.go": true, "rule.go": true,
+		"notify_sample.go": true,
 	}
 	for _, f := range errNoRootUsers {
 		if !allowedSwallowers[f] {
