@@ -524,6 +524,11 @@ telemetry.Event.Kind kind
 telemetry.Event.Phase phase
 telemetry.Event.RepoHash repo
 
+# ---- toolchain — runtime pins read from package.json and global.json: versions and ranges
+toolchain.Engines.Node node
+toolchain.Package.PackageManager packagemanager
+toolchain.globalSDK.Version version
+
 # ---- update — release metadata: tag names, asset names, download URLs
 update.Asset.Name name
 update.Asset.URL browser_download_url
