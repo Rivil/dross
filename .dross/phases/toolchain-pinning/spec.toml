@@ -1,3 +1,5 @@
+new = ["global.json"]
+
 [phase]
   id = "toolchain-pinning"
   title = "toolchain-pinning"
@@ -58,8 +60,8 @@
 
 [[decisions]]
   key = "toolchain_location"
-  choice = "The dross-owned directory lives inside the granted workdir and is protected from the sync's rsync --delete."
-  why = "The workdir is the only path the grant authorizes. Per-workdir also keeps two repos' pins apart on one host."
+  choice = "The dross-owned directory lives beside the granted workdir, at <workdir parent>/.dross-cache/<workdir name>.toolchain, where mutation run trees already live."
+  why = "Inside the workdir, a lane that walks the tree (gofmt -l .) enters it and fails on Go's own sources. The path is derived from the grant alone, and per-workdir naming keeps two repos' pins apart on one host. Changed at plan time, 2026-12-25."
   locked = true
   reversibility = "reversible"
 
