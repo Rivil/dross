@@ -1261,6 +1261,18 @@ type Readiness struct {
 	// Missing names the requested tools the host does not have, in the order
 	// they were asked for. Empty means every one resolved.
 	Missing []string
+
+	// The rest is filled in only when a runtime was asked for: go, node or dotnet.
+
+	// Runtimes has one entry per runtime asked for, in that order. It tells the
+	// host's own copy from dross's; Missing means that there is neither.
+	Runtimes []RuntimeStatus
+	// OS and Arch are what uname -s and uname -m print, or empty when that is
+	// not a plain word.
+	OS, Arch string
+	// Installed is the toolchain directory's manifest. A version in it that is
+	// not a plain word is empty.
+	Installed []Installed
 }
 
 // Probe reads the target's core count and checks which of tools are present.
@@ -1276,7 +1288,21 @@ type Readiness struct {
 // A tool that is absent is recorded, not returned as an error — doctor wants
 // the whole list in one pass. A TRANSPORT failure aborts immediately, because
 // "the host is unreachable" must never be reported as "every tool is missing".
+//
+// A runtime among tools costs one more round trip, which reads its versions, the
+// platform and the manifest. That probe also works on a host whose workdir no
+// sync has made yet, since installing a runtime there is what may come first.
 func Probe(t Target, tools []string) (Readiness, error) {
+	var r Readiness
+	if runtimes := askedRuntimes(tools); len(runtimes) > 0 {
+		noWorkdir, err := probeToolchain(t, runtimes, &r)
+		if err != nil {
+			return Readiness{}, err
+		}
+		if noWorkdir {
+			t.granted, t.Workdir = t.grantedWorkdir(), "/"
+		}
+	}
 	out, err := Exec(t, []string{"getconf", "_NPROCESSORS_ONLN"})
 	if err != nil {
 		return Readiness{}, err
@@ -1285,7 +1311,7 @@ func Probe(t Target, tools []string) (Readiness, error) {
 	if err != nil {
 		return Readiness{}, err
 	}
-	r := Readiness{Cores: cores}
+	r.Cores = cores
 	for _, tool := range tools {
 		// Through sh, because Exec ends in `exec` and `command` is a shell
 		// builtin. Fedora and macOS also ship it as a program, Debian and Ubuntu

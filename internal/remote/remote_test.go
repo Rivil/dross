@@ -516,6 +516,8 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	calls := fakeExec(t, func(argv []string) (string, int) {
 		cmd := argv[len(argv)-1]
 		switch {
+		case strings.Contains(cmd, probeMark):
+			return probeMark + reportEnd + "=\n", 0
 		case strings.Contains(cmd, "getconf"):
 			return "32\n", 0
 		case strings.Contains(cmd, "gremlins"):
@@ -531,8 +533,8 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	if len(r.Missing) != 1 || r.Missing[0] != "gremlins" {
 		t.Errorf("Missing = %v, want [gremlins]", r.Missing)
 	}
-	if len(*calls) != 3 {
-		t.Errorf("Probe made %d calls, want 3 (cores + one per tool)", len(*calls))
+	if len(*calls) != 4 {
+		t.Errorf("Probe made %d calls, want 4 (runtimes + cores + one per tool)", len(*calls))
 	}
 
 	// An unreachable host must not read as "every tool is missing" — that would
@@ -540,6 +542,58 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	fakeExec(t, func([]string) (string, int) { return "", 255 })
 	if _, err := Probe(target(), []string{"go"}); !errors.Is(err, ErrTransport) {
 		t.Errorf("Probe on an unreachable host = %v, want ErrTransport", err)
+	}
+}
+
+// TestProbeAsksNothingNewWithoutARuntime: no caller pays for a report it did not
+// ask for.
+func TestProbeAsksNothingNewWithoutARuntime(t *testing.T) {
+	calls := fakeExec(t, func([]string) (string, int) { return "8\n", 0 })
+	r, err := Probe(target(), []string{"gremlins", "npx"})
+	if err != nil {
+		t.Fatalf("Probe = %v", err)
+	}
+	if !reflect.DeepEqual(r, Readiness{Cores: 8}) {
+		t.Errorf("Probe = %+v", r)
+	}
+	var want [][]string
+	for _, argv := range [][]string{
+		{"getconf", "_NPROCESSORS_ONLN"},
+		{"sh", "-c", `command -v "$1"`, "sh", "gremlins"},
+		{"sh", "-c", `command -v "$1"`, "sh", "npx"},
+	} {
+		script, err := Script(target(), argv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, []string{"ssh", host, "bash", "-s", script})
+	}
+	if !reflect.DeepEqual(*calls, want) {
+		t.Errorf("Probe ran\n%q\nwant\n%q", *calls, want)
+	}
+}
+
+// TestProbeRefusesAReportCutOff at every byte: what is left can look like a host
+// with nothing installed.
+func TestProbeRefusesAReportCutOff(t *testing.T) {
+	const whole = "Welcome\n" + probeMark + "host.go.present=\n" + probeMark + "host.go=go version go1.20 linux/amd64\n" + probeMark + reportEnd + "="
+	report := ""
+	fakeExec(t, func(argv []string) (string, int) {
+		if strings.Contains(argv[len(argv)-1], probeMark) {
+			return report, 0
+		}
+		return "8\n", 0
+	})
+	for n := range len(whole) {
+		report = whole[:n]
+		r, err := Probe(target(), []string{"go"})
+		if !errors.Is(err, ErrRemoteCommand) || !reflect.DeepEqual(r, Readiness{}) {
+			t.Fatalf("cut at %d: Probe = %+v, %v; want ErrRemoteCommand", n, r, err)
+		}
+	}
+	report = whole
+	if r, err := Probe(target(), []string{"go"}); err != nil || !reflect.DeepEqual(r.Runtimes[0].Host.Versions, []string{"1.20"}) {
+		t.Errorf("the whole report: Probe = %+v, %v", r, err)
 	}
 }
 
