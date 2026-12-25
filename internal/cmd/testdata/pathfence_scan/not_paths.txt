@@ -524,10 +524,22 @@ telemetry.Event.Kind kind
 telemetry.Event.Phase phase
 telemetry.Event.RepoHash repo
 
-# ---- toolchain — runtime pins read from package.json and global.json: versions and ranges
+# ---- toolchain — runtime pins read from package.json and global.json: versions and ranges; publishers' release lists: versions, archive names, platforms, URLs, checksums
 toolchain.Engines.Node node
 toolchain.Package.PackageManager packagemanager
+toolchain.dotnetFile.Hash hash
+toolchain.dotnetFile.Name name
+toolchain.dotnetFile.RID rid
+toolchain.dotnetFile.URL url
+toolchain.dotnetSDK.Version version
 toolchain.globalSDK.Version version
+toolchain.goFile.Arch arch
+toolchain.goFile.Filename filename
+toolchain.goFile.Kind kind
+toolchain.goFile.OS os
+toolchain.goFile.SHA256 sha256
+toolchain.goListing.Version version
+toolchain.nodeListing.Version version
 
 # ---- update — release metadata: tag names, asset names, download URLs
 update.Asset.Name name
