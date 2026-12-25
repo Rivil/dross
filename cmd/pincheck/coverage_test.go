@@ -228,13 +228,16 @@ func TestEveryPinSiteIsChecked(t *testing.T) {
 			t.Errorf("sweep read a uses: line: %s", h)
 		}
 	}
-	for _, want := range []string{"const gremlinsPin", "const strykerPin"} {
+	for _, want := range []string{
+		"const gremlinsPin", "const strykerPin",
+		"const staticcheckPin", "const golangciLintPin", "const gotestsumPin", "const pnpmPin", "const markdownlintPin",
+	} {
 		if !seen[want] {
 			t.Errorf("sweep did not find %s — it is not looking where the pins are", want)
 		}
 	}
-	if len(hits) < 5 {
-		t.Errorf("sweep found %d pins in the live repo, want at least 5 (toolchain, node, govulncheck, goreleaser, gremlins, stryker): %v", len(hits), hits)
+	if len(hits) < 11 {
+		t.Errorf("sweep found %d pins in the live repo, want at least 11 (toolchain, node, govulncheck, goreleaser, gremlins, stryker, the five lane recipes): %v", len(hits), hits)
 	}
 
 	t.Run("fixture", func(t *testing.T) {
@@ -242,6 +245,7 @@ func TestEveryPinSiteIsChecked(t *testing.T) {
 			"go.mod":                           "module example.com/m\n\ngo 1.27.0\n\ntoolchain go1.27.1\n\nrequire golang.org/x/mod v0.41.0\n",
 			"internal/cmd/remote_bootstrap.go": "package cmd\n\nconst gremlinsPin = \"github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0\"\n",
 			"internal/mutation/stryker.go":     "package mutation\n\nconst strykerPin = \"@stryker-mutator/core@9.6.1\"\n",
+			"internal/cmd/lane_install.go":     laneInstallSource,
 			".github/actions/tool/action.yml":  "runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0\n",
 		}
 		check := func(extra map[string]string) []sweepHit {
@@ -272,6 +276,19 @@ func TestEveryPinSiteIsChecked(t *testing.T) {
 		}
 	})
 }
+
+// laneInstallSource stands in for internal/cmd/lane_install.go: the five lane
+// recipe pins, in the const block shape the real file declares them in.
+const laneInstallSource = `package cmd
+
+const (
+	staticcheckPin  = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
+	golangciLintPin = "github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8"
+	gotestsumPin    = "gotest.tools/gotestsum@v1.13.0"
+	pnpmPin         = "pnpm@12.30.1"
+	markdownlintPin = "markdownlint-cli@0.50.1"
+)
+`
 
 func writeTree(t *testing.T, files map[string]string) string {
 	t.Helper()
@@ -306,13 +323,14 @@ func old(v string) pincheck.Release {
 	return pincheck.Release{Version: v, Published: runNow.Add(-30 * 24 * time.Hour)}
 }
 
-// runFixture is a tree with the three pins every dross checkout carries:
-// the toolchain, gremlinsPin and strykerPin, plus any extra files.
+// runFixture is a tree with the pins every dross checkout carries — the
+// toolchain and the Go-source pins — plus any extra files.
 func runFixture(t *testing.T, extra map[string]string) string {
 	files := map[string]string{
 		"go.mod":                           "module example.com/m\n\ngo 1.27.0\n\ntoolchain go1.27.1\n",
 		"internal/cmd/remote_bootstrap.go": "package cmd\n\nconst gremlinsPin = \"github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0\"\n",
 		"internal/mutation/stryker.go":     "package mutation\n\nconst strykerPin = \"@stryker-mutator/core@9.6.1\"\n",
+		"internal/cmd/lane_install.go":     laneInstallSource,
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -323,8 +341,13 @@ func runFixture(t *testing.T, extra map[string]string) string {
 func currentUpstream() stubResolver {
 	return stubResolver{
 		"go": {old("go1.27.1")},
-		"github.com/go-gremlins/gremlins/cmd/gremlins": {old("v0.5.1"), old("v0.6.0")},
-		"@stryker-mutator/core":                        {old("9.6.1")},
+		"github.com/go-gremlins/gremlins/cmd/gremlins":        {old("v0.5.1"), old("v0.6.0")},
+		"@stryker-mutator/core":                               {old("9.6.1")},
+		"honnef.co/go/tools/cmd/staticcheck":                  {old("v0.8.2")},
+		"github.com/golangci/golangci-lint/cmd/golangci-lint": {old("v1.64.8")},
+		"gotest.tools/gotestsum":                              {old("v1.13.0")},
+		"pnpm":                                                {old("12.30.1")},
+		"markdownlint-cli":                                    {old("0.50.1")},
 	}
 }
 
@@ -479,5 +502,83 @@ func TestPincheckBumpCommand(t *testing.T) {
 
 	if code := run(root, []string{"bump", "extra"}, &out, &errb, deps{resolver: stale, now: runNow, getenv: func(string) string { return "" }}); code != 2 {
 		t.Errorf("bump with an extra argument: exit %d, want 2", code)
+	}
+}
+
+// TestPincheckBumpMovesLaneNPMPins drives a stale pnpm and markdownlint-cli pin
+// through `pincheck bump`: each moves to the newest release past the cooldown
+// while a stale strykerPin beside them is still skipped, and the check that was
+// red over those two is green afterwards.
+func TestPincheckBumpMovesLaneNPMPins(t *testing.T) {
+	upstream := currentUpstream()
+	young := pincheck.Release{Version: "12.30.3", Published: runNow.Add(-2 * 24 * time.Hour)}
+	upstream["pnpm"] = []pincheck.Release{old("12.30.1"), old("12.30.2"), young}
+	upstream["markdownlint-cli"] = []pincheck.Release{old("0.50.1"), old("0.51.0")}
+
+	root := runFixture(t, nil)
+	if code, out := runWith(t, root, upstream, nil); code != 1 {
+		t.Fatalf("two stale lane pins: exit %d, want 1\n%s", code, out)
+	}
+
+	withStryker := stubResolver{}
+	for name, rels := range upstream {
+		withStryker[name] = rels
+	}
+	withStryker["@stryker-mutator/core"] = []pincheck.Release{old("9.6.1"), old("9.6.2")}
+	var out, errb bytes.Buffer
+	if code := run(root, []string{"bump"}, &out, &errb, deps{resolver: withStryker, now: runNow, getenv: func(string) string { return "" }}); code != 0 {
+		t.Fatalf("bump: exit %d, want 0\n%s%s", code, out.String(), errb.String())
+	}
+	if !strings.Contains(out.String(), "2 pin(s) bumped, 1 left") {
+		t.Errorf("bump output:\n%s", out.String())
+	}
+
+	want := strings.NewReplacer("pnpm@12.30.1", "pnpm@12.30.2", "markdownlint-cli@0.50.1", "markdownlint-cli@0.51.0").Replace(laneInstallSource)
+	if src, _ := os.ReadFile(filepath.Join(root, "internal/cmd/lane_install.go")); string(src) != want {
+		t.Errorf("lane_install.go after the bump:\n%s\nwant:\n%s", src, want)
+	}
+	if src, _ := os.ReadFile(filepath.Join(root, "internal/mutation/stryker.go")); !strings.Contains(string(src), "@9.6.1\"") {
+		t.Errorf("strykerPin was touched:\n%s", src)
+	}
+	if code, out := runWith(t, root, upstream, nil); code != 0 {
+		t.Errorf("after the bump: exit %d, want 0\n%s", code, out)
+	}
+}
+
+// TestEverySourcePinHasABumpRoute: every pin in sourcePins but strykerPin, which
+// Dependabot moves, is one the bumper rewrites. An npm pin added to sourcePins
+// alone would turn the weekly check red with nothing to fix it.
+func TestEverySourcePinHasABumpRoute(t *testing.T) {
+	files := map[string]string{}
+	for _, p := range sourcePins {
+		b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(p.file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[p.file] = string(b)
+	}
+	root := writeTree(t, files)
+	for _, p := range sourcePins {
+		v, line, err := pincheck.GoConst(filepath.Join(root, filepath.FromSlash(p.file)), p.constName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		site := pincheck.SpecSite(p.file, line, p.kind, v)
+		if !site.Pinned {
+			t.Errorf("%s is not an exact pin: %s", p.constName, site.Reason)
+			continue
+		}
+		stale := pincheck.Result{Site: site, Classification: pincheck.Classification{Verdict: pincheck.Stale, Target: "99.0.0"}}
+		outcomes, err := pincheck.Bump(root, []pincheck.Result{stale})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := pincheck.Bumped
+		if p.constName == "strykerPin" {
+			want = pincheck.Skipped
+		}
+		if len(outcomes) != 1 || outcomes[0].Status != want {
+			t.Errorf("a stale %s: %v, want it %s", p.constName, outcomes, want)
+		}
 	}
 }

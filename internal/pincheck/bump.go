@@ -40,16 +40,27 @@ func (o BumpOutcome) String() string {
 // file (locked decision bump_reach) — so a pin there is reported, not moved.
 const workflowDir = ".github/workflows/"
 
+// noLockfileNPM are the npm packages pinned with no lockfile behind them: the
+// tools dross's built-in lane recipes install globally. Dependabot never sees
+// these pins, so the bumper moves them itself — skipping them would leave the
+// weekly strict check red with nothing to turn it green.
+var noLockfileNPM = map[string]bool{
+	"pnpm":             true,
+	"markdownlint-cli": true,
+}
+
 // Bump rewrites every stale result's pin in place, under root, to its target:
 // the newest release on the pin's line past the cooldown, as Classify chose it.
 // Only the version token on the site's own line changes; every other byte of
 // the file is kept.
 //
-// Two kinds of stale pin are reported and left alone. An npm pin is skipped:
-// it moves with Dependabot's lockfile bump, and regenerating a lockfile inside
-// a job holding write permissions is the install vector the CI hardening rules
-// exist to keep out (locked decision bot_bump_scope — strykerPin is the case).
-// A pin under .github/workflows/ is refused (bump_reach).
+// Two kinds of stale pin are reported and left alone. An npm pin with a
+// lockfile is skipped: it moves with Dependabot's lockfile bump, and
+// regenerating a lockfile inside a job holding write permissions is the install
+// vector the CI hardening rules exist to keep out (locked decision
+// bot_bump_scope — strykerPin is the case). A noLockfileNPM pin has none, so
+// rewriting it is the whole bump. A pin under .github/workflows/ is refused
+// (bump_reach).
 //
 // Results that are not stale produce no outcome, so a bump over a tree that
 // is already current changes nothing and reports nothing.
@@ -61,15 +72,19 @@ func Bump(root string, results []Result) ([]BumpOutcome, error) {
 		}
 		o := BumpOutcome{Site: r.Site, Target: r.Target}
 		switch {
-		case r.Kind == KindNPM:
-			o.Status, o.Reason = Skipped, "npm pins move with Dependabot's lockfile bump, never the pin-currency bot"
 		case strings.HasPrefix(r.File, workflowDir):
 			o.Status, o.Reason = Refused, "the bump job's GITHUB_TOKEN cannot push a workflow file — move the pin out of .github/workflows/"
+		case noLockfileNPM[r.Name]:
+			o.Status = Bumped
+		case r.Kind == KindNPM:
+			o.Status, o.Reason = Skipped, "this npm pin moves with Dependabot's lockfile bump, never the pin-currency bot"
 		default:
+			o.Status = Bumped
+		}
+		if o.Status == Bumped {
 			if err := rewriteVersion(root, r.Site, r.Target); err != nil {
 				return out, err
 			}
-			o.Status = Bumped
 		}
 		out = append(out, o)
 	}

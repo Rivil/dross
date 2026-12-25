@@ -26,6 +26,24 @@ import (
 	"github.com/Rivil/dross/internal/testlane"
 )
 
+// The exact versions the built-in lane recipes install.
+//
+// Pinned for the reason gremlinsPin is (remote_bootstrap.go): an unversioned
+// install resolves whatever the registry serves at that moment, so two hosts
+// provisioned a week apart run the same lane with different tools. Each one is
+// in cmd/pincheck's sourcePins, so the weekly check reports it when it falls
+// behind.
+//
+// golangci-lint stays on its v1 module path: v2 reads a different config
+// format, so moving to it would break the lanes of repos configured for v1.
+const (
+	staticcheckPin  = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
+	golangciLintPin = "github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8"
+	gotestsumPin    = "gotest.tools/gotestsum@v1.13.0"
+	pnpmPin         = "pnpm@12.30.1"
+	markdownlintPin = "markdownlint-cli@0.50.1"
+)
+
 // installStep is what dross intends to do about ONE tool a lane needs.
 //
 // Exactly one of Argv / Line / Refusal / Unknown is meaningful, and the four
@@ -103,21 +121,18 @@ type laneInstallRecipe struct {
 // row is a PACKAGE going into a runtime that is already there; the runtime rows
 // below are refusals by design, not gaps waiting to be filled.
 //
-// Versions are whatever the recipe resolves at install time. Pinning lane
-// toolchains is an explicit milestone non-goal — dross does not manage their
-// versions — which is the opposite call from gremlinsPin, and deliberately: a
-// pinned gremlins is dross's own measurement instrument, where two hosts
-// disagreeing changes dross's numbers, while a lane's toolchain is the repo's
-// own choice about its own suite.
+// Every installable row names an exact version through one of the pin consts
+// above — never `@latest`, never a bare package name
+// (TestEveryRecipeNamesAnExactVersion).
 var laneInstallRecipes = map[string]laneInstallRecipe{
 	// Go packages — into a Go toolchain that is already there.
-	"staticcheck":   {runtime: "go", argv: []string{"go", "install", "honnef.co/go/tools/cmd/staticcheck@latest"}},
-	"golangci-lint": {runtime: "go", argv: []string{"go", "install", "github.com/golangci/golangci-lint/cmd/golangci-lint@latest"}},
-	"gotestsum":     {runtime: "go", argv: []string{"go", "install", "gotest.tools/gotestsum@latest"}},
+	"staticcheck":   {runtime: "go", argv: []string{"go", "install", staticcheckPin}},
+	"golangci-lint": {runtime: "go", argv: []string{"go", "install", golangciLintPin}},
+	"gotestsum":     {runtime: "go", argv: []string{"go", "install", gotestsumPin}},
 
 	// Node packages — into a Node runtime that is already there.
-	"pnpm":         {runtime: "node", argv: []string{"npm", "install", "-g", "pnpm"}},
-	"markdownlint": {runtime: "node", argv: []string{"npm", "install", "-g", "markdownlint-cli"}},
+	"pnpm":         {runtime: "node", argv: []string{"npm", "install", "-g", pnpmPin}},
+	"markdownlint": {runtime: "node", argv: []string{"npm", "install", "-g", markdownlintPin}},
 
 	// Runtimes. Refused by name, never installed (locked
 	// install_scope_for_lanes). A lane that genuinely needs one provisioned
