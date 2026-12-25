@@ -22,6 +22,9 @@ import (
 
 // sampleSSH stands in for ssh. The host gets a temp directory of its own and none of
 // SAMPLE_PROXY, which only the script can bring it.
+//
+// No wait in it outlives its directory. The command leaves a hanging ssh behind, and
+// one left by a test holds the files it inherited, the host lock of a mutation run too.
 const sampleSSH = `s='%s'
 bash='%s'
 host=$1; shift
@@ -33,16 +36,16 @@ case "$(cat "$s/$host" 2>/dev/null)" in
 down) exit 255 ;;
 no-tmp) TMPDIR="$s/not-there" ;;
 no-curl) PATH="$s/no-curl-bin" ;;
-hangs) until [ -e "$s/let" ]; do sleep 0.02; done; exit 255 ;;
+hangs) until [ -e "$s/let" ] || [ ! -d "$s" ]; do sleep 0.02; done; : > "$s/let-go"; exit 255 ;;
 silent) exit 0 ;;
 drop-hup)
 "$bash" -s <&0 >/dev/null 2>&1 &
-until [ -e "$s/curling" ]; do sleep 0.02; done
+until [ -e "$s/curling" ] || [ ! -d "$s" ]; do sleep 0.02; done
 kill -HUP $!
 exit 255 ;;
 drop-pipe)
 "$bash" -s <&0 2>/dev/null | : &
-until [ -e "$s/curling" ]; do sleep 0.02; done
+until [ -e "$s/curling" ] || [ ! -d "$s" ]; do sleep 0.02; done
 exit 255 ;;
 esac
 echo "welcome to $host"
@@ -343,7 +346,14 @@ func TestNotifyTestEveryGrantedHost(t *testing.T) {
 func TestNotifyTestHostThatHangs(t *testing.T) {
 	s := newSampler(t, "helicon", "anachryon")
 	s.write("helicon", "hangs")
-	t.Cleanup(func() { s.write("let", "") })
+	// Before its directory goes: nothing else ends the stub.
+	t.Cleanup(func() {
+		s.write("let", "")
+		waitFor(t, "the hanging ssh to end", func() bool {
+			_, err := os.Stat(filepath.Join(s.dir, "let-go"))
+			return err == nil
+		})
+	})
 	orig := sampleHostLimit
 	t.Cleanup(func() { sampleHostLimit = orig })
 	// Long enough for the other host's part, on a busy machine too.
