@@ -77,6 +77,7 @@
   criteria = ["c-10"]
 
 [[deferred]]
+  id = "5165b96efb0e8090"
   text = "Email channel for run notifications: an address in the notify config that the ntfy server also delivers each push to."
   why = "Desktop and push already meet the milestone criterion. Email needs a server with email enabled, and ntfy.sh limits how many it sends."
   target = "email-notifications"
