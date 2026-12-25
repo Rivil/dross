@@ -281,6 +281,32 @@ func TestRemoteNilCarriesNoScript(t *testing.T) {
 	}
 }
 
+// toolchainStep is the exact text that puts tgt's toolchain directory on PATH in
+// every script of a run. It holds exports and tool names that are not the run's
+// own, so a test about those takes it out first.
+//
+// It is read off a script that does nothing else, and has to be that one command:
+// anything beside it fails here, rather than being taken out as well.
+func toolchainStep(t *testing.T, tgt remote.Target) string {
+	t.Helper()
+	tgt.Env = nil
+	script, err := remote.Script(tgt, []string{"true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := remote.ToolchainDir(tgt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, before := strings.CutPrefix(script, "cd '"+tgt.Workdir+"'")
+	step, after := strings.CutSuffix(step, " && exec 'true'\n")
+	if !before || !after || strings.Contains(step, "\n") || strings.Count(step, " && ") != 1 ||
+		!strings.HasPrefix(step, " && if [ -d '"+dir+"' ]; then ") || !strings.HasSuffix(step, "; fi") {
+		t.Fatalf("a script holds more than the cd, the toolchain and its command: %q", script)
+	}
+	return step
+}
+
 // TestNoEnvConfiguredStillRuns: env is optional. A Go remote run needs none,
 // and a grant without mutation_remote_env must proceed with no export lines.
 func TestNoEnvConfiguredStillRuns(t *testing.T) {
@@ -291,8 +317,9 @@ func TestNoEnvConfiguredStillRuns(t *testing.T) {
 	if _, err := g.Run([]string{"a/x.go"}); err != nil {
 		t.Fatalf("a grant with no env configured failed: %v", err)
 	}
+	step := toolchainStep(t, *g.Remote)
 	for _, entry := range *rec {
-		if script := remoteScript(entry); strings.Contains(script, "export ") {
+		if script := strings.Replace(remoteScript(entry), step, "", 1); strings.Contains(script, "export ") {
 			t.Errorf("an unconfigured env produced an export line: %q", script)
 		}
 	}

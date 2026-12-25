@@ -95,6 +95,18 @@ type Target struct {
 	// is a valid target for commands that do not lock (a probe, a status
 	// read); the callers that DO lock refuse a zero holder themselves.
 	Lock LockSpec
+	// granted is the workdir the grant names, once In or RunTree has moved
+	// Workdir off it. Empty means Workdir is still that one. What belongs to the
+	// grant and not to one directory is derived from it (see ToolchainDir).
+	granted string
+}
+
+// grantedWorkdir is the workdir the grant names, wherever t is rooted now.
+func (t Target) grantedWorkdir() string {
+	if t.granted != "" {
+		return t.granted
+	}
+	return t.Workdir
 }
 
 // EnvVar is one variable to export on the remote.
@@ -157,6 +169,9 @@ func (t Target) Validate() error {
 	if t.Workdir != path.Clean(t.Workdir) {
 		return fmt.Errorf("remote workdir %q is not in canonical form (want %q): %w", t.Workdir, path.Clean(t.Workdir), ErrUnsafeTarget)
 	}
+	if t.granted != "" && (!workdirRe.MatchString(t.granted) || t.granted != path.Clean(t.granted)) {
+		return fmt.Errorf("granted remote workdir %q is not a clean absolute path: %w", t.granted, ErrUnsafeTarget)
+	}
 	for _, e := range t.Env {
 		if !envNameRe.MatchString(e.Name) {
 			return fmt.Errorf("remote environment name %q is not a plain variable name: %w", e.Name, ErrUnsafeTarget)
@@ -167,6 +182,7 @@ func (t Target) Validate() error {
 
 // In returns the same target rooted at a subdirectory of its workdir — the
 // monorepo case, where an adapter runs in `web/` rather than at the repo root.
+// It remembers the granted workdir.
 //
 // It refuses a sub that escapes the workdir. cmd.Dir on the LOCAL ssh process
 // is meaningless for a remote run, so this is the only thing standing between
@@ -190,6 +206,7 @@ func (t Target) In(sub string) (Target, error) {
 		return Target{}, fmt.Errorf("remote subdirectory %q escapes workdir %q: %w", sub, t.Workdir, ErrUnsafeTarget)
 	}
 	out := t
+	out.granted = t.grantedWorkdir()
 	out.Workdir = joined
 	if err := out.Validate(); err != nil {
 		return Target{}, err
@@ -224,7 +241,7 @@ func SSHArgs(t Target) ([]string, error) {
 }
 
 // Script builds what is piped to that shell's stdin: the exports, then the cd,
-// then the command.
+// then the toolchain directory on PATH, then the command.
 //
 // Exports come FIRST, each on its own line, so the command runs with them
 // already set. Names are validated (see envNameRe) rather than quoted, because
@@ -296,8 +313,13 @@ func ScriptAll(t Target, cmds [][]string) (string, error) {
 	return b.String(), nil
 }
 
-// writePreamble emits the exports and the cd that every remote script starts
-// with, leaving the builder positioned at the end of the `cd` line.
+// writePreamble emits the exports, the cd and the toolchain directory that every
+// remote script starts with, leaving the builder positioned at the end of the
+// `cd` line.
+//
+// The toolchain comes after the exports, so that a PATH or a GOTOOLCHAIN among
+// them does not hide the versions the repo pins. A workdir with no place for a
+// toolchain beside it gets the exports and the cd alone.
 //
 // Extracted so the env-export quoting has ONE implementation. It is the line
 // where a value carrying `$(` or a backtick would become execution rather than
@@ -314,6 +336,9 @@ func writePreamble(b *strings.Builder, t Target) {
 	}
 	b.WriteString("cd ")
 	b.WriteString(shellQuote(t.Workdir))
+	if dir := toolchainDir(t); dir != "" {
+		b.WriteString(" && " + useToolchain(dir))
+	}
 }
 
 // RunsDirName is the host-side directory, relative to the target's workdir,

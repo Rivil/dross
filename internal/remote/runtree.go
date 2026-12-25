@@ -45,6 +45,8 @@ const (
 const (
 	// ownerFile is in the run directory: "<kind> <the lock holder's run id>".
 	ownerFile = "owner"
+	// cacheDirName is beside the granted workdir and holds what dross keeps there.
+	cacheDirName = ".dross-cache"
 	// seedDir is in the runs root.
 	seedDir = "seed"
 	// treeLockWait bounds, in seconds, how long a prepare, a refresh or a sweep
@@ -83,16 +85,18 @@ func RunsRoot(t Target) (string, error) {
 	if t.Workdir == "/" {
 		return "", fmt.Errorf("remote workdir %q has nothing beside it to keep run trees in: %w", t.Workdir, ErrUnsafeTarget)
 	}
-	return path.Join(path.Dir(t.Workdir), ".dross-cache", path.Base(t.Workdir)+".runs"), nil
+	return path.Join(path.Dir(t.Workdir), cacheDirName, path.Base(t.Workdir)+".runs"), nil
 }
 
-// RunTree is the same target rooted at a leg's own tree.
+// RunTree is the same target rooted at a leg's own tree. It remembers the granted
+// workdir, as In does.
 func RunTree(t Target, id string) (Target, error) {
 	p, err := legPathsOf(t, id)
 	if err != nil {
 		return Target{}, err
 	}
 	out := t
+	out.granted = t.grantedWorkdir()
 	out.Workdir = p.tree
 	if err := out.Validate(); err != nil {
 		return Target{}, err

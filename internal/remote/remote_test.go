@@ -33,6 +33,17 @@ func unquoted(script string) string {
 	return regexp.MustCompile(`'[^']*'`).ReplaceAllString(s, "''")
 }
 
+// withoutToolchain takes the one command that puts target()'s toolchain directory
+// on PATH out of a script's chain.
+func withoutToolchain(t *testing.T, script string) string {
+	t.Helper()
+	step := " && " + useToolchain("/srv/.dross-cache/x.toolchain")
+	if n := strings.Count(script, step); n != 1 {
+		t.Fatalf("the toolchain is put on PATH %d times, want once:\n%s", n, script)
+	}
+	return strings.Replace(script, step, "", 1)
+}
+
 // contains reports whether argv carries want as one whole element. Substring
 // matching over a joined argv would pass on a value that is split across two
 // elements, which is exactly the bug an argv test exists to catch.
@@ -250,6 +261,24 @@ func TestValidateAcceptsACanonicalScratchBase(t *testing.T) {
 				t.Fatalf("canonical scratch base %q was refused: %v", base, err)
 			}
 		})
+	}
+}
+
+// TestValidateRefusesAnUnsafeGrantedWorkdir: every script names a directory
+// derived from it.
+func TestValidateRefusesAnUnsafeGrantedWorkdir(t *testing.T) {
+	for _, granted := range []string{"srv/x", "/srv/../etc", "/srv/x/", "/srv//x", "/srv/$(id)", "/srv/x\nid"} {
+		tg := Target{Host: host, Workdir: "/srv/x/web", granted: granted}
+		err := tg.Validate()
+		if !errors.Is(err, ErrUnsafeTarget) || !strings.Contains(err.Error(), fmt.Sprintf("%q", granted)) {
+			t.Errorf("granted workdir %q: %v, want a refusal that names it", granted, err)
+		}
+		if script, err := Script(tg, []string{"true"}); err == nil || script != "" {
+			t.Errorf("Script built %q for granted workdir %q", script, granted)
+		}
+	}
+	if err := (Target{Host: host, Workdir: "/srv/x/web", granted: "/srv/x"}).Validate(); err != nil {
+		t.Errorf("a clean granted workdir is refused: %v", err)
 	}
 }
 
@@ -584,6 +613,7 @@ func TestScriptAllChainsWithAndNotSemicolon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScriptAll = %v", err)
 	}
+	script = withoutToolchain(t, script)
 	want := "cd '/srv/x' && 'rm' '-rf' 'reports/gremlins/x.json' && exec 'mkdir' '-p' 'reports/gremlins'\n"
 	if script != want {
 		t.Errorf("script =\n%q\nwant\n%q", script, want)
@@ -636,7 +666,7 @@ func TestScriptStillDelegatesToScriptAll(t *testing.T) {
 	if one != all {
 		t.Errorf("Script and ScriptAll disagree:\n%q\n%q", one, all)
 	}
-	if one != "cd '/srv/x' && exec 'gremlins' 'unleash'\n" {
+	if one := withoutToolchain(t, one); one != "cd '/srv/x' && exec 'gremlins' 'unleash'\n" {
 		t.Errorf("the single-command script shape changed: %q", one)
 	}
 }

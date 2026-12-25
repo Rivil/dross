@@ -174,7 +174,7 @@ cat '/proc/sys/kernel/random/boot_id' 2>/dev/null > '.dross-runs/r1/boot.tmp' &&
 setsid nohup bash -c ` + shellQuote(inner) + ` > '.dross-runs/r1/log' 2>&1 < /dev/null &
 printf '%s\n' "$!" > '.dross-runs/r1/pid.tmp' && mv -f '.dross-runs/r1/pid.tmp' '.dross-runs/r1/pid'
 `
-	if got != want {
+	if got := withoutToolchain(t, got); got != want {
 		t.Errorf("the script is\n%s\nwant\n%s", got, want)
 	}
 }
