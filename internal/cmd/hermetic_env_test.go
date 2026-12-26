@@ -18,6 +18,7 @@ import (
 	"github.com/Rivil/dross/internal/pincheck"
 	"github.com/Rivil/dross/internal/protect"
 	"github.com/Rivil/dross/internal/ship"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 // ambientHome is the HOME this test binary inherited, captured before TestMain
@@ -78,6 +79,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	pinResolver = countingPinResolver{}
+	runtimeReleases = countingReleases{}
 	stubBranchProtection()
 	if err := guardNotifications(home); err != nil {
 		fmt.Fprintf(os.Stderr, "hermetic notifications: %v\n", err)
@@ -91,6 +93,12 @@ func TestMain(m *testing.M) {
 		}
 	}
 	if err := pinDialErr(pinDials.Load()); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		if code == 0 {
+			code = 1
+		}
+	}
+	if err := releaseDialErr(releaseDials.Load()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if code == 0 {
 			code = 1
@@ -477,5 +485,52 @@ func TestDialCounterTrips(t *testing.T) {
 	pinDials.Add(-1)
 	if pinDialErr(1) == nil || pinDialErr(0) != nil {
 		t.Error("pinDialErr must fail on a non-zero count and pass on zero")
+	}
+}
+
+// releaseDials counts lookups that reached the default runtime releases.
+var releaseDials atomic.Int64
+
+// countingReleases is countingPinResolver for runtimeReleases: a test that has no
+// stub would otherwise ask go.dev, nodejs.org or Microsoft.
+type countingReleases struct{}
+
+func (countingReleases) Lookup(context.Context, toolchain.Pin, toolchain.Platform) (toolchain.Release, error) {
+	releaseDials.Add(1)
+	return toolchain.Release{}, errors.New("hermetic test binary: the runtime release lookup would have reached the network — install a stub")
+}
+
+// releaseDialErr is TestMain's verdict on that count.
+func releaseDialErr(n int64) error {
+	if n == 0 {
+		return nil
+	}
+	return fmt.Errorf("hermetic runtime releases: %d lookup(s) reached the default — a test planned a runtime install without a stub (withReleases)", n)
+}
+
+// withReleases installs r as the runtime release lookup for one test.
+func withReleases(t *testing.T, r toolchain.Releases) {
+	t.Helper()
+	prev := runtimeReleases
+	runtimeReleases = r
+	t.Cleanup(func() { runtimeReleases = prev })
+}
+
+// TestReleaseDialsTrip proves that this guard is in place and can fire, as
+// TestDialCounterTrips does for the other.
+func TestReleaseDialsTrip(t *testing.T) {
+	if _, ok := runtimeReleases.(countingReleases); !ok {
+		t.Fatalf("runtimeReleases is %T — TestMain should have installed the counting one", runtimeReleases)
+	}
+	before := releaseDials.Load()
+	if _, err := runtimeReleases.Lookup(context.Background(), toolchain.Pin{}, toolchain.Platform{}); err == nil {
+		t.Error("the counting lookup answered — it must fail every one")
+	}
+	if got := releaseDials.Load(); got != before+1 {
+		t.Errorf("dial count %d → %d, want one increment", before, got)
+	}
+	releaseDials.Add(-1)
+	if releaseDialErr(1) == nil || releaseDialErr(0) != nil {
+		t.Error("releaseDialErr must fail on a non-zero count and pass on zero")
 	}
 }
