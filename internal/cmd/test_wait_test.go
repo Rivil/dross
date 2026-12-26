@@ -13,6 +13,10 @@ import (
 	"github.com/Rivil/dross/internal/remote"
 )
 
+// The seams as production has them, read before init parks them: package variables
+// are set first. For the tests that run against a fake host.
+var realTestHold, realTestRegister = testHold, testRegister
+
 // init parks the suite's host-lock seam on a silent fake for the whole
 // package, before any test runs.
 //
@@ -24,9 +28,14 @@ import (
 // Tests about the lock install their own recording fake over this one. An
 // init in a _test.go file rather than an edit to the package's TestMain: the
 // seam is this feature's, and this file is where it is explained.
+//
+// The session that only registers a suite is parked with it, for the same reason.
 func init() {
 	testHold = func(remote.Target, remote.HoldEvents) (*suiteHold, error) {
 		return &suiteHold{Outcome: remote.Held, Release: func() error { return nil }}, nil
+	}
+	testRegister = func(remote.Target, remote.HoldEvents) (*suiteHold, error) {
+		return &suiteHold{Outcome: remote.Registered, Release: func() error { return nil }}, nil
 	}
 	suiteWarn = func(string) {}
 }
@@ -41,7 +50,10 @@ type holdRecorder struct {
 	// answer is what each Acquire returns; err wins when set.
 	answer *suiteHold
 	err    error
-	rem    *remoteRecorder
+	// registerErr is what registering without the lock returns.
+	registerErr error
+	registered  []remote.Target
+	rem         *remoteRecorder
 }
 
 func (h *holdRecorder) note(s string) {
@@ -65,8 +77,10 @@ func installHoldRecorder(t *testing.T, answer *suiteHold, err error, remoteErr e
 	if h.answer == nil {
 		h.answer = &suiteHold{Outcome: remote.Held}
 	}
-	origHold, origWarn, origSpawn := testHold, suiteWarn, spawnRemote
-	t.Cleanup(func() { testHold, suiteWarn, spawnRemote = origHold, origWarn, origSpawn })
+	origHold, origRegister, origWarn, origSpawn := testHold, testRegister, suiteWarn, spawnRemote
+	t.Cleanup(func() {
+		testHold, testRegister, suiteWarn, spawnRemote = origHold, origRegister, origWarn, origSpawn
+	})
 	h.rem = &remoteRecorder{err: remoteErr}
 	testHold = func(tg remote.Target, ev remote.HoldEvents) (*suiteHold, error) {
 		h.mu.Lock()
@@ -79,6 +93,16 @@ func installHoldRecorder(t *testing.T, answer *suiteHold, err error, remoteErr e
 		out := *h.answer
 		out.Release = func() error { h.note("release"); return nil }
 		return &out, nil
+	}
+	testRegister = func(tg remote.Target, _ remote.HoldEvents) (*suiteHold, error) {
+		h.mu.Lock()
+		h.registered = append(h.registered, tg)
+		h.mu.Unlock()
+		h.note("register")
+		if h.registerErr != nil {
+			return nil, h.registerErr
+		}
+		return &suiteHold{Outcome: remote.Registered, Release: func() error { h.note("release"); return nil }}, nil
 	}
 	suiteWarn = func(msg string) {
 		h.mu.Lock()
@@ -177,8 +201,8 @@ func TestWaitZeroSpawnsAtOnce(t *testing.T) {
 	if err := runCmd(t, Test(), "--wait", "0"); err != nil {
 		t.Fatalf("a busy host under --wait 0 became an error exit: %v", err)
 	}
-	if got := h2.sequence(); strings.Join(got, " ") != "hold warn sync ssh" {
-		t.Errorf("sequence = %v, want [hold warn sync ssh] (spawn at once, nothing to release)", got)
+	if got := h2.sequence(); strings.Join(got, " ") != "hold register warn sync ssh release" {
+		t.Errorf("sequence = %v, want [hold register warn sync ssh release] (spawn at once, registered throughout)", got)
 	}
 	if len(h2.warnings) != 1 || !strings.Contains(h2.warnings[0], "r-1") || !strings.Contains(h2.warnings[0], "running alongside") {
 		t.Errorf("warnings = %q, want one naming r-1 and running alongside", h2.warnings)
@@ -446,6 +470,8 @@ func TestInFlightWarningSaysWait(t *testing.T) {
 
 // TestLocalTestTakesNoLock: --local never touches the seam — there is no
 // host to lock.
+//
+// Nor is there one to register on, and the same goes for a repo with no grant.
 func TestLocalTestTakesNoLock(t *testing.T) {
 	grantedTestFixture(t, "go test ./...")
 	installSpawnRecorder(t, nil)
@@ -455,5 +481,60 @@ func TestLocalTestTakesNoLock(t *testing.T) {
 	}
 	if len(h.sequence()) != 0 {
 		t.Errorf("--local reached the lock seam: %v", h.sequence())
+	}
+
+	testFixture(t, "go test ./...")
+	trustFixture(t)
+	if err := runCmd(t, Test()); err != nil {
+		t.Fatalf("dross test with no grant: %v", err)
+	}
+	if len(h.sequence()) != 0 {
+		t.Errorf("a repo with no grant reached a host: %v", h.sequence())
+	}
+}
+
+// TestASuiteThatCannotBeRegisteredDoesNotStart: no arm may go on to the sync with
+// a suite that a toolchain change could not see. One that only lacks the host lock
+// goes on, registered.
+func TestASuiteThatCannotBeRegisteredDoesNotStart(t *testing.T) {
+	changing := fmt.Errorf("gave up on helicon after 10m0s: %w", remote.ErrToolchainChanging)
+	unregistered := fmt.Errorf("the run could not be registered in /srv/dross/.dross-runs/.use on helicon: %w", remote.ErrRemoteCommand)
+	lockError := fmt.Errorf("host lock on helicon: error open: %w", remote.ErrRemoteCommand)
+	busy := &remote.BusyError{Host: "helicon", Holder: recordedHolder()}
+	for _, tc := range []struct {
+		name          string
+		hold, regist  error
+		sequence, say string // say is empty where the suite runs
+	}{
+		{"the hold gave up on a change", changing, nil, "hold", "being changed"},
+		{"the hold could not register", unregistered, unregistered, "hold register", "could not be registered in /srv"},
+		{"busy, and a change does not end", busy, changing, "hold register", "being changed"},
+		{"busy, and it cannot be registered", busy, unregistered, "hold register", "could not be registered in /srv"},
+		{"busy, and the host is gone", busy, remote.Classify("ssh", "helicon", 255), "hold register", "helicon"},
+		{"no lock to be had, and a change does not end", lockError, changing, "hold register", "being changed"},
+		{"no lock to be had", lockError, nil, "hold register warn sync ssh release", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			grantedTestFixture(t, "go test ./...")
+			local := installSpawnRecorder(t, nil)
+			h := installHoldRecorder(t, nil, tc.hold, nil)
+			h.registerErr = tc.regist
+			err := runCmd(t, Test(), "--wait", "0")
+			if got := strings.Join(h.sequence(), " "); got != tc.sequence {
+				t.Errorf("sequence = %q, want %q", got, tc.sequence)
+			}
+			if local.count() != 0 {
+				t.Error("the suite ran on this machine instead")
+			}
+			if tc.say == "" {
+				if err != nil {
+					t.Errorf("dross test: %v", err)
+				}
+				return
+			}
+			if ExitCode(err) != exitTransport || !strings.Contains(err.Error(), "did not run") || !strings.Contains(err.Error(), tc.say) {
+				t.Errorf("exit %d, %v; want %d and an error that says %q", ExitCode(err), err, exitTransport, tc.say)
+			}
+		})
 	}
 }
