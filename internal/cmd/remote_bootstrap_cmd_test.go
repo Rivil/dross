@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 // execRecorder replaces the install seam and records every argv it was handed,
@@ -30,7 +31,8 @@ func (r *execRecorder) install(t *testing.T) {
 }
 
 // bootstrapFixture is a repo with a remote granted and an adapter allowlist, so
-// the tool set under test is exactly the one named.
+// the tool set under test is exactly the one named. It pins every runtime, at
+// versions the release lookup has.
 func bootstrapFixture(t *testing.T, adapters ...string) string {
 	t.Helper()
 	doctorRemoteFixture(t, "helicon", "/srv/dross", adapters)
@@ -38,11 +40,32 @@ func bootstrapFixture(t *testing.T, adapters ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pinRuntimes(t, filepath.Dir(root))
+	withReleases(t, pinnedReleases{})
 	return root
 }
 
+// unpin takes a file bootstrapFixture wrote out of the repo again.
+func unpin(t *testing.T, root, file string) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(filepath.Dir(root), file)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// runBootstrap runs the command. A probe stub that does not say which runtimes the
+// host has gets the answer withRuntimes gives.
 func runBootstrap(t *testing.T, args ...string) (string, error) {
 	t.Helper()
+	stub := remoteProbeFn
+	remoteProbeFn = func(tgt remote.Target, tools []string) (remote.Readiness, error) {
+		r, err := stub(tgt, tools)
+		if err != nil {
+			return r, err
+		}
+		return withRuntimes(r, tools), nil
+	}
+	defer func() { remoteProbeFn = stub }()
 	var err error
 	out := captureStdout(t, func() { err = runCmd(t, Remote(), append([]string{"bootstrap"}, args...)...) })
 	return out, err
@@ -76,9 +99,8 @@ func TestBootstrapDryRunInstallsNothing(t *testing.T) {
 // ends by offering the remedy that would do it.
 //
 // The two closing messages are not decoration — they are the difference between
-// "you can fix this yourself with one flag" and "this needs whoever owns the
-// host". A run that printed the wrong one would send the reader to --apply for a
-// gap --apply cannot close.
+// "one flag fixes this" and "something has to be added first". A run that printed
+// the wrong one would send the reader to --apply for a gap --apply cannot close.
 func TestBootstrapDryRunClosingMessage(t *testing.T) {
 	bootstrapFixture(t, "gremlins")
 	probeMissing(t, "gremlins") // installable: go is present
@@ -92,16 +114,16 @@ func TestBootstrapDryRunClosingMessage(t *testing.T) {
 	if !strings.Contains(out, "--apply") {
 		t.Errorf("a dry run with installable work does not offer --apply:\n%s", out)
 	}
-	if strings.Contains(out, "host's owner") {
-		t.Errorf("a dry run with no refusals blamed the host's owner:\n%s", out)
+	if strings.Contains(out, "refused") {
+		t.Errorf("a dry run with no refusals speaks of some:\n%s", out)
 	}
 }
 
-// TestBootstrapDryRunWithRefusalClosingMessage: the other arm. --apply cannot
-// install a language runtime, so a run whose gap is a runtime must not offer it
-// as the remedy.
+// TestBootstrapDryRunWithRefusalClosingMessage: the other arm. --apply never
+// installs a runtime the repo does not pin, so a run with that gap must not offer
+// it as the remedy.
 func TestBootstrapDryRunWithRefusalClosingMessage(t *testing.T) {
-	bootstrapFixture(t, "gremlins")
+	unpin(t, bootstrapFixture(t, "gremlins"), "go.mod")
 	probeMissing(t, "gremlins", "go") // the runtime itself is missing
 	rec := &execRecorder{}
 	rec.install(t)
@@ -110,11 +132,11 @@ func TestBootstrapDryRunWithRefusalClosingMessage(t *testing.T) {
 	if err == nil {
 		t.Fatalf("a dry run carrying a refusal exited 0:\n%s", out)
 	}
-	if !strings.Contains(out, "host's owner") {
-		t.Errorf("a refusal-carrying dry run does not name who has to act:\n%s", out)
+	if !strings.Contains(out, "each line says why") || !strings.Contains(out, "go.mod") {
+		t.Errorf("a refusal-carrying dry run does not say what to do:\n%s", out)
 	}
 	if strings.Contains(out, "Re-run with --apply") {
-		t.Errorf("a missing runtime was offered --apply as the fix, which cannot work:\n%s", out)
+		t.Errorf("an unpinned runtime was offered --apply as the fix, which cannot work:\n%s", out)
 	}
 	if len(rec.argvs) != 0 {
 		t.Errorf("a dry run reached the host: %v", rec.argvs)
@@ -216,7 +238,7 @@ func TestBootstrapRefusesUngranted(t *testing.T) {
 // failure — the remedies differ and only one of them is dross's to perform —
 // but the run still exits non-zero so the gap is not lost.
 func TestBootstrapReportsRefusalDistinctly(t *testing.T) {
-	bootstrapFixture(t, "gremlins")
+	unpin(t, bootstrapFixture(t, "gremlins"), "go.mod")
 	probeMissing(t, "gremlins", "go") // the runtime itself is absent
 	rec := &execRecorder{}
 	rec.install(t)
@@ -272,8 +294,8 @@ func TestBootstrapContinuesPastFailure(t *testing.T) {
 	if err == nil {
 		t.Fatalf("a run containing a failure exited 0:\n%s", out)
 	}
-	// gremlins is the only installable one; npx and dotnet are refused
-	// runtimes. Every step must still be reported.
+	// gremlins fails, npx is refused because the node that is there lacks it, and
+	// dotnet is a runtime. Every step must still be reported.
 	for _, tool := range []string{"gremlins", "npx", "dotnet"} {
 		if !strings.Contains(out, tool) {
 			t.Errorf("%s was never reported:\n%s", tool, out)
@@ -355,5 +377,87 @@ func TestAdapterStepsAreUnchangedByLaneCoverage(t *testing.T) {
 	}
 	if strings.Contains(out, "no install line") {
 		t.Errorf("a repo with no lanes reached the unreported arm:\n%s", out)
+	}
+}
+
+// TestBootstrapReportsAMismatch with both versions and the file, on one line, and
+// what it would do about it.
+func TestBootstrapReportsAMismatch(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		host, dross remote.RuntimeCopy
+		want        string
+	}{
+		{"install", has("1.24.1"), remote.RuntimeCopy{}, "→ go (gremlins) would install 1.27.5 — go: found 1.24.1 (the host's own), go.mod pins 1.27.5"},
+		{"retire", has("1.27.5"), has("1.24.1"), "→ go (gremlins) would remove dross's copy — go: found 1.24.1 (dross's copy), go.mod pins 1.27.5"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bootstrapFixture(t, "gremlins")
+			fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+				return remote.Readiness{Runtimes: []remote.RuntimeStatus{{Name: "go", Host: tc.host, Dross: tc.dross}}}, nil
+			})
+			out, err := runBootstrap(t)
+			if err != nil || !strings.Contains(out, tc.want) {
+				t.Errorf("want %q (%v):\n%s", tc.want, err, out)
+			}
+			if strings.Contains(out, "go (gremlins) already installed") {
+				t.Errorf("a mismatch reads as already installed:\n%s", out)
+			}
+		})
+	}
+}
+
+// TestBootstrapApplyStopsAtARuntime: --apply cannot change a runtime yet. It says
+// so, exits non-zero and leaves out the tools behind that runtime, but no others.
+func TestBootstrapApplyStopsAtARuntime(t *testing.T) {
+	bootstrapLaneFixture(t, bootstrapTwoLanes, "gremlins")
+	probeMissing(t, "go", "gremlins", "pnpm")
+	rec := &execRecorder{}
+	rec.install(t)
+
+	out, err := runBootstrap(t, "--apply")
+	if err == nil {
+		t.Errorf("a runtime step that was not done exited 0:\n%s", out)
+	}
+	for _, want := range []string{
+		"✗ go (gremlins) refused — --apply cannot install 1.27.5 yet",
+		"gremlins (gremlins) not attempted — it needs go first",
+		"1 installed, 1 refused, 0 failed",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q from:\n%s", want, out)
+		}
+	}
+	if len(rec.argvs) != 1 || rec.argvs[0][0] != "npm" {
+		t.Errorf("ran %v, want pnpm's install alone", rec.argvs)
+	}
+}
+
+// TestAnUnreachableReleaseListFailsOneStep: with the reason and the exit code, and
+// everything else is still planned.
+func TestAnUnreachableReleaseListFailsOneStep(t *testing.T) {
+	bootstrapFixture(t, "gremlins", "stryker")
+	withReleases(t, pinnedReleases{down: map[toolchain.Runtime]error{toolchain.Go: errors.New("go.dev did not answer")}})
+	probeMissing(t, "go", "gremlins", "node", "npx")
+
+	out, err := runBootstrap(t)
+	if err == nil {
+		t.Errorf("a step that failed exited 0:\n%s", out)
+	}
+	for _, want := range []string{
+		"✗ go (gremlins) failed — go: not on the host, go.mod pins 1.27.5: no release to install: go.dev did not answer",
+		"→ gremlins (gremlins) would install",
+		"→ node (stryker) would install 24.20.0",
+		"each line says why",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q from:\n%s", want, out)
+		}
+	}
+
+	rec := &execRecorder{}
+	rec.install(t)
+	if out, err := runBootstrap(t, "--apply"); err == nil || len(rec.argvs) != 0 {
+		t.Errorf("--apply ran %v without the Go it needs (%v):\n%s", rec.argvs, err, out)
 	}
 }

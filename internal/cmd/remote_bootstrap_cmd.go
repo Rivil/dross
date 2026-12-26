@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -10,6 +12,7 @@ import (
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 // remoteExecFn is the install seam.
@@ -43,7 +46,7 @@ func remoteBootstrap() *cobra.Command {
 			"Dry-run by default: it prints what it would run and changes nothing.\n" +
 			"Pass --apply to install. Re-running over a provisioned host does nothing.",
 		Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, err := FindRoot()
 			if err != nil {
 				return err
@@ -90,7 +93,7 @@ func remoteBootstrap() *cobra.Command {
 				// re-grant hosts that are already authorized and merely down.
 				return fmt.Errorf("no granted host answered — nothing to bootstrap.\n%s", pool.Why)
 			}
-			return bootstrapPool(p, targets, pool, apply)
+			return bootstrapPool(cmd.Context(), root, p, targets, pool, apply)
 		},
 	}
 	c.Flags().BoolVar(&apply, "apply", false, "actually install (default is a dry run that changes nothing)")
@@ -114,7 +117,7 @@ func remoteBootstrap() *cobra.Command {
 // Each candidate is planned from ITS OWN readiness, taken by the walk above.
 // One plan reused across hosts would install onto a machine that already had
 // the tool and skip one that did not.
-func bootstrapPool(p *project.Project, targets []*remote.Target, pool remotePool, apply bool) error {
+func bootstrapPool(ctx context.Context, root string, p *project.Project, targets []*remote.Target, pool remotePool, apply bool) error {
 	ready := map[string]remote.Readiness{}
 	for _, c := range pool.Candidates {
 		ready[c.Target.Host] = c.Ready
@@ -139,7 +142,7 @@ func bootstrapPool(p *project.Project, targets []*remote.Target, pool remotePool
 			failures = append(failures, t.Host)
 			continue
 		}
-		steps, err := planRemoteBootstrap(p, ready[t.Host])
+		steps, err := planRemoteBootstrap(ctx, root, p, ready[t.Host])
 		if err != nil {
 			return err
 		}
@@ -163,15 +166,17 @@ func bootstrapPool(p *project.Project, targets []*remote.Target, pool remotePool
 
 // reportBootstrap prints each step and, under apply, runs the installable ones.
 //
-// One failure never aborts the rest. The steps are independent tools, and
-// stopping at the first would leave a host half-provisioned for reasons that had
-// nothing to do with the tools that were never attempted — while still exiting
-// non-zero so nothing reads the run as clean.
+// One failure never aborts the rest. Only the tools that need a runtime whose
+// step was not done are left out; the others have nothing to do with it, and
+// stopping would leave the host half-provisioned. The exit is still non-zero, so
+// nothing reads the run as clean.
 func reportBootstrap(target remote.Target, steps []bootstrapStep, apply bool) error {
 	Printf("remote %s — %s\n", target.Host, bootstrapMode(apply))
 	installed, refused, failed, unreported := 0, 0, 0, 0
+	notDone := map[toolchain.Runtime]bool{}
 
 	for _, s := range steps {
+		waitsFor := slices.IndexFunc(s.Needs, func(rt toolchain.Runtime) bool { return notDone[rt] })
 		switch {
 		case s.Present:
 			Printf("  ✓ %s (%s) already installed\n", s.Tool, s.origin())
@@ -189,8 +194,21 @@ func reportBootstrap(target remote.Target, steps []bootstrapStep, apply bool) er
 			// passed the day before.
 			Printf("  · %s (%s) — %s\n", s.Tool, s.origin(), s.Note)
 			unreported++
+		case s.Runtime != nil && s.Runtime.Err != nil:
+			Printf("  ✗ %s (%s) failed — %s: %v\n", s.Tool, s.origin(), s.Runtime, s.Runtime.Err)
+			failed++
+			notDone[s.Runtime.Runtime] = true
+		case s.Runtime != nil && !apply:
+			Printf("  → %s (%s) would %s — %s\n", s.Tool, s.origin(), runtimeChange(*s.Runtime), s.Runtime)
+		case s.Runtime != nil:
+			Printf("  ✗ %s (%s) refused — --apply cannot %s yet: %s\n", s.Tool, s.origin(), runtimeChange(*s.Runtime), s.Runtime)
+			refused++
+			notDone[s.Runtime.Runtime] = true
 		case !apply:
 			Printf("  → %s (%s) would install: %s\n", s.Tool, s.origin(), shellPreview(s.Argv))
+		case waitsFor >= 0:
+			// Not counted: the runtime's own step already is.
+			Printf("  · %s (%s) not attempted — it needs %s first\n", s.Tool, s.origin(), s.Needs[waitsFor])
 		default:
 			Printf("  → %s (%s) installing: %s\n", s.Tool, s.origin(), shellPreview(s.Argv))
 			if _, err := remoteExecFn(target, s.Argv); err != nil {
@@ -203,10 +221,10 @@ func reportBootstrap(target remote.Target, steps []bootstrapStep, apply bool) er
 	}
 
 	switch {
-	case !apply && refused == 0:
+	case !apply && refused == 0 && failed == 0:
 		Print("\nDry run — nothing was changed. Re-run with --apply to install.")
 	case !apply:
-		Print("\nDry run — nothing was changed. The refusals above need the host's owner.")
+		Print("\nDry run — nothing was changed. --apply does nothing about what is refused or failed above; each line says why.")
 	default:
 		Printf("\n%d installed, %d refused, %d failed.\n", installed, refused, failed)
 	}
@@ -214,9 +232,18 @@ func reportBootstrap(target remote.Target, steps []bootstrapStep, apply bool) er
 		Printf("%d lane tool(s) have no install recipe and no install line — add one with `dross test lane edit <name> --install \"<cmd>\"`.\n", unreported)
 	}
 	if refused > 0 || failed > 0 {
-		return &ExitCodeError{Code: 1, Err: fmt.Errorf("%d tool(s) refused, %d failed — the host is not fully provisioned", refused, failed)}
+		return &ExitCodeError{Code: 1, Err: fmt.Errorf("%d step(s) refused, %d failed — the host is not fully provisioned", refused, failed)}
 	}
 	return nil
+}
+
+// runtimeChange says what a runtime's step does on the host, after "would" or
+// "cannot".
+func runtimeChange(v runtimeVerdict) string {
+	if v.Action == runtimeRetire {
+		return "remove " + drossCopy
+	}
+	return "install " + v.Release.Version
 }
 
 func bootstrapMode(apply bool) string {

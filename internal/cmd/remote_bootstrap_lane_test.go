@@ -262,12 +262,14 @@ command = "bespoke-runner test"`, "stryker")
 }
 
 // TestLaneRuntimeRefusalIsCountedRefusedNotFailed is c-8 on the bootstrap
-// surface: only one of the two has a remedy dross can perform.
+// surface: a runtime the repo does not pin is a gap in the repo, and no attempt
+// was made that could have failed.
 func TestLaneRuntimeRefusalIsCountedRefusedNotFailed(t *testing.T) {
-	bootstrapLaneFixture(t, `[[runtime.test_lane]]
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
 name = "web"
 match = ["web/**"]
-command = "node run.js"`)
+command = "node run.js"`, "gremlins")
+	unpin(t, root, ".nvmrc")
 	probeMissing(t, "node")
 	rec := &execRecorder{}
 	rec.install(t)
@@ -355,5 +357,151 @@ func TestBootstrapDryRunNeverInstallsALaneTool(t *testing.T) {
 	}
 	if !strings.Contains(out, "would install") {
 		t.Errorf("the dry run does not show what it would do:\n%s", out)
+	}
+}
+
+// TestOneNodeStepForEveryProgramOfNode: three lanes that need npx, npm and node
+// have one gap between them.
+func TestOneNodeStepForEveryProgramOfNode(t *testing.T) {
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
+name = "a"
+match = ["a/**"]
+command = "npx vitest"
+
+[[runtime.test_lane]]
+name = "b"
+match = ["b/**"]
+command = "npm test"
+
+[[runtime.test_lane]]
+name = "c"
+match = ["c/**"]
+command = "node run.js"`, "gremlins")
+	probeMissing(t, "npx", "npm", "node")
+
+	nodeSteps := func(out string) []string {
+		var lines []string
+		for _, line := range strings.Split(out, "\n") {
+			for _, name := range []string{" node (", " npm (", " npx ("} {
+				if strings.Contains(line, name) {
+					lines = append(lines, line)
+				}
+			}
+		}
+		return lines
+	}
+	out, err := runBootstrap(t)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := nodeSteps(out); len(got) != 1 || !strings.Contains(got[0], "node (lane a) would install 24.20.0") || !strings.Contains(got[0], ".nvmrc") {
+		t.Errorf("want one node step with the version and its file, got %q:\n%s", got, out)
+	}
+
+	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"engines": {"node": ">=26"}}`)
+	out, err = runBootstrap(t)
+	if err == nil {
+		t.Errorf("pins that contradict each other exited 0:\n%s", out)
+	}
+	if got := nodeSteps(out); len(got) != 1 || !strings.Contains(got[0], "refused") || !strings.Contains(got[0], ".nvmrc") || !strings.Contains(got[0], "package.json") {
+		t.Errorf("want one refusal naming both files, got %q:\n%s", got, out)
+	}
+}
+
+// TestALaneToolTakesTheReposPin, and the shipped version without one.
+func TestALaneToolTakesTheReposPin(t *testing.T) {
+	root := bootstrapLaneFixture(t, bootstrapTwoLanes, "gremlins")
+	probeMissing(t, "pnpm")
+
+	if out, err := runBootstrap(t); err != nil || !strings.Contains(out, "npm install -g "+pnpmPin) {
+		t.Errorf("no pin: want %s (%v):\n%s", pnpmPin, err, out)
+	}
+	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"packageManager": "pnpm@9.1.0"}`)
+	if out, err := runBootstrap(t); err != nil || !strings.Contains(out, "npm install -g pnpm@9.1.0") {
+		t.Errorf("want the repo's pnpm@9.1.0 (%v):\n%s", err, out)
+	}
+}
+
+// TestAnUnpinnedDotnetIsRefused, and moves the exit code either way. What needs it
+// can still be installed with the host's own copy, and without one it cannot.
+func TestAnUnpinnedDotnetIsRefused(t *testing.T) {
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
+name = "db"
+match = ["db/**"]
+command = "dotnet-ef database update"
+toolchain = ["dotnet", "dotnet-ef"]
+install = "dotnet tool install dotnet-ef"`, "gremlins")
+	unpin(t, root, "global.json")
+	mustGrantLaneInstall(t, "db")
+
+	for _, tc := range []struct {
+		name    string
+		missing []string
+		tool    string
+	}{
+		{"on the host", []string{"dotnet-ef", "gremlins"}, "→ dotnet-ef (lane db) would install: sh -c dotnet tool install dotnet-ef"},
+		{"not on the host", []string{"dotnet-ef", "gremlins", "dotnet"}, "✗ dotnet-ef (lane db) refused — dotnet: the repo needs it but pins no version: add a global.json"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probeMissing(t, tc.missing...)
+			out, err := runBootstrap(t)
+			if err == nil {
+				t.Errorf("an unpinned runtime exited 0:\n%s", out)
+			}
+			for _, want := range []string{
+				"✗ dotnet (lane db) refused — dotnet: the repo needs it but pins no version: add a global.json",
+				tc.tool,
+				"→ gremlins (gremlins) would install", // has nothing to do with dotnet
+			} {
+				if !strings.Contains(out, want) {
+					t.Errorf("missing %q from:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+// TestADeclaredLineSuppliesAProgramItsRuntimeLacks: the runtime stays as it is and
+// is there without the program. The lane's own line is how to get it, once it is
+// trusted, and without a line somebody has to install it on the host.
+func TestADeclaredLineSuppliesAProgramItsRuntimeLacks(t *testing.T) {
+	for _, tc := range []struct {
+		name, program, install string
+		granted                bool
+		unpinned               string
+		want                   string
+	}{
+		{"granted", "npm", "make npm", true, "", "→ npm (lane x) would install: sh -c make npm"},
+		{"granted, npx", "npx", "make npx", true, "", "→ npx (lane x) would install: sh -c make npx"},
+		{"granted, gofmt", "gofmt", "make gofmt", true, "", "→ gofmt (lane x) would install: sh -c make gofmt"},
+		{"granted, the host's node is not pinned", "npm", "make npm", true, ".nvmrc", "→ npm (lane x) would install: sh -c make npm"},
+		{"not granted", "npm", "make npm", false, "", "✗ npm (lane x) refused — lane x's install line is not trusted"},
+		{"no line", "npm", "", false, "", "✗ npm (lane x) refused — npm comes with node"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lane := `[[runtime.test_lane]]
+name = "x"
+match = ["x/**"]
+command = "` + tc.program + ` test"
+toolchain = ["` + tc.program + `"]`
+			if tc.install != "" {
+				lane += "\ninstall = \"" + tc.install + "\""
+			}
+			root := bootstrapLaneFixture(t, lane, "gremlins")
+			if tc.unpinned != "" {
+				unpin(t, root, tc.unpinned)
+			}
+			if tc.granted {
+				mustGrantLaneInstall(t, "x")
+			}
+			probeMissing(t, tc.program)
+			out, err := runBootstrap(t)
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("missing %q from:\n%s", tc.want, out)
+			}
+			if ok := tc.granted && tc.unpinned == ""; (err == nil) != ok {
+				t.Errorf("err = %v, want success %t:\n%s", err, ok, out)
+			}
+		})
 	}
 }
