@@ -99,6 +99,8 @@ type Target struct {
 	// Workdir off it. Empty means Workdir is still that one. What belongs to the
 	// grant and not to one directory is derived from it (see ToolchainDir).
 	granted string
+	// changesToolchain is set by ForToolchainChange.
+	changesToolchain bool
 }
 
 // grantedWorkdir is the workdir the grant names, wherever t is rooted now.
@@ -241,9 +243,11 @@ func SSHArgs(t Target) ([]string, error) {
 }
 
 // Script builds what is piped to that shell's stdin: the exports, then the cd,
-// then the toolchain directory on PATH, then the command.
+// then the toolchain directory on PATH, then the command. For a target with a
+// lock holder the run is registered ahead of all that, and the command does not
+// start unless it is (see registerOrStop).
 //
-// Exports come FIRST, each on its own line, so the command runs with them
+// Exports come before the command, each on its own line, so it runs with them
 // already set. Names are validated (see envNameRe) rather than quoted, because
 // `export 'X'=v` is not an assignment; values are single-quoted, which suspends
 // every expansion — a value containing `$(`, a backtick, a quote or a newline
@@ -276,7 +280,12 @@ func ScriptAll(t Target, cmds [][]string) (string, error) {
 	if len(cmds) == 0 {
 		return "", fmt.Errorf("remote: empty command for host %q", t.Host)
 	}
+	register, err := registerOrStop(t)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
+	b.WriteString(register)
 	writePreamble(&b, t)
 	for n, argv := range cmds {
 		if len(argv) == 0 {
@@ -421,6 +430,11 @@ func RunDir(runID string) (string, error) {
 // and a refusal that only lived on one side would be lost the day the other
 // side's check was refactored away.
 //
+// The run is registered by the outer script, before anything is started, and the
+// job inherits that. So a run that is waiting for its instant or for the lock
+// already keeps the toolchain as it is, and a dispatch that could not register
+// fails while somebody is there to see it.
+//
 // push is optional: at most one PushSpec, for a run whose end the host announces
 // itself (see pushFunc). Without one the script is the same as it ever was. With
 // one, the sending is text after the job's own, so it can change nothing about
@@ -534,7 +548,16 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time, p
 
 	initial := "scheduled"
 
+	register, err := registerOrStop(t)
+	if err != nil {
+		return "", err
+	}
+	addJob, err := registerJob(t)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
+	b.WriteString(register)
 	writePreamble(&b, t)
 	// Each setup step is its own statement guarded by `|| exit 1`, NOT an `&&`
 	// chain ending in `&`.
@@ -561,8 +584,9 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time, p
 	b.WriteString("setsid nohup bash -c " + q(inner.String()) +
 		" > " + logPath + " 2>&1 < /dev/null &\n")
 	// `$!` is the detached job's pid, recorded so a cancel has a process group
-	// to signal. It is only that pid on the line immediately after the `&`, and
+	// to signal. It is only that pid until something else is backgrounded, and
 	// only because the `&` now applies to that single command.
+	b.WriteString(addJob)
 	b.WriteString(writeWhole("printf '%s\\n' \"$!\"", path.Join(runDir, "pid")) + "\n")
 	return b.String(), nil
 }
@@ -1292,7 +1316,11 @@ type Readiness struct {
 // A runtime among tools costs one more round trip, which reads its versions, the
 // platform and the manifest. That probe also works on a host whose workdir no
 // sync has made yet, since installing a runtime there is what may come first.
+//
+// A probe is not a run, whoever t names: it registers nothing on the host, and it
+// does not wait for a toolchain change.
 func Probe(t Target, tools []string) (Readiness, error) {
+	t.Lock = LockSpec{}
 	var r Readiness
 	if runtimes := askedRuntimes(tools); len(runtimes) > 0 {
 		noWorkdir, err := probeToolchain(t, runtimes, &r)

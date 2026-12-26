@@ -206,15 +206,20 @@ func (f *isoHost) report(id string) string {
 	return mustRead(f.t, mutation.GremlinsReportPath(filepath.Join(f.leg(id), "tree"), "."))
 }
 
-// wantNoRuns fails unless the host holds nothing of any run.
+// wantNoRuns fails unless the host holds nothing of any run but the directory runs
+// are registered in, which stays.
 func (f *isoHost) wantNoRuns(root string) {
 	f.t.Helper()
-	for _, dir := range []string{f.runsRoot(), filepath.Join(f.tgt.Workdir, remote.RunsDirName)} {
+	runs := filepath.Join(f.tgt.Workdir, remote.RunsDirName)
+	for _, dir := range []string{f.runsRoot(), runs} {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			f.t.Fatal(err)
 		}
 		for _, e := range entries {
+			if dir == runs && e.Name() == ".use" && e.IsDir() {
+				continue
+			}
 			if shared := e.Name() == "seed" || e.Name() == "deps"; !shared || dir != f.runsRoot() {
 				f.t.Errorf("%s is left in %s", e.Name(), dir)
 			}

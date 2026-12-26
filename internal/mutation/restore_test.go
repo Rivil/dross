@@ -188,6 +188,7 @@ func TestRemoteRestoreRunsInTheJoinedWorkdir(t *testing.T) {
 		t.Fatalf("want the rm, the restore and the tool, got:\n%v", scripts)
 	}
 	for _, script := range scripts {
+		script = withoutRegistration(t, *s.Remote, script)
 		if !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
 			t.Errorf("a remote command did not run in the joined workdir: %q", script)
 		}

@@ -115,7 +115,7 @@ func (l *fakeLegs) runsRoot() string {
 }
 
 // wantNoTree fails unless the host holds nothing of any leg but the seed and the
-// dependencies it keeps.
+// dependencies it keeps, and the directory runs are registered in.
 func (l *fakeLegs) wantNoTree() {
 	l.t.Helper()
 	for _, name := range l.ls(l.runsRoot()) {
@@ -123,8 +123,14 @@ func (l *fakeLegs) wantNoTree() {
 			l.t.Errorf("%s is left in the runs root", name)
 		}
 	}
-	if left := l.ls(filepath.Join(l.tgt.Workdir, remote.RunsDirName)); len(left) != 0 {
-		l.t.Errorf("run directories are left: %v", left)
+	runs := filepath.Join(l.tgt.Workdir, remote.RunsDirName)
+	for _, name := range l.ls(runs) {
+		if name == ".use" {
+			if info, err := os.Lstat(filepath.Join(runs, name)); err == nil && info.IsDir() {
+				continue
+			}
+		}
+		l.t.Errorf("%s is left in the runs directory", name)
 	}
 }
 
