@@ -95,8 +95,8 @@ func toolchainWaitSeconds() string {
 //
 // The gate is held while the registration is made, so a change either sees it or
 // has finished. A directory that was replaced during the wait is not the gate any
-// more, which -ef notices, and it starts over with the new one. It never makes
-// the workdir.
+// more, which stillOpenFunc notices, and it starts over with the new one. It never
+// makes the workdir.
 func registerText(t Target, waiting string) (string, error) {
 	file, err := t.useFile()
 	if err != nil {
@@ -116,16 +116,16 @@ flock -s -w ` + toolchainWaitSeconds() + ` -E 75 6; r=$?
 elif [ "$r" -ne 0 ]; then __use=none; return 0
 fi
 case "$r" in 0) ;; 75) __use=changing; return 0 ;; *) return 0 ;; esac
-if [ "$work" -ef /dev/fd/6 ]; then
+if __dross_still_open "$work" 6; then
 mkdir -p "$dir" && printf '%s\n' "$$" >> "$file" && exec 7< "$file" || return 0
-if flock -s -n 7 && [ "$file" -ef /dev/fd/7 ]; then __use=ok; return 0; fi
+if flock -s -n 7 && __dross_still_open "$file" 7; then __use=ok; return 0; fi
 fi
 tries=$((tries + 1))
 if [ "$tries" -gt 3 ]; then return 0; fi
 __use=none
 done
 }
-__dross_use
+` + stillOpenFunc() + `__dross_use
 exec 6<&-
 `, nil
 }
@@ -254,13 +254,14 @@ func ExclusiveScript(t Target, body string) (string, error) {
 	noLock := refuse("could not lock " + t.grantedWorkdir())
 	return "command -v " + LockTool + " >/dev/null 2>&1 || " +
 		refuse(LockTool+" is not installed on this host, so there is no telling whether a run is using the toolchain; run dross doctor") +
+		stillOpenFunc() +
 		"__i=0\nwhile :; do\n" +
 		"mkdir -p " + work + " || " + refuse("could not create "+t.grantedWorkdir()) +
 		"exec 6< " + work + " || " + noLock +
 		"flock -x -w " + toolchainWaitSeconds() + " -E 75 6; __r=$?\n" +
 		"[ \"$__r\" -ne 75 ] || " + refuse("another toolchain change on this host was not done after "+ToolchainWait.String()) +
 		"[ \"$__r\" -eq 0 ] || " + noLock +
-		"if [ " + work + " -ef /dev/fd/6 ]; then break; fi\n" +
+		"if __dross_still_open " + work + " 6; then break; fi\n" +
 		"__i=$((__i + 1)); [ \"$__i\" -le 3 ] || " + noLock +
 		"done\n" +
 		inUseFunc(t.useRoot()) +

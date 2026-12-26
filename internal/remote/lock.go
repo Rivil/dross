@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -168,10 +169,10 @@ func lockPath() string { return shellQuote(HostLockPath) }
 //     a sticky world-writable directory, so any `>`-shaped open of the path
 //     would fail for user B with EACCES. A read-only open is not O_CREAT and
 //     succeeds for anyone; flock(2) does not care about the open mode.
-//   - After acquisition the path is checked against fd 9 with `-ef`. If the
-//     file was removed and recreated between the open and the lock, the lock
-//     is on a dead inode and excludes nobody; the open is retried a bounded
-//     number of times and then refused.
+//   - After acquisition the path is checked against fd 9 (stillOpenFunc). If
+//     the file was removed and recreated between the open and the lock, the
+//     lock is on a dead inode and excludes nobody; the open is retried a
+//     bounded number of times and then refused.
 //   - The holder record is written through `dd conv=nocreat` fed by a pipe —
 //     never a `>` redirection (O_CREAT again) and never a dd reading stdin,
 //     which in the hold session is the keepalive stream and in the detached
@@ -195,6 +196,7 @@ func LockPrelude(spec LockSpec) (string, error) {
 	b.WriteString("__lock=\n")
 	b.WriteString("if ! command -v " + LockTool + " >/dev/null 2>&1; then __lock=noflock; printf 'lock=noflock\\n'; else\n")
 	b.WriteString(holderFunc())
+	b.WriteString(stillOpenFunc())
 	// Create guard and chmod on ONE line, so a reader can see they travel
 	// together. The stderr redirect covers the race where two first legs both
 	// pass the guard: the second's `: >` fails under protected_regular, and
@@ -227,7 +229,7 @@ func LockPrelude(spec LockSpec) (string, error) {
 	b.WriteString("elif [ \"$__r\" -ne 0 ]; then __lock=error; printf 'lock=error flock %s\\n' \"$__r\"; break; fi\n")
 	// Held. Make sure it is the file at the path that is held, not an inode
 	// someone unlinked out from under the open.
-	b.WriteString("if [ " + p + " -ef /dev/fd/9 ]; then __lock=acquired; " +
+	b.WriteString("if __dross_still_open " + p + " 9; then __lock=acquired; " +
 		"elif [ \"$__i\" -lt 3 ]; then __i=$((__i + 1)); " +
 		"else __lock=error; printf 'lock=error replaced\\n'; break; fi\n")
 	b.WriteString("done\n")
@@ -241,6 +243,32 @@ func LockPrelude(spec LockSpec) (string, error) {
 	b.WriteString("fi\n")
 	b.WriteString("fi\n")
 	return b.String(), nil
+}
+
+// stillOpenFunc defines `__dross_still_open <path> <fd>`: whether the path still
+// leads to the file or directory this shell has open on fd. A lock on anything else
+// excludes nobody. What cannot be read is a no.
+//
+// Where there is a /proc, its fd links lead to the open file itself, and -ef
+// compares device and inode. macOS has only /dev/fd, whose entries have the open
+// file's inode number under a device number of their own, so -ef never holds there
+// and the inode numbers alone decide. That is why /proc goes first: the top
+// directories of two btrfs subvolumes have the same inode number, and only the
+// device tells them apart.
+//
+// ls is what prints an inode number with the same flags on GNU, BusyBox and BSD;
+// stat's differ. It is only asked about what is there, so that it says nothing on
+// stderr, which is the caller's.
+func stillOpenFunc() string {
+	return `__dross_still_open() {
+local fds=` + shellQuote(path.Join(procRoot, "self/fd")) + ` want got
+if [ -d "$fds" ]; then [ "$1" -ef "$fds/$2" ]; return; fi
+[ -e "$1" ] && [ -e "/dev/fd/$2" ] || return 1
+want=$(ls -Ldi "$1" | awk 'NR == 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+got=$(ls -Ldi "/dev/fd/$2" | awk 'NR == 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+[ -n "$want" ] && [ "$want" = "$got" ]
+}
+`
 }
 
 // waitingLines announces the wait once — a re-open after an inode check

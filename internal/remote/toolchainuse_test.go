@@ -482,6 +482,71 @@ func TestAReplacedWorkdirIsNoticed(t *testing.T) {
 	l.release(r.h)
 }
 
+// TestAWorkdirThatKeepsBeingReplaced is given up on: what was locked is never the
+// workdir any more by the time the lock is there.
+func TestAWorkdirThatKeepsBeingReplaced(t *testing.T) {
+	l := newLegs(t)
+	l.shared()
+	calls := filepath.Join(l.host.Root, "calls")
+	l.host.Tool(t, remote.LockTool, "#!/bin/sh\necho >> '"+calls+"'\nmv '"+l.tgt.Workdir+"' '"+l.host.Root+"/old.'$$\nmkdir '"+l.tgt.Workdir+"'\n")
+	fourTimes := func(who string) {
+		t.Helper()
+		if b, err := os.ReadFile(calls); err != nil || len(b) != 4 {
+			t.Errorf("%s locked %d times (%v), want once and 3 retries", who, len(b), err)
+		}
+		if err := os.RemoveAll(calls); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, said, code := l.session(remote.Script(l.as("t-3"), []string{"echo", "ran"})); out != "" || code != 255 || !strings.Contains(said, "could not be registered") {
+		t.Errorf("a line: %q, %q, exit %d; want it not to run", out, said, code)
+	}
+	fourTimes("the line")
+	l.refused("could not lock " + l.tgt.Workdir)
+	fourTimes("the change")
+}
+
+// TestAReplacedRegistrationIsNoticed: the file was replaced between being opened
+// and being locked, so the lock is on one that no change looks at.
+func TestAReplacedRegistrationIsNoticed(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		replaced int // how many times
+		locks    int
+		runs     bool
+	}{
+		{"once", 1, 2, true},
+		{"every time", 99, 4, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := newLegs(t)
+			l.shared()
+			file, calls := l.useFile("t-3"), filepath.Join(l.host.Root, "calls")
+			// The gate is fd 6 and always free.
+			l.host.Tool(t, remote.LockTool, fmt.Sprintf(`#!/bin/sh
+for fd; do :; done
+[ "$fd" = 7 ] || exit 0
+echo >> '%[1]s'
+if [ "$(wc -l < '%[1]s')" -le %[2]d ]; then mv '%[3]s' '%[3]s.old'; : > '%[3]s'; fi
+`, calls, c.replaced, file))
+			out, said, code := l.session(remote.Script(l.as("t-3"), []string{"echo", "ran"}))
+			if c.runs && (out != "ran\n" || code != 0) {
+				t.Errorf("%q, %q, exit %d; want the line to run", out, said, code)
+			}
+			if !c.runs && (out != "" || code != 255 || !strings.Contains(said, "could not be registered")) {
+				t.Errorf("%q, %q, exit %d; want the line not to run", out, said, code)
+			}
+			if b, err := os.ReadFile(calls); err != nil || len(b) != c.locks {
+				t.Errorf("the registration was locked %d times (%v), want %d", len(b), err, c.locks)
+			}
+			// The run is in the file that is there now, not only in the one that went.
+			if b, err := os.ReadFile(file); c.runs && (err != nil || len(b) == 0) {
+				t.Errorf("the registration reads %q, %v; want the run's pid", b, err)
+			}
+		})
+	}
+}
+
 // TestDetachedJobInheritsTheRegistration, and the ssh that started it still
 // returns while it runs. The host lock stays on fd 9; 8 is the runs root's and 6
 // the gate's, and a job has neither.

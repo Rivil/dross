@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,15 +142,8 @@ func newResumeHosts(t *testing.T, id string, whole bool) *resumeHosts {
 	r.set("clock", "1700000000")
 	r.set("death", "")
 
-	prev, status, spawn := configuredAdaptersFn, detachStatus, detachSpawn
-	t.Cleanup(func() { configuredAdaptersFn, detachStatus, detachSpawn = prev, status, spawn })
-	if runtime.GOOS == "darwin" {
-		// /dev/fd/9 is not the file it has open there, so no lock ever looks held.
-		// This is true of any file there is.
-		detachSpawn = func(tg remote.Target, script string) (string, error) {
-			return spawn(tg, strings.ReplaceAll(script, "-ef /dev/fd/9", "-nt /dev/null/none"))
-		}
-	}
+	prev, status := configuredAdaptersFn, detachStatus
+	t.Cleanup(func() { configuredAdaptersFn, detachStatus = prev, status })
 	configuredAdaptersFn = func(*project.Project, string, bool, string, remote.WaitPolicy) ([]mutation.Adapter, mutationTuning, error) {
 		tgt := &remote.Target{Host: r.host, Workdir: filepath.Join(r.h.Root, "srv", r.host, "dross")}
 		if err := os.MkdirAll(tgt.Workdir, 0o755); err != nil {
