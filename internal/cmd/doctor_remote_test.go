@@ -10,6 +10,7 @@ import (
 
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 // doctorRemoteFixture builds a repo doctor can run against, optionally with a
@@ -360,8 +361,9 @@ func TestDoctorProbesForFlock(t *testing.T) {
 	if n != 1 {
 		t.Errorf("flock probed %d times, want exactly once: %v", n, asked)
 	}
-	if !reflect.DeepEqual(asked, []string{"gremlins", "flock"}) {
-		t.Errorf("probe list = %v, want [gremlins flock]", asked)
+	// go last: gremlins is built and run by it, so doctor asks for its version.
+	if !reflect.DeepEqual(asked, []string{"gremlins", "flock", "go"}) {
+		t.Errorf("probe list = %v, want [gremlins flock go]", asked)
 	}
 }
 
@@ -565,5 +567,229 @@ func TestDoctorNeverReadsTheRecordUnprobed(t *testing.T) {
 	}
 	if !strings.Contains(f.scripts[0], "flock -n") || strings.Contains(f.scripts[0], "cat '"+remote.HostLockPath+"'") {
 		t.Errorf("the script does not probe, or reads the record bare:\n%s", f.scripts[0])
+	}
+}
+
+// --- runtimes against the repo's pins -------------------------------------------
+
+// runtimeAdapters is the mutation adapter whose tool needs each runtime.
+var runtimeAdapters = map[toolchain.Runtime]string{
+	toolchain.Go: "gremlins", toolchain.Node: "stryker", toolchain.Dotnet: "stryker-net",
+}
+
+// doctorOnRuntime runs doctor in a repo with the pin p, on a host with these
+// copies of its runtime, and returns the output and the issue count. The probe
+// answers for a runtime only when it was asked for it by name, as the real one
+// does. body is the pin file's content, or "" for none.
+func doctorOnRuntime(t *testing.T, p pinned, body string, host, dross remote.RuntimeCopy, missing ...string) (string, int) {
+	t.Helper()
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{runtimeAdapters[p.rt]})
+	if body != "" {
+		mustWrite(t, p.file, body)
+	}
+	fakeProbe(t, func(_ remote.Target, tools []string) (remote.Readiness, error) {
+		ready := remote.Readiness{Cores: 8, Missing: missing}
+		if contains(tools, string(p.rt)) {
+			ready.Runtimes = []remote.RuntimeStatus{{Name: string(p.rt), Host: host, Dross: dross}}
+		}
+		return ready, nil
+	})
+	releases := &stubReleases{}
+	withReleases(t, releases)
+	var out string
+	issues := doctorIssues(t, &out)
+	if releases.asked != nil {
+		t.Errorf("doctor looked up a release: %q", releases.asked)
+	}
+	return out, issues
+}
+
+// TestDoctorShowsAVersionMismatch: both versions, the pin's file and the verb that
+// fixes it, for each runtime. It is a warning, so the exit code does not move.
+func TestDoctorShowsAVersionMismatch(t *testing.T) {
+	for _, p := range pinnedRuntimes {
+		t.Run(string(p.rt), func(t *testing.T) {
+			old := p.other
+			if p.rt == toolchain.Go {
+				old = "1.20"
+			}
+			out, issues := doctorOnRuntime(t, p, p.body, has(old), remote.RuntimeCopy{})
+			row := lineContaining(t, out, "version mismatch")
+			for _, want := range []string{"⚠", string(p.rt) + ": found " + old, p.file + " pins " + p.text} {
+				if !strings.Contains(row, want) {
+					t.Errorf("the row lacks %q: %q", want, row)
+				}
+			}
+			if !strings.Contains(out, row+"\n    Fix: `dross remote bootstrap`") {
+				t.Errorf("the row is not followed by its fix:\n%s", out)
+			}
+			if issues != 0 {
+				t.Errorf("a mismatch counted as %d issue(s):\n%s", issues, out)
+			}
+		})
+	}
+}
+
+// TestDoctorMismatchIsExactlyTheVerdicts: over every combination of copies, doctor
+// prints a mismatch when the shared verdict calls it one, and only then.
+func TestDoctorMismatchIsExactlyTheVerdicts(t *testing.T) {
+	for _, p := range pinnedRuntimes {
+		copies := []struct {
+			name string
+			copy remote.RuntimeCopy
+		}{
+			{"none", remote.RuntimeCopy{}}, {"matching", has(p.match)}, {"other", has(p.other)}, {"unreadable", has()},
+		}
+		for _, host := range copies {
+			for _, dross := range copies {
+				t.Run(string(p.rt)+"/host "+host.name+", dross's "+dross.name, func(t *testing.T) {
+					v := verdictOn(t, p.repo(t), p.rt, host.copy, dross.copy)
+					out, issues := doctorOnRuntime(t, p, p.body, host.copy, dross.copy)
+					if got := strings.Contains(out, "version mismatch"); got != v.Mismatch() {
+						t.Errorf("doctor prints a mismatch: %t, the verdict (%s) says %t:\n%s", got, v, v.Mismatch(), out)
+					}
+					row := lineContaining(t, out, v.String())
+					fixed := strings.Contains(out, "dross remote bootstrap")
+					if matches := v.Action == runtimeMatch; strings.Contains(row, "✓") != matches || fixed == matches {
+						t.Errorf("action %s, fix printed: %t, row %q", v.Action, fixed, row)
+					}
+					if issues != 0 {
+						t.Errorf("%d issue(s) over a runtime's version:\n%s", issues, out)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestDoctorPrefersDrosssCopy: runs get the pinned copy in the toolchain directory,
+// so an old one on the host's own PATH is no mismatch.
+func TestDoctorPrefersDrosssCopy(t *testing.T) {
+	out, _ := doctorOnRuntime(t, pinnedRuntimes[0], pinnedRuntimes[0].body, has("1.20"), has("1.27.5"))
+	if strings.Contains(out, "mismatch") || strings.Contains(out, "1.20") {
+		t.Errorf("the host's shadowed go was reported:\n%s", out)
+	}
+	if row := lineContaining(t, out, "go: 1.27.5"); !strings.Contains(row, "✓") {
+		t.Errorf("the pinned go is not reported as right: %q", row)
+	}
+}
+
+// TestDoctorMismatchBesideAMissingTool: the missing adapter tool is the one issue.
+func TestDoctorMismatchBesideAMissingTool(t *testing.T) {
+	out, issues := doctorOnRuntime(t, pinnedRuntimes[0], pinnedRuntimes[0].body, has("1.20"), remote.RuntimeCopy{}, "gremlins")
+	if issues != 1 {
+		t.Errorf("issues = %d, want 1 for gremlins alone:\n%s", issues, out)
+	}
+	lineContaining(t, out, "version mismatch: go")
+	lineContaining(t, out, "gremlins is not installed on helicon")
+}
+
+// TestDoctorNamesTheFileAnUnpinnedRuntimeNeeds. Bootstrap would refuse it as well,
+// so it is not offered as the fix.
+func TestDoctorNamesTheFileAnUnpinnedRuntimeNeeds(t *testing.T) {
+	for _, p := range pinnedRuntimes {
+		t.Run(string(p.rt), func(t *testing.T) {
+			out, issues := doctorOnRuntime(t, p, "", has(p.other), remote.RuntimeCopy{})
+			row := lineContaining(t, out, string(p.rt)+": the repo needs it but pins no version")
+			if !strings.Contains(row, "⚠") || !strings.Contains(row, p.file) {
+				t.Errorf("the row does not warn and name %s: %q", p.file, row)
+			}
+			if strings.Contains(out, "mismatch") || strings.Contains(out, "dross remote bootstrap") {
+				t.Errorf("an unpinned runtime got a mismatch or a fix that cannot work:\n%s", out)
+			}
+			if issues != 0 {
+				t.Errorf("an unpinned runtime counted as %d issue(s):\n%s", issues, out)
+			}
+		})
+	}
+}
+
+// TestDoctorGivesNoVersionVerdictOnAnUnreachableHost: nothing was asked, so there
+// is nothing to say about any version.
+func TestDoctorGivesNoVersionVerdictOnAnUnreachableHost(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
+	mustWrite(t, "go.mod", pinnedRuntimes[0].body)
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{}, remote.Classify("ssh", "helicon", 255)
+	})
+	var out string
+	if got := doctorIssues(t, &out); got != 1 {
+		t.Errorf("issues = %d, want 1 for the host:\n%s", got, out)
+	}
+	if row := lineContaining(t, out, "not usable"); !strings.Contains(row, "helicon") {
+		t.Errorf("the host is not named: %q", row)
+	}
+	for _, verdict := range []string{"mismatch", "1.27.5", "go.mod", "was not asked"} {
+		if strings.Contains(out, verdict) {
+			t.Errorf("an unreachable host got a version verdict (%q):\n%s", verdict, out)
+		}
+	}
+}
+
+// TestDoctorStaysOnAHostThatOnlyLacksARuntime: over a pool, a missing go is reported
+// on the first host and does not send doctor to the second, whose failure would then
+// be doctor's. A missing adapter tool still sends it there.
+func TestDoctorStaysOnAHostThatOnlyLacksARuntime(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		missing []string
+		probed  []string
+		issues  int
+	}{
+		{"only go missing", []string{"go"}, []string{"helicon"}, 0},
+		{"gremlins missing too", []string{"gremlins", "go"}, []string{"helicon", "broken"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
+			mustWrite(t, "go.mod", pinnedRuntimes[0].body)
+			local := filepath.Join(".dross", LocalFile)
+			mustWrite(t, local, mustRead(t, local)+"[[remote_pool]]\nhost = \"broken\"\nworkdir = \"/srv/dross\"\n")
+			var probed []string
+			fakeProbe(t, func(tgt remote.Target, tools []string) (remote.Readiness, error) {
+				probed = append(probed, tgt.Host)
+				if tgt.Host == "broken" {
+					return remote.Readiness{}, remote.Classify("ssh", "broken", 1)
+				}
+				if !contains(tools, "go") {
+					t.Errorf("the probe did not ask for go: %v", tools)
+				}
+				return remote.Readiness{Cores: 8, Missing: tc.missing, Runtimes: []remote.RuntimeStatus{{Name: "go"}}}, nil
+			})
+
+			var out string
+			if got := doctorIssues(t, &out); got != tc.issues {
+				t.Errorf("issues = %d, want %d:\n%s", got, tc.issues, out)
+			}
+			if !reflect.DeepEqual(probed, tc.probed) {
+				t.Errorf("probed %v, want %v", probed, tc.probed)
+			}
+			if tc.issues == 0 {
+				lineContaining(t, out, "helicon reachable")
+				lineContaining(t, out, "go: not on the host, go.mod pins 1.27.5")
+			} else {
+				lineContaining(t, out, "remote host broken is not usable")
+			}
+		})
+	}
+}
+
+// TestDoctorReadsTheNodePinInTheStrykerWorkdir: the pin of a repo whose Node
+// project is not at its root.
+func TestDoctorReadsTheNodePinInTheStrykerWorkdir(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"stryker"})
+	path := filepath.Join(".dross", project.File)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, path, string(b)+"\n[mutation.stryker]\n  workdir = \"web\"\n")
+	mustWrite(t, filepath.Join("web", ".nvmrc"), "24\n")
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{Cores: 8, Runtimes: []remote.RuntimeStatus{{Name: "node", Host: has("20.1.0")}}}, nil
+	})
+	var out string
+	doctorIssues(t, &out)
+	if row := lineContaining(t, out, "version mismatch"); !strings.Contains(row, "web/.nvmrc pins 24") {
+		t.Errorf("the workdir's pin was not read: %q", row)
 	}
 }

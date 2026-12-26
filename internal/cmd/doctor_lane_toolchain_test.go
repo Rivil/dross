@@ -547,3 +547,57 @@ func TestRemoteProbeToolsAttributesRelatesBinaryToItsLane(t *testing.T) {
 		t.Errorf("node attributed to %q, want web", got)
 	}
 }
+
+// TestDoctorJudgesTheRuntimeBehindALanesTool: a lane's tool needs its runtime at the
+// pinned version just as an adapter's does. gotestsum is all this lane names, and a
+// runtime two tools share is asked for and reported once.
+func TestDoctorJudgesTheRuntimeBehindALanesTool(t *testing.T) {
+	doctorLaneFixture(t, "helicon", []string{"gremlins"}, `[[runtime.test_lane]]
+name = "unit"
+match = ["internal/**"]
+command = "gotestsum ./..."`)
+	mustWrite(t, "go.mod", "module x\n\ngo 1.27.5\n")
+	var asked []string
+	fakeProbe(t, func(_ remote.Target, tools []string) (remote.Readiness, error) {
+		asked = append([]string(nil), tools...)
+		return remote.Readiness{Cores: 8, Runtimes: []remote.RuntimeStatus{{Name: "go", Host: has("1.20")}}}, nil
+	})
+
+	var out string
+	if got := doctorIssues(t, &out); got != 0 {
+		t.Errorf("issues = %d, want 0:\n%s", got, out)
+	}
+
+	if want := []string{"gremlins", remote.LockTool, "gotestsum", "go"}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked for %v, want %v", asked, want)
+	}
+	if n := strings.Count(out, "version mismatch: go: found 1.20"); n != 1 {
+		t.Errorf("%d mismatch rows for go, want 1:\n%s", n, out)
+	}
+}
+
+// TestDoctorLaneRowAndRuntimeRowAgree: a lane whose runtime is on the host at the
+// wrong version still runs there, and only the runtime's row warns.
+func TestDoctorLaneRowAndRuntimeRowAgree(t *testing.T) {
+	doctorLaneFixture(t, "helicon", []string{"gremlins"}, doctorGoAndWebLanes)
+	mustWrite(t, "go.mod", "module x\n\ngo 1.27.5\n")
+	mustWrite(t, ".nvmrc", "24\n")
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{Cores: 8, Runtimes: []remote.RuntimeStatus{
+			{Name: "go", Host: has("1.20")}, {Name: "node", Host: has("24.20.0")},
+		}}, nil
+	})
+
+	var out string
+	doctorIssues(t, &out)
+
+	for _, want := range []string{
+		"  ✓ lane go toolchain on helicon: go\n",
+		"  ⚠ version mismatch: go: found 1.20 (the host's own), go.mod pins 1.27.5\n",
+		"  ✓ node: 24.20.0 (the host's own) is what .nvmrc pins\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("doctor's output lacks %q:\n%s", want, out)
+		}
+	}
+}

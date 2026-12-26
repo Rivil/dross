@@ -1317,8 +1317,9 @@ var execLookPath = mutationcfg.LookPath
 // on, which is exactly the mid-run discovery c-5 exists to prevent.
 var remoteProbeFn = remote.Probe
 
-// remoteProbeTools is everything doctor asks the host about, in ONE probe: the
-// mutation adapters' tools first, then every declared lane's toolchain.
+// remoteProbeTools is every tool the repo needs on the host, for ONE probe: the
+// mutation adapters' tools first, then every declared lane's toolchain. Doctor
+// adds the runtimes behind them to that same probe (see runtimeNames).
 //
 // One probe rather than two is c-8's "never disagree" clause taken literally.
 // A second question asked separately is a second answer that can differ from
@@ -1379,6 +1380,43 @@ func remoteProbeTools(p *project.Project) (tools []string, needBy, laneBy map[st
 		tools = append(tools, tool)
 	}
 	return tools, needBy, laneBy
+}
+
+// runtimeNames is the runtimes behind tools, as a probe takes them. A probe reports
+// the version of a runtime only when it is asked for by name, and gremlins or npx
+// alone does not name one.
+func runtimeNames(tools []string) []string {
+	var names []string
+	for _, rt := range runtimesFor(tools) {
+		names = append(names, string(rt))
+	}
+	return names
+}
+
+// reportRuntimes prints one row per runtime behind tools: the version a run on the
+// host gets, against the one the repo pins.
+//
+// Nothing here is an ISSUE. The wrong version still runs, and a tool that is
+// missing with its runtime has been counted already. The rows are the verdicts
+// bootstrap plans from, so the two cannot disagree. Which release would be
+// installed is not looked up: doctor reports what is there.
+func reportRuntimes(p *project.Project, repoDir string, tools []string, ready remote.Readiness) {
+	for _, v := range judgeRuntimes(tools, repoDir, p.Mutation.Stryker.Workdir, ready) {
+		switch {
+		case v.Action == runtimeMatch:
+			Printf("  ✓ %s\n", v)
+			continue
+		case v.Action == runtimeRefused:
+			// The refusal names the file to add or fix. Bootstrap would refuse too.
+			Printf("  ⚠ %s\n", v)
+			continue
+		case v.Mismatch():
+			Printf("  ⚠ version mismatch: %s\n", v)
+		default:
+			Printf("  ⚠ %s\n", v)
+		}
+		Printf("    Fix: `dross remote bootstrap` shows what it would change, and `--apply` gives runs there the pinned version.\n")
+	}
 }
 
 // reportLaneToolchains prints one row per declared lane: its effective
@@ -1457,7 +1495,10 @@ func checkRemoteMutation(root, repoDir string, p *project.Project) int {
 	// Resolved the way a RUN resolves it — walking the pool — so doctor can
 	// never bless a machine the next run would not use (c-2). With a pool
 	// declared and the scalar host down, this names the host that answered.
-	target, pool, err := resolveRemoteHost(root, repoDir, tools)
+	//
+	// The runtimes are asked for beside the tools, not as tools: a missing one is
+	// a row about this host, and no reason to go on to the next.
+	target, pool, err := resolveRemoteHost(root, repoDir, tools, runtimeNames(tools)...)
 	switch {
 	case err != nil:
 		// A candidate that ANSWERED and failed is named, because the remedy is
@@ -1524,6 +1565,7 @@ func checkRemoteMutation(root, repoDir string, p *project.Project) int {
 			reportHostLock(*target)
 		}
 		reportLaneToolchains(target.Host, p, ready.Missing)
+		reportRuntimes(p, repoDir, tools, ready)
 	}
 	Print("")
 	return issues
