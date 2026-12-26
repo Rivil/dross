@@ -60,12 +60,13 @@ type bootstrapStep struct {
 	// Needs is the runtimes Argv runs with. While a step for one of them is not
 	// done, this one cannot be either.
 	Needs []toolchain.Runtime
-	// Argv is the install command, as an argv rather than a shell line so it
-	// goes through the internal/remote seam's quoting (locked
-	// install_transport). A lane's DECLARED line is resolved to `sh -c <line>`
-	// here at plan time, through the one shared renderer, so the report has a
-	// single exec path rather than one per origin.
+	// Argv is the install command as the report shows it. What runs is Package or
+	// Line, and exactly one of them is set with it.
 	Argv []string
+	// Package is the tool of a built-in recipe, at the version to install.
+	Package *remote.ToolInstall
+	// Line is the lane's own install line, which its owner has trusted.
+	Line string
 	// Refusal explains why bootstrap will not install Tool. Empty otherwise.
 	Refusal string
 	// Unknown reports a lane tool with no built-in recipe and no install line.
@@ -74,8 +75,15 @@ type bootstrapStep struct {
 	// exiting 1 on a command that passed the day before. Never set alongside
 	// Refusal.
 	Unknown bool
-	// Note carries the Unknown arm's wording.
+	// Note is what the report adds: what is wrong for Unknown, the version that is
+	// there and the file that pins it for a Present runtime, and who chose the
+	// version for Argv.
 	Note string
+}
+
+// changes reports whether --apply does something on the host for this step.
+func (s bootstrapStep) changes() bool {
+	return len(s.Argv) > 0 || s.Runtime != nil && s.Runtime.Err == nil
 }
 
 // origin renders what a step is being installed FOR, in the one shape both
@@ -175,9 +183,13 @@ func planRemoteBootstrap(ctx context.Context, root string, p *project.Project, r
 		missing:   map[string]bool{},
 		installed: map[string]remote.Installed{},
 		verdicts:  map[toolchain.Runtime]runtimeVerdict{},
+		hosts:     map[toolchain.Runtime]remote.RuntimeCopy{},
 	}
 	for _, m := range ready.Missing {
 		b.missing[m] = true
+	}
+	for _, r := range ready.Runtimes {
+		b.hosts[toolchain.Runtime(r.Name)] = r.Host
 	}
 	for _, i := range ready.Installed {
 		if i.Kind == remote.InstalledTool {
@@ -223,6 +235,7 @@ func planRuntime(v runtimeVerdict, step *bootstrapStep) {
 	switch v.Action {
 	case runtimeMatch:
 		step.Present = true
+		step.Note = v.String()
 	case runtimeRefused:
 		step.Refusal = v.Refusal.Error()
 	default:
@@ -238,6 +251,8 @@ type bootstrapPlanner struct {
 	// installed is the host's record of the tools dross installed, by name.
 	installed map[string]remote.Installed
 	verdicts  map[toolchain.Runtime]runtimeVerdict
+	// hosts is the host's own copy of each runtime.
+	hosts map[toolchain.Runtime]remote.RuntimeCopy
 }
 
 // lacksProgram is why no built-in step supplies a program that comes with a
@@ -312,8 +327,9 @@ func (b bootstrapPlanner) planRecipe(install installStep, there bool, step *boot
 		step.Refusal = err.Error()
 		return
 	}
+	chosenBy := "the version dross ships"
 	if pinned {
-		spec = pin.Spec
+		spec, chosenBy = pin.Spec, "pinned by "+pin.File
 	}
 	rt := toolchain.Runtime(install.Runtime)
 	if there && row.Spec == spec && stillServes(b.verdicts[rt], row.With) {
@@ -323,8 +339,33 @@ func (b bootstrapPlanner) planRecipe(install installStep, there bool, step *boot
 	if step.Refusal = b.lacksRuntime(rt); step.Refusal != "" {
 		return
 	}
+	with := b.runtimeAfter(rt)
+	if with == "" && b.verdicts[rt].Err == nil {
+		step.Refusal = fmt.Sprintf("the %s on the host does not say which version it is, so there is no telling what %s would be installed with", rt, step.Tool)
+		return
+	}
+	version := spec[strings.LastIndex(spec, "@")+1:]
 	step.Needs = []toolchain.Runtime{rt}
 	step.Argv = append(append([]string{}, install.Argv[:last]...), spec)
+	step.Package = &remote.ToolInstall{Name: step.Tool, Version: version, Runtime: install.Runtime, With: with, Spec: spec}
+	step.Note = version + ", " + chosenBy
+}
+
+// runtimeAfter is the version of rt that runs on the host get once its own step is
+// done, or empty when that is not known.
+func (b bootstrapPlanner) runtimeAfter(rt toolchain.Runtime) string {
+	v := b.verdicts[rt]
+	found := v.Found
+	switch {
+	case v.Installs():
+		return v.Release.Version // none when the lookup failed
+	case v.Action == runtimeRetire:
+		found = foundVersion(v.Pin, b.hosts[rt])
+	}
+	if found == unreadable {
+		return ""
+	}
+	return found
 }
 
 // planLine plans a lane's own install line.
@@ -352,6 +393,8 @@ func (b bootstrapPlanner) planLine(lane project.TestLane, install installStep, s
 	}
 	step.Needs = needs
 	step.Argv = argv
+	step.Line = install.Line
+	step.Note = "lane " + lane.Name + "'s own install line, which sets the version"
 }
 
 // lacksRuntime is why nothing can be installed with rt on this host, or empty when

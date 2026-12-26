@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -11,23 +12,73 @@ import (
 	"github.com/Rivil/dross/internal/toolchain"
 )
 
-// execRecorder replaces the install seam and records every argv it was handed,
-// in order. Whether anything was run at all is half of what these tests assert:
-// a dry run that "reported" correctly while installing would be the worst
-// possible pass.
+// execRecorder replaces the install seam and records every step it was handed,
+// in order: a tool's or a line's argv, and for a runtime its name and the version
+// to install, or "retire". Whether anything was run at all is half of what these
+// tests assert: a dry run that "reported" correctly while installing would be the
+// worst possible pass.
 type execRecorder struct {
 	argvs [][]string
 	err   error
+	// fail, when set, decides per step instead of err.
+	fail func(bootstrapStep) error
+	hold fakeHold
 }
 
 func (r *execRecorder) install(t *testing.T) {
 	t.Helper()
-	orig := remoteExecFn
-	remoteExecFn = func(_ remote.Target, argv []string) (string, error) {
-		r.argvs = append(r.argvs, append([]string(nil), argv...))
-		return "", r.err
+	r.hold.install(t)
+	stubBootstrapRun(t, func(_ remote.Target, s bootstrapStep) error {
+		r.argvs = append(r.argvs, stepArgv(s))
+		if r.fail != nil {
+			return r.fail(s)
+		}
+		return r.err
+	})
+}
+
+func stubBootstrapRun(t *testing.T, run func(remote.Target, bootstrapStep) error) {
+	t.Helper()
+	orig := bootstrapRunFn
+	bootstrapRunFn = func(tgt remote.Target, s bootstrapStep) (string, error) { return "", run(tgt, s) }
+	t.Cleanup(func() { bootstrapRunFn = orig })
+}
+
+func stepArgv(s bootstrapStep) []string {
+	switch {
+	case s.Runtime == nil:
+		return append([]string(nil), s.Argv...)
+	case s.Runtime.Action == runtimeRetire:
+		return []string{string(s.Runtime.Runtime), "retire"}
 	}
-	t.Cleanup(func() { remoteExecFn = orig })
+	return []string{string(s.Runtime.Runtime), s.Runtime.Release.Version}
+}
+
+// fakeHold stands in for the host lock.
+type fakeHold struct {
+	// refuse is why a host's lock cannot be had, by host.
+	refuse          map[string]error
+	lost            bool
+	taken, released int
+}
+
+func (h *fakeHold) Lost() bool     { return h.lost }
+func (h *fakeHold) Release() error { h.released++; return nil }
+
+func (h *fakeHold) install(t *testing.T) {
+	t.Helper()
+	orig := toolchainHoldFn
+	toolchainHoldFn = func(tgt remote.Target) (toolchainHold, error) {
+		if tgt.Lock.Holder.RunID == "" || tgt.Lock.Wait != (remote.WaitPolicy{}) {
+			t.Errorf("the lock was asked for as %+v, want a run id and no wait", tgt.Lock)
+		}
+		if err := h.refuse[tgt.Host]; err != nil {
+			return nil, err
+		}
+		h.taken++
+		return h, nil
+	}
+	t.Cleanup(func() { toolchainHoldFn = orig })
 }
 
 // bootstrapFixture is a repo with a remote granted and an adapter allowlist, so
@@ -294,15 +345,15 @@ func TestBootstrapContinuesPastFailure(t *testing.T) {
 	if err == nil {
 		t.Fatalf("a run containing a failure exited 0:\n%s", out)
 	}
-	// gremlins fails, npx is refused because the node that is there lacks it, and
-	// dotnet is a runtime. Every step must still be reported.
+	// gremlins and dotnet fail, and npx is refused because the node that is there
+	// lacks it. Every step must still be reported.
 	for _, tool := range []string{"gremlins", "npx", "dotnet"} {
 		if !strings.Contains(out, tool) {
 			t.Errorf("%s was never reported:\n%s", tool, out)
 		}
 	}
 	if !strings.Contains(out, "refused") {
-		t.Errorf("the runtime refusals were not reported:\n%s", out)
+		t.Errorf("the refusal was not reported:\n%s", out)
 	}
 }
 
@@ -407,12 +458,17 @@ func TestBootstrapReportsAMismatch(t *testing.T) {
 	}
 }
 
-// TestBootstrapApplyStopsAtARuntime: --apply cannot change a runtime yet. It says
-// so, exits non-zero and leaves out the tools behind that runtime, but no others.
+// TestBootstrapApplyStopsAtARuntime: a runtime that could not be installed exits
+// non-zero and leaves out the tools behind it, but no others.
 func TestBootstrapApplyStopsAtARuntime(t *testing.T) {
 	bootstrapLaneFixture(t, bootstrapTwoLanes, "gremlins")
 	probeMissing(t, "go", "gremlins", "pnpm")
-	rec := &execRecorder{}
+	rec := &execRecorder{fail: func(s bootstrapStep) error {
+		if s.Runtime != nil {
+			return errors.New("no room on the disk")
+		}
+		return nil
+	}}
 	rec.install(t)
 
 	out, err := runBootstrap(t, "--apply")
@@ -420,16 +476,17 @@ func TestBootstrapApplyStopsAtARuntime(t *testing.T) {
 		t.Errorf("a runtime step that was not done exited 0:\n%s", out)
 	}
 	for _, want := range []string{
-		"✗ go (gremlins) refused — --apply cannot install 1.27.5 yet",
+		"→ go (gremlins) installing 1.27.5 — go: not on the host, go.mod pins 1.27.5",
+		"✗ no room on the disk",
 		"gremlins (gremlins) not attempted — it needs go first",
-		"1 installed, 1 refused, 0 failed",
+		"1 installed, 0 refused, 1 failed",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q from:\n%s", want, out)
 		}
 	}
-	if len(rec.argvs) != 1 || rec.argvs[0][0] != "npm" {
-		t.Errorf("ran %v, want pnpm's install alone", rec.argvs)
+	if len(rec.argvs) != 2 || rec.argvs[0][0] != "go" || rec.argvs[1][0] != "npm" {
+		t.Errorf("ran %v, want go's install and pnpm's", rec.argvs)
 	}
 }
 
@@ -457,7 +514,7 @@ func TestAnUnreachableReleaseListFailsOneStep(t *testing.T) {
 
 	rec := &execRecorder{}
 	rec.install(t)
-	if out, err := runBootstrap(t, "--apply"); err == nil || len(rec.argvs) != 0 {
-		t.Errorf("--apply ran %v without the Go it needs (%v):\n%s", rec.argvs, err, out)
+	if out, err := runBootstrap(t, "--apply"); err == nil || !reflect.DeepEqual(rec.argvs, [][]string{{"node", "24.20.0"}}) {
+		t.Errorf("--apply ran %v (%v), want node alone: gremlins needs the Go there is no release of\n%s", rec.argvs, err, out)
 	}
 }
