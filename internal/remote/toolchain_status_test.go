@@ -91,6 +91,27 @@ func TestProbeAsksGoForItself(t *testing.T) {
 	l.wantRuntimes(l.probe("go"), remote.RuntimeStatus{Name: "go", Host: copyAt("1.20")})
 }
 
+// TestProbeReadsAGoBuiltWithExperiments: Fedora's go lists them after its version.
+func TestProbeReadsAGoBuiltWithExperiments(t *testing.T) {
+	for said, want := range map[string][]string{
+		"1.26.12-X:nodwarf5":            {"1.26.12"},
+		"1.26.12-X:nodwarf5,noswissmap": {"1.26.12"},
+		"1.27rc1-X:nodwarf5":            {"1.27rc1"},
+		"1.26.12-custom":                {"1.26.12-custom"},
+		"1.26.12-X:":                    nil,
+		"1.26.12-Y:nodwarf5":            nil,
+		"1.26.12:nodwarf5":              nil,
+		"-X:nodwarf5":                   nil,
+	} {
+		t.Run(said, func(t *testing.T) {
+			l := newProbeHost(t)
+			l.host.Tool(t, "go", goSays(said))
+			l.current("go", "x", "bin/go", goSays(said))
+			l.wantRuntimes(l.probe("go"), remote.RuntimeStatus{Name: "go", Host: copyAt(want...), Dross: copyAt(want...)})
+		})
+	}
+}
+
 func TestProbeAsksFromTheWorkdir(t *testing.T) {
 	l := newProbeHost(t)
 	l.host.Tool(t, "node", "#!/bin/sh\nif [ -e a.txt ]; then echo v24.21.0; else echo v18.0.0; fi\n")

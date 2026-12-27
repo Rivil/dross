@@ -45,8 +45,11 @@ type runtimeQuery struct {
 //
 // dotnet is not asked --version: that answers for the SDK global.json selects,
 // and fails when it is not installed.
+//
+// A go built with GOEXPERIMENT settings, as Fedora's is, lists them right after its
+// version: go1.26.12-X:nodwarf5. They are no part of it.
 var runtimeQueries = map[string]runtimeQuery{
-	"go":     {"version", "bin/go", regexp.MustCompile(`^go version go(\S+)`)},
+	"go":     {"version", "bin/go", regexp.MustCompile(`^go version go(\S+?)(?:-X:\S+)?(?:\s|$)`)},
 	"node":   {"--version", "bin/node", regexp.MustCompile(`^v(\S+)$`)},
 	"dotnet": {"--list-sdks", "dotnet", regexp.MustCompile(`^(\S+) \[.*\]$`)},
 }
