@@ -1,0 +1,205 @@
+[verify]
+  phase = "toolchain-pinning"
+  generated_at = 2026-12-27T17:45:55.133184Z
+  verdict = "fail"
+  finalized = true
+  finalized_at = 2026-12-27T17:58:06.453723Z
+  measured_commit = "b86611cecdd4984aeae79557b999460af2d6e020"
+  measured_tree = "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9449192782526116
+  mutants_killed = 1990
+  mutants_survived = 116
+  mutants_not_covered = 116
+  mutants_no_block = 111
+  mutants_test_gap = 5
+  mutants_in_scope = 2106
+  unclassified_in_scope = 9
+  criteria_total = 11
+  criteria_covered = 7
+  criteria_uncovered = 4
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 1990
+    survived = 116
+    timeout = 0
+    in_scope = 2106
+    score = 0.9449192782526116
+    file_count = 27
+    measured_on = "helicon"
+    whole_file = ["cmd/pincheck/main.go — adapter-lacks-range-runner", "internal/cmd/doctor.go — adapter-lacks-range-runner", "internal/cmd/lane_install.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap_cmd.go — adapter-lacks-range-runner", "internal/cmd/remote_clean.go — adapter-lacks-range-runner", "internal/cmd/remote_grant.go — adapter-lacks-range-runner", "internal/cmd/remote_pool.go — adapter-lacks-range-runner", "internal/cmd/remote_toolchain.go — adapter-lacks-range-runner", "internal/cmd/test.go — adapter-lacks-range-runner", "internal/cmd/test_lane_install.go — adapter-lacks-range-runner", "internal/pincheck/bump.go — adapter-lacks-range-runner", "internal/remote/hold.go — adapter-lacks-range-runner", "internal/remote/lock.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/toolchain.go — adapter-lacks-range-runner", "internal/remote/toolchain_clean.go — adapter-lacks-range-runner", "internal/remote/toolchain_install.go — adapter-lacks-range-runner", "internal/remote/toolchain_status.go — adapter-lacks-range-runner", "internal/remote/toolchain_tools.go — adapter-lacks-range-runner", "internal/remote/toolchainuse.go — adapter-lacks-range-runner", "internal/remote/workdir_clean.go — adapter-lacks-range-runner", "internal/toolchain/noderange.go — adapter-lacks-range-runner", "internal/toolchain/pins.go — adapter-lacks-range-runner", "internal/toolchain/release.go — adapter-lacks-range-runner", "internal/toolchain/tools.go — adapter-lacks-range-runner"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins", "internal/cmd/remote_toolchain_e2e_test.go:TestADetachedRunUsesThePins", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyIsDoneOnce", "internal/remote/toolchain_install_test.go:TestInstallPutsARuntimeInUse"]
+  notes = "Every run kind logs the pinned go, node and dotnet over an older host version. Also proven with real downloads on helicon (live-check.md)."
+
+[[criterion]]
+  id = "c-2"
+  status = "weak"
+  tests = ["internal/cmd/remote_bootstrap_test.go:TestPlanRefusesMissingRuntime", "internal/cmd/remote_bootstrap_test.go:TestPlanRefusesRuntimeTools", "internal/cmd/remote_toolchain_test.go:TestAnUnpinnedRuntimeIsRefused", "internal/toolchain/pins_test.go:TestNodePin", "internal/cmd/remote_bootstrap_lane_test.go:TestOneNodeStepForEveryProgramOfNode"]
+  notes = "Naming and refusal are tested. Two in-hunk mutants survive at noderange.go:70: no test merges overlapping Node ranges where the second reaches further, so a pin such as `>=22 <23 || >=22.5 <25` could be read wrongly unnoticed."
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapMismatchIsExactlyTheVerdicts", "internal/cmd/doctor_remote_test.go:TestDoctorShowsAVersionMismatch", "internal/cmd/doctor_remote_test.go:TestDoctorMismatchIsExactlyTheVerdicts"]
+  notes = "Both versions and the pin file are asserted; \"already installed\" appears only on a match."
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/lane_install_test.go:TestEveryRecipeNamesAnExactVersion", "internal/toolchain/tools_test.go:TestReadTool", "internal/remote/toolchain_tools_test.go:TestInstallersRefuseWhatIsNotExact", "internal/cmd/remote_bootstrap_lane_test.go:TestLaneInstallAndBootstrapInstallTheSame"]
+  notes = "All six tools are walked for an exact version, and TestReadTool reads the repo pin of each."
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyWithABadChecksum", "internal/remote/toolchain_install_test.go:TestAFailedInstallChangesNothing", "internal/toolchain/release_test.go:TestNodeChecksumMustBeListed"]
+  notes = "Exit 1, the archive named, the toolchain directory unchanged, and the next dry run plans the same install."
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/remote/toolchain_install_test.go:TestInstallLeavesTheHostUserAlone", "internal/remote/toolchain_tools_test.go:TestAToolLandsInTheToolchainWhateverTheUserHasSet", "internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins"]
+  notes = "Home, profiles and login PATH are compared before and after."
+
+[[criterion]]
+  id = "c-7"
+  status = "weak"
+  tests = ["internal/cmd/remote_clean_test.go:TestCleanDryRunListsAndLeavesTheHostAlone", "internal/cmd/remote_clean_test.go:TestCleanThenBootstrapPlansTheSameAsAtFirst", "internal/cmd/remote_clean_test.go:TestCleanPrintsEveryInstallLine", "internal/cmd/remote_clean_test.go:TestCleanLeavesTheHostsOwnTools", "internal/remote/toolchain_clean_test.go:TestRemovalTakesTheToolchainAndNothingElse"]
+  notes = "Every clause is tested. One in-hunk mutant survives at toolchain_status.go:222: a name whose first character does not print would be listed unquoted, and no test covers that."
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyRefusesAHostInUse", "internal/cmd/remote_clean_test.go:TestCleanRefusesAHostInUse", "internal/remote/toolchainuse_test.go:TestExclusiveScriptRefusesWhileARunIsRegistered", "internal/cmd/test_remote_test.go:TestASuiteWithoutTheLockIsRegisteredThroughout"]
+  notes = "Leg, alongside suite and scheduled run each refuse and are named. These tests need flock, so they skip on macOS and run on Linux."
+
+[[criterion]]
+  id = "c-9"
+  status = "weak"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyIsDoneOnce", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyFollowsAMovedPin", "internal/remote/toolchain_install_test.go:TestAKilledInstallIsPickedUp", "internal/remote/toolchain_tools_test.go:TestReplacingAToolLeavesOneCopy"]
+  notes = "Uninterrupted installs are tested. TestAKilledInstallIsPickedUp calls the install script again directly, which bootstrap would not do, so it misses that an old runtime copy stays after a cut-off install."
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/cmd/remote_clean_test.go:TestCleanAllWaitsForTheCollect", "internal/remote/workdir_clean_test.go:TestEmptyingAWorkdirTakesItsOwnAndNothingElse", "internal/cmd/remote_toolchain_e2e_test.go:TestRunsFollowAMovedPinAndAClean"]
+  notes = "Refusal names the run and `dross verify results`; after the collect the workdir is empty and .dross-cache holds nothing of it."
+
+[[criterion]]
+  id = "c-11"
+  status = "weak"
+  tests = ["internal/toolchain/pins_test.go:TestDotnetPin", "internal/cmd/remote_bootstrap_test.go:TestPlanRefusesRuntimeTools", "internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins", "internal/cmd/remote_toolchain_e2e_test.go:TestADetachedRunUsesThePins"]
+  notes = "Planned, checked, installed, used, cleaned and refused are all tested. Two in-hunk mutants survive at pins.go:387: no global.json fixture has a tab or a carriage return after a trailing comma."
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/test_lane_install.go:387:14 (INCREMENT_DECREMENT)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/cmd/test_lane_install.go:394:11 (INCREMENT_DECREMENT)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/remote/toolchain_status.go:222:130 (CONDITIONALS_BOUNDARY)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/noderange.go:70:10 (INVERT_NEGATIVES)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/noderange.go:70:10 (ARITHMETIC_BASE)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/pins.go:387:10 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/pins.go:387:22 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/pins.go:387:35 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "BLOCKING"
+  text = "gremlins mutant survived: internal/toolchain/pins.go:387:48 (CONDITIONALS_NEGATION)"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped ARCHITECTURE.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_options.lanes.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped cmd/dross/testdata/cli_tree.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped docs/dross.1: no mutation adapter for .1"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-9: an install cut off after `current` switches (internal/remote/toolchain_install.go:151-156), or whose removal of the old copy fails, leaves the old runtime. The next bootstrap finds the pin met and does nothing; only a later pin change or `clean --apply` removes it. From reading the code, not reproduced."
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-9/c-4: a tool whose first install is cut off after it goes live and before its manifest row is written (internal/remote/toolchain_tools.go) is taken for the host's own (internal/cmd/remote_bootstrap.go:319), so no later pin change replaces it. From reading the code, not reproduced."
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-5: a checksum mismatch is only tested for Go. Node and .NET use the same script; .NET takes the sha512 branch, tested only on success."
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-4: no bootstrap or lane-install test installs golangci-lint, gotestsum or markdownlint at a repo pin; only the pin reader is tested for them."
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-3: when package.json engines narrows an .nvmrc pin, the mismatch line names only .nvmrc (NarrowedBy in internal/toolchain/pins.go is never printed)."
+
+[[finding]]
+  severity = "FLAG"
+  text = "c-8: a refusal can say \"holder not yet recorded\" (internal/remote/hold.go:33) when the lock record is still empty, naming no run."
+
+[[finding]]
+  severity = "NOTE"
+  text = "5 of 116 survivors were in coverage blocks no test ran; 111 have no block. 53 were accepted this run after hand-applying each mutant (go test -overlay): killed, not compiling, or a package-level initializer."
+
+[[finding]]
+  severity = "NOTE"
+  text = "The two timeouts behind package initializers (runtimeReleases 30s, ToolchainWait 10m) are accepted as unmeasurable; no test asserts their values."
+
+[[finding]]
+  severity = "NOTE"
+  text = "A host runtime that changes after bootstrap is used as it is until the next bootstrap: runs do not re-check the pin."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Hint text still suggests gremlins@latest (internal/mutationcfg/mutationcfg.go:41, internal/mutation/gremlins.go:307). Neither is an install recipe."
