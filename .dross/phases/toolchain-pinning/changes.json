@@ -2,5 +2,1272 @@
   "phase": "toolchain-pinning",
   "base": "milestone/v1.10",
   "base_commit": "cd097b27edf70b98435079fced3f03a71717f39e",
-  "tasks": {}
+  "tasks": {
+    "t-1": {
+      "files": [
+        "internal/toolchain/pins.go",
+        "internal/toolchain/pins_test.go",
+        "internal/toolchain/noderange.go",
+        "internal/toolchain/noderange_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "acd74974",
+      "completed_at": "2026-12-25T16:41:06.407622Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "toolchain.Read",
+          "loc": "internal/toolchain/pins.go:101",
+          "what": "reads the Go/Node/.NET version a repo pins and judges a found version against it or refuses naming the file to add"
+        }
+      ]
+    },
+    "t-10": {
+      "files": [
+        "internal/remote/toolchain_clean.go",
+        "internal/remote/toolchain_clean_test.go"
+      ],
+      "commit": "179acddd",
+      "completed_at": "2026-12-26T10:12:16.96524Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "RemoveToolchainScript",
+          "loc": "internal/remote/toolchain_clean.go:176",
+          "what": "lists and removes the toolchain directory, manifest last, refusing a link or a run in progress"
+        }
+      ]
+    },
+    "t-11": {
+      "files": [
+        "internal/remote/workdir_clean.go",
+        "internal/remote/workdir_clean_test.go"
+      ],
+      "commit": "9497cbaa",
+      "completed_at": "2026-12-26T10:31:50.86407Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "EmptyWorkdirScript",
+          "loc": "internal/remote/workdir_clean.go:149",
+          "what": "empties the granted workdir and removes what dross keeps beside it, refusing while any run is unfinished or uncollected"
+        }
+      ]
+    },
+    "t-12": {
+      "files": [
+        "internal/cmd/remote_toolchain.go",
+        "internal/cmd/remote_toolchain_test.go",
+        "internal/cmd/hermetic_env_test.go"
+      ],
+      "commit": "3a4e3b46",
+      "completed_at": "2026-12-26T10:40:42.3803Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "judgeRuntime",
+          "loc": "internal/cmd/remote_toolchain.go:127",
+          "what": "one verdict per runtime from the repo's pin and what a host has, shared by bootstrap and doctor"
+        }
+      ]
+    },
+    "t-13": {
+      "files": [
+        "internal/remote/toolchain_tools.go",
+        "internal/remote/toolchain_tools_test.go"
+      ],
+      "commit": "1b832f63",
+      "completed_at": "2026-12-26T11:02:29.898631Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "InstallToolScript",
+          "loc": "internal/remote/toolchain_tools.go:117",
+          "what": "installs a built-in tool or runs a lane's install line inside the toolchain directory and records it in the manifest"
+        }
+      ]
+    },
+    "t-14": {
+      "files": [
+        "internal/cmd/doctor.go",
+        "internal/cmd/doctor_remote_test.go",
+        "internal/cmd/doctor_lane_toolchain_test.go",
+        "internal/cmd/remote_pool.go"
+      ],
+      "commit": "87130f9d",
+      "completed_at": "2026-12-26T15:21:49.901225Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "reportRuntimes",
+          "loc": "internal/cmd/doctor.go:1403",
+          "what": "prints one doctor row per runtime saying whether the host has the version the repo pins"
+        }
+      ]
+    },
+    "t-15": {
+      "files": [
+        "internal/cmd/remote_bootstrap.go",
+        "internal/cmd/remote_bootstrap_cmd.go",
+        "internal/cmd/remote_bootstrap_cmd_test.go",
+        "internal/cmd/remote_bootstrap_pool_test.go",
+        "internal/cmd/remote_bootstrap_apply_test.go"
+      ],
+      "commit": "9b138c7c",
+      "completed_at": "2026-12-26T19:49:49.039346Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "reportBootstrap",
+          "loc": "internal/cmd/remote_bootstrap_cmd.go:253",
+          "what": "prints a host's bootstrap plan and, under its lock, applies it with runtimes before tools"
+        }
+      ]
+    },
+    "t-16": {
+      "files": [
+        "internal/cmd/remote_clean.go",
+        "internal/cmd/remote_clean_test.go",
+        "internal/cmd/remote_grant.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "d68b8c9e",
+      "completed_at": "2026-12-26T20:10:05.332684Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "cleanHost",
+          "loc": "internal/cmd/remote_clean.go:90",
+          "what": "lists what dross installed on a host and with --apply removes it under the host's lock"
+        }
+      ]
+    },
+    "t-17": {
+      "files": [
+        "internal/cmd/remote_clean.go",
+        "internal/cmd/remote_clean_test.go",
+        "cmd/dross/testdata/cli_tree.txt"
+      ],
+      "commit": "15745898",
+      "completed_at": "2026-12-26T20:30:30.621685Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "hostClean.remove",
+          "loc": "internal/cmd/remote_clean.go:187",
+          "what": "removes dross's tools or everything dross keeps on a host after looking again under its lock"
+        }
+      ]
+    },
+    "t-18": {
+      "files": [
+        "internal/cmd/lane_install.go",
+        "internal/cmd/test_lane_install.go",
+        "internal/cmd/lane_install_test.go",
+        "internal/cmd/test_lane_install_test.go",
+        "internal/cmd/remote_bootstrap_lane_test.go",
+        "internal/cmd/lane_install_residue_test.go",
+        "internal/cmd/lane_remote_consent_test.go",
+        "internal/cmd/remote_bootstrap_cmd.go",
+        "internal/cmd/trust_lane_install_cmd_test.go",
+        "internal/cmd/verify_rescore_test.go"
+      ],
+      "commit": "0a89254f",
+      "completed_at": "2026-12-27T08:30:58.105082Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "planLaneInstall",
+          "loc": "internal/cmd/test_lane_install.go:224",
+          "what": "plans one lane's tools on a granted host with bootstrap's planner"
+        }
+      ]
+    },
+    "t-19": {
+      "files": [
+        "internal/cmd/remote_toolchain_e2e_test.go"
+      ],
+      "commit": "40ff47e8",
+      "completed_at": "2026-12-27T08:43:43.760739Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "TestEveryKindOfRunUsesThePins",
+          "loc": "internal/cmd/remote_toolchain_e2e_test.go:285",
+          "what": "proves end to end that every kind of run gets the versions bootstrap installed"
+        }
+      ]
+    },
+    "t-2": {
+      "files": [
+        "cmd/pincheck/coverage_test.go",
+        "cmd/pincheck/main.go",
+        "internal/cmd/lane_install.go",
+        "internal/cmd/lane_install_test.go",
+        "internal/pincheck/bump.go",
+        "internal/pincheck/bump_test.go"
+      ],
+      "commit": "1c448002",
+      "completed_at": "2026-12-25T17:06:28.83459Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "laneInstallRecipes",
+          "loc": "internal/cmd/lane_install.go:40",
+          "what": "built-in tool recipes install exact versions that the weekly pin check covers and the bumper moves"
+        }
+      ]
+    },
+    "t-20": {
+      "files": [
+        "README.md",
+        "docs/dross.1",
+        "ARCHITECTURE.md",
+        "assets/prompts/_options.lanes.md",
+        "assets/testdata/prompt_instructions.txt",
+        "internal/cmd/lane_install_docs_test.go"
+      ],
+      "commit": "ee4677e8",
+      "completed_at": "2026-12-27T09:14:02.978263Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "Toolchains on a granted host",
+          "loc": "README.md:330",
+          "what": "says what dross installs on a host, which file pins it and what clean cannot undo"
+        }
+      ]
+    },
+    "t-21": {
+      "files": [
+        "internal/cmd/remote_bootstrap.go",
+        "internal/cmd/remote_bootstrap_cmd.go",
+        "internal/cmd/remote_bootstrap_test.go",
+        "internal/cmd/remote_bootstrap_lane_test.go",
+        "internal/cmd/remote_bootstrap_cmd_test.go",
+        ".dross/survivors.toml"
+      ],
+      "commit": "e9699ded",
+      "completed_at": "2026-12-26T19:19:29.417761Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "planRemoteBootstrap",
+          "loc": "internal/cmd/remote_bootstrap.go:168",
+          "what": "plans a step per runtime from the shared verdict, then the pinned tools behind it"
+        }
+      ]
+    },
+    "t-22": {
+      "files": [
+        "internal/cmd/remote_toolchain_live_test.go",
+        ".dross/phases/toolchain-pinning/live-check.md"
+      ],
+      "commit": "13142138",
+      "completed_at": "2026-12-27T10:44:58.276964Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "TestLiveToolchain",
+          "loc": "internal/cmd/remote_toolchain_live_test.go:156",
+          "what": "opt-in check of real installs and cleanup on a real host"
+        }
+      ]
+    },
+    "t-23": {
+      "files": [
+        "internal/remote/lock.go",
+        "internal/remote/lock_test.go",
+        "internal/remote/toolchainuse.go",
+        "internal/remote/toolchainuse_test.go",
+        "internal/cmd/verify_resume_equal_test.go",
+        "internal/cmd/notify_e2e_test.go"
+      ],
+      "commit": "a090c394",
+      "completed_at": "2026-12-26T09:54:28.517928Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "stillOpenFunc",
+          "loc": "internal/remote/lock.go:262",
+          "what": "shell helper that tells whether a path is still what an open descriptor holds, on Linux and macOS"
+        }
+      ]
+    },
+    "t-24": {
+      "files": [
+        "internal/remote/toolchain_status.go",
+        "internal/remote/toolchain_status_test.go"
+      ],
+      "commit": "8ce9e320",
+      "completed_at": "2026-12-27T09:55:09.866532Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "runtimeQueries",
+          "loc": "internal/remote/toolchain_status.go:51",
+          "what": "how each runtime is asked its version; go's -X: experiment list is dropped"
+        }
+      ]
+    },
+    "t-3": {
+      "files": [
+        "internal/remote/toolchain.go",
+        "internal/remote/toolchain_test.go",
+        "internal/remote/remote.go",
+        "internal/remote/remote_test.go",
+        "internal/remote/runtree.go",
+        "internal/remote/push_detach_test.go",
+        "internal/mutation/remote_env_test.go",
+        "internal/mutation/restore_test.go"
+      ],
+      "commit": "9fd49dc7",
+      "completed_at": "2026-12-25T17:57:27.624492Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "ToolchainDir",
+          "loc": "internal/remote/toolchain.go:40",
+          "what": "every remote script puts the dross-owned toolchain directory beside the granted workdir first on PATH when it exists"
+        }
+      ]
+    },
+    "t-4": {
+      "files": [
+        "internal/toolchain/tools.go",
+        "internal/toolchain/tools_test.go"
+      ],
+      "commit": "7f55b734",
+      "completed_at": "2026-12-25T18:04:01.525851Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "toolchain.ReadTool",
+          "loc": "internal/toolchain/tools.go:33",
+          "what": "reads the exact version a repo declares for its own Go and npm tools from go.mod or package.json"
+        }
+      ]
+    },
+    "t-5": {
+      "files": [
+        "internal/toolchain/release.go",
+        "internal/toolchain/release_test.go",
+        "internal/cmd/testdata/pathfence_scan/not_paths.txt"
+      ],
+      "commit": "e4d16848",
+      "completed_at": "2026-12-25T18:13:13.643102Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "Publishers.Lookup",
+          "loc": "internal/toolchain/release.go:94",
+          "what": "turns a runtime pin and a host platform into the exact archive URL and checksum its publisher lists"
+        }
+      ]
+    },
+    "t-6": {
+      "files": [
+        "internal/remote/toolchain_status.go",
+        "internal/remote/toolchain_status_test.go",
+        "internal/remote/remote.go",
+        "internal/remote/remote_test.go"
+      ],
+      "commit": "c2c0d3c2",
+      "completed_at": "2026-12-25T18:38:52.009499Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "RuntimeStatus",
+          "loc": "internal/remote/toolchain_status.go:27",
+          "what": "the host probe reports the versions of the host's own runtimes and dross's copies plus platform and toolchain manifest"
+        }
+      ]
+    },
+    "t-7": {
+      "files": [
+        "internal/remote/toolchainuse.go",
+        "internal/remote/toolchainuse_test.go",
+        "internal/remote/remote.go",
+        "internal/remote/hold.go",
+        "internal/remote/hold_test.go",
+        "internal/remote/push_detach_test.go",
+        "internal/cmd/verify_isolation_test.go",
+        "internal/mutation/launcher_test.go",
+        "internal/mutation/launcher_tree_test.go",
+        "internal/mutation/launcher_scratch_test.go",
+        "internal/mutation/remote_env_test.go",
+        "internal/mutation/restore_test.go",
+        "internal/mutation/stryker_partition_test.go"
+      ],
+      "commit": "29d10007",
+      "completed_at": "2026-12-26T08:45:55.269312Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "ExclusiveScript",
+          "loc": "internal/remote/toolchainuse.go:243",
+          "what": "runs register on the host and a toolchain change refuses while any is registered and names it"
+        }
+      ]
+    },
+    "t-8": {
+      "files": [
+        "internal/cmd/test.go",
+        "internal/cmd/test_wait_test.go",
+        "internal/cmd/test_remote_test.go"
+      ],
+      "commit": "ba575392",
+      "completed_at": "2026-12-26T09:04:45.044462Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "holdHostForSuite",
+          "loc": "internal/cmd/test.go:1086",
+          "what": "a test suite stays registered on the host from before its sync to its last line and refuses to start during a toolchain change"
+        }
+      ]
+    },
+    "t-9": {
+      "files": [
+        "internal/remote/toolchain_install.go",
+        "internal/remote/toolchain_install_test.go"
+      ],
+      "commit": "7c2041aa",
+      "completed_at": "2026-12-26T09:25:55.811442Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "InstallRuntimeScript",
+          "loc": "internal/remote/toolchain_install.go:107",
+          "what": "installs a checksummed runtime through staging and one rename so a cut-off install leaves the old version or none"
+        }
+      ]
+    }
+  },
+  "reviews": {
+    "t-1": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "internal/toolchain/pins_test.go, TestNodePinRefused, 'workdir leaves the repo': this row skips mustRefuse and only checks that the message contains [mutation.stryker].workdir. The expected file .dross/project.toml serves only as a switch, so neither the *Refusal type nor Refusal.Files is asserted, although Read documents that every error is a *Refusal.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/toolchain/pins.go, plainJSON: a comma directly after an opening brace or bracket ('{,}') is blanked too, so that malformed global.json is accepted. It cannot change which sdk.version is read.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-10": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "internal/remote/toolchain_clean_test.go, TestARemovalCutOffIsFinishedByTheNext, case \"after the deletion\": the stub tests [ -e \"$to/../go\" ] once $to (staging) has been removed. A path through a missing directory never resolves, so the check is always false and the stub dies on the very first rm of staging, before any rename. The case repeats \"before the first rename\", and the state it names (everything deleted, only the manifest left) is never exercised. Test \"${to%/*}/go\" instead.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-7",
+          "text": "internal/remote/toolchain_clean.go, removeToolchain: each top-level entry is renamed into staging before anything is made writable. On Linux, moving a directory to another parent needs write permission on the directory itself, so for a non-root user a read-only directory directly below T makes mv fail with EACCES, and every retry fails the same way. __dross_remove's chmod fallback is never reached for it. The failure is loud and names the path, and dross's own top-level directories are writable, so this is a rare path. The read-only test only nests such directories under bin/.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "An empty runtime home (for example T/go left by an install killed between mkdir -p \"$home\" and the mv) is not listed as leftover, because top() descends into it and prints only its children. It is still removed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In the rm cut-off cases, kill -9 $PPID hits the command-substitution subshell of __why=$(...), not the removal script, which then exits 1 through its own error arm. The state on disk is the same, but those cases exercise a failed rm rather than a killed script.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-11": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/remote/workdir_clean.go: the comment above openRunsRoot in EmptyWorkdirScript says a leg that was prepared has a run directory 'which the check below sees', registered or not. __dross_needed skips every attached run directory ('if [ \"$kind\" = attached ]; then continue'), and an attached leg has no pid file, so the liveness check before it cannot name it either. An attached leg that is not registered at that moment would lose its tree and the toolchain without a refusal. Examples are a leg from an earlier dross, or one whose hold session got __use=none because the workdir did not exist yet. Consider judging attached legs by the host lock, as __dross_owner_over does in treesweep.go, or correct the comment.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/remote/workdir_clean.go: __dross_needed fails open on what it cannot read. If .dross-runs is unreadable the glob matches nothing, and if a run directory is unreadable __dross_any reports it as empty, so it is skipped as a cut-off claim. The script then goes on to remove the toolchain and trees without naming the run. workdirListScript guards the workdir against this ('Not being able to look is not the same as there being nothing'), but the removal has no such guard. It is rare, since it needs a directory owned by another user or with odd permissions.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "workdirListScript checks readability only for the workdir itself. An unreadable .dross-runs or runs root is listed as having no runs or no trees.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestARunIsJudgedByItsProcess needs /proc, so the dead, rebooted and alive cases are skipped on macOS and only run on Linux. The dead-run line of the test_contract is covered only there.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/remote/workdir_clean_test.go, TestAnEmptyingCutOffIsFinishedByTheNext: the subtests 'the project file gone' and 'the last source stays' do not produce the state they name. everyEntry expands \"$1\"/* before \"$1\"/.[!.]*, so when rm dies on /dross/a.txt or /dross/sub, .dross/project.toml is still there. The state with only .dross-runs left as the mark is covered by 'before a run moves', but a state with the project file gone and sources remaining (e.g. dying on .git) is not driven.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/remote/workdir_clean.go, __dross_not_home: when `cd \"$HOME\"` fails, it falls back to the literal HOME string with no comment giving the reason. The check still runs and the not-yet-made case is tested, but a HOME that is a symlink to a directory that cannot be entered is no longer resolved, so a workdir holding it could pass this guard. State the reason, or refuse when HOME exists but cannot be entered.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "__dross_leg_over reuses __dross_owner_over, which calls __dross_say when the host lock probe gets no answer. The refusal output can then contain a line starting with 'sweep: ' that talks about trees staying, beside the 'toolchain: ' lines the script otherwise prints. A caller that shows or parses only exclusivePrefix lines should expect it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The dead, rebooted and alive cases in TestARunIsJudgedByItsProcess need /proc, and the registered-run case needs a real flock, so they are skipped on macOS and only run on a Linux machine.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-12": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-2",
+          "text": "internal/cmd/remote_toolchain.go: after a failed lookup, resolveRuntime sets Err but leaves Action as install or replace, so Installs() stays true, and String() does not mention Err. The bootstrap plan (t-21) must check Err before it uses Release.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/remote_toolchain.go: judgeRuntimes and resolveRuntime have no production caller in this diff. The task record assigns the bootstrap plan to t-21, so this is expected. Callers must probe the runtime names from runtimesFor (node, not npx); otherwise the verdict is a 'was not asked' refusal.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-13": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "InstallToolScript (internal/remote/toolchain_tools.go) calls useToolchain(dir) but never exports t.Env. The probe (toolchainReportScript in toolchain_status.go) and InstallLineScript both do, through writePreamble. If the host's go or npm is reachable only through a PATH in t.Env, the probe can report a matching host runtime, so none is installed in T, and the tool install then stops at `need go` or `need npm`. A proxy or registry variable carried in t.Env is ignored too. It fails loudly, but consider applying t.Env before the overrides.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "The newer-Go case is only tested indirectly. goStub never imitates a toolchain download; it always writes x@v1 to the module cache. The test infers the behaviour from GOTOOLCHAIN=auto, GOMODCACHE being under staging, staging being gone, go/current being unmoved and the recorded Go version. A stub that puts a golang.org/toolchain directory in GOMODCACHE when GOTOOLCHAIN=auto, and fails otherwise, would test the contract directly.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "An npm package's commands are linked into bin one at a time. If a same-version reinstall is killed between two links, bin/\u003ctool\u003e points at \u003cversion\u003e+ while another command still points at \u003cversion\u003e. The next install checks only bin/\u003ctool\u003e, picks \u003cversion\u003e as its copy and deletes it while that other command still links there. If that install then fails, the command is left dangling. This is rare, and the next successful install repairs it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "In TestAToolLandsInTheToolchainWhateverTheUserHasSet the GOINSECURE assertion is vacuous: neither the environment nor the go/env file in newTooled sets it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/remote/toolchain_tools.go, InstallToolScript: the new program goes live (mv into bin, or the npm links switched) while the manifest still holds the old version's row. If the change is killed, or ManifestPut fails, in between, the row says old and the binary is new. A re-run with the new pin repairs this. If the pin is reverted to the old version first, the row matches and the wrong version stays in use unnoticed. Dropping the old row (ManifestDrop) just before the switch would close the gap. No test cuts the Go path off between the mv and the record.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/remote/toolchain_tools.go: toolVerRE and toolSpecRE accept partial versions such as '9', 'v1', 'v1.2' or '1.x', although validate's error says 'not an exact version'. For both npm and go install, pkg@9 or pkg@v1 is a range query that resolves to the newest match. A caller passing a partial pin would install a floating version and record it as exact. Requiring three numeric components would enforce it. TestInstallersRefuseWhatIsNotExact covers 'latest' and an empty version, but no partial one.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "InstallToolScript's doc comment says that on exit 1 'the version from before is then still there and still runs'. That is untrue for failures after the switch: 'could not record', 'could not remove what ... replaces' and 'could not clear the staging directory' all leave the new version in place.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A failed npm install leaves its partial copy under npm/dross/\u003ctool\u003e/\u003ccopy\u003e until the next successful install of that tool, because fail only clears staging. It is never linked from bin, so no run sees it.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-14": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/doctor.go:1498 passes withRuntimes(tools) to resolveRemoteHost, whose pool walk stops only once every probed tool is covered. If the first host has gremlins or npx but lacks go or node, doctor now probes further candidates that the narrower set would not have reached, and a failure answer from a later one is reported as doctor's error. The chosen host (first to answer) is otherwise unchanged.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "An empty [mutation] adapters list selects every adapter (internal/mutationcfg/mutationcfg.go), so a Go-only repo with no allowlist will now also get 'the repo needs it but pins no version' warnings for node and dotnet. These are advisory only and follow the existing roster rule.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "The fix line at internal/cmd/doctor.go:1418 says `dross remote bootstrap` shows the change and `--apply` gives runs the pinned version. In the current tree, planRemoteBootstrap (internal/cmd/remote_bootstrap.go:165) never calls judgeRuntimes. It marks a wrong-version runtime as Present and refuses to install runtimes. The advice only holds once a sibling task wires bootstrap to these verdicts, so make sure that lands in this phase.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The comment on reportRuntimes says the rows are 'the verdicts bootstrap plans from', which is not true yet for the same reason.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The variadic `also` keeps runtimes out of the pool walk's unmet set, so a missing go does not move doctor to another host. TestDoctorStaysOnAHostThatOnlyLacksARuntime covers this in both directions.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-15": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "A lane's own install line prints \"lane X's own install line, which sets the version\" and shows the line itself, not a parsed exact version. Dross cannot know that version, and TestEveryInstallingLineShowsItsVersionAndWhoChoseIt covers only runtimes and built-in recipes, so the 'every installing line' contract holds for those alone.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reportBootstrap checks hold.Lost() only before each change. A lock lost during the last step is reported as a clean install, and shows up only as the release warning on stderr. This matches the contract (stop before the next step), and ExclusiveScript still guards against registered runs.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The comment on localInstallFn in internal/cmd/lane_install.go says both install surfaces and their test suites stub remoteExecFn. That is now stale, because bootstrap goes through bootstrapRunFn.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-16": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/remote_clean_test.go: the \"a scheduled run\" case of TestCleanRefusesAHostInUse skips when setsid is not on PATH, which is the normal state on macOS. There the scheduled-run refusal goes unexercised, so confirm it runs on Linux CI.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-7",
+          "text": "The dropped-connection case replaces toolchainRemoveFn with a stub returning ssh exit 255, so it proves the lines are printed and the retry hint shown, but not the state of a really half-finished removal. That state is the concern of RemoveToolchainScript, which this diff does not change.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-17": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/cmd/remote_clean.go: notCollected is a hand-kept copy of the sentence in internal/remote/workdir_clean.go (__dross_needed), matched by suffix to decide whether to print the `dross verify results` hint. If the host wording changes, the hint silently disappears in production. TestCleanAllWaitsForTheCollect would catch it, but a constant or parser exported from internal/remote would be sturdier.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The scheduled detached run case in TestCleanRefusesAHostInUse is skipped on machines without setsid (such as stock macOS), so the 'in flight, not uncollected' contract line is only exercised where setsid and flock exist.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The host and workdir filter over SweepableLeftovers in hostClean.look repeats the loop in sweepOwed (internal/cmd/verify_cleanup.go); a shared helper would keep the two in step.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-18": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/cmd/remote_bootstrap_cmd.go:21-28: remoteExecFn no longer has any production caller, yet its comment still says it is the seam `dross test lane install` installs through on a host. installSeamRecorder (trust_lane_install_cmd_test.go:21) still counts calls to it, so the remote half of the 'nothing was installed' checks in local_resolution_test.go:207, trust_lane_install_cmd_test.go:38 and lane_install_test.go (execs) can no longer fail. Remove the variable and point the recorder at bootstrapRunFn.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/cmd/test_lane_install.go, laneInstallHost: when a pool candidate already holds all the lane's tools, the plan is used only if some step changes the host. A plan holding only a refusal (for example a dross-installed pnpm whose packageManager pin cannot be read) is dropped without a message, and the command goes on to this machine. If this machine has the tools it reports 'nothing to install' and exits 0. Consider reporting the plan when it contains a refusal too.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "planLaneInstall repeats the missing/installed map setup from planRemoteBootstrap and leaves bootstrapPlanner.hosts unset. That is safe today because needsBootstrap stops a retire verdict before runtimeAfter reads hosts, but a shared constructor would keep the two from drifting.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/test_lane_install.go: planLaneInstall rebuilds the missing/installed maps of bootstrapPlanner that planRemoteBootstrap also builds, and leaves out hosts. That is safe today because runtimeRetire, the only action that reads hosts, is refused by needsBootstrap before planTool runs. A shared constructor would keep the two from drifting.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/test_lane_install.go: planLaneInstall tests strings.TrimSpace(lane.Install) while the consent gate and laneInstallSteps test lane.Install != \"\", so a whitespace-only install line is treated as declared on this machine and as absent on a host. The consent gate still runs first, so nothing ungranted executes.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-19": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "test_contract says losing the granted workdir in RunTree fails the two legs (attached and detached), but only the attached legs can fail on it. dispatchPlanned (internal/cmd/verify.go:759-764) builds DetachScript from the granted target and uses the RunTree target only for the push. The comment on TestADetachedRunUsesThePins discloses this, and the detached leg's recorded versions are still asserted. The contract line should be corrected to match.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "TestADetachedRunUsesThePins skips without real flock, setsid and /proc (needJobs), so the detached hand-off is proven only on the Linux gate, as the task description expects.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-1",
+          "text": "The sync before each run is shown indirectly: the real rsync shim must deliver payload.json, a.go and the sources for legs and lanes to work, and the runs after clean --all need a fresh push. No assertion counts a push before each individual run.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-2": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": ".github/workflows/pin-currency.yml:6 still lists the Go-source pins as only (gremlinsPin, strykerPin); the same wording was updated in cmd/pincheck/main.go but not here, so the comment is now incomplete.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "noLockfileNPM in internal/pincheck/bump.go is keyed by package name and matched before the Kind check, so it does not itself require KindNPM. This is harmless with today's sites, since non-npm pins fall through to Bumped anyway.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "The exact versions in internal/cmd/lane_install.go (for example pnpm@12.30.1 and staticcheck@v0.8.2) could not be checked against their registries in this read-only review; the tests check only their shape, not that the versions exist.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-20": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "staleToolchainClaims in internal/cmd/lane_install_docs_test.go matches a fixed list of phrasings, so a reworded denial (for example 'dross does not install runtimes') would get past it. TestDocsSayWhatIsInstalledAtWhichVersion partly offsets this by requiring the true statements in each doc.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "prompt_instructions.txt also gains five options.md rows unrelated to clean (vouch/relate, ship, test_exempt). They are existing commands in the lanes partial, and the new TestSnapshotListsTheLanesCommands requires a row for each.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-21": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "The command's Long help in internal/cmd/remote_bootstrap_cmd.go:41-45 still says bootstrap \"never installs a language runtime\" and that a host missing go, node or dotnet is only reported for its owner to install. The dry run now prints \"would install 1.27.5\" for a pinned runtime, so the help contradicts the behaviour and the locked runtime_install decision.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "lacksProgram refuses a missing npm/npx/gofmt whenever its runtime stays as it is, without looking at the lane's declared install line. A lane with toolchain [\"npm\"] and a granted install line on a host whose node lacks npm is told to install it by hand, and the line is never planned. resolveInstall previously let a declared line win here.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "The contract says every Go tool in T is planned again when T's Go changes, but TestPlanJudgesAToolByItsRecord drives only gremlins, an adapter recipe. No test gives a lane tool (staticcheck, gotestsum, pnpm) a manifest row, so the replace and keep paths for lane recipes are covered only because they share planRecipe.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "Comments in internal/cmd/lane_install.go still describe runtimes as never installed under install_scope_for_lanes, which runtime_install supersedes for pinned runtimes. That file is outside this task's list.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-2",
+          "text": "lacksProgram returns empty when the tool is the runtime itself (go, node, dotnet), so planRemoteBootstrap skips the tool before looking at the lane's install line. A trusted declared line that supplies a runtime used to be planned and is now silently ignored: the user sees only the runtime's own step or refusal. That fits runtime_install, but internal/cmd/lane_install.go:137-140 and 153-157 still tell users to provision a runtime through such a line, and `dross test lane install` still honours it. Consider mentioning the ignored line in the report, or updating those comments. No test covers the case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "When the release lookup fails, a dry run still prints 'would install' for tools behind that runtime, although --apply would report them as not attempted. This matches the test_contract ('the other steps are still planned'), and the closing message and exit code show the failure.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-22": {
+      "outcome": "pass",
+      "rounds": 2,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "checkLiveWorkdir claims to refuse a workdir that has anything of dross's beside it, but it checks only the workdir, \u003cname\u003e.toolchain and \u003cname\u003e.runs. The build cache at .dross-cache/\u003cname\u003e, which internal/remote/workdir_clean.go:48 lists among the workdir's directories, is not checked. A leftover one would pass the check and could then be removed by clean --all; beside() would only report that afterwards.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "beside() hard-codes the neighbouring workdir name 'dross' and prints empty listings when it is absent. If DROSS_LIVE_WORKDIR has no dross workdir beside it, the check that the granted workdir's runs and toolchain are unchanged passes without checking anything. Failing or logging when it is missing would make that visible.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "beside() is compared across a run that can wait up to 40 minutes per host lock on a shared host. Another dross run changing dross/.dross-runs or .dross-cache in that time would fail the test for reasons unrelated to this change.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The final leftover check greps for '\u003cname\u003e.' and ends in '|| true', so it does not match the build cache directory .dross-cache/\u003cname\u003e itself. The later beside() comparison lists .dross-cache and does catch it.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "internal/cmd/remote_toolchain_live_test.go: the fixture configures the gremlins adapter, but the test requires '5 installed' (three runtimes, staticcheck, markdownlint). That holds only if the host already has its own gremlins and lacks the pinned runtimes, staticcheck and markdownlint. On a host without gremlins the count is 6 and the test fails although bootstrap is correct. Derive the count from the plan, or document the precondition.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/cmd/remote_toolchain_live_test.go: beside() and own() compare raw listings (the workdir's parent, .dross-cache, dross.runs, .dross-runs, HOME) taken before and after a long run. The test itself says the host is shared and may wait 40 minutes for the lock, so another run or login that adds an entry meanwhile fails it for something clean did not do.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-10",
+          "text": "internal/cmd/remote_toolchain_live_test.go: when no workdir called dross is beside the scratch one, the neighbour check is only logged as NOT CHECKED and the test still passes. The gap is visible under -v, but a green result alone does not prove the neighbour claim.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The task also lists .dross/phases/toolchain-pinning/live-check.md. The review context leaves .dross/ files out of the diff, so the recorded versions, sizes and timings were not reviewed.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 2,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "If the test fails partway, it leaves the scratch workdir and toolchain on the host and logs their paths instead of cleaning up. This is reasonable for an attended run, but a rerun is refused until they are removed by hand.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-23": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "internal/remote/lock.go stillOpenFunc: without /proc only inode numbers are compared, so a path replaced by a file or directory on another device that happens to have the same inode number would count as unchanged. The comment documents this limit, and it only applies on hosts without /proc.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/lock_test.go TestNoScriptComparesWithDevFd searches Go source text under internal/, so a comparison assembled by string concatenation between -ef and /dev/fd/ would get past it. The behavioural tests cover the four current sites.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-24": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "The contract says text after go's version that is not an -X: list still reads as no version, but the new test at internal/remote/toolchain_status_test.go:100 asserts 1.26.12-custom reads as version 1.26.12-custom. This is unchanged behaviour, a -suffix is a legitimate part of a custom Go toolchain's name, and Pin.Satisfies rejects it, so it is still reported as a mismatch. The contract wording should be narrowed to endings that are not a valid version suffix.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The table covers single and multiple experiments, a release candidate, an empty -X: list, a different -Y: ending and a missing version, for both the host and dross copies.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-3": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "reportTarget in internal/cmd/verify_cleanup.go:50 builds a remote.Target directly from the recorded TreeDir, so it has no granted workdir and its scripts look for a toolchain under \u003cruns root\u003e/\u003cid\u003e/.dross-cache/tree.toolchain. That directory does not exist, so nothing is added to PATH. This is harmless while that target only reads or fetches reports, but any future use that runs a tool through it would miss the pinned version.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-6",
+          "text": "ManifestPut and ManifestDrop read the manifest and then replace it through a fixed manifest.tmp name, with no lock and no statement that the caller must hold one. Two concurrent installs could lose a row. The task does not claim exclusion here, so the installing task has to run these under a lock.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-4": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-4",
+          "text": "internal/toolchain/tools.go ReadTool: a tool name outside goTools, pnpm and markdownlint returns found=false with no error, and the doc comment says found=false means the shipped version applies. The tool name is an open string and a test covers the case ('a tool dross pins nowhere'), so this is not a partial enum. But a caller passing 'markdownlint-cli' (the npm package name) instead of the recipe key 'markdownlint' would silently lose the repo's pin. Consider documenting the unknown-tool result or returning an error.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/toolchain/tools.go readGoTool ignores replace directives (mod.Replace). A repo that replaces a tool module with a fork or another version gets the require line's version reported as its pin, which is not what `go tool` runs in that repo. Rare, but the mismatch is silent.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "readPnpm treats packageManager \"pnpm\" with no @version as no pin, while \"pnpm@^9\" is an error. Both name pnpm without an exact version, and the bare form is untested.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A markdownlint-cli range containing a space, such as \"\u003e=0.40 \u003c0.42\" or \"0.41.0 || 0.42.0\", is an error rather than no pin. That follows the test_contract literally, but valid npm ranges of that form will be refused.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-5": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-1",
+          "text": "The unlisted-exact-version case is tested for Go (1.24.11) and .NET (9.0.101, 8.0.100) but not for Node. An exact Node pin takes its own path in nodeRelease in internal/toolchain/release.go, where a 404 on SHASUMS256.txt becomes errUnlisted, and no test reaches it. Add an exact .nvmrc pin whose checksum page is a 404, and assert that the error names the version and .nvmrc.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "get() cuts a response at maxListing (32 MiB) without saying so. Every caller still ends in an error (a JSON parse failure or a file missing from the checksum list), so this is safe, but the message would not mention the size cap.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "dotnetRelease ignores the ok from pin.Exact(). A .NET pin with no exact version would be reported as an unlisted release. readDotnet always sets exact, so this cannot happen with a pin read from a repo.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-6": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-3",
+          "text": "internal/remote/toolchain_status.go: dross's copy counts as Present when its current directory exists, even if the program in it is absent. Missing still comes from `command -v`. On a host with no runtime of its own and a broken dross install, the runtime is therefore both Dross.Present and in Missing, which contradicts the Readiness comment that Missing means there is neither. The broken-copy test only covers the case where the host also has its own node, so this combination is untested.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "TestProbeWritesNothingOnTheHost asks for node and dotnet without stubbing them, so it runs the machine's real copies when they exist. The result then depends on whether those programs write under HOME.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The two //dross:taint-cleared markers were read but not exercised. Whether each one is load-bearing depends on TestNoSpawnOutputEscapes, which this review could not run.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-7": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "internal/cmd/test.go:1096 (holdHostForSuite, not in this diff) sends every Acquire error except ErrHostBusy and ErrTransport to a default arm that warns and runs the suite anyway. Acquire can now also return ErrToolchainChanging (internal/remote/hold.go:430) and the 'could not be registered' error, which both land there. The Lock is set only on a by-value copy of the target, so the suite's own lines carry no run id and do not register. After an expired wait the suite would therefore start in the middle of a toolchain change, unregistered. It cannot happen yet because no non-test code calls ExclusiveScript, but the caller must handle ErrToolchainChanging before any --apply is wired up.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-8",
+          "text": "The description says every script with a lock holder registers, but only Script, ScriptAll, DetachScript and the session scripts do. PrepareTreeScript requires a holder run id (internal/remote/runtree.go:176) and does not register; StatusScript and Probe are deliberately exempt and tested as such. PrepareTreeScript runs no toolchain, so a toolchain-only change is safe, but a dispatch that is preparing its tree with no hold session open is invisible to ExclusiveScript. Document the exemption, or cover the window before clean --all removes run directories.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "The -ef retry is tested only for a replaced workdir (the gate). No test covers the second check in registerText, which compares the .use file with fd 7, so removing that check would leave the suite green.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A line that could not register exits 255, which callers classify as ErrTransport, so they may report the host as unreachable. The real reason is on stderr, and the code comments explain why 255 was chosen.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "A .use file collects the pid of every line in a run and is never trimmed while the run is registered. If a leftover process has a reused pid that is in the list, the refusal says the run is in progress rather than over. The change is still refused, so only the wording would be wrong.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-8": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-8",
+          "text": "The release warnings in runPlannedLanes and runTestRemotely still say 'release the host lock' when the session was register-only and never held the lock. If that session was lost mid-suite, the message does not say the registration was lost.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "All the fake-host tests go through newSuiteHost, which calls NeedFlock, so they skip on a machine without flock. That includes TestASuiteOnAHostWithoutFlockRuns. On such a machine only the seam-level tests in test_wait_test.go cover this change.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-9": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "criterion": "c-9",
+          "text": "internal/remote/toolchain_install.go: the replaced version is removed only after `current` has switched. If the change is killed there (the 'before the old goes' case) or that removal fails, `current` and the manifest already match the pin. A bootstrap that skips satisfied pins would then never call InstallRuntimeScript again, so the old version stays until the next pin change. The kill test hides this because it calls install explicitly. The planner needs to notice leftover versions, or the header comment should state this window as it does the manifest one.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "FLAG",
+          "text": "internal/remote/toolchain_install_test.go, without(): it looks flock up only after withoutFlock has replaced PATH, so that LookPath cannot succeed, and it falls back to /usr/bin, /bin and /usr/local/bin. On a machine whose real flock is elsewhere (e.g. /opt/homebrew/bin or a Nix profile), flock is empty and os.Symlink fails, so TestInstallNamesAMissingTool and TestEitherSumToolWill fail for an unrelated reason. Resolving flock before calling withoutFlock removes the guesswork.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/remote/toolchain_install.go: readlink is used but not listed in `need`. On a host without it, reinstalling the version in use would skip removing the link first, so a kill between removing the version directory and the rename would leave `current` broken. Practically every host with the other tools has readlink.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    }
+  }
 }

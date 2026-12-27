@@ -1,4 +1,4 @@
-task_seq = 22
+task_seq = 24
 
 [phase]
 id = "toolchain-pinning"
@@ -18,7 +18,7 @@ description = "Pure offline reader. For go, node and dotnet it gives a version o
 covers = ["c-2", "c-3", "c-11"]
 depends_on = []
 test_contract = ["go.mod with `go 1.27.0` and `toolchain go1.27.5` gives 1.27.5; with no toolchain line, or `toolchain default`, 1.27.0", "`go 1.24` accepts any 1.24.x and not 1.25.0; a full `go 1.27.0` is exact", ".nvmrc `v24.21.0` beats engines `>=24 <25`; .nvmrc `22` with engines `>=24 <25` is refused, and the message holds both file names; .nvmrc `24` with engines `>=24.5` accepts 24.6.0 and not 24.4.0", "range table, each row with the versions just inside and just outside its bounds: `>=24 <25`, `>=22.22.0`, `^22.3.0`, `~22.3`, `22.x`, `24`, `20 || 22`, `18 - 20`", "`lts/*`, `lts/jod`, `node`, `latest` and `*` are refused, naming their file; `<25` is refused when it is the only pin, and accepted when it only narrows an .nvmrc; an unparseable range is refused, never read as \"any\"", "global.json sdk.version 9.0.100 is read with comments and a trailing comma present; no sdk.version, only msbuild-sdks, or `9.0` is refused naming global.json; 9.0.105 does not satisfy 9.0.100", "no go.mod, no Node file, no global.json: three refusals, each naming the file to add", "without its not_paths.txt rows TestEveryPathShapedFieldIsDeclared fails", "Node pins are read at the repo root and in [mutation.stryker].workdir; when both exist and agree the root's wins, when they contradict each other it is refused naming both files, and a pin only in the workdir is used; the pin names the path it came from; a workdir that leaves the repo is refused (pathfence.Contain)"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-2"
@@ -29,19 +29,13 @@ description = "The five laneInstallRecipes rows take package-level pin consts in
 covers = ["c-4"]
 depends_on = []
 test_contract = ["a walk of laneInstallRecipes and bootstrapRecipes fails, naming the row, on any installable argv without an exact @version, so an `@latest` or a bare `pnpm` added later is red", "a pin const missing from sourcePins fails TestEveryPinSiteIsChecked", "`dross test lane install --local` runs the pinned argv on this machine (localInstallFn stub)", "a stale pnpm or markdownlint-cli pin past the cooldown is rewritten on its line by the bumper, while strykerPin is still skipped; dropping the exception leaves the weekly strict check red with nobody to fix it"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-3"
 wave = 1
 title = "Put the toolchain directory on PATH"
-files = [
-  "internal/remote/toolchain.go",
-  "internal/remote/toolchain_test.go",
-  "internal/remote/remote.go",
-  "internal/remote/remote_test.go",
-  "internal/remote/runtree.go",
-]
+files = ["internal/remote/toolchain.go", "internal/remote/toolchain_test.go", "internal/remote/remote.go", "internal/remote/remote_test.go", "internal/remote/runtree.go", "internal/remote/push_detach_test.go", "internal/mutation/remote_env_test.go", "internal/mutation/restore_test.go"]
 description = "T is <granted workdir's parent>/.dross-cache/<workdir name>.toolchain, beside the leg trees (see RunsRoot), holding go/<v>, node/<v>, dotnet/<v> each with a `current` link, bin (GOBIN), npm (npm prefix), staging and manifest. Target remembers its granted workdir when In or RunTree re-roots it, and T derives from that alone. writePreamble adds T to PATH, after the env exports, when T exists. The manifest's line format, writer and parser are defined here. Tests run on internal/remotetest.FakeHost (real bash and rsync behind an ssh shim) with stub curl, go, npm and dotnet, never the network; cases that need exclusion call NeedFlock."
 covers = ["c-1", "c-6", "c-11"]
 depends_on = []
@@ -55,7 +49,7 @@ test_contract = [
   "ScratchBase does not move T; a workdir of `/` has no T, and Script still runs there",
   "a manifest line written by the shell and parsed in Go gives back the same values, with a quote, a newline and `$(x)`",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-4"
@@ -75,7 +69,7 @@ test_contract = [
   "devDependencies `0.41.0` is a pin and `^0.41.0` is not; a version with a space, a quote or a leading dash is an error",
   "a go.mod or package.json that does not parse is an error naming the file, never \"no pin\"",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-5"
@@ -101,7 +95,7 @@ test_contract = [
   "a 500, a timeout, truncated JSON and a redirect to http:// are errors, and none falls back to another version",
   "a URL or file name from upstream that is not https or holds a shell metacharacter is refused",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-6"
@@ -126,24 +120,18 @@ test_contract = [
   "control characters and a 10,000-character version reach no error and no Readiness field (TestNoSpawnOutputEscapes)",
   "a probe that asks for no runtime makes the same ssh calls as today; a transport failure is still ErrTransport; the host's files are the same before and after",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-7"
 wave = 2
 title = "Register runs and exclude toolchain changes"
-files = [
-  "internal/remote/toolchainuse.go",
-  "internal/remote/toolchainuse_test.go",
-  "internal/remote/remote.go",
-  "internal/remote/hold.go",
-  "internal/remote/hold_test.go",
-]
+files = ["internal/remote/toolchainuse.go", "internal/remote/toolchainuse_test.go", "internal/remote/remote.go", "internal/remote/hold.go", "internal/remote/hold_test.go", "internal/remote/push_detach_test.go", "internal/cmd/verify_isolation_test.go", "internal/mutation/launcher_test.go", "internal/mutation/launcher_tree_test.go", "internal/mutation/launcher_scratch_test.go", "internal/mutation/remote_env_test.go", "internal/mutation/restore_test.go", "internal/mutation/stryker_partition_test.go"]
 description = "Every script with a lock holder takes a shared lock on .dross-runs/.use/<run id> in the granted workdir t-3 remembers (never Target.Workdir) on fd 7, which its children inherit; HoldScript does the same. ExclusiveScript(body) runs body only when no run is registered, under a lock that new registrations wait for. A session that only registers, taking no host lock, is offered for t-8. A process a run leaves behind keeps its registration: accepted, and the refusal says so. The hold a toolchain change takes for itself does not register. Tests run on internal/remotetest.FakeHost (real bash and rsync behind an ssh shim) with stub curl, go, npm and dotnet, never the network; cases that need exclusion call NeedFlock."
 covers = ["c-8"]
 depends_on = ["t-3"]
 test_contract = ["ExclusiveScript refuses and names the run, body not run, for each of: a detached job still in its --at sleep; a suite running alongside after the host lock is freed; a suite between two lanes; a job whose shell died but whose child lives", "a run that starts while body runs waits, then sees the finished toolchain; when its wait expires it fails with a message and its command never starts; two bodies never overlap", "a run killed with SIGKILL stops counting with no cleanup step; a .use file nobody has locked refuses nothing", "a lock file removed while a run waits for it is noticed (-ef) and the registration retried", "DetachScript's ssh still returns at once with fd 7 inherited; fds 8 and 9 keep their meaning", "HoldScript registers in both the Held and the Alongside outcome, and does not create a workdir that is not there", "a change that holds the host lock is not refused by its own hold; removing that exemption makes every --apply refuse", "no flock on the host: a suite still runs; ExclusiveScript refuses, naming flock, and runs nothing", "a line run through RunTree or In registers under the granted workdir, so a leg blocks ExclusiveScript there", "when the named run has already ended and only a leftover child holds the registration, the refusal says the run is over and names that process id"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-8"
@@ -157,8 +145,8 @@ files = [
 description = "holdHostForSuite hands its run id back, and every remote line of the suite (prepare, relate, command) carries it. `--wait 0` on a busy host leaves no hold session open, so on that path the suite keeps t-7's register-only session open from before the sync until its last line. Tests run on internal/remotetest.FakeHost (real bash and rsync behind an ssh shim) with stub curl, go, npm and dotnet, never the network; cases that need exclusion call NeedFlock."
 covers = ["c-8"]
 depends_on = ["t-7"]
-test_contract = ["with --wait 0 on a busy host, every spawned remote line carries the suite's run id; so do a lane's prepare and relate lines", "without flock on the host the suite still runs, with the same single warning as today", "the exit codes of a red suite, a selector miss and a transport failure do not change", "`dross test --local` and an ungranted repo register nothing", "with --wait 0 on a busy host, ExclusiveScript fired between two lines, or during the sync, after the other holder has gone still refuses and names the suite; per-line registration alone fails this", "the register-only session ends with the suite, also on a red suite and an interrupt"]
-status = "pending"
+test_contract = ["with --wait 0 on a busy host, every spawned remote line carries the suite's run id; so do a lane's prepare and relate lines", "without flock on the host the suite still runs, with the same single warning as today", "the exit codes of a red suite, a selector miss and a transport failure do not change", "`dross test --local` and an ungranted repo register nothing", "with --wait 0 on a busy host, ExclusiveScript fired between two lines, or during the sync, after the other holder has gone still refuses and names the suite; per-line registration alone fails this", "the register-only session ends with the suite, also on a red suite and an interrupt", "when Acquire or the register-only session returns ErrToolchainChanging, or says the run could not be registered, the suite does not start and the error says why; holdHostForSuite's default arm, which warns and runs the suite unregistered, fails this", "on a host whose granted workdir does not exist yet the suite still syncs and runs, and its lines after the sync are registered"]
+status = "done"
 
 [[task]]
 id = "t-9"
@@ -180,7 +168,18 @@ test_contract = [
   "HOME (go/bin, npm prefix, .npmrc, .bashrc, .profile, .dotnet) and the login PATH are identical before and after",
   "with a registered run nothing is downloaded and the run is named",
 ]
-status = "pending"
+status = "done"
+
+[[task]]
+id = "t-23"
+wave = 3
+title = "Compare locks by inode on macOS too"
+files = ["internal/remote/lock.go", "internal/remote/lock_test.go", "internal/remote/toolchainuse.go", "internal/remote/toolchainuse_test.go", "internal/cmd/verify_resume_equal_test.go", "internal/cmd/notify_e2e_test.go"]
+description = "On macOS /dev/fd/N has another device number than the file open there, so '[ path -ef /dev/fd/N ]' is never true. The host lock (lock.go, fd 9) and the registration and change gates (toolchainuse.go, fds 6 and 7) then never see a lock as held on a Mac host with flock. One shared shell helper answers 'is this path still what fd N has open' for a file and for a directory, on GNU, BusyBox and BSD userlands, and all four sites use it. The two darwin workarounds in internal/cmd tests go. Found while running t-9; the user approved the task."
+covers = ["c-1", "c-8"]
+test_contract = ["on macOS and on Linux the helper says yes for a file and for a directory that are unchanged, and no for one removed, replaced by a new file, or renamed away while the fd is open; on macOS today's -ef comparison fails the yes cases", "the helper fails closed: a path or fd that cannot be read is a no, also when both cannot, so two empty answers never compare equal", "with a flock that succeeds, LockPrelude reaches lock=acquired and a registered line runs, on macOS as on Linux; no script dross builds holds '-ef /dev/fd/'", "the retry stays bounded: a lock file that keeps being replaced still ends in 'lock=error replaced' after 3 tries, and a workdir that keeps being replaced still refuses", "a registration file replaced while a run waits for it is noticed and the registration retried (review of t-7: nothing covered the fd 7 check)", "TestDetachedRun... in verify_resume_equal_test.go and the notify e2e tests pass on macOS without rewriting the script"]
+status = "done"
+depends_on = ["t-7"]
 
 [[task]]
 id = "t-10"
@@ -201,7 +200,7 @@ test_contract = [
   "read-only module-cache directories are removed; one that cannot be exits non-zero and is named",
   "a registered run: nothing removed, run named. No T: empty listing, exit 0",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-11"
@@ -222,7 +221,7 @@ test_contract = [
   "the listing names every top-level entry, so a file somebody else put there is seen before --apply",
   "cut off halfway, a second run finishes; .dross-runs goes last, since it is what still marks the directory as dross's",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-12"
@@ -245,7 +244,7 @@ test_contract = [
   "the release list can't be reached: that runtime's verdict is an error with the reason, and no other version is used",
   "TestMain fails a test that reaches the real release lookup",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-13"
@@ -259,17 +258,13 @@ description = "Built on t-9's staging and manifest writer. A built-in Go or npm 
 covers = ["c-4", "c-6", "c-7", "c-9"]
 depends_on = ["t-9"]
 test_contract = ["with GOBIN, GOFLAGS=-mod=vendor and npm's prefix set in the host user's own config, the tool still lands in T, and ~/go/bin, ~/go/pkg and the user's npm prefix gain nothing", "a failing or killed install writes no manifest row, and the version installed before still runs", "a tool moved to a new version, or rebuilt for a new Go, leaves one copy and one manifest row", "a declared `go install x` lands in T/bin and `npm install -g x` in T/npm", "a declared line killed halfway is in the manifest; if the record cannot be written the line does not run", "a line with a newline, a quote and `$(x)` reads back byte for byte, and reading the manifest runs nothing; the same line run twice is listed once", "a tool that needs a newer Go than T's installs: GOTOOLCHAIN is auto for that build alone, the newer Go lands in the throwaway cache and is gone afterwards, T's go/current is unmoved, and the manifest records T's Go, so the next plan is empty", "that build keeps Go's checksum database on (GONOSUMDB, GONOSUMCHECK, GOSUMDB and GOFLAGS from the host user are cleared); every other script still runs with GOTOOLCHAIN=local"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-14"
 wave = 4
 title = "Show version mismatches in doctor"
-files = [
-  "internal/cmd/doctor.go",
-  "internal/cmd/doctor_remote_test.go",
-  "internal/cmd/doctor_lane_toolchain_test.go",
-]
+files = ["internal/cmd/doctor.go", "internal/cmd/doctor_remote_test.go", "internal/cmd/doctor_lane_toolchain_test.go", "internal/cmd/remote_pool.go"]
 description = "Doctor probes for the runtimes behind its tools (t-12's tool-to-runtime map) and prints t-12's verdict. T is the toolchain directory t-3 defines."
 covers = ["c-3", "c-11"]
 depends_on = ["t-12"]
@@ -282,19 +277,13 @@ test_contract = [
   "an unreachable host prints that and no version verdict",
   "over t-12's verdict table, doctor prints a mismatch on exactly the rows the verdict calls one",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-21"
 wave = 4
 title = "Plan runtimes and pinned tools in bootstrap"
-files = [
-  "internal/cmd/remote_bootstrap.go",
-  "internal/cmd/remote_bootstrap_test.go",
-  "internal/cmd/remote_bootstrap_lane_test.go",
-  "internal/cmd/remote_bootstrap_cmd.go",
-  "internal/cmd/remote_bootstrap_cmd_test.go",
-]
+files = ["internal/cmd/remote_bootstrap.go", "internal/cmd/remote_bootstrap_test.go", "internal/cmd/remote_bootstrap_lane_test.go", "internal/cmd/remote_bootstrap_cmd.go", "internal/cmd/remote_bootstrap_cmd_test.go", ".dross/survivors.toml"]
 description = "Runtimes get steps of their own from t-12's verdict, ahead of the tools that need them; tool steps take the repo's pin, else the shipped one. --apply on a runtime step errors until t-15. Tests that pin the old \"never installs a runtime\" rule are rewritten under their old names (TestNoTestLost). T is the toolchain directory t-3 defines."
 covers = ["c-1", "c-2", "c-4", "c-9"]
 depends_on = ["t-2", "t-4", "t-12"]
@@ -307,7 +296,7 @@ test_contract = [
   "dotnet on the host and no global.json: the runtime step is refused naming global.json and the exit code moves, while the tools that use the host's dotnet are still planned; with no dotnet on the host those tools are refused too, naming global.json",
   "the release list can't be reached: that step fails with the reason and moves the exit code, and the other steps are still planned",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-15"
@@ -334,7 +323,7 @@ test_contract = [
   "every installing line shows an exact version and whether the repo or dross chose it",
   "over t-12's verdict table, the dry run prints a mismatch on exactly the rows the verdict calls one, never \"already installed\"",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-16"
@@ -358,7 +347,7 @@ test_contract = [
   "one unreachable host in the pool: the others are cleaned, that host is named, exit 1; no grant: the error names `dross remote grant`",
   "cli_tree.txt without `dross remote clean` and `dross mutation remote clean` fails the tree golden",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-17"
@@ -380,21 +369,13 @@ test_contract = [
   "leftover notes for this host and workdir go only after success; those of other hosts stay",
   "a scheduled detached run blocks as in flight, with its own id, not as \"uncollected\"",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-18"
 wave = 6
 title = "Install lane tools through T"
-files = [
-  "internal/cmd/lane_install.go",
-  "internal/cmd/test_lane_install.go",
-  "internal/cmd/lane_install_test.go",
-  "internal/cmd/test_lane_install_test.go",
-  "internal/cmd/remote_bootstrap_lane_test.go",
-  "internal/cmd/lane_install_residue_test.go",
-  "internal/cmd/lane_remote_consent_test.go",
-]
+files = ["internal/cmd/lane_install.go", "internal/cmd/test_lane_install.go", "internal/cmd/lane_install_test.go", "internal/cmd/test_lane_install_test.go", "internal/cmd/remote_bootstrap_lane_test.go", "internal/cmd/lane_install_residue_test.go", "internal/cmd/lane_remote_consent_test.go", "internal/cmd/remote_bootstrap_cmd.go", "internal/cmd/trust_lane_install_cmd_test.go", "internal/cmd/local_resolution_test.go", "internal/cmd/verify_rescore_test.go"]
 description = "On the granted host `dross test lane install` uses the same plan, guard and install scripts as bootstrap. A missing runtime points at bootstrap. On this machine only the versions change: the repo's pin, else the shipped one. Tests run on internal/remotetest.FakeHost (real bash and rsync behind an ssh shim) with stub curl, go, npm and dotnet, never the network; cases that need exclusion call NeedFlock. T is the toolchain directory t-3 defines."
 covers = ["c-4", "c-6", "c-7", "c-8"]
 depends_on = ["t-15", "t-16"]
@@ -406,7 +387,7 @@ test_contract = [
   "a run in flight: the lane install refuses and names it",
   "a lane that needs node on a host without it is refused naming `dross remote bootstrap`; a lane whose own line provides node still runs that line when the repo pins no Node",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-19"
@@ -428,7 +409,7 @@ test_contract = [
   "clean --apply, and a lane records the old version again; clean --all --apply leaves an empty workdir, nothing of it in .dross-cache, and the next `dross test` works",
   "a lane that walks the whole workdir (`find . -name '*.go'`) sees no file of T, and T is still there after a mutation leg has cleaned up its build cache",
 ]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-20"
@@ -446,7 +427,17 @@ description = "Replaces \"never installs a language runtime\" and \"versions are
 covers = ["c-2", "c-7", "c-10"]
 depends_on = ["t-17", "t-18"]
 test_contract = ["a test fails while README, dross.1, ARCHITECTURE.md or the lanes prompt says dross never installs a language runtime, or that lane tool versions are unpinned", "TestDocumentedFlagsResolve covers `remote clean` with apply and all; removing either flag fails it", "README names go.mod, .nvmrc, package.json engines and global.json as pin sources and says which wins; its remote row lists clean", "README and the man page say clean does not undo what a lane's install line put outside T", "a changed prompt command without its prompt_instructions.txt update fails the prompt golden test", "README says a global.json version is exact and that rollForward is ignored"]
-status = "pending"
+status = "done"
+
+[[task]]
+id = "t-24"
+wave = 7
+title = "Read the version of a Go built with experiments"
+files = ["internal/remote/toolchain_status.go", "internal/remote/toolchain_status_test.go"]
+description = "Found by t-22's first live look: Fedora's Go prints 'go version go1.26.12-X:nodwarf5 linux/amd64', and Probe called that unreadable. The -X: ending lists GOEXPERIMENT settings and is no part of the version. User approved adding this task."
+covers = ["c-3", "c-11"]
+test_contract = ["a host go that prints go1.26.12-X:nodwarf5, or -X: with several experiments, is reported as 1.26.12; a release candidate keeps its rc", "text after go's version that is not an -X: list still reads as no version"]
+status = "done"
 
 [[task]]
 id = "t-22"
@@ -466,9 +457,4 @@ test_contract = [
   "a second --apply installs nothing; clean --apply removes T, and the host's own go, node, HOME listing and login PATH are as before",
   "clean --all --apply leaves the scratch workdir empty and nothing of it in .dross-cache, and the granted dross workdir beside it still has its runs and its toolchain listing unchanged",
 ]
-status = "pending"
-
-[[task.preconditions]]
-run = "grep -cE '\"phase\": \"toolchain-pinning\"|\"mode\": \"pair\"' .dross/gate/execute.json"
-min = 2
-why = "downloads to and deletes from a real host, so the user attends it (agreed at plan time)"
+status = "done"
