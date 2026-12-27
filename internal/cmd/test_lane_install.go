@@ -8,10 +8,18 @@ package cmd
 // belong (locked install_surface). `dross remote bootstrap` keeps its whole-host
 // role: "is this machine ready" is a different question from "give this one lane
 // what it needs".
+//
+// The host's half is bootstrap's: planned by the same planner, reported by the
+// same report, and done by the same scripts under the same lock. What differs is
+// the scope. It looks at one lane, and leaves the language runtimes to bootstrap.
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -20,32 +28,18 @@ import (
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/testlane"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
-// laneInstallRuntimes returns the runtimes the given tools' built-in recipes
-// depend on, deduplicated and in a stable order.
-//
-// They are probed ALONGSIDE the tools, in the one probe, for the reason
-// bootstrap probes its own: a second question is a second chance for the machine
-// to change underneath the answer, and a recipe that ran without its runtime
-// fails with a message about a missing binary rather than about the runtime the
-// host's owner has to install.
-func laneInstallRuntimes(tools []string) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, tool := range tools {
-		r, ok := laneInstallRecipes[tool]
-		if !ok || r.runtime == "" || seen[r.runtime] {
-			continue
-		}
-		seen[r.runtime] = true
-		out = append(out, r.runtime)
-	}
-	return out
+// thisMachine is what the report calls the machine dross itself runs on.
+const thisMachine = "this machine"
+
+func laneTools(lane project.TestLane) []string {
+	return testlane.Toolchain(lane.Command, lane.Prepare, lane.Relate, lane.Toolchain)
 }
 
-// laneInstallSteps turns the gap on one machine into the steps that would close
-// it.
+// laneInstallSteps turns the gap on this machine into the steps that would close
+// it. planLaneInstall does that for a host.
 //
 // A lane declaring its own install line yields exactly ONE step whatever the
 // size of the gap: the line is the lane's install, not one tool's, and running
@@ -53,9 +47,10 @@ func laneInstallRuntimes(tools []string) []string {
 // they wrote once. A lane declaring none yields one step per missing tool, each
 // resolved from the built-in table.
 //
-// present is what the single probe found on the chosen machine, so a recipe
-// whose runtime is missing there is refused by name rather than attempted.
-func laneInstallSteps(lane project.TestLane, gap []string, present map[string]bool) []installStep {
+// present is what this machine has of the tools and of the runtimes behind them,
+// so a recipe whose runtime is missing is refused by name rather than attempted.
+// A recipe takes the version the repo at repoDir pins, else the one dross ships.
+func laneInstallSteps(repoDir string, lane project.TestLane, gap []string, present map[string]bool) []installStep {
 	if lane.Install != "" {
 		// Labelled with the first missing tool: the step has to name something
 		// concrete for the transcript, and the first gap is what the user went
@@ -68,29 +63,13 @@ func laneInstallSteps(lane project.TestLane, gap []string, present map[string]bo
 		if step.Runtime != "" && !present[step.Runtime] {
 			steps = append(steps, installStep{
 				Tool:    tool,
-				Refusal: fmt.Sprintf("%s needs %s there first — install it on that machine (dross does not install language runtimes)", tool, step.Runtime),
+				Refusal: fmt.Sprintf("%s needs %s there first — install it on this machine (dross installs a language runtime only on a granted host)", tool, step.Runtime),
 			})
 			continue
 		}
-		steps = append(steps, step)
+		steps = append(steps, atReposVersion(step, repoDir))
 	}
 	return steps
-}
-
-// laneInstallSite is which machine this run decided to act on.
-type laneInstallSite struct {
-	// Target is the granted host, nil when the install lands here.
-	Target *remote.Target
-	// Machine is what the transcript calls the side — the host's name, or
-	// "this machine". Every line says which one it acted on, because an
-	// install transcript that did not would leave the reader unable to tell a
-	// provisioned laptop from a provisioned server.
-	Machine string
-	// Gap is the lane's tools that machine is missing, in lane order.
-	Gap []string
-	// Present is every probed binary that machine already has, so a recipe's
-	// runtime prerequisite is answered from the same probe.
-	Present map[string]bool
 }
 
 func testLaneInstall() *cobra.Command {
@@ -105,6 +84,10 @@ func testLaneInstall() *cobra.Command {
 			"Dry-run by default: it prints what it would run and changes nothing. Pass\n" +
 			"--apply to install, and --local to force the install onto this machine\n" +
 			"whichever side the probe found the gap on.\n\n" +
+			"A tool is installed at the version the repo pins, else the one dross ships.\n" +
+			"On the host it goes where `dross remote bootstrap` puts it, and a dross run\n" +
+			"in flight there is left alone and named. A language runtime is never\n" +
+			"installed here: `dross remote bootstrap` does that on the host.\n\n" +
 			"An install command is never guessed: it comes from a built-in recipe or\n" +
 			"from the lane's own `install` line, and a tool with neither is named rather\n" +
 			"than attempted. A declared line needs its own grant — `dross trust\n" +
@@ -134,19 +117,25 @@ func testLaneInstall() *cobra.Command {
 				}
 			}
 
-			site, err := laneInstallTarget(root, repoDir, lane, local)
-			if err != nil {
-				return err
+			if !local {
+				host, steps, err := laneInstallHost(root, p, lane)
+				if err != nil {
+					return err
+				}
+				if host != nil {
+					return installLaneOnHost(root, p, lane, *host, steps, apply)
+				}
 			}
-			if len(site.Gap) == 0 {
+			tools := laneTools(lane)
+			gap, present := localLaneGap(tools)
+			if len(gap) == 0 {
 				// Exit 0. A provisioned machine is the success case, and a verb
 				// that failed on "there was nothing to do" would be one nobody
 				// could put in a script.
-				Printf("lane %s: nothing to install — %s has %s\n",
-					lane.Name, site.Machine, joinTools(testlane.Toolchain(lane.Command, lane.Prepare, lane.Relate, lane.Toolchain)))
+				Printf("lane %s: nothing to install — %s has %s\n", lane.Name, thisMachine, joinTools(tools))
 				return nil
 			}
-			return reportLaneInstall(root, repoDir, lane, site, apply)
+			return reportLaneInstall(root, repoDir, lane, gap, present, apply)
 		},
 	}
 	c.Flags().BoolVar(&apply, "apply", false, "actually install (default is a dry run that changes nothing)")
@@ -154,7 +143,8 @@ func testLaneInstall() *cobra.Command {
 	return c
 }
 
-// laneInstallTarget picks the machine to act on, from ONE probe.
+// laneInstallHost picks the granted host to act on and plans what to do there, from
+// ONE probe. It returns nil when this machine is the one to act on.
 //
 // The default needs no flag to be right (c-6): the gap goes to the side that
 // has it. When the granted host lacks a tool, that is the side the lane would
@@ -170,104 +160,208 @@ func testLaneInstall() *cobra.Command {
 // A probe that failed is never read as an answer. It is returned as an error, so
 // nothing installs on either side: a local install firing on the strength of an
 // unanswered probe would provision the wrong machine on no evidence at all.
-func laneInstallTarget(root, repoDir string, lane project.TestLane, local bool) (laneInstallSite, error) {
-	tools := testlane.Toolchain(lane.Command, lane.Prepare, lane.Relate, lane.Toolchain)
-	probe := append(append([]string{}, tools...), laneInstallRuntimes(tools)...)
-
-	if !local {
-		// Resolved by walking the pool, from the SAME probe the decision is
-		// made on (c-2). Reading the scalar grant and probing it separately is
-		// how this surface came to name a host the run would not have used.
-		_, pool, err := resolveRemoteHost(root, repoDir, probe)
-		if err != nil {
-			host := "the granted host"
-			if pool.Failed != nil {
-				host = pool.Failed.Host
-			}
-			return laneInstallSite{}, fmt.Errorf("cannot decide what lane %q needs: %s did not answer: %w", lane.Name, host, err)
+func laneInstallHost(root string, p *project.Project, lane project.TestLane) (*remote.Target, []bootstrapStep, error) {
+	tools := laneTools(lane)
+	// Resolved by walking the pool, from the SAME probe the decision is made on
+	// (c-2). Reading the scalar grant and probing it separately is how this
+	// surface came to name a host the run would not have used.
+	_, pool, err := resolveRemoteHost(root, filepath.Dir(root), tools, runtimeNames(tools)...)
+	if err != nil {
+		host := "the granted host"
+		if pool.Failed != nil {
+			host = pool.Failed.Host
 		}
-		if pool.Fallback {
-			// A probe that failed is never read as an answer. Installing here
-			// on the strength of an unanswered probe would provision the wrong
-			// machine on no evidence at all.
-			return laneInstallSite{}, fmt.Errorf("cannot decide what lane %q needs: %s", lane.Name, pool.Why)
-		}
-		if len(pool.Candidates) > 0 {
-			// The gap is decided against the candidate the LANE would run on,
-			// not against whichever host answered first. If some candidate
-			// already holds the whole toolchain, that is where the lane goes
-			// and there is no remote gap to fill — installing into the first
-			// host anyway would provision a machine this lane never touches.
-			if holder := laneToolHolder(pool, tools); holder != nil {
-				// The pool has everything this lane needs. Anything left to
-				// install is here.
-				return localLaneInstallSite(probe, tools), nil
-			}
-			// No candidate holds it: the lane runs on the first one and falls
-			// back from there, so that is the side with the gap.
-			c := pool.Candidates[0]
-			gone := map[string]bool{}
-			for _, m := range c.Ready.Missing {
-				gone[m] = true
-			}
-			return laneInstallSite{
-				Target:  c.Target,
-				Machine: c.Target.Host,
-				Gap:     absentTools(tools, gone),
-				Present: presentOf(probe, gone),
-			}, nil
-		}
+		return nil, nil, fmt.Errorf("cannot decide what lane %q needs: %s did not answer: %w", lane.Name, host, err)
 	}
-	return localLaneInstallSite(probe, tools), nil
+	if pool.Fallback {
+		return nil, nil, fmt.Errorf("cannot decide what lane %q needs: %s", lane.Name, pool.Why)
+	}
+	if len(pool.Candidates) == 0 {
+		return nil, nil, nil
+	}
+	// The gap is decided against the candidate the LANE would run on, not against
+	// whichever host answered first. If some candidate already holds the whole
+	// toolchain, that is where the lane goes, and installing into the first host
+	// anyway would provision a machine this lane never touches.
+	if holder := laneToolHolder(pool, tools); holder != nil {
+		steps := planLaneInstall(root, p, lane, holder.Ready)
+		if slices.ContainsFunc(steps, func(s bootstrapStep) bool { return s.changes() || s.Refusal != "" }) {
+			// A tool dross installed there is not at the version it should be, or
+			// there is no telling which version that is.
+			return holder.Target, steps, nil
+		}
+		// The pool has everything this lane needs. Anything left to install is
+		// here.
+		return nil, nil, nil
+	}
+	// No candidate holds it: the lane runs on the first one and falls back from
+	// there, so that is the side with the gap.
+	c := pool.Candidates[0]
+	return c.Target, planLaneInstall(root, p, lane, c.Ready), nil
 }
 
 // laneToolHolder is the first candidate holding every one of tools, or nil.
 //
 // Declared order is the preference, so the first that qualifies wins — the same
 // rule the run applies when it routes the lane.
-func laneToolHolder(pool remotePool, tools []string) *remote.Target {
-	for _, c := range pool.Candidates {
-		gone := map[string]bool{}
-		for _, m := range c.Ready.Missing {
-			gone[m] = true
-		}
-		if len(absentTools(tools, gone)) == 0 {
-			return c.Target
+func laneToolHolder(pool remotePool, tools []string) *poolCandidate {
+	for i, c := range pool.Candidates {
+		if !slices.ContainsFunc(tools, func(tool string) bool { return containsTool(c.Ready.Missing, tool) }) {
+			return &pool.Candidates[i]
 		}
 	}
 	return nil
 }
 
-// localLaneInstallSite is the gap on THIS machine, resolved through the same
-// lookPath the run spawns with.
-func localLaneInstallSite(probe, tools []string) laneInstallSite {
-
-	gone := map[string]bool{}
-	for _, tool := range probe {
-		if _, err := laneLookPath(tool); err != nil {
-			gone[tool] = true
+// planLaneInstall decides what to do on a host about one lane's tools. ready is the
+// host's answer over the tools and the runtimes behind them.
+//
+// Bootstrap's own planner decides about each tool, so the two commands install the
+// same thing at the same version. A language runtime is bootstrap's alone. What
+// needs one that runs there do not get at the pinned version is refused, naming
+// that command: installed with another version, it would be installed again as soon
+// as the runtime is there.
+func planLaneInstall(root string, p *project.Project, lane project.TestLane, ready remote.Readiness) []bootstrapStep {
+	b := bootstrapPlanner{
+		root: root, repoDir: filepath.Dir(root), p: p,
+		missing:   map[string]bool{},
+		installed: map[string]remote.Installed{},
+		verdicts:  map[toolchain.Runtime]runtimeVerdict{},
+	}
+	for _, m := range ready.Missing {
+		b.missing[m] = true
+	}
+	for _, i := range ready.Installed {
+		if i.Kind == remote.InstalledTool {
+			b.installed[i.Name] = i
 		}
 	}
-	return laneInstallSite{
-		Machine: "this machine",
-		Gap:     absentTools(tools, gone),
-		Present: presentOf(probe, gone),
+	tools := laneTools(lane)
+	verdicts := judgeRuntimes(tools, b.repoDir, p.Mutation.Stryker.Workdir, ready)
+	for _, v := range verdicts {
+		b.verdicts[v.Runtime] = v
 	}
+	if strings.TrimSpace(lane.Install) != "" {
+		return b.planLaneLine(lane, tools, verdicts)
+	}
+
+	var steps []bootstrapStep
+	for _, tool := range tools {
+		step := bootstrapStep{Tool: tool, Lane: lane.Name}
+		_, comesWithRuntime := toolRuntimes[tool]
+		there := !b.missing[tool]
+		if comesWithRuntime && there {
+			continue // which version it is, bootstrap and doctor report
+		}
+		rt, _ := runtimeFor(tool)
+		v := b.verdicts[rt]
+		switch {
+		case there && needsBootstrap(v):
+			// It stays until bootstrap has seen to the runtime. A pin of it that
+			// cannot be read is no matter of the runtime's, and is said now.
+			step.Present = true
+			if _, ours := b.installed[tool]; ours {
+				if _, _, err := toolchain.ReadTool(tool, b.repoDir); err != nil {
+					step.Present, step.Refusal = false, err.Error()
+				}
+			}
+		case needsBootstrap(v):
+			step.Refusal = bootstrapFirst(v)
+		case comesWithRuntime:
+			step.Refusal = b.lacksProgram(tool, v)
+		default:
+			b.planTool(&step)
+		}
+		steps = append(steps, step)
+	}
+	return steps
 }
 
-// presentOf inverts a missing set over the probed list.
-func presentOf(probed []string, gone map[string]bool) map[string]bool {
-	present := map[string]bool{}
-	for _, tool := range probed {
-		if !gone[tool] {
+// planLaneLine plans the lane's own install line, ONCE however many tools are
+// missing: it is the lane's line, not one tool's. With none missing there is
+// nothing to do.
+//
+// The line may be what provides a runtime, so one that the repo pins nowhere does
+// not hold it back. One that is pinned does, since bootstrap installs that.
+func (b bootstrapPlanner) planLaneLine(lane project.TestLane, tools []string, verdicts []runtimeVerdict) []bootstrapStep {
+	gap := absentTools(tools, b.missing)
+	if len(gap) == 0 {
+		return nil
+	}
+	step := bootstrapStep{Tool: gap[0], Lane: lane.Name}
+	for _, v := range verdicts {
+		var why *toolchain.Refusal
+		if errors.As(v.Refusal, &why) && why.Unpinned {
+			delete(b.verdicts, v.Runtime) // planLine refuses over it otherwise
+			continue
+		}
+		if needsBootstrap(v) {
+			step.Refusal = bootstrapFirst(v)
+			return []bootstrapStep{step}
+		}
+	}
+	b.planLine(lane, resolveInstall(gap[0], lane.Install), &step)
+	return []bootstrapStep{step}
+}
+
+// needsBootstrap reports whether a runtime has to change on the host, or come
+// there, before a tool is installed with it. The host's own copy will do when the
+// repo pins no version.
+func needsBootstrap(v runtimeVerdict) bool {
+	return v.Installs() || v.Action == runtimeRetire || v.Action == runtimeRefused && !v.OnHost
+}
+
+// bootstrapFirst refuses a step over the runtime v is about.
+func bootstrapFirst(v runtimeVerdict) string {
+	if v.Action == runtimeRefused {
+		return fmt.Sprintf("%s — once that is fixed, `dross remote bootstrap --apply` installs it", v)
+	}
+	return fmt.Sprintf("%s — run `dross remote bootstrap --apply` first, which gives runs there the pinned version", v)
+}
+
+// installLaneOnHost reports steps and, under apply, does them while it holds the
+// host's lock. As bootstrap does, it looks at the host and plans again once it has
+// the lock, and carries out that plan.
+func installLaneOnHost(root string, p *project.Project, lane project.TestLane, t remote.Target, steps []bootstrapStep, apply bool) error {
+	if !apply || !slices.ContainsFunc(steps, bootstrapStep.changes) {
+		return reportBootstrap(t, steps, apply, nil)
+	}
+	unchanged := func(err error) error {
+		return fmt.Errorf("lane %s: nothing was changed on %s: %w", lane.Name, t.Host, err)
+	}
+	t, hold, err := holdForToolchainChange(t, p.Project.Name)
+	if err != nil {
+		return unchanged(err)
+	}
+	defer func() {
+		if err := hold.Release(); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: release the host lock: %v\n", err)
+		}
+	}()
+	ready, err := remoteProbeFn(t, bootstrapProbeSet(laneTools(lane)))
+	if err != nil {
+		return unchanged(err)
+	}
+	return reportBootstrap(t, planLaneInstall(root, p, lane, ready), true, hold)
+}
+
+// localLaneGap is what THIS machine lacks of tools, in lane order, and what it has
+// of them and of the runtimes behind them. It resolves through the same lookPath
+// the run spawns with.
+func localLaneGap(tools []string) (gap []string, present map[string]bool) {
+	present = map[string]bool{}
+	for _, tool := range bootstrapProbeSet(tools) {
+		if _, err := laneLookPath(tool); err == nil {
 			present[tool] = true
+		} else if containsTool(tools, tool) {
+			gap = append(gap, tool)
 		}
 	}
-	return present
+	return gap, present
 }
 
-// reportLaneInstall prints each step and, under --apply, runs the installable
-// ones.
+// reportLaneInstall prints each step on this machine and, under --apply, runs the
+// installable ones. reportBootstrap does that for a host.
 //
 // One failure never aborts the rest, on reportBootstrap's precedent: the steps
 // are independent tools, and stopping at the first would leave a machine
@@ -279,23 +373,23 @@ func presentOf(probed []string, gone map[string]bool) map[string]bool {
 // attempt that did not work; and a tool with no recipe and no install line is a
 // gap in this repo's configuration. Only the first two are non-zero, and only
 // the second is a failure (locked undeclared_exit, c-8).
-func reportLaneInstall(root, repoDir string, lane project.TestLane, site laneInstallSite, apply bool) error {
-	Printf("lane %s on %s — %s\n", lane.Name, site.Machine, bootstrapMode(apply))
+func reportLaneInstall(root, repoDir string, lane project.TestLane, gap []string, present map[string]bool, apply bool) error {
+	Printf("lane %s on %s — %s\n", lane.Name, thisMachine, bootstrapMode(apply))
 	installed, refused, failed, unreported := 0, 0, 0, 0
 
-	for _, s := range laneInstallSteps(lane, site.Gap, site.Present) {
+	for _, s := range laneInstallSteps(repoDir, lane, gap, present) {
 		switch {
 		case s.Refusal != "":
-			Printf("  ✗ %s refused on %s — %s\n", s.Tool, site.Machine, s.Refusal)
+			Printf("  ✗ %s refused on %s — %s\n", s.Tool, thisMachine, s.Refusal)
 			refused++
 		case s.Unknown:
-			Printf("  · %s on %s — %s\n", s.Tool, site.Machine, s.Note)
+			Printf("  · %s on %s — %s\n", s.Tool, thisMachine, s.Note)
 			unreported++
 		case !apply:
-			Printf("  → %s would install on %s: %s\n", s.Tool, site.Machine, installPreview(s))
+			Printf("  → %s would install on %s: %s\n", s.Tool, thisMachine, installPreview(s))
 		default:
-			Printf("  → %s installing on %s: %s\n", s.Tool, site.Machine, installPreview(s))
-			if err := runLaneInstall(root, repoDir, site.Target, lane, s); err != nil {
+			Printf("  → %s installing on %s: %s\n", s.Tool, thisMachine, installPreview(s))
+			if err := runLaneInstall(root, repoDir, lane, s); err != nil {
 				Printf("    ✗ %v\n", err)
 				failed++
 				continue
@@ -306,15 +400,15 @@ func reportLaneInstall(root, repoDir string, lane project.TestLane, site laneIns
 
 	switch {
 	case !apply:
-		Printf("\nDry run — %s was not changed. Re-run with --apply to install.\n", site.Machine)
+		Printf("\nDry run — %s was not changed. Re-run with --apply to install.\n", thisMachine)
 	default:
-		Printf("\n%d installed on %s, %d refused, %d failed.\n", installed, site.Machine, refused, failed)
+		Printf("\n%d installed on %s, %d refused, %d failed.\n", installed, thisMachine, refused, failed)
 	}
 	if unreported > 0 {
 		Printf("%d tool(s) have no install recipe and no install line — add one with `dross test lane edit %s --install \"<cmd>\"`.\n", unreported, lane.Name)
 	}
 	if refused > 0 || failed > 0 {
-		return &ExitCodeError{Code: 1, Err: fmt.Errorf("lane %s: %d tool(s) refused, %d failed — %s is not fully provisioned", lane.Name, refused, failed, site.Machine)}
+		return &ExitCodeError{Code: 1, Err: fmt.Errorf("lane %s: %d tool(s) refused, %d failed — %s is not fully provisioned", lane.Name, refused, failed, thisMachine)}
 	}
 	return nil
 }

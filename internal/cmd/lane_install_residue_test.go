@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/Rivil/dross/internal/project"
-	"github.com/Rivil/dross/internal/remote"
 )
 
 // residueSnapshot reads the two files an install could plausibly cache into —
@@ -45,10 +44,8 @@ func TestAppliedInstallWritesNothingAnywhere(t *testing.T) {
 	t.Run("dross test lane install --apply", func(t *testing.T) {
 		grantedLaneFixture(t, pnpmLane)
 		installLaneLookPath(t, "pnpm")
-		fakeProbe(t, func(_ remote.Target, _ []string) (remote.Readiness, error) {
-			return remote.Readiness{Cores: 8, Missing: []string{"pnpm"}}, nil
-		})
-		installSeamRecorder(t)
+		probeWithRuntimes(t, "pnpm")
+		installs, _ := installSeamRecorder(t)
 		root, err := FindRoot()
 		if err != nil {
 			t.Fatal(err)
@@ -57,6 +54,9 @@ func TestAppliedInstallWritesNothingAnywhere(t *testing.T) {
 
 		if err := runCmd(t, Test(), "lane", "install", "web", "--apply"); err != nil {
 			t.Fatal(err)
+		}
+		if *installs != 1 {
+			t.Fatalf("the fixture installed %d tool(s) on the host, want 1 or it proves nothing", *installs)
 		}
 
 		afterLocal, afterProj := residueSnapshot(t, root)

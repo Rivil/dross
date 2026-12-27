@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,7 +26,7 @@ import (
 //
 //   - the run: remoteProbeFn is the ssh preflight inside resolveTestTarget,
 //     spawnRemote is both the rsync in syncTreeTo and the far-side suite.
-//   - bootstrap: remoteExecFn is the install.
+//   - bootstrap and `dross test lane install`: bootstrapRunFn is the install.
 //
 // Preview is here too. It runs no test, which made "preview spawns nothing" a
 // comfortable thing to write down — but --probe reaches the host through the
@@ -266,6 +268,43 @@ install = "npm i -g markdownlint-cli"`
 	}
 	if !strings.Contains(out, "dross trust --lane-install web") {
 		t.Errorf("the refusal does not name the fix:\n%s", out)
+	}
+}
+
+// TestAnUngrantedLaneInstallSendsNothingToTheHost, asked of ssh itself: a seam this
+// test did not know of would not show up in a count of the ones it does.
+func TestAnUngrantedLaneInstallSendsNothingToTheHost(t *testing.T) {
+	b := newBootHost(t, `[[runtime.test_lane]]
+name = "x"
+match = ["x/**"]
+command = "bespoke test"
+install = 'cp /bin/echo "$GOBIN/bespoke"'`, "no-such-adapter")
+	if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ssh, calls := filepath.Join(b.host.Bin, "ssh"), filepath.Join(b.host.Root, "ssh.log")
+	if err := os.Rename(ssh, ssh+".real"); err != nil {
+		t.Fatal(err)
+	}
+	b.host.Tool(t, "ssh", "#!/bin/sh\necho call >> '"+calls+"'\nexec '"+ssh+".real' \"$@\"\n")
+
+	before := b.disk() // the log of calls would be in it
+	for _, args := range [][]string{{"x"}, {"x", "--apply"}} {
+		out, err := installLane(t, args...)
+		if err == nil || !strings.Contains(err.Error(), "dross trust --lane-install x") {
+			t.Errorf("%v: err = %v, want the refusal and its remedy:\n%s", args, err, out)
+		}
+	}
+	if after := b.disk(); !reflect.DeepEqual(after, before) || b.holds != 0 {
+		t.Errorf("%d lock(s) taken, and the host went from\n%v\nto\n%v", b.holds, before, after)
+	}
+
+	mustGrantLaneInstall(t, "x")
+	if out, err := installLane(t, "x", "--apply"); err != nil {
+		t.Fatalf("granted: %v\n%s", err, out)
+	}
+	if mustRead(t, calls) == "" {
+		t.Error("a granted line did not go through this ssh, so its silence proves nothing")
 	}
 }
 

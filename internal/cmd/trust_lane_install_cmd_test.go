@@ -15,15 +15,16 @@ import (
 	"github.com/Rivil/dross/internal/remote"
 )
 
-// installSeamRecorder stubs BOTH exec seams and returns their call counters, so
+// installSeamRecorder stubs BOTH install seams and returns their call counters, so
 // "nothing was installed" is asserted on counts rather than on the absence of a
-// message.
+// message. The host's seam is behind that host's lock, which gets a stand-in.
 func installSeamRecorder(t *testing.T) (remoteCalls, localCalls *int) {
 	t.Helper()
 	var rn, ln int
-	origRemote, origLocal := remoteExecFn, localInstallFn
-	t.Cleanup(func() { remoteExecFn, localInstallFn = origRemote, origLocal })
-	remoteExecFn = func(remote.Target, []string) (string, error) { rn++; return "", nil }
+	(&fakeHold{}).install(t)
+	stubBootstrapRun(t, func(remote.Target, bootstrapStep) error { rn++; return nil })
+	origLocal := localInstallFn
+	t.Cleanup(func() { localInstallFn = origLocal })
 	localInstallFn = func([]string) error { ln++; return nil }
 	return &rn, &ln
 }
@@ -37,7 +38,7 @@ func TestUngrantedDeclaredLineNeverReachesASeam(t *testing.T) {
 	step := resolveInstall("staticcheck", lane.Install)
 	rn, ln := installSeamRecorder(t)
 
-	if err := runLaneInstall(root, repoDir, nil, lane, step); err == nil {
+	if err := runLaneInstall(root, repoDir, lane, step); err == nil {
 		t.Fatal("an ungranted declared install line was executed")
 	}
 	if *rn != 0 || *ln != 0 {
@@ -47,7 +48,7 @@ func TestUngrantedDeclaredLineNeverReachesASeam(t *testing.T) {
 	if err := runCmd(t, Trust(), "--lane-install", "go"); err != nil {
 		t.Fatalf("dross trust --lane-install: %v", err)
 	}
-	if err := runLaneInstall(root, repoDir, nil, lane, step); err != nil {
+	if err := runLaneInstall(root, repoDir, lane, step); err != nil {
 		t.Fatalf("a granted install line was still refused: %v", err)
 	}
 	if *ln != 1 {
@@ -84,7 +85,7 @@ func TestBuiltInRecipeNeedsNoGrant(t *testing.T) {
 		t.Fatalf("the fixture already holds install grants: %v", l.TrustedLaneInstalls)
 	}
 
-	if err := runLaneInstall(root, repoDir, nil, docs, step); err != nil {
+	if err := runLaneInstall(root, repoDir, docs, step); err != nil {
 		t.Fatalf("a built-in recipe was gated behind a grant: %v", err)
 	}
 	if *ln != 1 {

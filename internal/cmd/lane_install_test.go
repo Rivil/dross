@@ -10,7 +10,7 @@ package cmd
 
 import (
 	"fmt"
-	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -297,18 +297,62 @@ func TestInstallArgvIsTheOneRenderer(t *testing.T) {
 
 // TestLaneInstallReusesTheRemoteSeam: two remote seams means each surface's
 // tests stub a different one, and a test that proved "nothing was installed"
-// would be watching the variable the code does not use.
+// would be watching the variable the code does not use. The one seam is
+// bootstrap's.
 func TestLaneInstallReusesTheRemoteSeam(t *testing.T) {
-	src, err := os.ReadFile("lane_install.go")
+	grantedLaneFixture(t, pnpmLane)
+	probeWithRuntimes(t, "pnpm")
+	_, locals := installSeamRecorder(t)
+	rec := &execRecorder{} // in place of that recorder's host half: this one keeps the argv
+	rec.install(t)
+
+	if err := runCmd(t, Test(), "lane", "install", "web", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	if want := laneInstallRecipes["pnpm"].argv; len(rec.argvs) != 1 || !reflect.DeepEqual(rec.argvs[0], want) {
+		t.Errorf("bootstrap's seam ran %q, want %q alone", rec.argvs, want)
+	}
+	if *locals != 0 {
+		t.Errorf("a host install reached this machine's seam %d time(s)", *locals)
+	}
+	if rec.hold.taken != 1 || rec.hold.released != 1 {
+		t.Errorf("the host lock was taken %d and released %d time(s), want once each", rec.hold.taken, rec.hold.released)
+	}
+}
+
+// TestLocalInstallTakesTheReposPin, and a pin that cannot be read installs nothing.
+func TestLocalInstallTakesTheReposPin(t *testing.T) {
+	laneInstallVerbFixture(t, pnpmLane, nil, []string{"pnpm"})
+	var ran [][]string
+	localInstallFn = func(argv []string) error { // restored by the fixture's cleanup
+		ran = append(ran, argv)
+		return nil
+	}
+	root, err := FindRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := string(src)
-	if !strings.Contains(body, "remoteExecFn") {
-		t.Error("lane_install.go does not reach the existing remote exec seam")
+	pkg := filepath.Join(filepath.Dir(root), "package.json")
+
+	mustWrite(t, pkg, `{"packageManager": "pnpm@9.1.0"}`)
+	if err := runCmd(t, Test(), "lane", "install", "web", "--local", "--apply"); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(body, "= remote.Exec") {
-		t.Error("lane_install.go declares a remote exec seam of its own — there must be exactly one")
+	if want := [][]string{{"npm", "install", "-g", "pnpm@9.1.0"}}; !reflect.DeepEqual(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+	if got := laneInstallRecipes["pnpm"].argv[3]; got != pnpmPin {
+		t.Errorf("the repo's version got into the table: %q", got)
+	}
+
+	ran = nil
+	mustWrite(t, pkg, `{"packageManager": "pnpm@latest"}`)
+	out, err := installLane(t, "web", "--local", "--apply")
+	if err == nil || !strings.Contains(out, "package.json") {
+		t.Errorf("err = %v, want a refusal naming package.json:\n%s", err, out)
+	}
+	if len(ran) != 0 {
+		t.Errorf("ran %q in place of a pin nobody can read", ran)
 	}
 }
 

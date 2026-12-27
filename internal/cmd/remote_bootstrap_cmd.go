@@ -18,17 +18,12 @@ import (
 	"github.com/Rivil/dross/internal/toolchain"
 )
 
-// remoteExecFn is the seam `dross test lane install` installs through on a host.
+// bootstrapRunFn is the seam bootstrap and `dross test lane install` install
+// through on a host: it does one step there and returns what the host printed.
 //
 // A package-level var for the same reason remoteProbeFn is one: installing CHANGES
 // another machine, and every test of it has to be able to assert what it would
-// have run without running it. Production never reassigns it, and it goes through
-// remote.Exec so the argv gets the transport's own quoting rather than a shell
-// line built here (locked install_transport).
-var remoteExecFn = remote.Exec
-
-// bootstrapRunFn is the same seam for bootstrap: it does one step on a host and
-// returns what the host printed.
+// have run without running it. Production never reassigns it.
 var bootstrapRunFn = runBootstrapStep
 
 // toolchainHold is the part of a remote.Hold that a toolchain change needs.

@@ -7,7 +7,12 @@ package cmd
 // catch, and it is the bug that provisions the wrong machine.
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,15 +32,21 @@ func mustGrantLaneInstall(t *testing.T, name string) {
 	}
 }
 
-// failingRemoteExec makes every remote install attempt fail, so a FAILED exec
-// can be told apart from a REFUSED one.
-func failingRemoteExec(t *testing.T) {
+// probeWithRuntimes stubs a host that lacks missing and has every other tool, the
+// runtimes included, and says which version those are.
+func probeWithRuntimes(t *testing.T, missing ...string) {
 	t.Helper()
-	orig := remoteExecFn
-	t.Cleanup(func() { remoteExecFn = orig })
-	remoteExecFn = func(remote.Target, []string) (string, error) {
-		return "", fmt.Errorf("exit status 1")
-	}
+	fakeProbe(t, func(_ remote.Target, asked []string) (remote.Readiness, error) {
+		return withRuntimes(remote.Readiness{Cores: 8, Missing: missing}, asked), nil
+	})
+}
+
+// installLane runs `dross test lane install` and returns its report.
+func installLane(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	var out string
+	err := runCmdCapturing(t, &out, Test(), append([]string{"lane", "install"}, args...)...)
+	return out, err
 }
 
 // laneInstallVerbFixture is a granted repo with one lane whose toolchain is
@@ -48,9 +59,7 @@ func laneInstallVerbFixture(t *testing.T, lanes string, hostMissing, localMissin
 	t.Helper()
 	grantedLaneFixture(t, lanes)
 	installLaneLookPath(t, localMissing...)
-	fakeProbe(t, func(_ remote.Target, _ []string) (remote.Readiness, error) {
-		return remote.Readiness{Cores: 8, Missing: hostMissing}, nil
-	})
+	probeWithRuntimes(t, hostMissing...)
 	return installSeamRecorder(t)
 }
 
@@ -262,18 +271,17 @@ match = ["web/**"]
 command = "pnpm test"
 install = "corepack enable pnpm"`)
 		installLaneLookPath(t, "pnpm")
-		fakeProbe(t, func(_ remote.Target, _ []string) (remote.Readiness, error) {
-			return remote.Readiness{Cores: 8, Missing: []string{"pnpm"}}, nil
-		})
+		probeWithRuntimes(t, "pnpm")
 		mustGrantLaneInstall(t, "web")
-		failingRemoteExec(t)
+		rec := &execRecorder{err: fmt.Errorf("exit status 1")}
+		rec.install(t)
 
 		var out string
 		err := runCmdCapturing(t, &out, Test(), "lane", "install", "web", "--apply")
 		if err == nil {
 			t.Fatal("a failed install exited 0")
 		}
-		if !strings.Contains(out, "0 refused, 1 failed") {
+		if len(rec.argvs) != 1 || !strings.Contains(out, "0 refused, 1 failed") {
 			t.Errorf("a failed exec was not counted as a failure:\n%s", out)
 		}
 	})
@@ -364,5 +372,312 @@ func TestTheOfferedInvocationResolves(t *testing.T) {
 	}
 	if found.Flags().Lookup("apply") == nil || found.Flags().Lookup("local") == nil {
 		t.Error("the resolved command is missing --apply or --local")
+	}
+}
+
+// TestLaneInstallLeavesRuntimesToBootstrap: what needs a runtime that runs on the
+// host do not get at the pinned version is refused, and the refusal names the
+// command that sees to it. The lane's own line runs when the repo pins no version,
+// since it may be what provides the runtime.
+func TestLaneInstallLeavesRuntimesToBootstrap(t *testing.T) {
+	const (
+		bootstrap = "`dross remote bootstrap --apply`"
+		web       = "[[runtime.test_lane]]\nname = \"web\"\nmatch = [\"web/**\"]\n"
+		nodeLane  = web + "command = \"node run.js\"\n"
+		npxLane   = web + "command = \"npx vitest\"\n"
+		pnpm      = web + "command = \"pnpm test\"\n"
+		line      = "install = \"make tools\"\n"
+		two       = "toolchain = [\"pnpm\", \"bespoke\"]\n"
+	)
+	none := remote.RuntimeCopy{}
+	recipe := laneInstallRecipes["pnpm"].argv
+	makeTools := []string{"sh", "-c", "make tools"}
+	for _, tc := range []struct {
+		name        string
+		lane        string
+		missing     []string
+		host, dross remote.RuntimeCopy
+		unpinned    bool
+		ran         []string // nil for a refusal
+		says        []string
+	}{
+		{"node itself", nodeLane, []string{"node"}, none, none, false, nil, []string{"node (lane web) refused", "not on the host", ".nvmrc", bootstrap}},
+		{"node itself, not pinned", nodeLane, []string{"node"}, none, none, true, nil, []string{"add an .nvmrc", bootstrap}},
+		{"a program of node", npxLane, []string{"npx", "node"}, none, none, false, nil, []string{"npx (lane web) refused", "not on the host", bootstrap}},
+		{"a program the host's node lacks", npxLane, []string{"npx"}, has("24.20.0"), none, false, nil, []string{"npx comes with node"}},
+		{"a tool", pnpm, []string{"pnpm", "node"}, none, none, false, nil, []string{"pnpm (lane web) refused", "not on the host", bootstrap}},
+		{"a tool, not pinned", pnpm, []string{"pnpm", "node"}, none, none, true, nil, []string{"add an .nvmrc", bootstrap}},
+		{"a tool, and node is another version", pnpm, []string{"pnpm"}, has("20.1.0"), none, false, nil, []string{"found 20.1.0", bootstrap}},
+		{"a tool, and dross's node is in the way", pnpm, []string{"pnpm"}, has("24.20.0"), has("20.1.0"), false, nil, []string{"found 20.1.0", bootstrap}},
+		{"a tool, and the host's node will do", pnpm, []string{"pnpm"}, has("24.20.0"), none, false, recipe, nil},
+		{"a tool, and nothing says which node", pnpm, []string{"pnpm"}, has("20.1.0"), none, true, recipe, nil},
+		{"a line, not pinned", nodeLane + line, []string{"node"}, none, none, true, makeTools, nil},
+		{"a line, pinned", nodeLane + line, []string{"node"}, none, none, false, nil, []string{"not on the host", bootstrap}},
+		{"a line for two tools runs once", pnpm + two + line, []string{"pnpm", "bespoke"}, has("24.20.0"), none, false, makeTools, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := bootstrapLaneFixture(t, tc.lane, "gremlins")
+			withReleases(t, nil) // looking for a release would panic: no runtime is installed here
+			if tc.unpinned {
+				unpin(t, root, ".nvmrc")
+			}
+			if strings.HasSuffix(tc.lane, line) {
+				mustGrantLaneInstall(t, "web")
+			}
+			fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+				return remote.Readiness{Missing: tc.missing, Runtimes: []remote.RuntimeStatus{{Name: "node", Host: tc.host, Dross: tc.dross}}}, nil
+			})
+			rec := &execRecorder{}
+			rec.install(t)
+
+			dry, dryErr := installLane(t, "web")
+			if len(rec.argvs) != 0 || rec.hold.taken != 0 {
+				t.Errorf("a dry run ran %q and took %d lock(s)", rec.argvs, rec.hold.taken)
+			}
+			out, err := installLane(t, "web", "--apply")
+			if tc.ran != nil {
+				if err != nil || dryErr != nil || !reflect.DeepEqual(rec.argvs, [][]string{tc.ran}) {
+					t.Errorf("ran %q (%v, %v), want %q alone:\n%s", rec.argvs, dryErr, err, tc.ran, out)
+				}
+				return
+			}
+			if len(rec.argvs) != 0 {
+				t.Errorf("ran %q", rec.argvs)
+			}
+			wantExit1(t, dryErr, dry)
+			wantExit1(t, err, out)
+			if !strings.Contains(out, "0 installed, 1 refused, 0 failed") {
+				t.Errorf("want one refusal:\n%s", out)
+			}
+			for _, want := range tc.says {
+				if !strings.Contains(dry, want) || !strings.Contains(out, want) {
+					t.Errorf("missing %q from the dry run\n%s\nor from --apply\n%s", want, dry, out)
+				}
+			}
+		})
+	}
+}
+
+// TestLaneInstallRefusesALineOverPinsThatContradict: that repo does pin node, so
+// the line is not what has to provide it.
+func TestLaneInstallRefusesALineOverPinsThatContradict(t *testing.T) {
+	root := bootstrapLaneFixture(t, pnpmLane+"\ninstall = \"make tools\"", "gremlins")
+	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"engines": {"node": ">=26"}}`)
+	mustGrantLaneInstall(t, "web")
+	probeWithRuntimes(t, "pnpm", "node")
+	rec := &execRecorder{}
+	rec.install(t)
+	out, err := installLane(t, "web", "--apply")
+	wantExit1(t, err, out)
+	if len(rec.argvs) != 0 || !strings.Contains(out, ".nvmrc") || !strings.Contains(out, "package.json") {
+		t.Errorf("ran %q, want a refusal naming both files:\n%s", rec.argvs, out)
+	}
+}
+
+// TestLaneInstallReplacesWhatDrossInstalled: the host has the tool, but the repo's
+// pin has moved since dross put it there. One of the host's own is left alone.
+func TestLaneInstallReplacesWhatDrossInstalled(t *testing.T) {
+	ours := []remote.Installed{{Kind: remote.InstalledTool, Name: "pnpm", Version: "9.0.0", Spec: "pnpm@9.0.0", With: "24.20.0"}}
+	for name, tc := range map[string]struct {
+		installed []remote.Installed
+		want      [][]string
+	}{
+		"dross's":    {ours, [][]string{{"npm", "install", "-g", "pnpm@9.1.0"}}},
+		"the host's": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := bootstrapLaneFixture(t, pnpmLane, "gremlins")
+			mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"packageManager": "pnpm@9.1.0"}`)
+			installLaneLookPath(t)
+			fakeProbe(t, func(_ remote.Target, asked []string) (remote.Readiness, error) {
+				return withRuntimes(remote.Readiness{Installed: tc.installed}, asked), nil
+			})
+			rec := &execRecorder{}
+			rec.install(t)
+			if out, err := installLane(t, "web", "--apply"); err != nil || !reflect.DeepEqual(rec.argvs, tc.want) {
+				t.Errorf("ran %q (%v), want %q:\n%s", rec.argvs, err, tc.want, out)
+			}
+		})
+	}
+}
+
+// TestLaneInstallReportsARefusalOnAHostWithEveryTool: a tool dross installed may be
+// the wrong version by now, and a pin that cannot be read leaves that open. Both
+// machines have every tool, so nothing else would speak of it.
+func TestLaneInstallReportsARefusalOnAHostWithEveryTool(t *testing.T) {
+	tool := func(name, spec, with string) []remote.Installed {
+		_, version, _ := strings.Cut(spec, "@")
+		return []remote.Installed{{Kind: remote.InstalledTool, Name: name, Version: version, Spec: spec, With: with}}
+	}
+	none := remote.RuntimeCopy{}
+	pnpm, staticcheck := tool("pnpm", "pnpm@9.0.0", "24.20.0"), tool("staticcheck", staticcheckPin, "1.27.5")
+	const noPnpm, noModule = `{"packageManager": "pnpm@latest"}`, "module x\n\nrequire (\n"
+	for _, tc := range []struct {
+		name, lanes, lane string
+		file, body        string
+		runtime           remote.RuntimeStatus
+		installed         []remote.Installed
+		refused           bool
+	}{
+		{"packageManager", pnpmLane, "web", "package.json", noPnpm, remote.RuntimeStatus{Name: "node", Host: has("24.20.0")}, pnpm, true},
+		{"packageManager, and node is another version", pnpmLane, "web", "package.json", noPnpm, remote.RuntimeStatus{Name: "node", Host: has("20.1.0")}, pnpm, true},
+		{"go.mod, and the only go is dross's", staticcheckLane, "lint", "go.mod", noModule, remote.RuntimeStatus{Name: "go", Host: none, Dross: has("1.27.5")}, staticcheck, true},
+		{"the host's own tool", pnpmLane, "web", "package.json", noPnpm, remote.RuntimeStatus{Name: "node", Host: has("24.20.0")}, nil, false},
+		{"the host's own tool, and node is another version", pnpmLane, "web", "package.json", noPnpm, remote.RuntimeStatus{Name: "node", Host: has("20.1.0")}, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := bootstrapLaneFixture(t, tc.lanes, "gremlins")
+			mustWrite(t, filepath.Join(filepath.Dir(root), tc.file), tc.body)
+			installLaneLookPath(t)
+			fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+				return remote.Readiness{Runtimes: []remote.RuntimeStatus{tc.runtime}, Installed: tc.installed}, nil
+			})
+			rn, ln := installSeamRecorder(t)
+			for _, args := range [][]string{{tc.lane}, {tc.lane, "--apply"}} {
+				out, err := installLane(t, args...)
+				if *rn != 0 || *ln != 0 {
+					t.Errorf("%v installed: remote=%d local=%d", args, *rn, *ln)
+				}
+				if !tc.refused {
+					if err != nil || !strings.Contains(out, "nothing to install") {
+						t.Errorf("%v: err = %v, want nothing to install:\n%s", args, err, out)
+					}
+					continue
+				}
+				wantExit1(t, err, out)
+				if !strings.Contains(out, "(lane "+tc.lane+") refused") || !strings.Contains(out, tc.file) || !strings.Contains(out, "helicon") {
+					t.Errorf("%v: want a refusal naming %s and the host:\n%s", args, tc.file, out)
+				}
+			}
+		})
+	}
+}
+
+// TestLaneInstallPlansUnderTheLock: the second look, taken with the lock held, is
+// the one that counts, and the lock is let go however it ends.
+func TestLaneInstallPlansUnderTheLock(t *testing.T) {
+	for name, tc := range map[string]struct {
+		missing []string
+		err     error
+		runs    int
+		fails   bool
+	}{
+		"still missing":    {missing: []string{"pnpm"}, runs: 1},
+		"there by now":     {},
+		"node gone by now": {missing: []string{"pnpm", "node"}, fails: true},
+		"no answer":        {err: remote.Classify("ssh", "helicon", 255), fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bootstrapLaneFixture(t, pnpmLane, "gremlins")
+			rec := &execRecorder{}
+			rec.install(t)
+			fakeProbe(t, func(_ remote.Target, asked []string) (remote.Readiness, error) {
+				if rec.hold.taken == 0 {
+					return withRuntimes(remote.Readiness{Missing: []string{"pnpm"}}, asked), nil
+				}
+				return withRuntimes(remote.Readiness{Missing: tc.missing}, asked), tc.err
+			})
+			out, err := installLane(t, "web", "--apply")
+			if len(rec.argvs) != tc.runs || (err != nil) != tc.fails {
+				t.Errorf("ran %q and err = %v, want %d step(s) and a failure %t:\n%s", rec.argvs, err, tc.runs, tc.fails, out)
+			}
+			if tc.err != nil && !(errors.Is(err, remote.ErrTransport) && strings.Contains(err.Error(), "nothing was changed on helicon")) {
+				t.Errorf("err = %v, want the lost connection and that nothing was changed", err)
+			}
+			if rec.hold.taken != 1 || rec.hold.released != 1 {
+				t.Errorf("the lock was taken %d and released %d time(s)", rec.hold.taken, rec.hold.released)
+			}
+		})
+	}
+}
+
+// TestLaneInstallRefusesAHostInUse, whether the run there has the host lock or runs
+// alongside whoever does.
+func TestLaneInstallRefusesAHostInUse(t *testing.T) {
+	for name, start := range map[string]func(remote.Target, remote.HoldEvents) (*remote.Hold, error){
+		"a leg with the lock": remote.Acquire,
+		"a suite without it":  remote.Register,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, staticcheckLane, "no-such-adapter")
+			b.host.NeedFlock(t)
+			b.host.Tool(t, "go", b.goProgram("1.27.5"))
+			if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			run := b.tgt
+			run.Lock.Holder = remote.Holder{Project: "other", RunID: "leg-7"}
+			hold, err := start(run, remote.HoldEvents{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := installLane(t, "lint", "--apply")
+			if err == nil || !strings.Contains(out+err.Error(), "leg-7") {
+				t.Errorf("err = %v, want a refusal that names the run:\n%s", err, out)
+			}
+			b.wantDid(0, 0)
+			if err := hold.Release(); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := installLane(t, "lint", "--apply"); err != nil {
+				t.Fatalf("with the run over: %v\n%s", err, out)
+			}
+			b.wantDid(0, 1)
+		})
+	}
+}
+
+// TestLocalLaneInstallIsThisMachinesOwn: --local runs the installers as the user
+// would. Where they put things is the user's setting, and nothing is recorded.
+func TestLocalLaneInstallIsThisMachinesOwn(t *testing.T) {
+	b := newBootHost(t, staticcheckLane+"\n"+pnpmLane, "no-such-adapter")
+	mustWrite(t, filepath.Join(b.repo, "package.json"), `{"packageManager": "pnpm@9.1.0"}`)
+	for _, name := range []string{"GOBIN", "npm_config_prefix", "NPM_CONFIG_PREFIX"} {
+		t.Setenv(name, "") // which puts it back afterwards
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := filepath.Join(b.host.Root, "local.log")
+	for _, name := range []string{"go", "npm"} {
+		b.host.Tool(t, name, "#!/bin/sh\necho \"${0##*/} $* ${GOBIN-unset} ${npm_config_prefix-unset} ${NPM_CONFIG_PREFIX-unset}\" >> '"+log+"'\n")
+	}
+
+	installLaneLookPath(t, "staticcheck", "pnpm")
+	for _, lane := range []string{"lint", "web"} {
+		if out, err := installLane(t, lane, "--local", "--apply"); err != nil {
+			t.Fatalf("%s: %v\n%s", lane, err, out)
+		}
+	}
+	want := "go install " + staticcheckPin + " unset unset unset\nnpm install -g pnpm@9.1.0 unset unset unset\n"
+	if got := mustRead(t, log); got != want {
+		t.Errorf("this machine ran\n%swant\n%s", got, want)
+	}
+
+	installLaneLookPath(t, "staticcheck", "go")
+	out, err := installLane(t, "lint", "--local", "--apply")
+	wantExit1(t, err, out)
+	if !strings.Contains(out, "staticcheck needs go there first") || mustRead(t, log) != want {
+		t.Errorf("want a refusal naming go, and nothing run:\n%s", out)
+	}
+	b.wantToolchain(false)
+	if b.holds != 0 {
+		t.Error("an install on this machine took the host's lock")
+	}
+}
+
+// TestLaneInstallShowsWhoChoseTheVersion on a host, as bootstrap does.
+func TestLaneInstallShowsWhoChoseTheVersion(t *testing.T) {
+	root := bootstrapLaneFixture(t, pnpmLane, "gremlins")
+	probeWithRuntimes(t, "pnpm")
+	for _, tc := range []struct{ pkg, want string }{
+		{`{}`, pnpmPin + " — " + strings.TrimPrefix(pnpmPin, "pnpm@") + ", the version dross ships"},
+		{`{"packageManager": "pnpm@9.1.0"}`, "pnpm@9.1.0 — 9.1.0, pinned by package.json"},
+	} {
+		mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), tc.pkg)
+		out, err := installLane(t, "web")
+		if err != nil || !slices.Contains(strings.Split(out, "\n"), "  → pnpm (lane web) would install: npm install -g "+tc.want) {
+			t.Errorf("want %q (%v):\n%s", tc.want, err, out)
+		}
 	}
 }

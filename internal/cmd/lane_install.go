@@ -5,8 +5,8 @@ package cmd
 // This file is the DECISION layer both install surfaces share — `dross test
 // lane install` and `dross remote bootstrap`'s lane coverage. It answers one
 // question, purely: given a tool a lane needs and whatever the lane declared,
-// what would dross do about it? Actually doing it is the surfaces' job, through
-// the two seams at the bottom.
+// what would dross do about it? Actually doing it is the surfaces' job: on a host
+// both do it as bootstrap does, and here it goes through the seam at the bottom.
 //
 // The split matters because the two surfaces must never disagree. A lane
 // reported installable by one and refused by the other would send the user
@@ -22,8 +22,8 @@ import (
 	"github.com/Rivil/dross/internal/consent"
 	"github.com/Rivil/dross/internal/localstore"
 	"github.com/Rivil/dross/internal/project"
-	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/testlane"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 // The exact versions the built-in lane recipes install.
@@ -54,11 +54,11 @@ const (
 //   - Line    — the lane declared its own install line, which REPLACES the
 //     built-in recipe for this lane (locked install_recipe_source).
 //   - Refusal — dross will not install it. The tool IS a language runtime, or
-//     needs one the host lacks: version policy and PATH ownership on a machine
-//     dross was merely lent belong to that machine's owner (locked
-//     install_scope_for_lanes). A refusal is a fact about the host, not a
-//     failed attempt, and the two are counted apart because only one of them
-//     has a remedy dross can perform.
+//     needs one this machine lacks, or the repo's pin of it cannot be read. Only
+//     on a granted host does dross install a runtime, and only bootstrap does
+//     (locked runtime_install). A refusal is a fact about the machine or the
+//     repo, not a failed attempt, and the two are counted apart because only one
+//     of them has a remedy dross can perform.
 //   - Unknown — dross knows nothing about the tool and the lane declared
 //     nothing. Reported, never attempted, and deliberately NOT a refusal:
 //     counting it as one would make every repo with lanes and no install lines
@@ -80,7 +80,7 @@ type installStep struct {
 	// what a user writes in project.toml. It is rendered to an argv at exactly
 	// one place (installArgv) and never quoted whole.
 	Line string
-	// Refusal names what the host's owner has to do. Empty unless this step is
+	// Refusal names what somebody has to do first. Empty unless this step is
 	// a refusal, and NEVER set alongside Unknown.
 	Refusal string
 	// Unknown reports that neither a recipe nor a declared line exists.
@@ -104,11 +104,11 @@ type laneInstallRecipe struct {
 	// would be installing a runtime, which is the line install_scope_for_lanes
 	// draws.
 	runtime string
-	// argv installs the tool, given runtime is present. Nil means the tool IS
-	// a runtime and dross never installs it.
+	// argv installs the tool, given runtime is present. Its last word is the
+	// package at the version dross ships. Nil means the tool IS a runtime.
 	argv []string
-	// refusal is the message used when argv is nil. It names what the host's
-	// owner has to install.
+	// refusal is the message used when argv is nil. Only an install on this
+	// machine gets that far: on a host, a runtime is judged against its pin.
 	refusal string
 }
 
@@ -134,14 +134,14 @@ var laneInstallRecipes = map[string]laneInstallRecipe{
 	"pnpm":         {runtime: "node", argv: []string{"npm", "install", "-g", pnpmPin}},
 	"markdownlint": {runtime: "node", argv: []string{"npm", "install", "-g", markdownlintPin}},
 
-	// Runtimes. Refused by name, never installed (locked
-	// install_scope_for_lanes). A lane that genuinely needs one provisioned
-	// writes its own `install` line, which puts the choice with the person who
-	// owns the host rather than with dross.
-	"go":     {refusal: "go is the Go toolchain itself — install it on the host (dross does not install language runtimes)"},
-	"node":   {refusal: "node is the Node runtime itself — install it on the host (dross does not install language runtimes)"},
-	"npx":    {refusal: "npx ships with Node — install Node on the host (dross does not install language runtimes)"},
-	"dotnet": {refusal: "dotnet is the .NET SDK itself — install it on the host (dross does not install language runtimes)"},
+	// Runtimes. Refused by name, never installed from a recipe. On a granted host
+	// bootstrap installs the version the repo pins (locked runtime_install). Here,
+	// a lane that needs one provisioned writes its own `install` line, which puts
+	// the choice with whoever owns the machine.
+	"go":     {refusal: "go is the Go toolchain itself — install it on this machine (dross installs a language runtime only on a granted host)"},
+	"node":   {refusal: "node is the Node runtime itself — install it on this machine (dross installs a language runtime only on a granted host)"},
+	"npx":    {refusal: "npx ships with Node — install Node on this machine (dross installs a language runtime only on a granted host)"},
+	"dotnet": {refusal: "dotnet is the .NET SDK itself — install it on this machine (dross installs a language runtime only on a granted host)"},
 }
 
 // resolveInstall decides what dross would do about one tool, given whatever the
@@ -183,6 +183,23 @@ func resolveInstall(tool, declared string) installStep {
 	return step
 }
 
+// atReposVersion is a built-in recipe's step at the version the repo at repoDir
+// pins, or as it is when the repo pins none. A pin that cannot be read refuses the
+// step: the shipped version must not stand in for the one the repo asks for.
+func atReposVersion(s installStep, repoDir string) installStep {
+	if len(s.Argv) == 0 {
+		return s
+	}
+	pin, pinned, err := toolchain.ReadTool(s.Tool, repoDir)
+	switch {
+	case err != nil:
+		return installStep{Tool: s.Tool, Refusal: err.Error()}
+	case pinned:
+		s.Argv[len(s.Argv)-1] = pin.Spec // resolveInstall's copy, not the table's
+	}
+	return s
+}
+
 // laneInstallable reports whether dross has something it could actually run for
 // this step.
 //
@@ -218,13 +235,13 @@ func installArgv(s installStep) ([]string, error) {
 
 // localInstallFn is the LOCAL install seam.
 //
-// A package-level var for the reason remoteExecFn is one: installing changes a
+// A package-level var for the reason bootstrapRunFn is one: installing changes a
 // machine, and every test has to be able to assert what would have run without
 // running it. Production never reassigns it.
 //
-// It is a second seam only because the machines are genuinely different; the
-// REMOTE half deliberately reuses remoteExecFn rather than declaring one here,
-// so both install surfaces and both of their test suites stub the same variable.
+// It is a second seam only because the machines are genuinely different. On a host
+// both install surfaces go through bootstrapRunFn, so no test of either watches a
+// seam the code does not use.
 var localInstallFn = runInstallLocally
 
 // installStderr is where a failed install's own output goes: this process's
@@ -256,23 +273,18 @@ func printInstallOutput(bin string, out []byte) {
 	}
 }
 
-// runLaneInstall executes one step on the side the caller chose: the granted
-// host when target is non-nil, this machine when it is nil.
-//
-// Both surfaces go through here, so the consent gate is enforced ONCE for both
-// rather than restated at each — a second copy is a second place to forget it,
-// and the thing forgotten would be an unread line from a tracked file running
-// on someone's machine.
+// runLaneInstall executes one step on this machine.
 //
 // The gate covers a DECLARED line only. dross's own built-in recipes are not
 // lines this repo supplied — they are dross's, the same way bootstrap's adapter
 // recipes are — so gating them would ask the user to consent to dross's own
-// code, which teaches them to approve without reading.
+// code, which teaches them to approve without reading. planLine is the same gate
+// for a line on a host.
 //
-// The dry-run default stays the callers': whether to run at all is a decision
+// The dry-run default stays the caller's: whether to run at all is a decision
 // about the invocation, while whether this line MAY run is a decision about the
-// line, and only the second one belongs to a shared helper.
-func runLaneInstall(root, repoDir string, target *remote.Target, lane project.TestLane, s installStep) error {
+// line, and only the second one belongs here.
+func runLaneInstall(root, repoDir string, lane project.TestLane, s installStep) error {
 	if s.Line != "" {
 		state, cerr := consent.LaneInstallConsented(localstore.GrantStore(root), repoDir, lane.Name, consent.LaneInstallLine(lane))
 		if cerr != nil {
@@ -283,13 +295,6 @@ func runLaneInstall(root, repoDir string, target *remote.Target, lane project.Te
 	}
 	argv, err := installArgv(s)
 	if err != nil {
-		return err
-	}
-	if target != nil {
-		out, err := remoteExecFn(*target, argv)
-		if err != nil {
-			printInstallOutput(argv[0], []byte(out))
-		}
 		return err
 	}
 	return localInstallFn(argv)

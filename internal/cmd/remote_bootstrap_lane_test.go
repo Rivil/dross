@@ -10,6 +10,8 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -419,6 +421,93 @@ func TestALaneToolTakesTheReposPin(t *testing.T) {
 	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"packageManager": "pnpm@9.1.0"}`)
 	if out, err := runBootstrap(t); err != nil || !strings.Contains(out, "npm install -g pnpm@9.1.0") {
 		t.Errorf("want the repo's pnpm@9.1.0 (%v):\n%s", err, out)
+	}
+}
+
+// TestLaneInstallAndBootstrapInstallTheSame: the tool is in the toolchain directory
+// and nowhere in the host user's home, and the record does not say which of the two
+// commands put it there.
+func TestLaneInstallAndBootstrapInstallTheSame(t *testing.T) {
+	b := newBootHost(t, staticcheckLane, "no-such-adapter")
+	b.host.Tool(t, "go", b.goProgram("1.27.5"))
+	dir, err := remote.ToolchainDir(b.tgt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "manifest")
+	home := filepath.Join(b.host.Root, "home")
+	mustWrite(t, filepath.Join(home, "go", "bin", "mine"), "the user's own")
+	t.Setenv("HOME", home)
+	homeNow := func() map[string]string {
+		got := b.disk()
+		for path := range got {
+			if path != home && !strings.HasPrefix(path, home+"/") {
+				delete(got, path)
+			}
+		}
+		return got
+	}
+	before := homeNow()
+
+	out, err := installLane(t, "lint", "--apply")
+	if err != nil || !strings.Contains(out, "1 installed, 0 refused, 0 failed") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := b.toolchain("bin"); !slices.Equal(got, []string{"staticcheck"}) {
+		t.Errorf("the toolchain's bin has %v, want staticcheck", got)
+	}
+	if got, want := b.says("staticcheck"), staticcheckPin+" by go 1.27.5"; got != want {
+		t.Errorf("a run gets %q, want %q", got, want)
+	}
+	if after := homeNow(); !reflect.DeepEqual(after, before) {
+		t.Errorf("the host user's home went from\n%v\nto\n%v", before, after)
+	}
+	byLane := mustRead(t, manifest)
+
+	// Bootstrap finds nothing left to do, and does the same from scratch.
+	b.apply()
+	b.wantDid(0, 1)
+	mustClean(t, "--apply")
+	b.apply()
+	b.wantDid(0, 2)
+	if got := mustRead(t, manifest); got != byLane {
+		t.Errorf("bootstrap recorded\n%s\nand the lane install\n%s", got, byLane)
+	}
+}
+
+// TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces, and clean names it, since
+// it may have put something elsewhere.
+func TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces(t *testing.T) {
+	const line = `cp /bin/echo "$GOBIN/bespoke" && echo "$GOBIN $npm_config_prefix" > where`
+	const lane = "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \"bespoke test\"\ninstall = '" + line + "'\n"
+	for name, install := range map[string]func(*testing.T) (string, error){
+		"dross test lane install": func(t *testing.T) (string, error) { return installLane(t, "x", "--apply") },
+		"dross remote bootstrap":  func(t *testing.T) (string, error) { return runBootstrap(t, "--apply") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, lane, "no-such-adapter")
+			// The probe makes do without a workdir only when it asks for a runtime.
+			if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mustGrantLaneInstall(t, "x")
+			if out, err := install(t); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			dir, err := remote.ToolchainDir(b.tgt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := mustRead(t, filepath.Join(b.tgt.Workdir, "where")), dir+"/bin "+dir+"/npm\n"; got != want {
+				t.Errorf("the line was pointed at %q, want %q", got, want)
+			}
+			if got := b.says("bespoke", "it", "runs"); got != "it runs" {
+				t.Errorf("the lane's tool says %q", got)
+			}
+			if out := mustClean(t); !strings.Contains(out, "lane x ran this install line") || !strings.Contains(out, line) {
+				t.Errorf("clean does not name the line:\n%s", out)
+			}
+		})
 	}
 }
 
