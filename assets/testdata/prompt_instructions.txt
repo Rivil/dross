@@ -154,10 +154,16 @@ options.md	dross trust --lane <name>
 options.md	dross test lane install <name>
 options.md	dross test
 options.md	dross remote bootstrap
+options.md	dross remote clean
 options.md	dross test lane add ... --selector <style>
 options.md	dross test lane add|edit --toolchain <binary>
 options.md	dross trust --lane <name> --check
 options.md	dross trust --lane-install <name>
+options.md	dross test lane edit <name> --vouch --relate "<cmd>"
+options.md	dross test lane add ... --vouch --relate "<cmd>"
+options.md	dross ship
+options.md	dross project set runtime.test_exempt docs/**,*.md
+options.md	dross trust --test-exempt
 options.md	dross hooks ensure
 options.md	dross pause --auto
 options.md	dross reentry
