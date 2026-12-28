@@ -8221,3 +8221,21 @@
   line = 46
   accepted_in = "toolchain-pinning"
   category = "const-initializer-arithmetic"
+
+[[accepted]]
+  key = "1dff846972537c21"
+  file = "internal/toolchain/pins.go"
+  op = "CONDITIONALS_NEGATION"
+  text = "case c != ' ' && c != '\\t' && c != '\\r' && c != '\\n':"
+  line = 387
+  accepted_in = "toolchain-pinning"
+  category = "pinning-hand-killed"
+
+[[accepted]]
+  key = "86e32e73650bacfd"
+  file = "internal/remote/toolchain_status.go"
+  op = "CONDITIONALS_BOUNDARY"
+  text = "if !utf8.ValidString(v) || strings.IndexFunc(v, func(r rune) bool { return notPrintable(r) && !strings.ContainsRune(also, r) }) >= 0 {"
+  line = 231
+  accepted_in = "toolchain-pinning"
+  category = "pinning-hand-killed"

@@ -1,6 +1,6 @@
 {
   "phase": "toolchain-pinning",
-  "generated_at": "2026-12-27T17:45:55.133184Z",
+  "generated_at": "2026-12-28T11:58:46.45553Z",
   "languages": [
     {
       "name": "go",
@@ -36,11 +36,11 @@
       ],
       "mutation": {
         "Tool": "gremlins",
-        "Killed": 1990,
-        "Survived": 116,
+        "Killed": 2045,
+        "Survived": 112,
         "Timeout": 0,
         "Errors": 0,
-        "Score": 0.9449192782526116,
+        "Score": 0.9480760315252665,
         "Surviving": [
           {
             "File": "internal/cmd/doctor.go",
@@ -239,7 +239,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1406,
+            "Line": 1409,
             "Column": 17,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -252,7 +252,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1409,
+            "Line": 1412,
             "Column": 17,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -265,7 +265,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1503,
+            "Line": 1512,
             "Column": 11,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -278,7 +278,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1525,
+            "Line": 1534,
             "Column": 14,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -291,7 +291,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1584,
+            "Line": 1593,
             "Column": 9,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -304,7 +304,7 @@
           },
           {
             "File": "internal/cmd/doctor.go",
-            "Line": 1604,
+            "Line": 1613,
             "Column": 11,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -343,7 +343,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 308,
+            "Line": 325,
             "Column": 23,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -356,7 +356,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 362,
+            "Line": 382,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -369,7 +369,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 418,
+            "Line": 438,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -382,7 +382,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 418,
+            "Line": 438,
             "Column": 41,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -395,7 +395,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 422,
+            "Line": 442,
             "Column": 16,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -408,7 +408,7 @@
           },
           {
             "File": "internal/cmd/remote_bootstrap.go",
-            "Line": 422,
+            "Line": 442,
             "Column": 45,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -418,110 +418,6 @@
             "Key": "c899953a93f8f95b",
             "Lifecycle": "accepted",
             "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
-          },
-          {
-            "File": "internal/cmd/remote_toolchain.go",
-            "Line": 18,
-            "Column": 98,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "7c8bb71d61f52b60",
-            "Lifecycle": "accepted",
-            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
-          },
-          {
-            "File": "internal/cmd/remote_toolchain.go",
-            "Line": 115,
-            "Column": 16,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "b62314b6678f515c",
-            "Lifecycle": "accepted",
-            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
-          },
-          {
-            "File": "internal/cmd/remote_toolchain.go",
-            "Line": 117,
-            "Column": 15,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "a97a5fb52fa52c05",
-            "Lifecycle": "accepted",
-            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
-          },
-          {
-            "File": "internal/cmd/test.go",
-            "Line": 1100,
-            "Column": 11,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "9d1ffa3b19fba48d",
-            "Lifecycle": "accepted",
-            "Note": "gremlins attributes no go-cover block to a bare switch{}/select{} case-condition, so each arm reports NOT_COVERED even when a test drives it — a tooling attribution limit, not a test gap (see dross_gremlins_switchcase_ceiling). The host-lock arms here are each asserted: verify.go scheduledReason/status arms by TestStatusNamesWhatAScheduledRunWaitsOn, TestScheduledByOwnRunIDIsNotWaiting, TestScheduledWithFreeLockSaysNotStarted, TestEmptyRecordIsNamedAsSuch, TestLockReadErrorKeepsStatusUseful and TestStatusPointsAFinishedRunAtTheCollectVerb; test.go holdHostForSuite arms by TestExpiredWaitSpawnsAnywayNamingTheHolder, TestMissingFlockWarnsAndRuns and TestTestHoldsAcrossSyncAndSuite; doctor.go reportHostLock arms by TestDoctorReportsMissingFlockAsHostTool, TestDoctorNamesTheCurrentHolder and TestDoctorFreeLockIsOneLine; hold.go event arms by TestMissingFlockIsNamed, TestAcquirePrintsTheHolderOnce, TestAcquireExpiredRunsAlongside and TestReleaseClosesStdinThenWaits (the 2s select timeout); lock.go LockPrelude wait forms by TestLockPreludeWaitForms and TestRealBoundedWaitRunsAlongside, and ParseLockStatus arms value-by-value by TestParseLockStatus."
-          },
-          {
-            "File": "internal/cmd/test.go",
-            "Line": 1426,
-            "Column": 14,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "bb3d96dda1769149",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
-          },
-          {
-            "File": "internal/cmd/test_lane_install.go",
-            "Line": 382,
-            "Column": 18,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "01c1a84fcf199fc2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins marks switch-case condition lines NOT COVERED even though the suite provably executes them — go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block. Proven by TestAttributionCeilingIsReal (internal/mutation/ceiling_test.go). No test can kill it."
-          },
-          {
-            "File": "internal/cmd/test_lane_install.go",
-            "Line": 387,
-            "Column": 14,
-            "Op": "INCREMENT_DECREMENT",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "inherited",
-            "Key": "19e8ebed14b98fde",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/cmd/test_lane_install.go",
-            "Line": 394,
-            "Column": 11,
-            "Op": "INCREMENT_DECREMENT",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "inherited",
-            "Key": "ef139ed4e5e0dc0b",
-            "Lifecycle": "in-diff",
-            "Note": ""
           },
           {
             "File": "internal/cmd/remote_bootstrap_cmd.go",
@@ -745,6 +641,84 @@
             "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
           },
           {
+            "File": "internal/cmd/remote_toolchain.go",
+            "Line": 18,
+            "Column": 98,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "7c8bb71d61f52b60",
+            "Lifecycle": "accepted",
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
+          },
+          {
+            "File": "internal/cmd/remote_toolchain.go",
+            "Line": 120,
+            "Column": 16,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "b62314b6678f515c",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
+          },
+          {
+            "File": "internal/cmd/remote_toolchain.go",
+            "Line": 129,
+            "Column": 15,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "a97a5fb52fa52c05",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
+          },
+          {
+            "File": "internal/cmd/test.go",
+            "Line": 1100,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "9d1ffa3b19fba48d",
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a bare switch{}/select{} case-condition, so each arm reports NOT_COVERED even when a test drives it — a tooling attribution limit, not a test gap (see dross_gremlins_switchcase_ceiling). The host-lock arms here are each asserted: verify.go scheduledReason/status arms by TestStatusNamesWhatAScheduledRunWaitsOn, TestScheduledByOwnRunIDIsNotWaiting, TestScheduledWithFreeLockSaysNotStarted, TestEmptyRecordIsNamedAsSuch, TestLockReadErrorKeepsStatusUseful and TestStatusPointsAFinishedRunAtTheCollectVerb; test.go holdHostForSuite arms by TestExpiredWaitSpawnsAnywayNamingTheHolder, TestMissingFlockWarnsAndRuns and TestTestHoldsAcrossSyncAndSuite; doctor.go reportHostLock arms by TestDoctorReportsMissingFlockAsHostTool, TestDoctorNamesTheCurrentHolder and TestDoctorFreeLockIsOneLine; hold.go event arms by TestMissingFlockIsNamed, TestAcquirePrintsTheHolderOnce, TestAcquireExpiredRunsAlongside and TestReleaseClosesStdinThenWaits (the 2s select timeout); lock.go LockPrelude wait forms by TestLockPreludeWaitForms and TestRealBoundedWaitRunsAlongside, and ParseLockStatus arms value-by-value by TestParseLockStatus."
+          },
+          {
+            "File": "internal/cmd/test.go",
+            "Line": 1426,
+            "Column": 14,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "bb3d96dda1769149",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
+          },
+          {
+            "File": "internal/cmd/test_lane_install.go",
+            "Line": 385,
+            "Column": 18,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "01c1a84fcf199fc2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins marks switch-case condition lines NOT COVERED even though the suite provably executes them — go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block. Proven by TestAttributionCeilingIsReal (internal/mutation/ceiling_test.go). No test can kill it."
+          },
+          {
             "File": "internal/pincheck/bump.go",
             "Line": 79,
             "Column": 15,
@@ -756,136 +730,6 @@
             "Key": "d7da56e5551ee67b",
             "Lifecycle": "accepted",
             "Note": "gremlins reports these lines NOT COVERED although the test suite provably executes them. Proven by TestAttributionCeilingIsReal in internal/mutation/ceiling_test.go: a live `go test -coverprofile` run over the internal/mutation/testdata/ceiling fixture reports count\u003e=1 on a switch-case condition line, while the gremlins report recorded for that same fixture marks the same line NOT COVERED. go-cover's block for a case arm begins at the colon, so the condition's own columns belong to no block, and gremlins — which only builds mutants on lines the profile shows as covered — concludes the line never ran. These entries are switch-case conditions, and code after a closure on the closure's own line. A closure's body is not one of them: it has a coverage block of its own, so a test can run it and kill its mutants. Adding tests cannot kill them, because the tests already run them."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1168,
-            "Column": 12,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "cfe3741c8c0ef9a8",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1170,
-            "Column": 11,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "421a488234549be2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1170,
-            "Column": 31,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "421a488234549be2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1170,
-            "Column": 45,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "421a488234549be2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1170,
-            "Column": 59,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "421a488234549be2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1170,
-            "Column": 73,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "421a488234549be2",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1174,
-            "Column": 11,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "394b2fc32d7aa079",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1174,
-            "Column": 31,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "394b2fc32d7aa079",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/remote.go",
-            "Line": 1174,
-            "Column": 45,
-            "Op": "CONDITIONALS_NEGATION",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "inherited",
-            "Key": "394b2fc32d7aa079",
-            "Lifecycle": "accepted",
-            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
-          },
-          {
-            "File": "internal/remote/toolchainuse.go",
-            "Line": 46,
-            "Column": 24,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "2556ae7f29f6e3cf",
-            "Lifecycle": "accepted",
-            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
           },
           {
             "File": "internal/remote/hold.go",
@@ -1187,6 +1031,123 @@
             "Note": "gremlins attributes no go-cover block to a switch case-condition, so it reports the arm NOT_COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-17 by applying each of these mutants by hand (go test -overlay), one at a time: every one was killed. verify_outcome.go judgeRun and judgeEnded by TestDocsQuoteWhatStatusPrints, TestDetachOverARecordedRun, TestRefusedCollectRemovesNothing and TestCollectScoresTheRunsOwnTree; verify.go by TestFailedDispatchIsCancelled, TestTreeMadeAfterTheCancelIsSwept and TestCollectScoresTheRunsOwnTree; deps.go by TestUnchangedLockfileInstallsOnce and TestHooksRunInTheInstallsOrder; gitsync.go by TestWorktreeTreeStepProtectsTheHostsGit; lock.go by TestLockProbeReadsTheHost; hold.go by TestAcquireHeartbeatsWhileWaiting and TestHeartbeatNamesWhoHoldsTheLockNow."
           },
           {
+            "File": "internal/remote/remote.go",
+            "Line": 1168,
+            "Column": 12,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "cfe3741c8c0ef9a8",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1170,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1170,
+            "Column": 31,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1170,
+            "Column": 45,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1170,
+            "Column": 59,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1170,
+            "Column": 73,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "421a488234549be2",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1174,
+            "Column": 11,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1174,
+            "Column": 31,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
+            "File": "internal/remote/remote.go",
+            "Line": 1174,
+            "Column": 45,
+            "Op": "CONDITIONALS_NEGATION",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "inherited",
+            "Key": "394b2fc32d7aa079",
+            "Lifecycle": "accepted",
+            "Note": "gremlins reports a switch{} case-condition as NOT-COVERED even when a test exercises that arm — a go-cover attribution limit, not a test gap. Classify's arms are asserted code-by-code in TestClassifyReadsTheCodeNotTheProse and TestClassifyKeepsTransportApartFromTheProgram."
+          },
+          {
             "File": "internal/remote/runtree.go",
             "Line": 144,
             "Column": 16,
@@ -1201,7 +1162,7 @@
           },
           {
             "File": "internal/remote/toolchain_install.go",
-            "Line": 73,
+            "Line": 75,
             "Column": 11,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1214,7 +1175,7 @@
           },
           {
             "File": "internal/remote/toolchain_status.go",
-            "Line": 222,
+            "Line": 231,
             "Column": 130,
             "Op": "CONDITIONALS_BOUNDARY",
             "Snippet": "",
@@ -1222,12 +1183,12 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "86e32e73650bacfd",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
           },
           {
             "File": "internal/remote/toolchain_status.go",
-            "Line": 222,
+            "Line": 231,
             "Column": 130,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1240,7 +1201,7 @@
           },
           {
             "File": "internal/remote/toolchain_tools.go",
-            "Line": 47,
+            "Line": 50,
             "Column": 17,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1253,7 +1214,7 @@
           },
           {
             "File": "internal/remote/toolchain_tools.go",
-            "Line": 47,
+            "Line": 50,
             "Column": 38,
             "Op": "CONDITIONALS_NEGATION",
             "Snippet": "",
@@ -1266,7 +1227,7 @@
           },
           {
             "File": "internal/remote/toolchain_tools.go",
-            "Line": 51,
+            "Line": 54,
             "Column": 72,
             "Op": "ARITHMETIC_BASE",
             "Snippet": "",
@@ -1278,82 +1239,17 @@
             "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
           },
           {
-            "File": "internal/toolchain/tools.go",
-            "Line": 88,
-            "Column": 69,
+            "File": "internal/remote/toolchainuse.go",
+            "Line": 46,
+            "Column": 24,
             "Op": "ARITHMETIC_BASE",
             "Snippet": "",
             "NotCovered": true,
             "Placement": "no-block",
             "Origin": "in-hunk",
-            "Key": "3fc103626fcb731d",
+            "Key": "2556ae7f29f6e3cf",
             "Lifecycle": "accepted",
-            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
-          },
-          {
-            "File": "internal/toolchain/tools.go",
-            "Line": 88,
-            "Column": 49,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "3fc103626fcb731d",
-            "Lifecycle": "accepted",
-            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
-          },
-          {
-            "File": "internal/toolchain/tools.go",
-            "Line": 89,
-            "Column": 68,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "e57fe7fdc314bedb",
-            "Lifecycle": "accepted",
-            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
-          },
-          {
-            "File": "internal/toolchain/tools.go",
-            "Line": 89,
-            "Column": 48,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "no-block",
-            "Origin": "in-hunk",
-            "Key": "e57fe7fdc314bedb",
-            "Lifecycle": "accepted",
-            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
-          },
-          {
-            "File": "internal/toolchain/noderange.go",
-            "Line": 70,
-            "Column": 10,
-            "Op": "INVERT_NEGATIVES",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "9cb56a3186721493",
-            "Lifecycle": "in-diff",
-            "Note": ""
-          },
-          {
-            "File": "internal/toolchain/noderange.go",
-            "Line": 70,
-            "Column": 10,
-            "Op": "ARITHMETIC_BASE",
-            "Snippet": "",
-            "NotCovered": true,
-            "Placement": "test-gap",
-            "Origin": "in-hunk",
-            "Key": "f747324ca7045ae6",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Note": "A package-level declaration initializer — a const, or a var whose composite literal is built at init — is evaluated before any instrumented statement runs, so go-cover emits no coverage block for its line at all: not a block with count 0, no block. Gremlins only builds and runs mutants on lines the profile shows as covered, so such a line's mutant is never compiled, never run, and can never be killed by any test a caller could write. Proven by TestConstInitializerHasNoCoverageBlock in internal/mutation/ceiling_test.go (the fixture's const line sits in no block while its statement lines do) and by TestNoCoverageBlockIsNotACoverageGap in internal/survivor/evidence_test.go, which pins the distinction from an ordinary coverage gap — a gap is a block that never ran, and a test can close it. Distinct from the attribution ceiling: there the line runs and the tool disagrees; here the line is structurally uninstrumentable."
           },
           {
             "File": "internal/toolchain/noderange.go",
@@ -1508,8 +1404,8 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "1dff846972537c21",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
           },
           {
             "File": "internal/toolchain/pins.go",
@@ -1521,8 +1417,8 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "1dff846972537c21",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
           },
           {
             "File": "internal/toolchain/pins.go",
@@ -1534,8 +1430,8 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "1dff846972537c21",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
           },
           {
             "File": "internal/toolchain/pins.go",
@@ -1547,11 +1443,63 @@
             "Placement": "no-block",
             "Origin": "in-hunk",
             "Key": "1dff846972537c21",
-            "Lifecycle": "in-diff",
-            "Note": ""
+            "Lifecycle": "accepted",
+            "Note": "gremlins attributes no go-cover block to a switch case-condition, nor to an expression that follows a closure on the closure's own line (toolchain_status.go readable), so it reports each of these NOT COVERED although a test drives it: a tooling limit, not a test gap. Checked on 2026-12-27 by applying each mutant by hand (go test -overlay), one at a time, in a clone of b86611ce, with the unmutated files green under the same tests: every one was killed. doctor.go and remote_toolchain.go by TestDoctorJudgesTheRuntimeBehindALanesTool; lane_install.go by TestLocalLaneInstallIsThisMachinesOwn; remote_bootstrap.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapApplyFollowsAMovedPin and TestPlanJudgesAToolByItsRecord; remote_bootstrap_cmd.go by TestBootstrapInstallRefusalIsLaneScoped, TestLaneInstallReusesTheRemoteSeam, TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone, TestBootstrapApplyWithABadChecksum, TestBootstrapApplyIsDoneOnce, TestBootstrapDryRunClosingMessage and TestAnUngrantedLaneInstallSendsNothingToTheHost; hold.go by TestHoldSessionDiesWithItsStdin and TestAcquireWaitsUntilTheSessionHasSettled, which hang until the test timeout; toolchain_install.go by TestInstallPutsARuntimeInUse; toolchain_status.go by TestRemovalTakesTheToolchainAndNothingElse; toolchain_tools.go by TestAToolLandsInTheToolchainWhateverTheUserHasSet; pins.go by TestGoPin and TestDotnetPin."
+          },
+          {
+            "File": "internal/toolchain/tools.go",
+            "Line": 88,
+            "Column": 69,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3fc103626fcb731d",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/toolchain/tools.go",
+            "Line": 88,
+            "Column": 49,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "3fc103626fcb731d",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/toolchain/tools.go",
+            "Line": 89,
+            "Column": 68,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e57fe7fdc314bedb",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
+          },
+          {
+            "File": "internal/toolchain/tools.go",
+            "Line": 89,
+            "Column": 48,
+            "Op": "ARITHMETIC_BASE",
+            "Snippet": "",
+            "NotCovered": true,
+            "Placement": "no-block",
+            "Origin": "in-hunk",
+            "Key": "e57fe7fdc314bedb",
+            "Lifecycle": "accepted",
+            "Note": "Non-viable: gremlins ARITHMETIC_BASE turns + into - on a string concatenation, and Go rejects - on strings, so the mutant never compiles and no test can kill it. Proven by TestStringMinusIsNonViable in internal/mutation/nonviable_test.go, which type-checks the swap with go/types and asserts the operator error. Covering the branch would only turn it NOT VIABLE. Whether a test runs that branch is a separate question, and it is tracked as a coverage finding in the phase's verify.toml, not here."
           }
         ],
-        "NotCovered": 116
+        "NotCovered": 112
       },
       "file_results": {
         "cmd/pincheck/main.go": {
@@ -1563,17 +1511,18 @@
           "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
           "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
           "measured_at": "2026-12-27T16:25:28.413861Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/cmd/doctor.go": {
-          "killed": 194,
+          "killed": 195,
           "survived": 21,
           "timeout": 0,
           "errors": 0,
           "not_covered": 21,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/lane_install.go": {
@@ -1582,9 +1531,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_bootstrap.go": {
@@ -1593,9 +1542,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 6,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_bootstrap_cmd.go": {
@@ -1604,9 +1553,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 17,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_clean.go": {
@@ -1615,9 +1564,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_grant.go": {
@@ -1626,9 +1575,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_pool.go": {
@@ -1637,20 +1586,20 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_toolchain.go": {
-          "killed": 14,
+          "killed": 17,
           "survived": 3,
           "timeout": 0,
           "errors": 0,
           "not_covered": 3,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/test.go": {
@@ -1659,20 +1608,20 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/cmd/test_lane_install.go": {
-          "killed": 48,
-          "survived": 3,
+          "killed": 52,
+          "survived": 1,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 3,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "not_covered": 1,
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/pincheck/bump.go": {
@@ -1684,7 +1633,8 @@
           "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
           "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
           "measured_at": "2026-12-27T16:25:28.413861Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/hold.go": {
           "killed": 45,
@@ -1692,9 +1642,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 15,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/lock.go": {
@@ -1703,9 +1653,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 8,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/remote.go": {
@@ -1714,9 +1664,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 9,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/runtree.go": {
@@ -1725,20 +1675,20 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 1,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchain.go": {
-          "killed": 65,
+          "killed": 73,
           "survived": 0,
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchain_clean.go": {
@@ -1747,42 +1697,42 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchain_install.go": {
-          "killed": 127,
+          "killed": 149,
           "survived": 1,
           "timeout": 0,
           "errors": 0,
           "not_covered": 1,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchain_status.go": {
-          "killed": 50,
+          "killed": 52,
           "survived": 2,
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchain_tools.go": {
-          "killed": 126,
+          "killed": 139,
           "survived": 3,
           "timeout": 0,
           "errors": 0,
           "not_covered": 3,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/toolchainuse.go": {
@@ -1791,9 +1741,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 1,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/remote/workdir_clean.go": {
@@ -1802,20 +1752,20 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/toolchain/noderange.go": {
-          "killed": 45,
-          "survived": 8,
+          "killed": 47,
+          "survived": 6,
           "timeout": 0,
           "errors": 0,
-          "not_covered": 8,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "not_covered": 6,
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/toolchain/pins.go": {
@@ -1824,9 +1774,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 9,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/toolchain/release.go": {
@@ -1835,9 +1785,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         },
         "internal/toolchain/tools.go": {
@@ -1846,9 +1796,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 4,
-          "tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb",
-          "commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-          "measured_at": "2026-12-27T16:25:28.413861Z",
+          "tree": "177ff3138fe913d875e84b45f402379f4822168d",
+          "commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+          "measured_at": "2026-12-28T11:00:23.262654Z",
           "measured_on": "helicon"
         }
       },
@@ -1928,6 +1878,8 @@
       ".dross/phases/toolchain-pinning/panel/verification.md",
       ".dross/phases/toolchain-pinning/plan.toml",
       ".dross/phases/toolchain-pinning/spec.toml",
+      ".dross/phases/toolchain-pinning/tests.json",
+      ".dross/phases/toolchain-pinning/verify.toml",
       ".dross/project.toml",
       ".dross/survivors.toml",
       "ARCHITECTURE.md",
@@ -2020,7 +1972,7 @@
         },
         {
           "start": 7406,
-          "end": 7525
+          "end": 7550
         }
       ],
       ".dross/phases/remote-toolchain-install/spec.toml": [
@@ -2042,7 +1994,7 @@
       ".dross/phases/toolchain-pinning/changes.json": [
         {
           "start": 1,
-          "end": 1273
+          "end": 1465
         }
       ],
       ".dross/phases/toolchain-pinning/live-check.md": [
@@ -2078,7 +2030,7 @@
       ".dross/phases/toolchain-pinning/plan.toml": [
         {
           "start": 1,
-          "end": 460
+          "end": 514
         }
       ],
       ".dross/phases/toolchain-pinning/spec.toml": [
@@ -2087,10 +2039,32 @@
           "end": 117
         }
       ],
+      ".dross/phases/toolchain-pinning/tests.json": [
+        {
+          "start": 1,
+          "end": 3943
+        }
+      ],
+      ".dross/phases/toolchain-pinning/verify.toml": [
+        {
+          "start": 1,
+          "end": 205
+        }
+      ],
       ".dross/project.toml": [
         {
           "start": 3,
           "end": 3
+        }
+      ],
+      ".dross/survivors.toml": [
+        {
+          "start": 93,
+          "end": 96
+        },
+        {
+          "start": 7873,
+          "end": 8223
         }
       ],
       "ARCHITECTURE.md": [
@@ -2240,15 +2214,15 @@
         },
         {
           "start": 1385,
-          "end": 1421
+          "end": 1430
         },
         {
-          "start": 1498,
-          "end": 1501
+          "start": 1507,
+          "end": 1510
         },
         {
-          "start": 1568,
-          "end": 1568
+          "start": 1577,
+          "end": 1577
         }
       ],
       "internal/cmd/doctor_lane_toolchain_test.go": [
@@ -2268,7 +2242,7 @@
         },
         {
           "start": 572,
-          "end": 795
+          "end": 851
         }
       ],
       "internal/cmd/hermetic_env_test.go": [
@@ -2462,101 +2436,101 @@
         },
         {
           "start": 35,
-          "end": 42
+          "end": 43
         },
         {
-          "start": 57,
-          "end": 64
+          "start": 58,
+          "end": 65
         },
         {
-          "start": 66,
-          "end": 69
+          "start": 67,
+          "end": 70
         },
         {
-          "start": 78,
-          "end": 80
+          "start": 79,
+          "end": 82
         },
         {
-          "start": 84,
-          "end": 88
+          "start": 86,
+          "end": 90
         },
         {
-          "start": 109,
-          "end": 110
+          "start": 111,
+          "end": 112
         },
         {
-          "start": 112,
-          "end": 113
+          "start": 114,
+          "end": 115
         },
         {
-          "start": 120,
-          "end": 122
+          "start": 122,
+          "end": 124
         },
         {
-          "start": 129,
-          "end": 129
+          "start": 131,
+          "end": 131
         },
         {
-          "start": 136,
-          "end": 136
+          "start": 138,
+          "end": 138
         },
         {
-          "start": 139,
-          "end": 139
+          "start": 141,
+          "end": 141
         },
         {
-          "start": 145,
-          "end": 145
+          "start": 147,
+          "end": 147
         },
         {
-          "start": 171,
-          "end": 176
+          "start": 173,
+          "end": 178
         },
         {
-          "start": 181,
-          "end": 186
+          "start": 183,
+          "end": 188
         },
         {
-          "start": 189,
-          "end": 197
+          "start": 191,
+          "end": 199
         },
         {
-          "start": 200,
-          "end": 212
+          "start": 202,
+          "end": 214
         },
         {
-          "start": 214,
-          "end": 224
+          "start": 216,
+          "end": 226
         },
         {
-          "start": 227,
-          "end": 227
+          "start": 229,
+          "end": 229
         },
         {
-          "start": 233,
-          "end": 371
+          "start": 235,
+          "end": 391
         },
         {
-          "start": 376,
-          "end": 389
+          "start": 396,
+          "end": 409
         },
         {
-          "start": 394,
-          "end": 416
+          "start": 414,
+          "end": 436
         },
         {
-          "start": 418,
-          "end": 423
+          "start": 438,
+          "end": 443
         },
         {
-          "start": 425,
-          "end": 425
+          "start": 445,
+          "end": 445
         }
       ],
       "internal/cmd/remote_bootstrap_apply_test.go": [
         {
           "start": 1,
-          "end": 649
+          "end": 898
         }
       ],
       "internal/cmd/remote_bootstrap_cmd.go": [
@@ -2786,7 +2760,7 @@
         },
         {
           "start": 364,
-          "end": 596
+          "end": 720
         }
       ],
       "internal/cmd/remote_bootstrap_pool_test.go": [
@@ -2980,7 +2954,7 @@
       "internal/cmd/remote_toolchain.go": [
         {
           "start": 1,
-          "end": 202
+          "end": 228
         }
       ],
       "internal/cmd/remote_toolchain_e2e_test.go": [
@@ -2998,7 +2972,7 @@
       "internal/cmd/remote_toolchain_test.go": [
         {
           "start": 1,
-          "end": 231
+          "end": 324
         }
       ],
       "internal/cmd/test.go": [
@@ -3150,42 +3124,38 @@
         },
         {
           "start": 280,
-          "end": 296
+          "end": 299
         },
         {
-          "start": 298,
-          "end": 327
+          "start": 301,
+          "end": 330
         },
         {
-          "start": 329,
-          "end": 343
-        },
-        {
-          "start": 345,
-          "end": 345
+          "start": 332,
+          "end": 346
         },
         {
           "start": 348,
-          "end": 354
+          "end": 348
         },
         {
-          "start": 356,
+          "start": 351,
           "end": 357
         },
         {
-          "start": 360,
+          "start": 359,
           "end": 360
         },
         {
           "start": 363,
-          "end": 364
+          "end": 363
         },
         {
-          "start": 376,
-          "end": 377
+          "start": 366,
+          "end": 367
         },
         {
-          "start": 380,
+          "start": 379,
           "end": 380
         },
         {
@@ -3201,20 +3171,24 @@
           "end": 389
         },
         {
-          "start": 391,
+          "start": 392,
           "end": 392
         },
         {
-          "start": 403,
-          "end": 403
+          "start": 394,
+          "end": 395
         },
         {
-          "start": 405,
-          "end": 405
+          "start": 406,
+          "end": 406
         },
         {
-          "start": 411,
-          "end": 411
+          "start": 408,
+          "end": 408
+        },
+        {
+          "start": 414,
+          "end": 414
         }
       ],
       "internal/cmd/test_lane_install_test.go": [
@@ -3251,8 +3225,12 @@
           "end": 284
         },
         {
-          "start": 377,
-          "end": 683
+          "start": 314,
+          "end": 359
+        },
+        {
+          "start": 423,
+          "end": 805
         }
       ],
       "internal/cmd/test_remote_test.go": [
@@ -3804,7 +3782,7 @@
       "internal/remote/toolchain.go": [
         {
           "start": 1,
-          "end": 207
+          "end": 244
         }
       ],
       "internal/remote/toolchain_clean.go": [
@@ -3822,43 +3800,43 @@
       "internal/remote/toolchain_install.go": [
         {
           "start": 1,
-          "end": 201
+          "end": 220
         }
       ],
       "internal/remote/toolchain_install_test.go": [
         {
           "start": 1,
-          "end": 443
+          "end": 542
         }
       ],
       "internal/remote/toolchain_status.go": [
         {
           "start": 1,
-          "end": 226
+          "end": 235
         }
       ],
       "internal/remote/toolchain_status_test.go": [
         {
           "start": 1,
-          "end": 312
+          "end": 340
         }
       ],
       "internal/remote/toolchain_test.go": [
         {
           "start": 1,
-          "end": 412
+          "end": 431
         }
       ],
       "internal/remote/toolchain_tools.go": [
         {
           "start": 1,
-          "end": 211
+          "end": 221
         }
       ],
       "internal/remote/toolchain_tools_test.go": [
         {
           "start": 1,
-          "end": 483
+          "end": 508
         }
       ],
       "internal/remote/toolchainuse.go": [
@@ -3894,7 +3872,7 @@
       "internal/toolchain/noderange_test.go": [
         {
           "start": 1,
-          "end": 95
+          "end": 97
         }
       ],
       "internal/toolchain/pins.go": [
@@ -3906,7 +3884,7 @@
       "internal/toolchain/pins_test.go": [
         {
           "start": 1,
-          "end": 295
+          "end": 316
         }
       ],
       "internal/toolchain/release.go": [
@@ -3938,6 +3916,6 @@
     "source": "git+changes"
   },
   "measured_on": "helicon",
-  "measured_commit": "b86611cecdd4984aeae79557b999460af2d6e020",
-  "measured_tree": "ecd65ce550150cbb9c69e0f96bd3058f0c248fcb"
+  "measured_commit": "289ff73199a612dd28a9da70e3bb89a6b70aa82d",
+  "measured_tree": "177ff3138fe913d875e84b45f402379f4822168d"
 }
