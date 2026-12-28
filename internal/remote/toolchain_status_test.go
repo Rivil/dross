@@ -267,7 +267,12 @@ func TestProbeKeepsManifestRowsPrintable(t *testing.T) {
 	l := newProbeHost(t)
 	l.host.Tool(t, "go", goSays("1.20"))
 	l.put(remote.Installed{Kind: remote.InstalledTool, Name: "a\x1b[2J", Version: "1\x1b[2J", Spec: "s\xff", With: strings.Repeat("9", 10000)})
-	l.wantInstalled(remote.Installed{Kind: remote.InstalledTool, Name: `"a\x1b[2J"`, Spec: `"s\xff"`})
+	first := remote.Installed{Kind: remote.InstalledTool, Name: `"a\x1b[2J"`, Spec: `"s\xff"`}
+	l.wantInstalled(first)
+
+	// The very first character counts too.
+	l.put(remote.Installed{Kind: remote.InstalledTool, Name: "\x1b[2Ja", Version: "1"})
+	l.wantInstalled(first, remote.Installed{Kind: remote.InstalledTool, Name: `"\x1b[2Ja"`, Version: "1"})
 }
 
 // TestProbeIgnoresALoginBanner, also one that ends without a newline.

@@ -311,6 +311,52 @@ command = "bespoke-runner test"`, []string{"bespoke-runner"}, nil)
 	}
 }
 
+// TestLaneInstallCountsWithNoRemoteGranted: a repo with no host has its own
+// report, and its counts are what a script or a reader goes by.
+func TestLaneInstallCountsWithNoRemoteGranted(t *testing.T) {
+	t.Run("a failed install", func(t *testing.T) {
+		filesFixture(t, pnpmLane)
+		refuseProbe(t, "a host was probed with none granted")
+		installLaneLookPath(t, "pnpm")
+		rn, _ := installSeamRecorder(t)
+		ran := 0
+		localInstallFn = func([]string) error { // restored by the recorder's cleanup
+			ran++
+			return errors.New("exit status 1")
+		}
+
+		out, err := installLane(t, "web", "--apply")
+		wantExit1(t, err, out)
+		if ran != 1 || *rn != 0 {
+			t.Errorf("installs run: local=%d remote=%d, want 1 and 0", ran, *rn)
+		}
+		if !strings.Contains(out, "\n0 installed on this machine, 0 refused, 1 failed.\n") {
+			t.Errorf("the failure is not counted:\n%s", out)
+		}
+	})
+
+	t.Run("a tool with no recipe", func(t *testing.T) {
+		filesFixture(t, `[[runtime.test_lane]]
+name = "web"
+match = ["web/**"]
+command = "bespoke-runner test"`)
+		refuseProbe(t, "a host was probed with none granted")
+		installLaneLookPath(t, "bespoke-runner")
+		rn, ln := installSeamRecorder(t)
+
+		out, err := installLane(t, "web", "--apply")
+		if err != nil {
+			t.Fatalf("a tool with no recipe and no install line exited non-zero: %v", err)
+		}
+		if *rn != 0 || *ln != 0 {
+			t.Errorf("an unknown tool was attempted: remote=%d local=%d", *rn, *ln)
+		}
+		if !strings.Contains(out, "\n1 tool(s) have no install recipe and no install line") {
+			t.Errorf("the tool is not counted:\n%s", out)
+		}
+	})
+}
+
 // TestNothingToInstallExitsZero: a provisioned machine is the success case, and
 // a verb that failed on "there was nothing to do" could not go in a script.
 func TestNothingToInstallExitsZero(t *testing.T) {

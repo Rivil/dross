@@ -253,6 +253,27 @@ func TestDotnetPin(t *testing.T) {
 	wantExact(t, preview, "10.0.100-rc.1.25451.107")
 }
 
+// TestDotnetPinCommas: a comma goes only when nothing but space stands between it
+// and a closing bracket.
+func TestDotnetPinCommas(t *testing.T) {
+	for name, body := range map[string]string{
+		"trailing, then nothing":           `{"sdk": {"version": "9.0.100",}}`,
+		"trailing, then a space":           `{"sdk": {"version": "9.0.100", }}`,
+		"trailing, then a tab":             "{\"sdk\": {\"version\": \"9.0.100\",\t}}",
+		"trailing, then a carriage return": "{\"sdk\": {\"version\": \"9.0.100\",\r}}",
+		"trailing, then a newline":         "{\"sdk\": {\"version\": \"9.0.100\",\n}}",
+		"trailing in an array":             "{\"x\": [1,\t\r\n], \"sdk\": {\"version\": \"9.0.100\"}}",
+		"before a number":                  `{"x": [1, 2], "sdk": {"version": "9.0.100"}}`,
+		"before a number, no space":        `{"x": [1,2], "sdk": {"version": "9.0.100"}}`,
+		"before a word":                    `{"x": [true, null], "sdk": {"version": "9.0.100"}}`,
+		"before an object":                 `{"x": [{}, {}], "sdk": {"version": "9.0.100"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantExact(t, mustRead(t, Dotnet, "", map[string]string{"global.json": body}), "9.0.100")
+		})
+	}
+}
+
 func TestDotnetPinRefused(t *testing.T) {
 	for name, tc := range map[string]struct {
 		body     string
