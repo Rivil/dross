@@ -351,6 +351,25 @@ func TestManifestKeepsOneRowOfEach(t *testing.T) {
 	l.wantManifest(goTool, one, oneToo, other, lane)
 }
 
+// TestOnlyARuntimeOrAToolIsUnfinished, and only without a Spec: a line is recorded
+// before it runs, whatever it is.
+func TestOnlyARuntimeOrAToolIsUnfinished(t *testing.T) {
+	for _, tc := range []struct {
+		row  remote.Installed
+		want bool
+	}{
+		{remote.Installed{Kind: remote.InstalledRuntime, Name: "go", Version: "1.27.5"}, true},
+		{remote.Installed{Kind: remote.InstalledTool, Name: "x", Version: "v1", With: "1.27.5"}, true},
+		{remote.Installed{Kind: remote.InstalledRuntime, Name: "go", Version: "1.27.5", Spec: "https://dl.example/go"}, false},
+		{remote.Installed{Kind: remote.InstalledTool, Name: "x", Version: "v1", Spec: "x@v1"}, false},
+		{remote.Installed{Kind: remote.InstalledLine, Name: "lint"}, false},
+	} {
+		if got := tc.row.Unfinished(); got != tc.want {
+			t.Errorf("%+v: Unfinished() = %t", tc.row, got)
+		}
+	}
+}
+
 // TestManifestCutOffKeepsTheWholeRows, and the next row written is not joined to
 // the half one.
 func TestManifestCutOffKeepsTheWholeRows(t *testing.T) {

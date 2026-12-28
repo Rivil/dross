@@ -30,6 +30,9 @@ type RuntimeStatus struct {
 	// Host is the copy on the host's own PATH, Dross the one in use in the
 	// toolchain directory. A run gets Dross when it is there.
 	Host, Dross RuntimeCopy
+	// Unfinished is what the manifest says of dross's copy (see
+	// Installed.Unfinished). Dross may then be there or not, at any version.
+	Unfinished bool
 }
 
 // runtimeQuery is how a runtime is asked its version.
@@ -151,12 +154,18 @@ func probeToolchain(t Target, runtimes []string, r *Readiness) (noWorkdir bool, 
 	copyOf := func(key, name string) RuntimeCopy {
 		return RuntimeCopy{Present: said[key+".present"] != nil, Versions: readVersions(runtimeQueries[name].answer, said[key])}
 	}
+	rows := ParseManifest(manifestRows(said[reportManifest]))
 	for _, name := range runtimes {
-		r.Runtimes = append(r.Runtimes, RuntimeStatus{Name: name, Host: copyOf("host."+name, name), Dross: copyOf("dross."+name, name)})
+		r.Runtimes = append(r.Runtimes, RuntimeStatus{
+			Name: name, Host: copyOf("host."+name, name), Dross: copyOf("dross."+name, name),
+			Unfinished: slices.ContainsFunc(rows, func(i Installed) bool {
+				return i.Kind == InstalledRuntime && i.Name == name && i.Unfinished()
+			}),
+		})
 	}
 	r.OS = plainWord(strings.Join(said[reportOS], " "))
 	r.Arch = plainWord(strings.Join(said[reportArch], " "))
-	for _, i := range ParseManifest(manifestRows(said[reportManifest])) {
+	for _, i := range rows {
 		r.Installed = append(r.Installed, Installed{
 			Kind: i.Kind, Name: readable(i.Name, ""), Version: plainWord(i.Version),
 			// An install line may have several lines.

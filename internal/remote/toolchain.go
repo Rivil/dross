@@ -103,13 +103,28 @@ type Installed struct {
 	// Version is empty for a line.
 	Version string
 	// Spec is what was installed, in the installer's own words. For a line it is
-	// the line.
+	// the line. It is empty while a runtime or a tool is unfinished.
 	Spec string
 	// With is the version of the runtime a tool was installed with.
 	With string
 }
 
 const manifestRowEnd = "."
+
+// Unfinished reports whether i is a runtime or a tool whose change may have been
+// cut off with only a part of it done. Such a row is written just before the
+// change touches what runs find, and the full row, or none, takes its place at
+// the end. Until then what is there counts for no version, so that the next
+// bootstrap does the change again.
+func (i Installed) Unfinished() bool {
+	return i.Kind != InstalledLine && i.Spec == ""
+}
+
+// started is the row of i while it is unfinished.
+func (i Installed) started() Installed {
+	i.Spec = ""
+	return i
+}
 
 func (i Installed) validate() error {
 	switch i.Kind {
@@ -130,18 +145,28 @@ func (i Installed) row() string {
 	}, "\t")
 }
 
-// otherRows is the command that prints the manifest without the row i replaces. A
-// runtime or a tool has one row, whatever its version. A lane has one for each of
-// its lines.
+// sameRow is the awk condition that holds for the row i replaces. A runtime or a
+// tool has one row, whatever its version. A lane has one for each of its lines.
 //
 // The values are compared as the row spells them, where no character means
 // anything to awk or to the shell.
-func (i Installed) otherRows(manifest string) string {
+func (i Installed) sameRow() string {
 	same := `$1 == "` + string(i.Kind) + `" && $2 == "` + url.QueryEscape(i.Name) + `"`
 	if i.Kind == InstalledLine {
 		same += ` && $4 == "` + url.QueryEscape(i.Spec) + `"`
 	}
-	return `awk -F '\t' ` + shellQuote(`$NF == "`+manifestRowEnd+`" && !(`+same+`)`) + " " + shellQuote(manifest)
+	return same
+}
+
+// otherRows is the command that prints the manifest without the row i replaces.
+func (i Installed) otherRows(manifest string) string {
+	return `awk -F '\t' ` + shellQuote(`$NF == "`+manifestRowEnd+`" && !(`+i.sameRow()+`)`) + " " + shellQuote(manifest)
+}
+
+// rowsUnfinished is the command that prints the manifest with i's row, if there is
+// one, unfinished: as it is, but for an empty Spec.
+func (i Installed) rowsUnfinished(manifest string) string {
+	return `awk -F '\t' -v 'OFS=\t' ` + shellQuote(i.sameRow()+` { $4 = "" } $NF == "`+manifestRowEnd+`"`) + " " + shellQuote(manifest)
 }
 
 // ManifestPut is one shell command that records i in the manifest, in place of
@@ -165,6 +190,18 @@ func ManifestPut(t Target, i Installed) (string, error) {
 // what tells i's row from the others has to be set. Dropping what is not there
 // succeeds.
 func ManifestDrop(t Target, i Installed) (string, error) {
+	return manifestRewrite(t, i, Installed.otherRows)
+}
+
+// manifestUnfinish is one shell command that makes i's row an unfinished one and
+// keeps the version in it. i is as for ManifestDrop, and without a row there is
+// nothing to do.
+func manifestUnfinish(t Target, i Installed) (string, error) {
+	return manifestRewrite(t, i, Installed.rowsUnfinished)
+}
+
+// manifestRewrite puts what rows prints in place of the manifest, if there is one.
+func manifestRewrite(t Target, i Installed, rows func(i Installed, manifest string) string) (string, error) {
 	dir, err := ToolchainDir(t)
 	if err != nil {
 		return "", err
@@ -173,7 +210,7 @@ func ManifestDrop(t Target, i Installed) (string, error) {
 		return "", err
 	}
 	manifest := path.Join(dir, manifestFile)
-	return "{ [ ! -e " + shellQuote(manifest) + " ] || { " + writeWhole(i.otherRows(manifest), manifest) + "; }; }", nil
+	return "{ [ ! -e " + shellQuote(manifest) + " ] || { " + writeWhole(rows(i, manifest), manifest) + "; }; }", nil
 }
 
 // ParseManifest reads the rows of a manifest in their order. A line that is not a

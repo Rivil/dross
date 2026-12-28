@@ -7,9 +7,12 @@ package remote
 //	npm/dross/<tool>/<copy>/          an npm tool's own prefix
 //	npm/                              where a lane's line puts a global npm package
 //
-// A tool is judged by its row in the manifest, so the row is written last: cut
-// off before it, the tool is installed again. A line is the other way round. What
-// it did cannot be known once it has started, so it is recorded first.
+// A tool is judged by its row in the manifest, so the full row is written last. An
+// unfinished one (see Installed.Unfinished) goes before the first command that runs
+// find. Cut off between the two, the tool is installed again; with no row at all it
+// would be taken for the host's own, and no later pin would move it. A line has one
+// row, and that is written first: what the line did cannot be known once it has
+// started.
 
 import (
 	"fmt"
@@ -122,7 +125,12 @@ func InstallToolScript(t Target, i ToolInstall) (string, error) {
 	if err := i.validate(); err != nil {
 		return "", err
 	}
-	put, err := ManifestPut(t, Installed{Kind: InstalledTool, Name: i.Name, Version: i.Version, Spec: i.Spec, With: i.With})
+	row := Installed{Kind: InstalledTool, Name: i.Name, Version: i.Version, Spec: i.Spec, With: i.With}
+	put, err := ManifestPut(t, row)
+	if err != nil {
+		return "", err
+	}
+	started, err := ManifestPut(t, row.started())
 	if err != nil {
 		return "", err
 	}
@@ -131,7 +139,8 @@ func InstallToolScript(t Target, i ToolInstall) (string, error) {
 	fail := func(why string) string { return "fail " + q(why) }
 	start := changeFuncs(dir) + loggedFunc + enterFunc(t) +
 		`bin=` + q(path.Join(dir, toolchainBin)) + ` home=` + q(path.Join(dir, toolchainNpm, npmToolsDir, i.Name)) + "\n"
-	end := put + ` || ` + fail("could not record "+what) + `
+	live := started + ` || ` + fail("could not record "+what) + "\n"
+	end := put + ` || ` + fail("installed "+what+", but could not record it") + `
 cd / && __dross_remove "$staging" || ` + fail("installed "+what+", but could not clear the staging directory") + "\n"
 
 	if i.Runtime == "go" {
@@ -140,7 +149,8 @@ cd / && __dross_remove "$staging" || ` + fail("installed "+what+", but could not
 `+freshStaging+
 			`logged `+q("could not install "+what)+` install_tool `+q(i.Spec)+`
 [ -f new/`+i.Name+` ] || `+fail(i.Spec+" did not install a program called "+i.Name)+`
-mkdir -p "$bin" && mv -f new/`+i.Name+` "$bin/`+i.Name+`" || `+fail("could not put "+what+" in place")+`
+mkdir -p "$bin" || `+fail("could not make a directory for "+what)+`
+`+live+`mv -f new/`+i.Name+` "$bin/`+i.Name+`" || `+fail("could not put "+what+" in place")+`
 `+end)
 	}
 	return ExclusiveScript(t, start+npmInstall+
@@ -160,7 +170,7 @@ __dross_remove "$home/$copy" && mkdir -p "$home" "$bin" || `+fail("could not mak
 `+
 		`logged `+q("could not install "+what)+` install_tool `+q(i.Spec)+` "$home/$copy"
 [ -e "$home/$copy/bin/`+i.Name+`" ] || `+fail(i.Spec+" did not install a program called "+i.Name)+`
-for command in "$home/$copy"/bin/*; do
+`+live+`for command in "$home/$copy"/bin/*; do
 command=${command##*/}
 ln -s "../npm/`+npmToolsDir+`/`+i.Name+`/$copy/bin/$command" link && mv -f link "$bin/$command" || `+fail("could not switch to "+what)+`
 done

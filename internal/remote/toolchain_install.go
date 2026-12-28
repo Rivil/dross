@@ -7,10 +7,12 @@ package remote
 // one, or gone. What it left in staging is cleared by the next change, and no run
 // looks there.
 //
-// The manifest is written before `current` moves. Cut off between the two,
-// `current` is still not what the repo pins and the next bootstrap installs
-// again. The other way round it would match the pin, and nothing would ever put
-// the manifest right.
+// The manifest is written twice. Just before `current` moves, the row is put down
+// as unfinished (see Installed.Unfinished), and the full row comes only once the
+// version that was replaced is gone. Cut off between the two, or with a step that
+// failed there, the row says so: `current` may match the pin by then, and the next
+// bootstrap installs again all the same. An install that fails before the first
+// leaves the manifest as it was.
 
 import (
 	"fmt"
@@ -112,7 +114,12 @@ func InstallRuntimeScript(t Target, a RuntimeArchive) (string, error) {
 	if err := a.validate(); err != nil {
 		return "", err
 	}
-	put, err := ManifestPut(t, Installed{Kind: InstalledRuntime, Name: a.Name, Version: a.Version, Spec: a.URL})
+	row := Installed{Kind: InstalledRuntime, Name: a.Name, Version: a.Version, Spec: a.URL}
+	put, err := ManifestPut(t, row)
+	if err != nil {
+		return "", err
+	}
+	started, err := ManifestPut(t, row.started())
 	if err != nil {
 		return "", err
 	}
@@ -143,17 +150,22 @@ mkdir new && tar -xzf archive -C new --strip-components `+fmt.Sprint(layout.stri
 mkdir -p "$home" || `+fail("could not make a directory for "+what)+`
 # Only when this version is installed over itself. Its directory goes first, and
 # the link must not be left pointing at nothing.
-if [ "$(readlink "$home/`+currentLink+`")" = "$version" ]; then rm -f "$home/`+currentLink+`" || `+fail("could not replace "+what)+`; fi
+if [ "$(readlink "$home/`+currentLink+`")" = "$version" ]; then
+`+started+` || `+fail("could not record "+what)+`
+rm -f "$home/`+currentLink+`" || `+fail("could not replace "+what)+`
+fi
 __dross_remove "$home/$version" && mv new "$home/$version" || `+fail("could not put "+what+" in place")+`
-`+put+` || `+fail("could not record "+what)+`
+ln -s "$version" link || `+fail("could not switch to "+what)+`
+`+started+` || `+fail("could not record "+what)+`
 # A rename onto a link to a directory would go into that directory. Not doing so
 # is -T in GNU's mv and -h in BSD's, and each refuses the other's.
-ln -s "$version" link && { mv -fT link "$home/`+currentLink+`" 2>/dev/null || mv -fh link "$home/`+currentLink+`" 2>/dev/null; } || `+
+mv -fT link "$home/`+currentLink+`" 2>/dev/null || mv -fh link "$home/`+currentLink+`" 2>/dev/null || `+
 		fail("could not switch to "+what)+`
 for old in "$home"/*; do
 case "${old##*/}" in "$version"|`+currentLink+`) continue ;; esac
 __dross_remove "$old" || `+fail("installed "+what+", but could not remove what it replaced")+`
 done
+`+put+` || `+fail("installed "+what+", but could not record it")+`
 cd / && __dross_remove "$staging" || `+fail("installed "+what+", but could not clear the staging directory")+`
 `)
 }
@@ -175,8 +187,9 @@ new/` + q.program + ` ` + q.arg + `) || ` + fail(what+" does not run on this hos
 // name away, for a pin the host now meets itself. Without a copy there is nothing
 // to do, and it succeeds.
 //
-// The copy leaves by one rename, `current` with it. Its row goes first: cut off
-// between the two, the copy is still in use and is retired again.
+// The copy leaves by one rename, `current` with it. Its row is unfinished from
+// before that until the files are gone, and only then dropped. Cut off or failed
+// in between, the next bootstrap retires what is left, a row alone included.
 func RetireRuntimeScript(t Target, name string) (string, error) {
 	dir, err := ToolchainDir(t)
 	if err != nil {
@@ -185,7 +198,12 @@ func RetireRuntimeScript(t Target, name string) (string, error) {
 	if _, ok := runtimeLayouts[name]; !ok {
 		return "", fmt.Errorf("remote: %q is not a runtime dross installs", name)
 	}
-	drop, err := ManifestDrop(t, Installed{Kind: InstalledRuntime, Name: name})
+	row := Installed{Kind: InstalledRuntime, Name: name}
+	started, err := manifestUnfinish(t, row)
+	if err != nil {
+		return "", err
+	}
+	drop, err := ManifestDrop(t, row)
 	if err != nil {
 		return "", err
 	}
@@ -194,8 +212,9 @@ func RetireRuntimeScript(t Target, name string) (string, error) {
 		`if [ ! -e `+shellQuote(dir)+` ]; then exit 0; fi
 need awk
 `+freshStaging+
-		drop+` || fail `+shellQuote("could not take "+name+" out of the manifest")+`
+		started+` || fail `+shellQuote("could not record that "+name+" is being removed")+`
 if [ -e `+home+` ]; then mv `+home+` old || fail `+shellQuote("could not remove "+name)+`; fi
 cd / && __dross_remove "$staging" || fail `+shellQuote("retired "+name+", but could not remove its files")+`
+`+drop+` || fail `+shellQuote("removed "+name+", but could not take it out of the manifest")+`
 `)
 }

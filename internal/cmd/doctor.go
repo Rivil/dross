@@ -1400,6 +1400,9 @@ func runtimeNames(tools []string) []string {
 // missing with its runtime has been counted already. The rows are the verdicts
 // bootstrap plans from, so the two cannot disagree. Which release would be
 // installed is not looked up: doctor reports what is there.
+//
+// A tool gets a row only when its last install did not finish. Runs find it, so no
+// other row would say so.
 func reportRuntimes(p *project.Project, repoDir string, tools []string, ready remote.Readiness) {
 	for _, v := range judgeRuntimes(tools, repoDir, p.Mutation.Stryker.Workdir, ready) {
 		switch {
@@ -1416,6 +1419,12 @@ func reportRuntimes(p *project.Project, repoDir string, tools []string, ready re
 			Printf("  ⚠ %s\n", v)
 		}
 		Printf("    Fix: `dross remote bootstrap` shows what it would change, and `--apply` gives runs there the pinned version.\n")
+	}
+	for _, i := range ready.Installed {
+		if i.Kind == remote.InstalledTool && i.Unfinished() && containsTool(tools, i.Name) {
+			Printf("  ⚠ %s: dross's last install of it did not finish\n", i.Name)
+			Printf("    Fix: `dross remote bootstrap` shows what it would change, and `--apply` installs it again.\n")
+		}
 	}
 }
 

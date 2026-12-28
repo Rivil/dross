@@ -100,6 +100,12 @@ func (l *installs) refuses(a remote.RuntimeArchive, why string) {
 	}
 }
 
+// unfinished is a row as it is until the change it is about is done.
+func unfinished(i remote.Installed) remote.Installed {
+	i.Spec = ""
+	return i
+}
+
 func rowOf(a remote.RuntimeArchive) remote.Installed {
 	return remote.Installed{Kind: remote.InstalledRuntime, Name: a.Name, Version: a.Version, Spec: a.URL}
 }
@@ -193,6 +199,10 @@ func TestAFailedInstallChangesNothing(t *testing.T) {
 			a.Sum = fmt.Sprintf("%x", sha256.Sum256([]byte("<html>")))
 			return a
 		}, "could not unpack go-1.27.5.tar.gz"},
+		"cannot be put in place": {func(l *installs) remote.RuntimeArchive {
+			l.stub("mv", `for to; do :; done; case "$to" in */go/1.27.5) exit 1 ;; esac; exec "$real" "$@"`+"\n")
+			return l.stock("go", "1.27.5")
+		}, "could not put go 1.27.5 in place"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newInstalls(t)
@@ -268,6 +278,45 @@ func TestAKilledInstallIsPickedUp(t *testing.T) {
 				l.wantOnly(next)
 			})
 		}
+	}
+}
+
+// TestAReplacedVersionThatStaysLeavesTheRowUnfinished, whether the change was
+// killed or the removal failed, and so does a full row that cannot be written. The
+// listing and the probe both say so.
+func TestAReplacedVersionThatStaysLeavesTheRowUnfinished(t *testing.T) {
+	const atOld = `for to; do :; done; case "$to" in */go/1.27.4) `
+	for name, tc := range map[string]struct {
+		tool, body, why string
+		left            []string
+	}{
+		"killed":         {"rm", atOld + dies + `;; esac; exec "$real" "$@"` + "\n", "", []string{"go/1.27.4", "staging"}},
+		"not removed":    {"rm", atOld + `exit 1 ;; esac; exec "$real" "$@"` + "\n", "installed go 1.27.5, but could not remove what it replaced", []string{"go/1.27.4"}},
+		"not recorded":   {"awk", `[ ! -e ../go/1.27.4 ] && exit 2; exec "$real" "$@"` + "\n", "installed go 1.27.5, but could not record it", []string{"manifest.tmp"}},
+		"killed at last": {"awk", `[ ! -e ../go/1.27.4 ] && { ` + dies + `}; exec "$real" "$@"` + "\n", "", []string{"manifest.tmp", "staging"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newInstalls(t)
+			l.host.Tool(t, "go", goSays("1.20"))
+			l.install(l.stock("go", "1.27.4"))
+			next := l.stock("go", "1.27.5")
+			path := os.Getenv("PATH")
+			l.stub(tc.tool, tc.body)
+			out, err := l.try(remote.InstallRuntimeScript(l.tgt, next))
+			if err == nil || !strings.Contains(out, tc.why) {
+				t.Fatalf("got %q, %v; want a failure that says %q", out, err, tc.why)
+			}
+			t.Setenv("PATH", path)
+
+			l.wantManifest(unfinished(rowOf(next)))
+			l.wantListing([]remote.Installed{unfinished(rowOf(next))}, tc.left...)
+			l.wantRuntimes(l.probe("go"), remote.RuntimeStatus{Name: "go", Host: copyAt("1.20"), Dross: copyAt("1.27.5"), Unfinished: true})
+			l.install(next)
+			l.wantOnly(next)
+			if r := l.probe("go").Runtimes[0]; r.Unfinished {
+				t.Error("the probe still calls it unfinished")
+			}
+		})
 	}
 }
 
@@ -391,19 +440,38 @@ func TestRetireTakesOneRuntimeAway(t *testing.T) {
 	retire()
 	l.wantOnly(node)
 
-	// Killed once the row is gone, the copy is still in use and goes next time.
-	l.install(l.stock("go", "1.27.5"))
-	path := os.Getenv("PATH")
-	l.stub("mv", `"$real" "$@"; for to; do :; done; case "$to" in */manifest) `+dies+`;; esac`+"\n")
-	if out, err := l.try(remote.RetireRuntimeScript(l.tgt, "go")); err == nil {
-		t.Fatalf("the change was not killed: %q", out)
+}
+
+// TestARetirementCutOffIsFinishedByTheNext: until the files are gone the row stays,
+// unfinished and with its version.
+func TestARetirementCutOffIsFinishedByTheNext(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tool, body string
+		inUse      bool
+	}{
+		"before the copy leaves": {"mv", `"$real" "$@"; for to; do :; done; case "$to" in */manifest) ` + dies + `;; esac` + "\n", true},
+		"once it has left":       {"mv", `"$real" "$@"; for to; do :; done; case "$to" in old) ` + dies + `;; esac` + "\n", false},
+		"files that stay":        {"rm", `[ -e "${!#}/old" ] && exit 1; exec "$real" "$@"` + "\n", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newInstalls(t)
+			node, goes := l.stock("node", "24.21.0"), l.stock("go", "1.27.5")
+			l.install(node)
+			l.install(goes)
+			path := os.Getenv("PATH")
+			l.stub(tc.tool, tc.body)
+			if out, err := l.try(remote.RetireRuntimeScript(l.tgt, "go")); err == nil {
+				t.Fatalf("the change was not cut off: %q", out)
+			}
+			t.Setenv("PATH", path)
+			l.wantManifest(rowOf(node), unfinished(rowOf(goes)))
+			if got := l.exists(filepath.Join(l.toolchain(), "go/current")); got != tc.inUse {
+				t.Errorf("the copy is in use: %t, want %t", got, tc.inUse)
+			}
+			l.do(remote.RetireRuntimeScript(l.tgt, "go"))
+			l.wantOnly(node)
+		})
 	}
-	t.Setenv("PATH", path)
-	if got := execOn(t, l.tgt, "go", "version"); !strings.Contains(got, "go1.27.5 ") {
-		t.Errorf("a run gets %q", got)
-	}
-	retire()
-	l.wantOnly(node)
 }
 
 func TestInstallRefusesWhatItCannotCheck(t *testing.T) {

@@ -113,6 +113,53 @@ func TestRuntimeVerdicts(t *testing.T) {
 	}
 }
 
+// TestAnUnfinishedRuntimeIsNeverAMatch, whatever copies there are: the host's own
+// one takes over when it meets the pin, and otherwise the install is done again. It
+// says so, and never in the words of a mismatch.
+func TestAnUnfinishedRuntimeIsNeverAMatch(t *testing.T) {
+	for _, p := range pinnedRuntimes {
+		none := remote.RuntimeCopy{}
+		match, other, unread := has(p.match), has(p.other), has()
+		for _, tc := range []struct {
+			name        string
+			host, dross remote.RuntimeCopy
+			want        runtimeAction
+			gets        string // what the message says of a version that is not the pinned one
+		}{
+			{"nothing there", none, none, runtimeInstall, ""},
+			{"only dross's, right", none, match, runtimeReplace, ""},
+			{"only dross's, wrong", none, other, runtimeReplace, p.other + " (dross's copy)"},
+			{"only dross's, broken", none, unread, runtimeReplace, unreadable + " (dross's copy)"},
+			{"host right, no current link", match, none, runtimeRetire, ""},
+			{"both right", match, match, runtimeRetire, ""},
+			{"host right, dross's wrong", match, other, runtimeRetire, p.other + " (dross's copy)"},
+			{"host wrong, no current link", other, none, runtimeInstall, p.other + " (the host's own)"},
+			{"host wrong, dross's right", other, match, runtimeReplace, ""},
+			{"both wrong", other, other, runtimeReplace, p.other + " (dross's copy)"},
+		} {
+			t.Run(string(p.rt)+"/"+tc.name, func(t *testing.T) {
+				ready := remote.Readiness{Runtimes: []remote.RuntimeStatus{{Name: string(p.rt), Host: tc.host, Dross: tc.dross, Unfinished: true}}}
+				v := judgeRuntimes([]string{string(p.rt)}, p.repo(t), "", ready)[0]
+				if v.Action != tc.want || v.Mismatch() {
+					t.Errorf("got %+v, want %s and no mismatch", v, tc.want)
+				}
+				gets := ""
+				if tc.gets != "" {
+					gets = ", a run gets " + tc.gets
+				}
+				if got, want := v.String(), string(p.rt)+": dross's last install of it did not finish"+gets+", "+p.file+" pins "+p.text; got != want {
+					t.Errorf("it says %q, want %q", got, want)
+				}
+			})
+		}
+		// With no pin there is nothing to finish.
+		ready := remote.Readiness{Runtimes: []remote.RuntimeStatus{{Name: string(p.rt), Dross: match, Unfinished: true}}}
+		if v := judgeRuntimes([]string{string(p.rt)}, t.TempDir(), "", ready)[0]; v.Action != runtimeRefused || v.String() != v.Refusal.Error() {
+			t.Errorf("%s: got %+v, want a refusal", p.rt, v)
+		}
+	}
+}
+
 // TestDotnetWithSeveralSDKs: the pinned one among them is enough.
 func TestDotnetWithSeveralSDKs(t *testing.T) {
 	dir := pinnedRuntimes[2].repo(t)

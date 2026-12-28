@@ -315,6 +315,219 @@ func TestBootstrapApplyFollowsAMovedPin(t *testing.T) {
 	}
 }
 
+// breaks makes a program of the host misbehave until mend. $real is the program
+// itself, and $to the last argument it was given.
+func (b *bootHost) breaks(program, body string) (mend func()) {
+	b.t.Helper()
+	real, err := exec.LookPath(program)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.host.Tool(b.t, program, "#!/bin/sh\nreal='"+real+"'\nfor to; do :; done\n"+body+"\n")
+	return func() {
+		b.t.Helper()
+		if err := os.Remove(filepath.Join(b.host.Bin, program)); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+}
+
+// diesAfterMoveTo is an mv that ends the change it is part of right after it has
+// moved something to a path that ends in end.
+func diesAfterMoveTo(end string) string {
+	return `"$real" "$@" || exit; case "$to" in *` + end + `) kill -9 "$PPID"; exit 1 ;; esac`
+}
+
+// applyFails wants --apply to fail while the host is broken in this way.
+func (b *bootHost) applyFails(program, body string) string {
+	b.t.Helper()
+	defer b.breaks(program, body)()
+	out, err := runBootstrap(b.t, "--apply")
+	if err == nil {
+		b.t.Fatalf("--apply was not cut off:\n%s", out)
+	}
+	return out
+}
+
+// wantUnfinished wants the dry run to plan what again, saying why, and clean to
+// list it with the version.
+func (b *bootHost) wantUnfinished(what, version string) {
+	b.t.Helper()
+	out, err := runBootstrap(b.t)
+	if err != nil {
+		b.t.Errorf("%v\n%s", err, out)
+	}
+	line := lineContaining(b.t, out, " "+what+" (")
+	if !strings.Contains(line, "→") || !strings.Contains(line, "did not finish") || strings.Contains(line, "already installed") || strings.Contains(line, ": found ") {
+		b.t.Errorf("the dry run says %q of an unfinished %s", line, what)
+	}
+	if out := mustClean(b.t); !strings.Contains(out, "  → "+what+" "+version+"\n") {
+		b.t.Errorf("clean does not list %s %s:\n%s", what, version, out)
+	}
+}
+
+// wantDone wants an --apply that finds nothing to do.
+func (b *bootHost) wantDone() {
+	b.t.Helper()
+	downloads, builds := b.did()
+	holds := b.holds
+	b.apply()
+	b.wantDid(downloads, builds)
+	if b.holds != holds {
+		b.t.Error("one more --apply still found something to do")
+	}
+}
+
+// TestBootstrapApplyFinishesACutOffReplacement: by then the pin is met, and the
+// version that was replaced is still there.
+func TestBootstrapApplyFinishesACutOffReplacement(t *testing.T) {
+	for name, broken := range map[string][2]string{
+		"killed after the switch":     {"mv", diesAfterMoveTo("/go/current")},
+		"killed as the old copy goes": {"rm", `case "$to" in */go/1.27.5) kill -9 "$PPID"; exit 1 ;; esac; exec "$real" "$@"`},
+		"the old copy stays":          {"rm", `case "$to" in */go/1.27.5) exit 1 ;; esac; exec "$real" "$@"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, "", "gremlins")
+			b.publishGo("1.27.5")
+			b.publishGo("1.27.6")
+			b.apply()
+			b.pinGo("1.27.6")
+			b.applyFails(broken[0], broken[1])
+			if got := b.toolchain("go"); !slices.Equal(got, []string{"1.27.5", "1.27.6", "current"}) {
+				t.Fatalf("the toolchain has these copies of go: %v", got)
+			}
+			if got := b.says("go", "version"); !strings.Contains(got, "go1.27.6 ") {
+				t.Fatalf("a run gets %q, want the switch done", got)
+			}
+			b.wantUnfinished("go", "1.27.6")
+
+			b.apply()
+			if got := b.toolchain("go"); !slices.Equal(got, []string{"1.27.6", "current"}) {
+				t.Errorf("the toolchain has these copies of go: %v", got)
+			}
+			b.wantDid(3, 2)
+			if got := b.says("gremlins"); !strings.HasSuffix(got, " by go 1.27.6") {
+				t.Errorf("gremlins was not built again: %q", got)
+			}
+			b.wantDone()
+		})
+	}
+}
+
+// TestBootstrapApplyRetiresAnUnfinishedRuntime when the host's own copy meets the
+// pin by the next run, whether dross's got as far as being in use or not.
+func TestBootstrapApplyRetiresAnUnfinishedRuntime(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cutOffAt string
+		left     []string
+	}{
+		"in use":     {"/go/current", []string{"1.27.5", "current"}},
+		"not in use": {"/manifest", []string{"1.27.5"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, "", "gremlins")
+			b.publishGo("1.27.5")
+			b.applyFails("mv", diesAfterMoveTo(tc.cutOffAt))
+			if got := b.toolchain("go"); !slices.Equal(got, tc.left) {
+				t.Fatalf("the toolchain has %v of go, want %v", got, tc.left)
+			}
+			b.host.Tool(t, "go", b.goProgram("1.27.5"))
+			b.wantUnfinished("go", "1.27.5")
+
+			if out := b.apply(); !strings.Contains(out, "removing dross's copy") || !strings.Contains(out, "1 of dross's copies removed") {
+				t.Errorf("the report does not name the removal:\n%s", out)
+			}
+			if got := b.toolchain("go"); got != nil {
+				t.Errorf("the toolchain still has %v of go", got)
+			}
+			if out := mustClean(t); strings.Contains(out, "→ go") {
+				t.Errorf("clean still lists go:\n%s", out)
+			}
+			b.wantDid(1, 1)
+			b.wantDone()
+		})
+	}
+}
+
+// TestBootstrapApplyFinishesACutOffTool: a first install that was killed once the
+// tool could be run is dross's all the same. The next --apply installs it again, at
+// what the repo pins and with the runtime it pins by then.
+func TestBootstrapApplyFinishesACutOffTool(t *testing.T) {
+	const lane = `[[runtime.test_lane]]
+name = "docs"
+match = ["docs/**"]
+command = "markdownlint docs"`
+	npmAt := func(b *bootHost, version string) {
+		npm := strings.NewReplacer("ROOT", b.host.Root, "VERSION", version).Replace(`#!/bin/sh
+for spec; do :; done
+while [ "$1" != --prefix ]; do shift; done
+echo "$spec" >> 'ROOT/go.log'
+mkdir -p "$2/bin"
+printf '#!/bin/sh\necho "%s by node VERSION"\n' "$spec" > "$2/bin/markdownlint"; chmod +x "$2/bin/markdownlint"
+`)
+		b.publish(toolchain.Node, version, map[string]string{"node": "#!/bin/sh\necho v" + version + "\n", "npm": npm})
+	}
+	type tool struct {
+		name, spec, with string
+		host             func(t *testing.T) *bootHost
+		// movesPin and movesRuntime change what the repo asks for, and return the
+		// tool's answer after that.
+		movesPin, movesRuntime func(b *bootHost) string
+	}
+	for _, tl := range []tool{
+		{"gremlins", gremlinsPin, " by go 1.27.5", func(t *testing.T) *bootHost {
+			b := newBootHost(t, "", "gremlins")
+			b.publishGo("1.27.5")
+			b.publishGo("1.27.6")
+			return b
+		}, func(b *bootHost) string {
+			mustWrite(b.t, filepath.Join(b.repo, "go.mod"), "module x\n\ngo 1.27.5\n\nrequire github.com/go-gremlins/gremlins v0.7.0\n")
+			return "github.com/go-gremlins/gremlins/cmd/gremlins@v0.7.0 by go 1.27.5"
+		}, func(b *bootHost) string {
+			b.pinGo("1.27.6")
+			return gremlinsPin + " by go 1.27.6"
+		}},
+		{"markdownlint", markdownlintPin, " by node 24.20.0", func(t *testing.T) *bootHost {
+			b := newBootHost(t, lane, "no-such-adapter")
+			npmAt(b, "24.20.0")
+			npmAt(b, "24.21.0")
+			return b
+		}, func(b *bootHost) string {
+			mustWrite(b.t, filepath.Join(b.repo, "package.json"), `{"devDependencies": {"markdownlint-cli": "0.41.0"}}`)
+			return "markdownlint-cli@0.41.0 by node 24.20.0"
+		}, func(b *bootHost) string {
+			mustWrite(b.t, filepath.Join(b.repo, ".nvmrc"), "24.21.0\n")
+			return markdownlintPin + " by node 24.21.0"
+		}},
+	} {
+		for name, moves := range map[string]func(b *bootHost) string{
+			"nothing moved":     func(*bootHost) string { return tl.spec + tl.with },
+			"the pin moved":     tl.movesPin,
+			"the runtime moved": tl.movesRuntime,
+		} {
+			t.Run(tl.name+"/"+name, func(t *testing.T) {
+				b := tl.host(t)
+				b.applyFails("mv", diesAfterMoveTo("/bin/"+tl.name))
+				if got, want := b.says(tl.name), tl.spec+tl.with; got != want {
+					t.Fatalf("%s says %q, want %q: it was live", tl.name, got, want)
+				}
+				_, version, _ := strings.Cut(tl.spec, "@")
+				b.wantUnfinished(tl.name, version)
+
+				want := moves(b)
+				b.apply()
+				if got := b.says(tl.name); got != want {
+					t.Errorf("%s says %q, want %q", tl.name, got, want)
+				}
+				if _, builds := b.did(); builds != 2 {
+					t.Errorf("it was installed %d time(s), want 2", builds)
+				}
+				b.wantDone()
+			})
+		}
+	}
+}
+
 // TestBootstrapApplyWithABadChecksum: that install fails and names the archive.
 // What needs it is not attempted, what does not is still installed, and the next
 // dry run plans the same.

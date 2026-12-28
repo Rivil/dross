@@ -77,7 +77,7 @@ type bootstrapStep struct {
 	Unknown bool
 	// Note is what the report adds: what is wrong for Unknown, the version that is
 	// there and the file that pins it for a Present runtime, and who chose the
-	// version for Argv.
+	// version for Argv, and that an earlier install of it was cut off.
 	Note string
 }
 
@@ -349,6 +349,9 @@ func (b bootstrapPlanner) planRecipe(install installStep, there bool, step *boot
 	step.Argv = append(append([]string{}, install.Argv[:last]...), spec)
 	step.Package = &remote.ToolInstall{Name: step.Tool, Version: version, Runtime: install.Runtime, With: with, Spec: spec}
 	step.Note = version + ", " + chosenBy
+	if ours && row.Unfinished() {
+		step.Note += "; the last install of it did not finish"
+	}
 }
 
 // runtimeAfter is the version of rt that runs on the host get once its own step is

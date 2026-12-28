@@ -65,8 +65,8 @@ const (
 	// runtimeReplace: dross's copy is not the pinned version, and neither is the
 	// host's.
 	runtimeReplace runtimeAction = "replace"
-	// runtimeRetire: the host's own copy is the pinned version, but dross's is not
-	// and stands in front of it. Taking that away is all there is to do.
+	// runtimeRetire: the host's own copy is the pinned version, and dross's is not,
+	// or is unfinished. Taking that away is all there is to do.
 	runtimeRetire runtimeAction = "retire"
 	// runtimeRefused: the repo does not say which version, or the host was not
 	// asked.
@@ -79,6 +79,9 @@ type runtimeVerdict struct {
 	Action  runtimeAction
 	// Pin is what the repo asks for. It is empty when refused.
 	Pin toolchain.Pin
+	// Unfinished reports that dross's last change of its copy was cut off or failed
+	// half-way. Whatever version there is, it is then never a match.
+	Unfinished bool
 	// Refusal is why there is no pin to go by.
 	Refusal error
 	// OnHost reports whether the host has a copy of its own, at any version.
@@ -103,9 +106,10 @@ func (v runtimeVerdict) Installs() bool {
 	return v.Action == runtimeInstall || v.Action == runtimeReplace
 }
 
-// Mismatch reports whether a run gets a version now, and not the pinned one.
+// Mismatch reports whether a run gets a version now, and not the pinned one. An
+// unfinished copy is no mismatch: a bootstrap has begun to put that right.
 func (v runtimeVerdict) Mismatch() bool {
-	return v.Found != "" && (v.Installs() || v.Action == runtimeRetire)
+	return !v.Unfinished && v.Found != "" && (v.Installs() || v.Action == runtimeRetire)
 }
 
 // String says how things stand, for doctor and for bootstrap's report. It names
@@ -114,6 +118,13 @@ func (v runtimeVerdict) String() string {
 	switch {
 	case v.Action == runtimeRefused:
 		return v.Refusal.Error()
+	case v.Unfinished:
+		// What a run gets until then is only said when it is not the pinned version.
+		gets := ""
+		if v.Found != "" && !v.Pin.Satisfies(v.Found) {
+			gets = fmt.Sprintf(", a run gets %s (%s)", v.Found, v.FoundIn)
+		}
+		return fmt.Sprintf("%s: dross's last install of it did not finish%s, %s pins %s", v.Runtime, gets, v.Pin.File, v.Pin.Text)
 	case v.Found == "":
 		return fmt.Sprintf("%s: not on the host, %s pins %s", v.Runtime, v.Pin.File, v.Pin.Text)
 	case v.Mismatch():
@@ -125,7 +136,7 @@ func (v runtimeVerdict) String() string {
 // judgeRuntime judges one runtime. It looks at nothing but its arguments: pin and
 // pinErr are what toolchain.Read returned, on is what a probe found.
 func judgeRuntime(rt toolchain.Runtime, pin toolchain.Pin, pinErr error, on remote.RuntimeStatus) runtimeVerdict {
-	v := runtimeVerdict{Runtime: rt, OnHost: on.Host.Present}
+	v := runtimeVerdict{Runtime: rt, OnHost: on.Host.Present, Unfinished: on.Unfinished}
 	// As on PATH: dross's copy stands in front of the host's.
 	switch {
 	case on.Dross.Present:
@@ -140,7 +151,7 @@ func judgeRuntime(rt toolchain.Runtime, pin toolchain.Pin, pinErr error, on remo
 	v.Pin = pin
 	meets := func(c remote.RuntimeCopy) bool { return c.Present && slices.ContainsFunc(c.Versions, pin.Satisfies) }
 	switch {
-	case meets(on.Dross), !on.Dross.Present && meets(on.Host):
+	case !on.Unfinished && (meets(on.Dross) || !on.Dross.Present && meets(on.Host)):
 		v.Action = runtimeMatch
 	case meets(on.Host):
 		v.Action = runtimeRetire

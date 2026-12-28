@@ -662,6 +662,46 @@ func TestDoctorMismatchIsExactlyTheVerdicts(t *testing.T) {
 	}
 }
 
+// TestDoctorSaysAnInstallDidNotFinish, of a runtime and of a tool. That is a
+// warning with its fix, no mismatch and no issue.
+func TestDoctorSaysAnInstallDidNotFinish(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
+	mustWrite(t, "go.mod", pinnedRuntimes[0].body)
+	ready := remote.Readiness{Cores: 8,
+		Runtimes: []remote.RuntimeStatus{{Name: "go", Host: has("1.20"), Dross: has("1.27.5"), Unfinished: true}},
+		Installed: []remote.Installed{
+			{Kind: remote.InstalledRuntime, Name: "go", Version: "1.27.5"},
+			{Kind: remote.InstalledTool, Name: "gremlins", Version: "v0.6.0", With: "1.27.5"},
+			// Nothing in this repo needs it, so no bootstrap from here would install it.
+			{Kind: remote.InstalledTool, Name: "gotestsum", Version: "v1.13.0", With: "1.27.5"},
+		}}
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) { return ready, nil })
+	var out string
+	if issues := doctorIssues(t, &out); issues != 0 {
+		t.Errorf("%d issue(s):\n%s", issues, out)
+	}
+	for _, row := range []string{
+		"  ⚠ go: dross's last install of it did not finish, go.mod pins 1.27.5\n    Fix: `dross remote bootstrap`",
+		"  ⚠ gremlins: dross's last install of it did not finish\n    Fix: `dross remote bootstrap`",
+	} {
+		if !strings.Contains(out, row) {
+			t.Errorf("missing %q from:\n%s", row, out)
+		}
+	}
+	for _, not := range []string{"mismatch", ": found ", "✓ go:", "gotestsum"} {
+		if strings.Contains(out, not) {
+			t.Errorf("doctor says %q:\n%s", not, out)
+		}
+	}
+
+	ready.Runtimes[0].Unfinished = false
+	ready.Installed[1].Spec = gremlinsPin
+	doctorIssues(t, &out)
+	if strings.Contains(out, "did not finish") {
+		t.Errorf("a finished install is reported as unfinished:\n%s", out)
+	}
+}
+
 // TestDoctorPrefersDrosssCopy: runs get the pinned copy in the toolchain directory,
 // so an old one on the host's own PATH is no mismatch.
 func TestDoctorPrefersDrosssCopy(t *testing.T) {

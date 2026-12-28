@@ -263,6 +263,29 @@ func TestProbeReadsTheManifest(t *testing.T) {
 	}
 }
 
+// TestProbeTellsAnUnfinishedRuntime by its own row and no other's, whether its copy
+// is in use or not.
+func TestProbeTellsAnUnfinishedRuntime(t *testing.T) {
+	l := newProbeHost(t)
+	l.host.Tool(t, "go", goSays("1.20"))
+	l.host.Tool(t, "node", says("--version", "v22.3.0"))
+	both := func(unfinished bool, dross remote.RuntimeCopy) {
+		t.Helper()
+		l.wantRuntimes(l.probe("go", "node"),
+			remote.RuntimeStatus{Name: "go", Host: copyAt("1.20"), Dross: dross, Unfinished: unfinished},
+			remote.RuntimeStatus{Name: "node", Host: copyAt("22.3.0")})
+	}
+	l.put(remote.Installed{Kind: remote.InstalledTool, Name: "go", Version: "1"})
+	l.put(remote.Installed{Kind: remote.InstalledRuntime, Name: "node", Version: "24.21.0", Spec: "https://dl.example/node"})
+	both(false, remote.RuntimeCopy{})
+	l.put(remote.Installed{Kind: remote.InstalledRuntime, Name: "go", Version: "1.27.5"})
+	both(true, remote.RuntimeCopy{})
+	l.current("go", "1.27.5", "bin/go", goSays("1.27.5"))
+	both(true, copyAt("1.27.5"))
+	l.put(remote.Installed{Kind: remote.InstalledRuntime, Name: "go", Version: "1.27.5", Spec: "https://dl.example/go"})
+	both(false, copyAt("1.27.5"))
+}
+
 func TestProbeKeepsManifestRowsPrintable(t *testing.T) {
 	l := newProbeHost(t)
 	l.host.Tool(t, "go", goSays("1.20"))

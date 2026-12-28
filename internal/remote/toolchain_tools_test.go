@@ -323,6 +323,31 @@ func TestAnInstallThatDoesNotFinishChangesNothing(t *testing.T) {
 	}
 }
 
+// TestAToolIsUnfinishedOnceItIsLive, until its last step: a first install that is
+// killed there is on record, with its version, and is not the host's own.
+func TestAToolIsUnfinishedOnceItIsLive(t *testing.T) {
+	for _, i := range []remote.ToolInstall{goTool("v1.13.0"), npmTool("0.50.1")} {
+		t.Run(i.Name, func(t *testing.T) {
+			l := newTooled(t)
+			path := os.Getenv("PATH")
+			l.stub("mv", `"$real" "$@"; for to; do :; done; case "$to" in */bin/`+i.Name+`) `+dies+`;; esac`+"\n")
+			if out, err := l.try(remote.InstallToolScript(l.tgt, i)); err == nil {
+				t.Fatalf("the install was not killed: %q", out)
+			}
+			t.Setenv("PATH", path)
+			l.runs(i.Name, i.Spec+" ")
+			l.wantManifest(unfinished(toolRowOf(i)))
+			if got := l.list().Installed; !reflect.DeepEqual(got, []remote.Installed{unfinished(toolRowOf(i))}) {
+				t.Errorf("the listing reads %+v", got)
+			}
+			l.tool(i)
+			l.runs(i.Name, i.Spec+" ")
+			l.wantManifest(toolRowOf(i))
+			l.noStaging()
+		})
+	}
+}
+
 func TestAPackageWithoutTheToolIsRefused(t *testing.T) {
 	l := newTooled(t)
 	for _, i := range []remote.ToolInstall{
