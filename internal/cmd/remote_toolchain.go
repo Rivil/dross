@@ -113,7 +113,8 @@ func (v runtimeVerdict) Mismatch() bool {
 }
 
 // String says how things stand, for doctor and for bootstrap's report. It names
-// both versions and the file of the pin, and what to do is the caller's to add.
+// both versions and every file behind the pin, and what to do is the caller's to
+// add.
 func (v runtimeVerdict) String() string {
 	switch {
 	case v.Action == runtimeRefused:
@@ -124,13 +125,27 @@ func (v runtimeVerdict) String() string {
 		if v.Found != "" && !v.Pin.Satisfies(v.Found) {
 			gets = fmt.Sprintf(", a run gets %s (%s)", v.Found, v.FoundIn)
 		}
-		return fmt.Sprintf("%s: dross's last install of it did not finish%s, %s pins %s", v.Runtime, gets, v.Pin.File, v.Pin.Text)
+		return fmt.Sprintf("%s: dross's last install of it did not finish%s, %s", v.Runtime, gets, v.pins())
 	case v.Found == "":
-		return fmt.Sprintf("%s: not on the host, %s pins %s", v.Runtime, v.Pin.File, v.Pin.Text)
+		return fmt.Sprintf("%s: not on the host, %s", v.Runtime, v.pins())
 	case v.Mismatch():
-		return fmt.Sprintf("%s: found %s (%s), %s pins %s", v.Runtime, v.Found, v.FoundIn, v.Pin.File, v.Pin.Text)
+		return fmt.Sprintf("%s: found %s (%s), %s", v.Runtime, v.Found, v.FoundIn, v.pins())
 	}
-	return fmt.Sprintf("%s: %s (%s) is what %s pins", v.Runtime, v.Found, v.FoundIn, v.Pin.File)
+	return fmt.Sprintf("%s: %s (%s) is what %s pins%s", v.Runtime, v.Found, v.FoundIn, v.Pin.File, v.narrowed())
+}
+
+// pins is the pin with the files it comes from.
+func (v runtimeVerdict) pins() string {
+	return fmt.Sprintf("%s pins %s%s", v.Pin.File, v.Pin.Text, v.narrowed())
+}
+
+// narrowed names the files that cut down what the pin's own file allows, or is
+// empty. Without them a version that file allows would read as a contradiction.
+func (v runtimeVerdict) narrowed() string {
+	if len(v.Pin.NarrowedBy) == 0 {
+		return ""
+	}
+	return ", narrowed by " + strings.Join(v.Pin.NarrowedBy, " and ")
 }
 
 // judgeRuntime judges one runtime. It looks at nothing but its arguments: pin and

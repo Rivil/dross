@@ -630,6 +630,22 @@ func TestDoctorShowsAVersionMismatch(t *testing.T) {
 	}
 }
 
+// TestDoctorNamesTheFileThatNarrowedThePin: .nvmrc alone allows the version found.
+func TestDoctorNamesTheFileThatNarrowedThePin(t *testing.T) {
+	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"stryker"})
+	mustWrite(t, ".nvmrc", "22\n")
+	mustWrite(t, "package.json", `{"engines": {"node": ">=22.5"}}`)
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+		return remote.Readiness{Cores: 8, Runtimes: []remote.RuntimeStatus{{Name: "node", Host: has("22.1.0")}}}, nil
+	})
+	var out string
+	doctorIssues(t, &out)
+	row := lineContaining(t, out, "version mismatch")
+	if want := "node: found 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json"; !strings.Contains(row, want) {
+		t.Errorf("the row lacks %q: %q", want, row)
+	}
+}
+
 // TestDoctorMismatchIsExactlyTheVerdicts: over every combination of copies, doctor
 // prints a mismatch when the shared verdict calls it one, and only then.
 func TestDoctorMismatchIsExactlyTheVerdicts(t *testing.T) {

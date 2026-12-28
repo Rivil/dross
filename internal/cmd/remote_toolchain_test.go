@@ -178,6 +178,52 @@ func TestAMismatchNamesBothVersionsAndTheFile(t *testing.T) {
 	}
 }
 
+// TestAVerdictNamesEveryFileThatNarrowedThePin, in each message that names the
+// pin's file. The version found is one .nvmrc alone allows, so without the other
+// file a mismatch would contradict itself.
+func TestAVerdictNamesEveryFileThatNarrowedThePin(t *testing.T) {
+	none := remote.RuntimeCopy{}
+	const root, web = "package.json", "web/package.json"
+	engines := func(r string) string { return `{"engines": {"node": "` + r + `"}}` }
+	for _, tc := range []struct {
+		name       string
+		files      map[string]string
+		host       remote.RuntimeCopy
+		unfinished bool
+		want       string
+	}{
+		{"mismatch", map[string]string{root: engines(">=22.5")}, has("22.1.0"), false,
+			"node: found 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json"},
+		{"match", map[string]string{root: engines(">=22.5")}, has("22.9.0"), false,
+			"node: 22.9.0 (the host's own) is what .nvmrc pins, narrowed by package.json"},
+		{"missing", map[string]string{root: engines(">=22.5")}, none, false,
+			"node: not on the host, .nvmrc pins 22, narrowed by package.json"},
+		{"unfinished", map[string]string{root: engines(">=22.5")}, has("22.1.0"), true,
+			"node: dross's last install of it did not finish, a run gets 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json"},
+		{"two files", map[string]string{root: engines("<22.12"), web: engines(">=22.5")}, has("22.1.0"), false,
+			"node: found 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json and web/package.json"},
+		// The file is there and takes nothing away, so nothing is said of it.
+		{"mismatch, not narrowed", map[string]string{root: engines(">=20")}, has("20.1.0"), false,
+			"node: found 20.1.0 (the host's own), .nvmrc pins 22"},
+		{"match, not narrowed", map[string]string{root: engines(">=20")}, has("22.1.0"), false,
+			"node: 22.1.0 (the host's own) is what .nvmrc pins"},
+		{"missing, not narrowed", map[string]string{root: engines(">=20")}, none, false,
+			"node: not on the host, .nvmrc pins 22"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			mustWrite(t, filepath.Join(dir, ".nvmrc"), "22\n")
+			for file, body := range tc.files {
+				mustWrite(t, filepath.Join(dir, file), body)
+			}
+			ready := remote.Readiness{Runtimes: []remote.RuntimeStatus{{Name: "node", Host: tc.host, Unfinished: tc.unfinished}}}
+			if got := judgeRuntimes([]string{"node"}, dir, "web", ready)[0].String(); got != tc.want {
+				t.Errorf("it says %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestAMatchAsksNoPublisher, also when a newer release is out that the pin allows.
 func TestAMatchAsksNoPublisher(t *testing.T) {
 	dir := t.TempDir()
