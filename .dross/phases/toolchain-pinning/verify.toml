@@ -1,22 +1,22 @@
 [verify]
   phase = "toolchain-pinning"
-  generated_at = 2026-12-28T11:58:46.45553Z
-  verdict = "partial"
+  generated_at = 2026-12-28T13:32:44.978199Z
+  verdict = "pass"
   finalized = true
-  finalized_at = 2026-12-28T11:59:57.113031Z
-  measured_commit = "289ff73199a612dd28a9da70e3bb89a6b70aa82d"
-  measured_tree = "177ff3138fe913d875e84b45f402379f4822168d"
+  finalized_at = 2026-12-28T13:33:04.346722Z
+  measured_commit = "868aac1c84edd8475e3ce734be9ce5f50b9ab437"
+  measured_tree = "544e1dd4be391a976e7763790134f5e327c8dc08"
 
 [summary]
   mutation_status = "measured"
   measured_on = "helicon"
-  mutation_score = 0.9480760315252665
-  mutants_killed = 2045
+  mutation_score = 0.9482678983833718
+  mutants_killed = 2053
   mutants_survived = 112
   mutants_not_covered = 112
   mutants_no_block = 111
   mutants_test_gap = 1
-  mutants_in_scope = 2157
+  mutants_in_scope = 2165
   unclassified_in_scope = 0
   criteria_total = 11
   criteria_covered = 11
@@ -25,16 +25,16 @@
   [[summary.leg]]
     language = "go"
     tool = "gremlins"
-    killed = 2045
+    killed = 2053
     survived = 112
     timeout = 0
-    in_scope = 2157
-    score = 0.9480760315252665
+    in_scope = 2165
+    score = 0.9482678983833718
     file_count = 27
     measured_on = "helicon"
     whole_file = ["cmd/pincheck/main.go — adapter-lacks-range-runner", "internal/cmd/doctor.go — adapter-lacks-range-runner", "internal/cmd/lane_install.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap_cmd.go — adapter-lacks-range-runner", "internal/cmd/remote_clean.go — adapter-lacks-range-runner", "internal/cmd/remote_grant.go — adapter-lacks-range-runner", "internal/cmd/remote_pool.go — adapter-lacks-range-runner", "internal/cmd/remote_toolchain.go — adapter-lacks-range-runner", "internal/cmd/test.go — adapter-lacks-range-runner", "internal/cmd/test_lane_install.go — adapter-lacks-range-runner", "internal/pincheck/bump.go — adapter-lacks-range-runner", "internal/remote/hold.go — adapter-lacks-range-runner", "internal/remote/lock.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/toolchain.go — adapter-lacks-range-runner", "internal/remote/toolchain_clean.go — adapter-lacks-range-runner", "internal/remote/toolchain_install.go — adapter-lacks-range-runner", "internal/remote/toolchain_status.go — adapter-lacks-range-runner", "internal/remote/toolchain_tools.go — adapter-lacks-range-runner", "internal/remote/toolchainuse.go — adapter-lacks-range-runner", "internal/remote/workdir_clean.go — adapter-lacks-range-runner", "internal/toolchain/noderange.go — adapter-lacks-range-runner", "internal/toolchain/pins.go — adapter-lacks-range-runner", "internal/toolchain/release.go — adapter-lacks-range-runner", "internal/toolchain/tools.go — adapter-lacks-range-runner"]
-    measured = ["internal/cmd/doctor.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/lane_install.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_bootstrap.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_bootstrap_cmd.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_clean.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_grant.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_pool.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/remote_toolchain.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/test.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/cmd/test_lane_install.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/hold.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/lock.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/remote.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/runtree.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchain.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchain_clean.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchain_install.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchain_status.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchain_tools.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/toolchainuse.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/remote/workdir_clean.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/noderange.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/pins.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/release.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/tools.go — 177ff3138fe913d875e84b45f402379f4822168d"]
-    carried = ["cmd/pincheck/main.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/pincheck/bump.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb"]
+    measured = ["internal/cmd/doctor.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/lane_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_bootstrap.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_bootstrap_cmd.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_grant.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_pool.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/test.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/test_lane_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/hold.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/lock.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/remote.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/runtree.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_status.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_tools.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchainuse.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/workdir_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08"]
+    carried = ["cmd/pincheck/main.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/pincheck/bump.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/toolchain/noderange.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/pins.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/release.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/tools.go — 177ff3138fe913d875e84b45f402379f4822168d"]
 
 [[criterion]]
   id = "c-1"
@@ -81,8 +81,8 @@
 [[criterion]]
   id = "c-8"
   status = "covered"
-  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyRefusesAHostInUse", "internal/cmd/remote_clean_test.go:TestCleanRefusesAHostInUse", "internal/remote/toolchainuse_test.go:TestExclusiveScriptRefusesWhileARunIsRegistered", "internal/cmd/test_remote_test.go:TestASuiteWithoutTheLockIsRegisteredThroughout"]
-  notes = "Leg, alongside suite and scheduled run each refuse and are named. The refusal always holds; its naming has the gap in the FLAG below. These tests need flock, so they skip on macOS and run on Linux."
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyRefusesAHostInUse", "internal/cmd/remote_clean_test.go:TestCleanRefusesAHostInUse", "internal/remote/toolchainuse_test.go:TestExclusiveScriptRefusesWhileARunIsRegistered", "internal/cmd/test_remote_test.go:TestASuiteWithoutTheLockIsRegisteredThroughout", "internal/remote/lock_test.go:TestAnUnnamedHolderIsLookedAtAgain", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyNamesARunThatHasJustTakenTheHost", "internal/cmd/remote_clean_test.go:TestCleanNamesARunThatHasJustTakenTheHost"]
+  notes = "Leg, alongside suite and scheduled run each refuse and are named, and so is a run that writes its record only after the lock is found held. The command tests need flock, so they skip on macOS and run on Linux."
 
 [[criterion]]
   id = "c-9"
@@ -131,12 +131,8 @@
   text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
 
 [[finding]]
-  severity = "FLAG"
-  text = "c-8: a refusal names no run when it falls between a run taking the host lock and writing its record: it says \"holder not yet recorded\" (internal/remote/hold.go:33), or \"an unrecorded process\" beside an earlier run's record (internal/remote/lock.go:88). Nothing is changed on the host either way. Older than this phase; from reading the code, not reproduced."
-
-[[finding]]
   severity = "NOTE"
-  text = "5 open survivors (pins.go:387 x4, toolchain_status.go:231) were accepted this run as pinning-hand-killed: each was applied by hand with go test -overlay on 289ff731 and killed, by TestDotnetPinCommas and TestProbeKeepsManifestRowsPrintable."
+  text = "c-8: a refusal still names no run when the lock is held for the whole two seconds of retries with no live run on record: a holder that writes its record later than that, or a process an ended run left behind. Limit approved with t-30; nothing is changed on the host either way."
 
 [[finding]]
   severity = "NOTE"
