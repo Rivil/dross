@@ -314,6 +314,34 @@ while kill -0 -- "-$pid" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 
 	}
 }
 
+// TestCleanNamesARunThatHasJustTakenTheHost, whose record lands after the lock is
+// found held.
+func TestCleanNamesARunThatHasJustTakenTheHost(t *testing.T) {
+	for _, args := range [][]string{{"--apply"}, {"--all", "--apply"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			b := newBootHost(t, "", "gremlins")
+			b.publishGo("1.27.5")
+			b.apply()
+			// What the install recorded is gone, as on a host after a reboot.
+			mustWrite(t, remote.HostLockPath, "")
+			release := b.holdUnrecorded()
+			before := b.toolchainDisk()
+
+			out, err := runClean(t, args...)
+			wantExit1(t, err, out)
+			if !strings.Contains(out, "other run leg-7 ") {
+				t.Errorf("the run is not named:\n%s", out)
+			}
+			if after := b.toolchainDisk(); !reflect.DeepEqual(after, before) {
+				t.Errorf("the toolchain is now\n%v\nwant\n%v", after, before)
+			}
+			release()
+			mustClean(t, args...)
+			b.wantToolchain(false)
+		})
+	}
+}
+
 // TestCleanStopsWhenTheLockIsLost, and lets go of the host however it ends.
 func TestCleanStopsWhenTheLockIsLost(t *testing.T) {
 	b := newBootHost(t, "", "gremlins")

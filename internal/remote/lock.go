@@ -39,6 +39,10 @@ const LockTool = "flock"
 // never confused with "flock did not understand its arguments".
 const lockBusyCode = 75
 
+// unnamedRetries is how often an attempt that does not wait tries again, 0.2s
+// apart, while the lock is held and its record names no live run.
+const unnamedRetries = 10
+
 // Holder is who holds — or is waiting on — the host lock. The holder writes
 // it into the lock file once the lock is held; waiters, `verify status` and
 // doctor read it from there. One file is both the exclusion and the
@@ -113,9 +117,11 @@ func (h Holder) validate() error {
 
 // WaitPolicy is how long an acquisition waits for a held lock.
 //
-// The zero value waits not at all (`flock -n`): the lock is taken if free and
-// reported busy otherwise. Forever blocks until the holder releases — the
-// policy of an attached mutation leg, per the locked attached_busy_policy.
+// The zero value does not wait for a run to end (`flock -n`): the lock is taken if
+// free and reported busy otherwise. Only while the record names no live run does it
+// try again, for about two seconds, so that the refusal can say who has the lock.
+// Forever blocks until the holder releases — the policy of an attached mutation
+// leg, per the locked attached_busy_policy.
 // Max bounds the wait — the policy of a suite run, which waits a little for
 // a leg about to finish and then runs alongside rather than holding a task
 // gate for the length of a mutation leg.
@@ -202,7 +208,7 @@ func LockPrelude(spec LockSpec) (string, error) {
 	// pass the guard: the second's `: >` fails under protected_regular, and
 	// its `&&` skips the chmod.
 	b.WriteString("[ -e " + p + " ] || { : > " + p + " && chmod 0666 " + p + "; } 2>/dev/null\n")
-	b.WriteString("__w=0; __i=0\n")
+	b.WriteString("__w=0; __i=0; __n=0\n")
 	b.WriteString("while [ -z \"$__lock\" ]; do\n")
 	// A failed exec-redirection returns 1 without exiting a non-posix bash;
 	// the guard makes that explicit rather than relying on it.
@@ -224,7 +230,13 @@ func LockPrelude(spec LockSpec) (string, error) {
 		b.WriteString("if [ \"$__r\" -eq 75 ]; then " + busyLines(p) + "; break; fi\n")
 		b.WriteString("if [ \"$__r\" -ne 0 ]; then __lock=error; printf 'lock=error flock %s\\n' \"$__r\"; break; fi\n")
 	default:
-		b.WriteString(busyLines(p) + "; break\n")
+		// A run that has just taken the lock may not have written its record
+		// yet, and what is there may be an earlier run's. Look again before
+		// refusing without a name.
+		b.WriteString("__dross_holder " + p + "\n")
+		b.WriteString("case \"$__held\" in ''|" + staleLine + "*) if [ \"$__n\" -lt " + strconv.Itoa(unnamedRetries) +
+			" ]; then __n=$((__n + 1)); sleep 0.2; continue; fi ;; esac\n")
+		b.WriteString("__lock=busy; " + printHeld("busy") + "; break\n")
 	}
 	b.WriteString("elif [ \"$__r\" -ne 0 ]; then __lock=error; printf 'lock=error flock %s\\n' \"$__r\"; break; fi\n")
 	// Held. Make sure it is the file at the path that is held, not an inode
@@ -293,7 +305,12 @@ func busyLines(p string) string {
 // waits only holderLull for the record once it has seen the lock line, and the
 // processes the judging starts can take longer than that on a loaded host.
 func heldLines(state, p string) string {
-	return "__dross_holder " + p + "; printf 'lock=" + state + "\\n%s' \"$__held\""
+	return "__dross_holder " + p + "; " + printHeld(state)
+}
+
+// printHeld prints the lock line and the record that __dross_holder left.
+func printHeld(state string) string {
+	return "printf 'lock=" + state + "\\n%s' \"$__held\""
 }
 
 // holderFunc renders the definition of the shell function behind heldLines:

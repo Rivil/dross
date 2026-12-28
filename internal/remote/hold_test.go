@@ -821,6 +821,16 @@ func TestAcquireSeesAStaleHolder(t *testing.T) {
 			t.Errorf("Acquire = %v, want a refusal naming the stale record", err)
 		}
 	})
+	t.Run("refused, and recorded meanwhile", func(t *testing.T) {
+		h := heldHost(t, record("99"))
+		h.startedAt(livePID, "S", -60)
+		next := strings.Replace(record(fmt.Sprint(livePID)), "run=r-1", "run=r-2", 1)
+		h.put(filepath.Join(h.path, "sleep"), "#!"+h.bash+"\nprintf %s "+shellQuote(next)+" > "+shellQuote(HostLockPath)+"\n")
+		_, err := acquire(t, h, WaitPolicy{}, nil)
+		if !errors.Is(err, ErrHostBusy) || !strings.Contains(err.Error(), "held by dross/p run r-2 ") {
+			t.Errorf("Acquire = %v, want a refusal naming the live r-2", err)
+		}
+	})
 	// Every program the judging runs takes longer than the session waits for
 	// the record. Any of them run between the lock line and the record loses
 	// the holder.

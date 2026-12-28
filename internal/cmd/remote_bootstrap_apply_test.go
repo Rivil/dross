@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/remote"
 	"github.com/Rivil/dross/internal/remotetest"
@@ -700,6 +701,43 @@ func TestBootstrapApplyRefusesAHostInUse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// holdUnrecorded takes the host lock as a run called leg-7 that has not written its
+// record yet. The record is there from the first time a refusal waits for it.
+func (b *bootHost) holdUnrecorded() (release func()) {
+	b.t.Helper()
+	b.host.NeedFlock(b.t)
+	release = holdLock(b.t, remote.HostLockPath)
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	rec := filepath.Join(b.host.Root, "record")
+	mustWrite(b.t, rec, fmt.Sprintf("project=other\nphase=\nrun=leg-7\npid=%d\nuser=u\nsince=%d\n", os.Getpid(), time.Now().Unix()))
+	// The holder itself sleeps too, for another length of time.
+	b.host.Tool(b.t, "sleep", "#!/bin/sh\n[ \"$1\" = 0.2 ] && cat '"+rec+"' > '"+remote.HostLockPath+"'\nexec '"+sleep+"' \"$@\"\n")
+	return release
+}
+
+// TestBootstrapApplyNamesARunThatHasJustTakenTheHost, whose record lands after the
+// lock is found held.
+func TestBootstrapApplyNamesARunThatHasJustTakenTheHost(t *testing.T) {
+	b := newBootHost(t, "", "gremlins")
+	b.publishGo("1.27.5")
+	if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	release := b.holdUnrecorded()
+	out, err := runBootstrap(t, "--apply")
+	wantExit1(t, err, out)
+	if !strings.Contains(out, "other run leg-7 ") {
+		t.Errorf("the run is not named:\n%s", out)
+	}
+	b.wantDid(0, 0)
+	release()
+	b.apply()
+	b.wantDid(1, 1)
 }
 
 // TestBootstrapApplyPlansUnderTheLock: what changed since the first look counts.

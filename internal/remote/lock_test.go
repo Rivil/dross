@@ -963,6 +963,63 @@ func TestEmptyRecordIsNotStale(t *testing.T) {
 	}
 }
 
+// TestAnUnnamedHolderIsLookedAtAgain: an attempt that does not wait refuses at once
+// when the record names a live run. While it names none it tries again, a bounded
+// number of times. Each try takes one sleep, which is what the host counts here.
+func TestAnUnnamedHolderIsLookedAtAgain(t *testing.T) {
+	alive := strings.Replace(record("4242"), "run=r-1", "run=r-2", 1)
+	busy := func(rec string) string {
+		out := "lock=busy\n"
+		for _, l := range strings.SplitAfter(rec, "\n") {
+			if l != "" {
+				out += "holder." + l
+			}
+		}
+		return out
+	}
+	stale := strings.Replace(busy(record("99")), "\n", "\nstale=yes\n", 1)
+	for name, tc := range map[string]struct {
+		record string
+		wait   WaitPolicy
+		second string // what happens during the second sleep
+		sleeps int
+		want   string
+	}{
+		"recorded late":                      {"", WaitPolicy{}, "recorded", 2, busy(alive)},
+		"recorded late over an earlier run":  {record("99"), WaitPolicy{}, "recorded", 2, busy(alive)},
+		"never recorded":                     {"", WaitPolicy{}, "", unnamedRetries, "lock=busy\n"},
+		"stale to the end":                   {record("99"), WaitPolicy{}, "", unnamedRetries, stale},
+		"named":                              {alive, WaitPolicy{}, "", 0, busy(alive)},
+		"let go":                             {"", WaitPolicy{}, "let go", 2, "lock=acquired\n"},
+		"a bounded wait has its own waiting": {"", WaitPolicy{Max: time.Second}, "", 0, "lock=waiting\nlock=busy\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := heldHost(t, tc.record)
+			h.startedAt(4242, "S", -60)
+			slept, free := filepath.Join(h.path, "slept"), filepath.Join(h.path, "free")
+			second := map[string]string{
+				"recorded": "printf %s " + shellQuote(alive) + " > " + shellQuote(HostLockPath),
+				"let go":   ": > " + shellQuote(free),
+			}[tc.second]
+			h.put(slept, "")
+			h.put(filepath.Join(h.path, "sleep"), "#!"+h.bash+"\necho \"$1\" >> "+shellQuote(slept)+
+				"\nif [ $(wc -l < "+shellQuote(slept)+") -eq 2 ]; then "+second+"\n:; fi\n")
+			h.put(filepath.Join(h.path, "flock"), "#!"+h.bash+"\n[ -e "+shellQuote(free)+" ] || exit 75\n")
+
+			if got := h.exec(prelude(t, tc.wait)); got != tc.want {
+				t.Errorf("the host says %q, want %q", got, tc.want)
+			}
+			b, err := os.ReadFile(slept)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := string(b), strings.Repeat("0.2\n", tc.sleeps); got != want {
+				t.Errorf("it slept %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // TestAnotherUsersProcessIsNotStale runs the probe against pid 1, which is
 // alive and, unless the suite runs as root, another user's. A signal sent to
 // ask after it fails just as it would for a missing process.
