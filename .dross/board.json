@@ -7518,6 +7518,11 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "toolchain-pinning/t-30": {
+      "issue": "DRO-2138",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "toolchain-pinning/t-4": {
       "issue": "DRO-2112",
       "plan_status": "done",

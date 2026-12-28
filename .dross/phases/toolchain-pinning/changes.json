@@ -435,6 +435,25 @@
         }
       ]
     },
+    "t-30": {
+      "files": [
+        "internal/remote/lock.go",
+        "internal/remote/lock_test.go",
+        "internal/remote/hold_test.go",
+        "internal/cmd/remote_clean_test.go",
+        "internal/cmd/remote_bootstrap_apply_test.go"
+      ],
+      "commit": "3a34ab3f",
+      "completed_at": "2026-12-28T12:26:11.265031Z",
+      "landmarks": [
+        {
+          "feature": "remote host lock",
+          "symbol": "LockPrelude",
+          "loc": "internal/remote/lock.go:191",
+          "what": "an attempt that does not wait looks again for about two seconds while the record names no live run"
+        }
+      ]
+    },
     "t-4": {
       "files": [
         "internal/toolchain/tools.go",
