@@ -1,4 +1,4 @@
-task_seq = 28
+task_seq = 29
 
 [phase]
 id = "toolchain-pinning"
@@ -467,7 +467,7 @@ files = ["internal/toolchain/noderange_test.go", "internal/toolchain/pins_test.g
 description = "Tests only, no production change. Verify left nine mutants alive: internal/toolchain/noderange.go:70:10 (out[n-1] in merged, two mutants), internal/toolchain/pins.go:387 (the four whitespace comparisons after a comma), internal/remote/toolchain_status.go:222:130 (>= 0 in readable), internal/cmd/test_lane_install.go:387:14 (unreported++) and :394:11 (failed++), both in reportLaneInstall, the path for a machine with no remote grant. Show each one killed by applying it by hand through go test -overlay, never by editing the source file."
 covers = ["c-2", "c-7", "c-11"]
 test_contract = ["overlapping Node ranges where the second reaches further, as in '>=22 <23 || >=22.5 <25', allow 24.9.0 and refuse 25.0.0, also after an earlier separate range", "a global.json with a tab or a carriage return between a trailing comma and its closing bracket reads its version; a comma before an unquoted value or an object, as in [1, 2] and [{}, {}], is kept", "a manifest name whose first character does not print is listed quoted", "with no remote granted, a lane install that fails counts '1 failed', and a tool with no recipe and no install line counts as '1 tool(s) have no install recipe'"]
-status = "pending"
+status = "done"
 
 [[task]]
 id = "t-26"
@@ -477,7 +477,7 @@ files = ["internal/remote/toolchain.go", "internal/remote/toolchain_test.go", "i
 description = "Two bugs from verify. (1) A runtime install cut off after 'current' switches, or whose removal of the old copy fails, leaves the old version: the next bootstrap finds the pin met and does nothing. (2) A tool whose first install is cut off after it goes live and before its manifest row is taken for the host's own, so no later pin moves it. One fix for both: just before anything goes live, record the row as unfinished (the same row with an empty Spec, which no finished runtime or tool row has), and write the full row only after the replaced copy is gone. A failed step before going live must still leave the manifest untouched. Tools: planRecipe already installs again when the row's Spec is not the wanted one. Runtimes: the probe sets an Unfinished field on RuntimeStatus from the row; judgeRuntime then never calls that runtime a match: it is retired when the host's own copy meets the pin (also when dross's has no current link), else replaced or installed. Its message says the install did not finish and does not read as a version mismatch, in bootstrap and in doctor. A runtime with no row at all is judged as today. Update the file comments that explain the write order."
 covers = ["c-4", "c-9"]
 test_contract = ["through bootstrap itself, not the script: --apply killed after 'current' switches, or whose removal of the old copy fails, is followed by an --apply that leaves only the pinned version, and a third that installs nothing", "through bootstrap itself: a first tool install killed between going live and its final row is installed again by the next --apply, and a later pin or runtime change replaces it; for a Go tool and an npm tool", "an unfinished runtime is retired when the host's own copy meets the pin, with and without a current link of dross's", "an install that fails before going live leaves the manifest as it was", "doctor and the dry run say an unfinished install did not finish, never 'already installed' and never as found X, pins X", "clean still lists an unfinished runtime or tool with its version"]
-status = "pending"
+status = "done"
 depends_on = ["t-25"]
 
 [[task]]
@@ -488,7 +488,7 @@ files = ["internal/remote/toolchain_install_test.go", "internal/cmd/remote_boots
 description = "Tests only, for two gaps verify flagged. A checksum mismatch is tested for Go alone, though .NET takes the sha512 branch. No bootstrap or lane-install test installs golangci-lint, gotestsum or markdownlint at the repo's own pin; only the pin reader is tested for them."
 covers = ["c-4", "c-5"]
 test_contract = ["a wrong checksum for a node archive (sha256) and a dotnet archive (sha512) is refused, names the archive, unpacks nothing and leaves the version in use and the manifest as they were", "golangci-lint, gotestsum and markdownlint pinned by the repo are planned and installed at that version, not the one dross ships, and the line names the file of the pin; by bootstrap and by lane install"]
-status = "pending"
+status = "done"
 depends_on = ["t-26"]
 
 [[task]]
@@ -499,5 +499,16 @@ files = ["internal/cmd/remote_toolchain.go", "internal/cmd/remote_toolchain_test
 description = "When package.json engines narrows an .nvmrc pin, the verdict names only .nvmrc, so 'found 22.1.0, .nvmrc pins 22' reads as a contradiction. toolchain.Pin.NarrowedBy holds the other files and is never printed. runtimeVerdict.String should name them wherever it names the pin's file. A pin nothing narrowed reads exactly as today."
 covers = ["c-2", "c-3"]
 test_contract = ["a mismatch, a match and a missing runtime each name .nvmrc and the package.json that narrowed it", "a pin that nothing narrowed gives the same line as before"]
-status = "pending"
+status = "done"
 depends_on = ["t-26"]
+
+[[task]]
+id = "t-29"
+wave = 8
+title = "Never call an unfinished tool installed"
+files = ["internal/cmd/test_lane_install.go", "internal/cmd/test_lane_install_test.go", "internal/cmd/remote_bootstrap.go", "internal/cmd/remote_bootstrap_lane_test.go", "internal/cmd/remote_bootstrap_apply_test.go", "internal/cmd/remote_toolchain.go", "internal/cmd/remote_toolchain_test.go", "internal/cmd/doctor.go", "internal/cmd/doctor_remote_test.go"]
+description = "Two places t-26 left. (1) planLaneInstall marks a tool present while its runtime waits for bootstrap, even when the tool's own row is unfinished; it should refuse and send the user to bootstrap, as it does for a missing tool. (2) Bootstrap calls an unfinished tool already installed when its lane has since declared its own install line. The line cannot finish dross's install, so report that the install did not finish and name dross remote clean --apply, then bootstrap, as the way out; do not run the line for it. Also wording: a removal that was cut off is marked unfinished too, so the messages in bootstrap and doctor must not claim it was an install (say change). Tidy the bootstrapStep.Note comment, which reads awkwardly."
+covers = ["c-4", "c-9"]
+test_contract = ["dross test lane install with an unfinished tool row and a runtime that needs bootstrap refuses the tool naming bootstrap, and never prints already installed for it", "bootstrap with an unfinished tool row and a lane that declares its own line says the last change did not finish and names clean, in a dry run and with --apply, and the line is not run", "a finished tool in either situation is still already installed", "after a cut-off removal, bootstrap and doctor do not say an install did not finish"]
+status = "done"
+depends_on = ["t-28"]

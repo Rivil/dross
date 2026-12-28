@@ -310,6 +310,109 @@
         }
       ]
     },
+    "t-25": {
+      "files": [
+        "internal/toolchain/noderange_test.go",
+        "internal/toolchain/pins_test.go",
+        "internal/remote/toolchain_status_test.go",
+        "internal/cmd/test_lane_install_test.go"
+      ],
+      "commit": "2004fdea",
+      "completed_at": "2026-12-28T08:23:13.645258Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "TestDotnetPinCommas",
+          "loc": "internal/toolchain/pins_test.go:258",
+          "what": "tests that kill the nine survivors verify left in pin reading and install reporting"
+        }
+      ]
+    },
+    "t-26": {
+      "files": [
+        "internal/remote/toolchain.go",
+        "internal/remote/toolchain_test.go",
+        "internal/remote/toolchain_install.go",
+        "internal/remote/toolchain_install_test.go",
+        "internal/remote/toolchain_tools.go",
+        "internal/remote/toolchain_tools_test.go",
+        "internal/remote/toolchain_status.go",
+        "internal/remote/toolchain_status_test.go",
+        "internal/cmd/remote_toolchain.go",
+        "internal/cmd/remote_toolchain_test.go",
+        "internal/cmd/remote_bootstrap.go",
+        "internal/cmd/remote_bootstrap_apply_test.go",
+        "internal/cmd/doctor.go",
+        "internal/cmd/doctor_remote_test.go"
+      ],
+      "commit": "daf24363",
+      "completed_at": "2026-12-28T08:54:32.412991Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "Installed.Unfinished",
+          "loc": "internal/remote/toolchain.go:119",
+          "what": "a row marked unfinished before anything goes live so the next bootstrap finishes a cut-off install or removal"
+        }
+      ]
+    },
+    "t-27": {
+      "files": [
+        "internal/remote/toolchain_install_test.go",
+        "internal/cmd/remote_bootstrap_apply_test.go",
+        "internal/cmd/remote_bootstrap_lane_test.go"
+      ],
+      "commit": "b027bc0e",
+      "completed_at": "2026-12-28T09:33:11.734259Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "TestAToolIsInstalledAtTheReposPin",
+          "loc": "internal/cmd/remote_bootstrap_lane_test.go:429",
+          "what": "tests that every publisher checksum and every repo tool pin is honoured on the host"
+        }
+      ]
+    },
+    "t-28": {
+      "files": [
+        "internal/cmd/remote_toolchain.go",
+        "internal/cmd/remote_toolchain_test.go",
+        "internal/cmd/doctor_remote_test.go"
+      ],
+      "commit": "814f1ea9",
+      "completed_at": "2026-12-28T10:05:28.079714Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "runtimeVerdict.narrowed",
+          "loc": "internal/cmd/remote_toolchain.go:144",
+          "what": "names every file that narrowed a runtime pin wherever the pin's own file is named"
+        }
+      ]
+    },
+    "t-29": {
+      "files": [
+        "internal/cmd/test_lane_install.go",
+        "internal/cmd/test_lane_install_test.go",
+        "internal/cmd/remote_bootstrap.go",
+        "internal/cmd/remote_bootstrap_lane_test.go",
+        "internal/cmd/remote_bootstrap_apply_test.go",
+        "internal/cmd/remote_toolchain.go",
+        "internal/cmd/remote_toolchain_test.go",
+        "internal/cmd/doctor.go",
+        "internal/cmd/doctor_remote_test.go"
+      ],
+      "commit": "07f9143e",
+      "completed_at": "2026-12-28T10:40:39.731744Z",
+      "landmarks": [
+        {
+          "feature": "toolchain pinning",
+          "symbol": "cannotFinish",
+          "loc": "internal/cmd/remote_bootstrap.go:282",
+          "what": "an unfinished tool is refused with its way out and never reported as installed"
+        }
+      ]
+    },
     "t-3": {
       "files": [
         "internal/remote/toolchain.go",
@@ -1061,6 +1164,95 @@
           "kind": "quality",
           "severity": "NOTE",
           "text": "The table covers single and multiple experiments, a release candidate, an empty -X: list, a different -Y: ending and a missing version, for both the host and dross copies.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-25": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The hand-applied overlay kills the task description asks for leave no trace in the diff, and this review could not run them; by reading the code, each of the nine named mutants would be caught by a new assertion",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-26": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "RetireRuntimeScript also marks the row unfinished, so a removal that was cut off is reported by doctor and bootstrap as \"dross's last install of it did not finish\". The planned action is still right; only the wording is off for that case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "planLaneInstall (internal/cmd/test_lane_install.go:259-262) still marks a tool Present while its runtime needs bootstrap, even when that tool's own row is unfinished. `dross test lane install` can therefore list it as already installed beside another refused step. Bootstrap and doctor, the surfaces this task claims, report it correctly.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "The changed bootstrapStep.Note comment in internal/cmd/remote_bootstrap.go reads awkwardly (\"and who chose the version for Argv, and that an earlier install of it was cut off\").",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-27": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-4",
+          "text": "In TestAToolIsInstalledAtTheReposPin the idempotence re-run always goes through bootstrap, so a repeated lane install is not exercised for these tools; a comment in the test gives the reason, and the test_contract does not claim it",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-28": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-3",
+          "text": "internal/cmd/remote_toolchain.go narrowed(): the suffix names the narrowing file but not its range, so 'found 22.1.0, .nvmrc pins 22, narrowed by package.json' still sends the reader to package.json for the actual bound. The task only asks for the file to be named.",
+          "resolution": "non-blocking, left"
+        }
+      ]
+    },
+    "t-29": {
+      "outcome": "pass",
+      "rounds": 1,
+      "findings": [
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "criterion": "c-9",
+          "text": "internal/cmd/test_lane_install.go planLaneLine: if two lanes share a tool and only the later one declares an install line, `dross test lane install` for that lane refuses with cannotFinish (\"dross's own recipe no longer installs it\") and advises a full clean. Bootstrap attributes the tool to the first lane and would still finish it by recipe. The advice works but is heavier than needed, and the stated reason is inaccurate in that rare case.",
+          "resolution": "non-blocking, left"
+        },
+        {
+          "round": 1,
+          "kind": "quality",
+          "severity": "NOTE",
+          "text": "internal/cmd/test_lane_install.go planLaneLine names only the first unfinished tool when a lane has several. The remedy covers all of them, so nothing is lost beyond detail in the report.",
           "resolution": "non-blocking, left"
         }
       ]

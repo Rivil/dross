@@ -7488,6 +7488,31 @@
       "plan_status": "done",
       "board_state": "task-in-review"
     },
+    "toolchain-pinning/t-25": {
+      "issue": "DRO-2133",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "toolchain-pinning/t-26": {
+      "issue": "DRO-2134",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "toolchain-pinning/t-27": {
+      "issue": "DRO-2135",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "toolchain-pinning/t-28": {
+      "issue": "DRO-2136",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
+    "toolchain-pinning/t-29": {
+      "issue": "DRO-2137",
+      "plan_status": "done",
+      "board_state": "task-in-review"
+    },
     "toolchain-pinning/t-3": {
       "issue": "DRO-2111",
       "plan_status": "done",
