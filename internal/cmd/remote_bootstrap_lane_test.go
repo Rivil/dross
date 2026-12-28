@@ -424,6 +424,57 @@ func TestALaneToolTakesTheReposPin(t *testing.T) {
 	}
 }
 
+// TestAToolIsInstalledAtTheReposPin, by either command, and the line that installs
+// it names the file of the pin.
+func TestAToolIsInstalledAtTheReposPin(t *testing.T) {
+	for _, tc := range []struct{ tool, file, body, spec, with string }{
+		// v2 is another package than the v1 dross ships.
+		{"golangci-lint", "go.mod", "module x\n\ngo 1.27.5\n\nrequire github.com/golangci/golangci-lint/v2 v2.1.6\n",
+			"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6", "go 1.27.5"},
+		{"gotestsum", "go.mod", "module x\n\ngo 1.27.5\n\nrequire gotest.tools/gotestsum v1.12.0\n",
+			"gotest.tools/gotestsum@v1.12.0", "go 1.27.5"},
+		{"markdownlint", "package.json", `{"devDependencies": {"markdownlint-cli": "0.41.0"}}`,
+			"markdownlint-cli@0.41.0", "node 24.20.0"},
+	} {
+		for name, install := range map[string]func(*testing.T, ...string) (string, error){
+			"dross test lane install": func(t *testing.T, args ...string) (string, error) {
+				return installLane(t, append([]string{"x"}, args...)...)
+			},
+			"dross remote bootstrap": runBootstrap,
+		} {
+			t.Run(tc.tool+"/"+name, func(t *testing.T) {
+				b := newBootHost(t, "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \""+tc.tool+" x\"\n", "no-such-adapter")
+				b.host.Tool(t, "go", b.goProgram("1.27.5"))
+				b.host.Tool(t, "node", "#!/bin/sh\necho v24.20.0\n")
+				b.host.Tool(t, "npm", b.npmProgram("24.20.0"))
+				mustWrite(t, filepath.Join(b.repo, tc.file), tc.body)
+
+				_, version, _ := strings.Cut(tc.spec, "@")
+				for _, args := range [][]string{nil, {"--apply"}} {
+					out, err := install(t, args...)
+					if err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+					line, want := lineContaining(t, out, "→ "+tc.tool+" ("), " "+tc.spec+" — "+version+", pinned by "+tc.file
+					if !strings.HasSuffix(line, want) {
+						t.Errorf("%v: %q, want it to end in %q", args, line, want)
+					}
+					b.wantDid(0, len(args)) // the dry run installs nothing
+				}
+				if got, want := b.says(tc.tool), tc.spec+" by "+tc.with; got != want {
+					t.Errorf("a run gets %q, want %q", got, want)
+				}
+				// By bootstrap for both: with nothing left to do on the host, the lane
+				// install turns to this machine.
+				if out, err := runBootstrap(t, "--apply"); err != nil || !strings.Contains(out, "✓ "+tc.tool+" (lane x) already installed") {
+					t.Errorf("once more: %v\n%s", err, out)
+				}
+				b.wantDid(0, 1)
+			})
+		}
+	}
+}
+
 // TestLaneInstallAndBootstrapInstallTheSame: the tool is in the toolchain directory
 // and nowhere in the host user's home, and the record does not say which of the two
 // commands put it there.

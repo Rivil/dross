@@ -88,6 +88,18 @@ printf '#!/bin/sh\necho "%s by go VERSION"\n' "$2" > "$GOBIN/$name"; chmod +x "$
 `)
 }
 
+// npmProgram is the npm of a node of this version. All it installs is markdownlint,
+// which says which node it came with.
+func (b *bootHost) npmProgram(version string) string {
+	return strings.NewReplacer("ROOT", b.host.Root, "VERSION", version).Replace(`#!/bin/sh
+for spec; do :; done
+while [ "$1" != --prefix ]; do shift || exit; done
+echo "$spec" >> 'ROOT/go.log'
+mkdir -p "$2/bin"
+printf '#!/bin/sh\necho "%s by node VERSION"\n' "$spec" > "$2/bin/markdownlint"; chmod +x "$2/bin/markdownlint"
+`)
+}
+
 // Lookup is the publishers: the first release that meets the pin.
 func (b *bootHost) Lookup(_ context.Context, pin toolchain.Pin, _ toolchain.Platform) (toolchain.Release, error) {
 	for _, r := range b.releases {
@@ -458,14 +470,7 @@ name = "docs"
 match = ["docs/**"]
 command = "markdownlint docs"`
 	npmAt := func(b *bootHost, version string) {
-		npm := strings.NewReplacer("ROOT", b.host.Root, "VERSION", version).Replace(`#!/bin/sh
-for spec; do :; done
-while [ "$1" != --prefix ]; do shift; done
-echo "$spec" >> 'ROOT/go.log'
-mkdir -p "$2/bin"
-printf '#!/bin/sh\necho "%s by node VERSION"\n' "$spec" > "$2/bin/markdownlint"; chmod +x "$2/bin/markdownlint"
-`)
-		b.publish(toolchain.Node, version, map[string]string{"node": "#!/bin/sh\necho v" + version + "\n", "npm": npm})
+		b.publish(toolchain.Node, version, map[string]string{"node": "#!/bin/sh\necho v" + version + "\n", "npm": b.npmProgram(version)})
 	}
 	type tool struct {
 		name, spec, with string

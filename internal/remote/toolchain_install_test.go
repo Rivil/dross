@@ -41,12 +41,15 @@ func (l *installs) downloads() int {
 	return strings.Count(string(b), "\n")
 }
 
+// versionArg is what dross asks each runtime its version with.
+var versionArg = map[string]string{"go": "version", "node": "--version", "dotnet": "--list-sdks"}
+
 // answers is a runtime's program that says version when asked as dross asks it.
 // As go does, it writes to its home whenever it runs.
 func answers(name, version string) string {
-	arg, line := map[string]string{"go": "version", "node": "--version", "dotnet": "--list-sdks"}[name], map[string]string{
+	line := map[string]string{
 		"go": "go version go" + version + " linux/amd64", "node": "v" + version, "dotnet": "8.0.100 [/x/sdk]\n" + version + " [/x/sdk]"}[name]
-	return "#!/bin/sh\necho ran > \"$HOME/telemetry\"\n[ \"$1\" = " + arg + " ] || exit 9\necho '" + line + "'\n"
+	return "#!/bin/sh\necho ran > \"$HOME/telemetry\"\n[ \"$1\" = " + versionArg[name] + " ] || exit 9\necho '" + line + "'\n"
 }
 
 // publish puts up an archive of name as its publisher packs it, holding program,
@@ -100,6 +103,27 @@ func (l *installs) refuses(a remote.RuntimeArchive, why string) {
 	}
 }
 
+// refusesAndKeeps wants the install of a to fail for a reason that holds why, and
+// old, an earlier version of the same runtime, to stay as it was: in use and
+// recorded, with nothing beside it.
+func (l *installs) refusesAndKeeps(old, a remote.RuntimeArchive, why string) {
+	l.t.Helper()
+	dir, manifest := filepath.Join(l.toolchain(), old.Name), filepath.Join(l.toolchain(), "manifest")
+	files, record := l.snapshotLinks(dir), l.snapshot(manifest)
+
+	l.refuses(a, why)
+	if got := l.snapshotLinks(dir); !reflect.DeepEqual(got, files) {
+		l.t.Errorf("%s is now\n%v\nwant\n%v", old.Name, got, files)
+	}
+	if got := l.snapshot(manifest); !reflect.DeepEqual(got, record) {
+		l.t.Error("the manifest was written")
+	}
+	l.wantOnly(old)
+	if got := execOn(l.t, l.tgt, old.Name, versionArg[old.Name]); !strings.Contains(got, old.Version) {
+		l.t.Errorf("a run gets %q, want the old version, %s", got, old.Version)
+	}
+}
+
 // unfinished is a row as it is until the change it is about is done.
 func unfinished(i remote.Installed) remote.Installed {
 	i.Spec = ""
@@ -140,14 +164,13 @@ func (l *installs) wantFiles(rel string, want ...string) {
 }
 
 func TestInstallPutsARuntimeInUse(t *testing.T) {
-	arg := map[string][]string{"go": {"go", "version"}, "node": {"node", "--version"}, "dotnet": {"dotnet", "--list-sdks"}}
 	for name, version := range map[string]string{"go": "1.27.5", "node": "24.21.0", "dotnet": "9.0.100"} {
 		t.Run(name, func(t *testing.T) {
 			l := newInstalls(t)
 			a := l.stock(name, version)
 			l.install(a)
 			l.wantOnly(a)
-			if got := execOn(t, l.tgt, arg[name]...); !strings.Contains(got, version) {
+			if got := execOn(t, l.tgt, name, versionArg[name]); !strings.Contains(got, version) {
 				t.Errorf("a run gets %q, want %s", got, version)
 			}
 			log, err := os.ReadFile(filepath.Join(l.host.Root, "curl.log"))
@@ -176,12 +199,6 @@ func TestAFailedInstallChangesNothing(t *testing.T) {
 		archive func(l *installs) remote.RuntimeArchive
 		why     string
 	}{
-		"wrong checksum": {func(l *installs) remote.RuntimeArchive {
-			a := l.stock("go", "1.27.5")
-			a.Sum = strings.Repeat("0", 64)
-			l.stub("tar", "touch '"+l.host.Root+"/unpacked'\nexec \"$real\" \"$@\"\n")
-			return a
-		}, "go-1.27.5.tar.gz"},
 		"not there to download": {func(l *installs) remote.RuntimeArchive {
 			a := l.stock("go", "1.27.5")
 			a.URL += ".gone"
@@ -208,23 +225,37 @@ func TestAFailedInstallChangesNothing(t *testing.T) {
 			l := newInstalls(t)
 			old := l.stock("go", "1.27.4")
 			l.install(old)
-			before := l.snapshotLinks(filepath.Join(l.toolchain(), "go"))
-			manifest := l.snapshot(filepath.Join(l.toolchain(), "manifest"))
+			l.refusesAndKeeps(old, tc.archive(l), tc.why)
+		})
+	}
+}
 
-			l.refuses(tc.archive(l), tc.why)
-			if got := l.snapshotLinks(filepath.Join(l.toolchain(), "go")); !reflect.DeepEqual(got, before) {
-				t.Errorf("go is now\n%v\nwant\n%v", got, before)
+// TestAWrongChecksumIsRefused before anything is unpacked, by either algorithm and
+// for a single digit.
+func TestAWrongChecksumIsRefused(t *testing.T) {
+	for _, tc := range []struct{ name, algo, old, next string }{
+		{"go", "sha256", "1.27.4", "1.27.5"},
+		{"node", "sha256", "24.20.0", "24.21.0"},
+		{"dotnet", "sha512", "9.0.100", "9.0.101"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := newInstalls(t)
+			old, a := l.stock(tc.name, tc.old), l.stock(tc.name, tc.next)
+			l.install(old)
+			if a.Algo != tc.algo {
+				t.Fatalf("%s is published with a %s sum, want %s", a.File, a.Algo, tc.algo)
 			}
-			if got := l.snapshot(filepath.Join(l.toolchain(), "manifest")); !reflect.DeepEqual(got, manifest) {
-				t.Error("the manifest was written")
+			good, last := a, len(a.Sum)-1
+			a.Sum = a.Sum[:last] + map[bool]string{true: "1", false: "0"}[a.Sum[last] == '0']
+			l.stub("tar", "touch '"+l.host.Root+"/unpacked'\nexec \"$real\" \"$@\"\n")
+
+			l.refusesAndKeeps(old, a, "the checksum of "+a.File+" is not the one its publisher lists")
+			if l.exists(l.host.Root + "/unpacked") {
+				t.Error("it was unpacked")
 			}
-			l.wantOnly(old)
-			if got := execOn(t, l.tgt, "go", "version"); !strings.Contains(got, "go1.27.4 ") {
-				t.Errorf("a run gets %q, want the old version", got)
-			}
-			if name == "wrong checksum" && l.exists(l.host.Root+"/unpacked") {
-				t.Error("an archive with the wrong checksum was unpacked")
-			}
+			// It was the sum alone that was wrong.
+			l.install(good)
+			l.wantOnly(good)
 		})
 	}
 }
