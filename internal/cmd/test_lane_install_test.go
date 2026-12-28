@@ -599,6 +599,82 @@ func TestLaneInstallReportsARefusalOnAHostWithEveryTool(t *testing.T) {
 	}
 }
 
+// TestLaneInstallNeverCallsAnUnfinishedToolInstalled: while its runtime waits for
+// bootstrap a tool stays as it is, but one whose last change was cut off is refused
+// like a missing one. So is one the lane's own line would have to finish.
+func TestLaneInstallNeverCallsAnUnfinishedToolInstalled(t *testing.T) {
+	const (
+		bootstrap = "`dross remote bootstrap --apply`"
+		clean     = "`dross remote clean --apply`"
+		refused   = "pnpm (lane web) refused"
+		installed = "pnpm (lane web) already installed"
+		two       = "\ntoolchain = [\"pnpm\", \"bespoke\"]"
+		line      = "\ninstall = \"make tools\""
+	)
+	none, old, right := remote.RuntimeCopy{}, has("20.1.0"), has("24.20.0")
+	for _, tc := range []struct {
+		name     string
+		more     string // of the lane
+		missing  []string
+		host     remote.RuntimeCopy
+		unpinned bool
+		finished bool
+		says     []string
+	}{
+		{"node is another version", "", nil, old, false, false, []string{refused, "found 20.1.0", bootstrap}},
+		{"node is not there", "", []string{"node"}, none, false, false, []string{refused, "not on the host", bootstrap}},
+		{"node is not there and not pinned", "", []string{"node"}, none, true, false, []string{refused, "add an .nvmrc", bootstrap}},
+		{"beside a missing tool", two, []string{"bespoke"}, old, false, false, []string{refused, "found 20.1.0", bootstrap}},
+		{"finished", "", nil, old, false, true, []string{"nothing to install"}},
+		{"finished, beside a missing tool", two, []string{"bespoke"}, old, false, true, []string{installed}},
+		{"a line", line, nil, right, false, false, []string{refused, "did not finish", clean, bootstrap}},
+		{"a line, and node is another version", line, nil, old, false, false, []string{refused, "did not finish", clean, bootstrap}},
+		{"a line, and the tool is not there", line, []string{"pnpm"}, right, false, false, []string{refused, "did not finish", clean, bootstrap}},
+		{"a line, finished", line, nil, right, false, true, []string{"nothing to install"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := bootstrapLaneFixture(t, pnpmLane+tc.more, "gremlins")
+			if tc.unpinned {
+				unpin(t, root, ".nvmrc")
+			}
+			if tc.more == line {
+				mustGrantLaneInstall(t, "web")
+			}
+			installLaneLookPath(t)
+			row := remote.Installed{Kind: remote.InstalledTool, Name: "pnpm", Version: "9.0.0", With: "24.20.0"}
+			if tc.finished {
+				row.Spec = "pnpm@9.0.0"
+			}
+			fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) {
+				return remote.Readiness{Missing: tc.missing, Installed: []remote.Installed{row},
+					Runtimes: []remote.RuntimeStatus{{Name: "node", Host: tc.host}}}, nil
+			})
+			rn, ln := installSeamRecorder(t)
+			for _, args := range [][]string{{"web"}, {"web", "--apply"}} {
+				out, err := installLane(t, args...)
+				if *rn != 0 || *ln != 0 {
+					t.Errorf("%v installed: remote=%d local=%d", args, *rn, *ln)
+				}
+				if tc.finished {
+					if err != nil {
+						t.Errorf("%v: %v\n%s", args, err, out)
+					}
+				} else {
+					wantExit1(t, err, out)
+					if strings.Contains(out, "already installed") {
+						t.Errorf("%v: an unfinished tool is called installed:\n%s", args, out)
+					}
+				}
+				for _, want := range tc.says {
+					if !strings.Contains(out, want) {
+						t.Errorf("%v: missing %q from:\n%s", args, want, out)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestLaneInstallPlansUnderTheLock: the second look, taken with the lock held, is
 // the one that counts, and the lock is let go however it ends.
 func TestLaneInstallPlansUnderTheLock(t *testing.T) {

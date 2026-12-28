@@ -562,6 +562,79 @@ func TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces(t *testing.T) {
 	}
 }
 
+// TestADeclaredLineDoesNotFinishACutOffTool: the lane got its line after dross's own
+// install was cut off, before or after the tool could be run. The line leaves the
+// tool's row as it is, so bootstrap does not run it, and what it says to do instead
+// works. A tool that was finished is installed, line or no line.
+func TestADeclaredLineDoesNotFinishACutOffTool(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cutOffAt string // empty for an install that finished
+		live     bool
+	}{
+		"cut off before it is live": {"/manifest", false},
+		"cut off once it is live":   {"/bin/staticcheck", true},
+		"finished":                  {"", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, staticcheckLane, "no-such-adapter")
+			b.host.Tool(t, "go", b.goProgram("1.27.5"))
+			if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tc.cutOffAt == "" {
+				b.apply()
+			} else {
+				b.applyFails("mv", diesAfterMoveTo(tc.cutOffAt))
+			}
+			if got := slices.Contains(b.toolchain("bin"), "staticcheck"); got != tc.live {
+				t.Fatalf("staticcheck is live: %t, want %t", got, tc.live)
+			}
+
+			// The lane is the last thing in the file.
+			config := filepath.Join(b.repo, ".dross", project.File)
+			mustWrite(t, config, mustRead(t, config)+"install = 'echo ran >> ran; cp /bin/echo \"$GOBIN/staticcheck\"'\n")
+			mustGrantLaneInstall(t, "lint")
+			ran := filepath.Join(b.tgt.Workdir, "ran")
+
+			for _, args := range [][]string{nil, {"--apply"}} {
+				out, err := runBootstrap(t, args...)
+				line := lineContaining(t, out, " staticcheck (lane lint)")
+				if tc.cutOffAt == "" {
+					if err != nil || !strings.Contains(line, "already installed") {
+						t.Errorf("%v: err = %v, and it says %q of a finished tool", args, err, line)
+					}
+				} else {
+					wantExit1(t, err, out)
+					for _, want := range []string{"refused", "last change of it did not finish", "`dross remote clean --apply`", "`dross remote bootstrap --apply`"} {
+						if !strings.Contains(line, want) {
+							t.Errorf("%v: missing %q from %q", args, want, line)
+						}
+					}
+					if strings.Contains(line, "already installed") {
+						t.Errorf("%v: an unfinished tool is called installed: %q", args, line)
+					}
+				}
+				if _, err := os.Stat(ran); !os.IsNotExist(err) {
+					t.Fatalf("%v: the line was run (%v)", args, err)
+				}
+			}
+			if tc.cutOffAt == "" {
+				return
+			}
+
+			mustClean(t, "--apply")
+			b.apply()
+			if got := mustRead(t, ran); got != "ran\n" {
+				t.Errorf("after the clean the line left %q, want it run once", got)
+			}
+			if got := b.says("staticcheck", "the", "line's"); got != "the line's" {
+				t.Errorf("staticcheck says %q, want the one the line put there", got)
+			}
+			b.wantDone()
+		})
+	}
+}
+
 // TestAnUnpinnedDotnetIsRefused, and moves the exit code either way. What needs it
 // can still be installed with the host's own copy, and without one it cannot.
 func TestAnUnpinnedDotnetIsRefused(t *testing.T) {

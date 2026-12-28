@@ -147,7 +147,7 @@ func TestAnUnfinishedRuntimeIsNeverAMatch(t *testing.T) {
 				if tc.gets != "" {
 					gets = ", a run gets " + tc.gets
 				}
-				if got, want := v.String(), string(p.rt)+": dross's last install of it did not finish"+gets+", "+p.file+" pins "+p.text; got != want {
+				if got, want := v.String(), string(p.rt)+": dross's last change of it did not finish"+gets+", "+p.file+" pins "+p.text; got != want {
 					t.Errorf("it says %q, want %q", got, want)
 				}
 			})
@@ -199,7 +199,7 @@ func TestAVerdictNamesEveryFileThatNarrowedThePin(t *testing.T) {
 		{"missing", map[string]string{root: engines(">=22.5")}, none, false,
 			"node: not on the host, .nvmrc pins 22, narrowed by package.json"},
 		{"unfinished", map[string]string{root: engines(">=22.5")}, has("22.1.0"), true,
-			"node: dross's last install of it did not finish, a run gets 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json"},
+			"node: dross's last change of it did not finish, a run gets 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json"},
 		{"two files", map[string]string{root: engines("<22.12"), web: engines(">=22.5")}, has("22.1.0"), false,
 			"node: found 22.1.0 (the host's own), .nvmrc pins 22, narrowed by package.json and web/package.json"},
 		// The file is there and takes nothing away, so nothing is said of it.

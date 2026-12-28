@@ -125,7 +125,7 @@ func (v runtimeVerdict) String() string {
 		if v.Found != "" && !v.Pin.Satisfies(v.Found) {
 			gets = fmt.Sprintf(", a run gets %s (%s)", v.Found, v.FoundIn)
 		}
-		return fmt.Sprintf("%s: dross's last install of it did not finish%s, %s", v.Runtime, gets, v.pins())
+		return fmt.Sprintf("%s: dross's last change of it did not finish%s, %s", v.Runtime, gets, v.pins())
 	case v.Found == "":
 		return fmt.Sprintf("%s: not on the host, %s", v.Runtime, v.pins())
 	case v.Mismatch():

@@ -461,6 +461,37 @@ func TestBootstrapApplyRetiresAnUnfinishedRuntime(t *testing.T) {
 	}
 }
 
+// TestACutOffRemovalIsNotCalledAnInstall, by bootstrap or by doctor.
+func TestACutOffRemovalIsNotCalledAnInstall(t *testing.T) {
+	b := newBootHost(t, "", "gremlins")
+	b.publishGo("1.27.5")
+	b.apply()
+	// The pin moves to what the host has itself, so dross's copy is to go.
+	b.pinGo("1.27.6")
+	b.host.Tool(t, "go", b.goProgram("1.27.6"))
+	// The removal moves the copy to old, in staging, and deletes it there.
+	b.applyFails("mv", diesAfterMoveTo("old"))
+	if got := b.toolchain("go"); got != nil {
+		t.Fatalf("the toolchain still has %v of go, want the removal under way", got)
+	}
+	b.wantUnfinished("go", "1.27.5")
+
+	dry, err := runBootstrap(t)
+	if err != nil {
+		t.Errorf("%v\n%s", err, dry)
+	}
+	var doctor string
+	doctorIssues(t, &doctor)
+	for name, out := range map[string]string{"bootstrap": dry, "doctor": doctor} {
+		if line := lineContaining(t, out, "did not finish"); !strings.Contains(line, "go: dross's last change of it did not finish") || strings.Contains(line, "install") {
+			t.Errorf("%s says %q of a removal", name, line)
+		}
+	}
+
+	b.apply()
+	b.wantDone()
+}
+
 // TestBootstrapApplyFinishesACutOffTool: a first install that was killed once the
 // tool could be run is dross's all the same. The next --apply installs it again, at
 // what the repo pins and with the runtime it pins by then.

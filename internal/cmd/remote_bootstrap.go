@@ -37,8 +37,9 @@ const gremlinsPin = "github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0"
 //   - Runtime   — the step is a language runtime, and runs on the host do not get
 //     the version the repo pins.
 //   - Refusal   — bootstrap will not do it: the repo pins no version of a runtime
-//     (locked runtime_install), a lane's line is not trusted, or the tool is a
-//     system package. It names what somebody has to add or install.
+//     (locked runtime_install), a lane's line is not trusted, the tool is a
+//     system package, or a change of it was cut off that bootstrap cannot finish.
+//     It names what somebody has to do.
 //   - Unknown   — nobody has said how to install the tool.
 type bootstrapStep struct {
 	// Tool is the binary the host must end up with — the same name doctor
@@ -75,9 +76,10 @@ type bootstrapStep struct {
 	// exiting 1 on a command that passed the day before. Never set alongside
 	// Refusal.
 	Unknown bool
-	// Note is what the report adds: what is wrong for Unknown, the version that is
-	// there and the file that pins it for a Present runtime, and who chose the
-	// version for Argv, and that an earlier install of it was cut off.
+	// Note is what the report adds. For Unknown it is what is wrong. For a Present
+	// runtime it is the version that is there and the file that pins it. For Argv it
+	// is who chose the version and, if so, that the last change of the tool did not
+	// finish.
 	Note string
 }
 
@@ -267,6 +269,19 @@ func (b bootstrapPlanner) lacksProgram(tool string, v runtimeVerdict) string {
 	return fmt.Sprintf("%s comes with %s, and the %s on the host does not have it — install it there", tool, v.Runtime, v.Runtime)
 }
 
+// unfinished reports whether dross's last change of a tool was cut off. The tool
+// may then be there or not, and either way it is not installed.
+func (b bootstrapPlanner) unfinished(tool string) bool {
+	row, ours := b.installed[tool]
+	return ours && row.Unfinished()
+}
+
+// cannotFinish refuses a tool that is unfinished and that no built-in recipe
+// installs any more. A lane's own line does not touch the tool's row, so the tool
+// would stay unfinished however often the line ran.
+const cannotFinish = "dross's last change of it did not finish, and dross's own recipe no longer installs it — " +
+	"run `dross remote clean --apply`, which removes everything dross installed there, and then `dross remote bootstrap --apply`"
+
 // planTool fills in the step of one tool that no runtime's step brings.
 //
 // A tool is replaced only when dross installed it, which the host's record says.
@@ -300,6 +315,8 @@ func (b bootstrapPlanner) planTool(step *bootstrapStep) {
 		return
 	}
 	switch {
+	case b.unfinished(step.Tool):
+		step.Refusal = cannotFinish
 	case there:
 		step.Present = true
 	case install.Unknown:
@@ -349,8 +366,8 @@ func (b bootstrapPlanner) planRecipe(install installStep, there bool, step *boot
 	step.Argv = append(append([]string{}, install.Argv[:last]...), spec)
 	step.Package = &remote.ToolInstall{Name: step.Tool, Version: version, Runtime: install.Runtime, With: with, Spec: spec}
 	step.Note = version + ", " + chosenBy
-	if ours && row.Unfinished() {
-		step.Note += "; the last install of it did not finish"
+	if b.unfinished(step.Tool) {
+		step.Note += "; dross's last change of it did not finish"
 	}
 }
 

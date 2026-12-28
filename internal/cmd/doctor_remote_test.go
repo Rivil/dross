@@ -678,9 +678,9 @@ func TestDoctorMismatchIsExactlyTheVerdicts(t *testing.T) {
 	}
 }
 
-// TestDoctorSaysAnInstallDidNotFinish, of a runtime and of a tool. That is a
+// TestDoctorSaysAChangeDidNotFinish, of a runtime and of a tool. That is a
 // warning with its fix, no mismatch and no issue.
-func TestDoctorSaysAnInstallDidNotFinish(t *testing.T) {
+func TestDoctorSaysAChangeDidNotFinish(t *testing.T) {
 	doctorRemoteFixture(t, "helicon", "/srv/dross", []string{"gremlins"})
 	mustWrite(t, "go.mod", pinnedRuntimes[0].body)
 	ready := remote.Readiness{Cores: 8,
@@ -697,8 +697,8 @@ func TestDoctorSaysAnInstallDidNotFinish(t *testing.T) {
 		t.Errorf("%d issue(s):\n%s", issues, out)
 	}
 	for _, row := range []string{
-		"  ⚠ go: dross's last install of it did not finish, go.mod pins 1.27.5\n    Fix: `dross remote bootstrap`",
-		"  ⚠ gremlins: dross's last install of it did not finish\n    Fix: `dross remote bootstrap`",
+		"  ⚠ go: dross's last change of it did not finish, go.mod pins 1.27.5\n    Fix: `dross remote bootstrap`",
+		"  ⚠ gremlins: dross's last change of it did not finish\n    Fix: `dross remote bootstrap`",
 	} {
 		if !strings.Contains(out, row) {
 			t.Errorf("missing %q from:\n%s", row, out)
@@ -714,7 +714,7 @@ func TestDoctorSaysAnInstallDidNotFinish(t *testing.T) {
 	ready.Installed[1].Spec = gremlinsPin
 	doctorIssues(t, &out)
 	if strings.Contains(out, "did not finish") {
-		t.Errorf("a finished install is reported as unfinished:\n%s", out)
+		t.Errorf("a finished change is reported as unfinished:\n%s", out)
 	}
 }
 

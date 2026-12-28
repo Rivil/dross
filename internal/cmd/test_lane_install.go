@@ -256,7 +256,7 @@ func planLaneInstall(root string, p *project.Project, lane project.TestLane, rea
 		rt, _ := runtimeFor(tool)
 		v := b.verdicts[rt]
 		switch {
-		case there && needsBootstrap(v):
+		case there && needsBootstrap(v) && !b.unfinished(tool):
 			// It stays until bootstrap has seen to the runtime. A pin of it that
 			// cannot be read is no matter of the runtime's, and is said now.
 			step.Present = true
@@ -279,11 +279,14 @@ func planLaneInstall(root string, p *project.Project, lane project.TestLane, rea
 
 // planLaneLine plans the lane's own install line, ONCE however many tools are
 // missing: it is the lane's line, not one tool's. With none missing there is
-// nothing to do.
+// nothing to do, unless one is unfinished, which the line cannot put right.
 //
 // The line may be what provides a runtime, so one that the repo pins nowhere does
 // not hold it back. One that is pinned does, since bootstrap installs that.
 func (b bootstrapPlanner) planLaneLine(lane project.TestLane, tools []string, verdicts []runtimeVerdict) []bootstrapStep {
+	if i := slices.IndexFunc(tools, b.unfinished); i >= 0 {
+		return []bootstrapStep{{Tool: tools[i], Lane: lane.Name, Refusal: cannotFinish}}
+	}
 	gap := absentTools(tools, b.missing)
 	if len(gap) == 0 {
 		return nil
