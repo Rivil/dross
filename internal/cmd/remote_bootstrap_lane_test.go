@@ -529,8 +529,8 @@ func TestLaneInstallAndBootstrapInstallTheSame(t *testing.T) {
 // TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces, and clean names it, since
 // it may have put something elsewhere.
 func TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces(t *testing.T) {
-	const line = `cp /bin/echo "$GOBIN/bespoke" && echo "$GOBIN $npm_config_prefix" > where`
-	const lane = "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \"bespoke test\"\ninstall = '" + line + "'\n"
+	line := echoToolLine("bespoke") + ` && echo "$GOBIN $npm_config_prefix" > where`
+	lane := "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \"bespoke test\"\ninstall = '" + line + "'\n"
 	for name, install := range map[string]func(*testing.T) (string, error){
 		"dross test lane install": func(t *testing.T) (string, error) { return installLane(t, "x", "--apply") },
 		"dross remote bootstrap":  func(t *testing.T) (string, error) { return runBootstrap(t, "--apply") },
@@ -592,7 +592,7 @@ func TestADeclaredLineDoesNotFinishACutOffTool(t *testing.T) {
 
 			// The lane is the last thing in the file.
 			config := filepath.Join(b.repo, ".dross", project.File)
-			mustWrite(t, config, mustRead(t, config)+"install = 'echo ran >> ran; cp /bin/echo \"$GOBIN/staticcheck\"'\n")
+			mustWrite(t, config, mustRead(t, config)+"install = 'echo ran >> ran; "+echoToolLine("staticcheck")+"'\n")
 			mustGrantLaneInstall(t, "lint")
 			ran := filepath.Join(b.tgt.Workdir, "ran")
 

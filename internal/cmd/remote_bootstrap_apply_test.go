@@ -628,12 +628,21 @@ func TestBootstrapApplyShowsWhyAToolDidNotInstall(t *testing.T) {
 	}
 }
 
+// echoToolLine is an install line that puts a tool called name in $GOBIN, which says
+// what it is given. A copy of /bin/echo would not do: where coreutils is one program,
+// as on Ubuntu 26.04, a copy under another name refuses to run, and macOS kills it.
+// It has no single quote, so it fits a TOML literal string.
+func echoToolLine(name string) string {
+	return `{ echo "#!/bin/sh"; echo "echo \"\$@\""; } > "$GOBIN/` + name + `" && chmod +x "$GOBIN/` + name + `"`
+}
+
 func TestBootstrapApplyRunsATrustedLine(t *testing.T) {
-	const lane = `[[runtime.test_lane]]
+	line := echoToolLine("bespoke")
+	lane := `[[runtime.test_lane]]
 name = "x"
 match = ["x/**"]
 command = "bespoke test"
-install = 'cp /bin/echo "$GOBIN/bespoke"'`
+install = '` + line + `'`
 	b := newBootHost(t, lane, "no-such-adapter")
 	// The probe makes do without a workdir only when it also asks for a runtime.
 	if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
@@ -651,7 +660,7 @@ install = 'cp /bin/echo "$GOBIN/bespoke"'`
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := remote.Installed{Kind: remote.InstalledLine, Name: "x", Spec: `cp /bin/echo "$GOBIN/bespoke"`}
+	want := remote.Installed{Kind: remote.InstalledLine, Name: "x", Spec: line}
 	if !slices.Contains(in.Installed, want) {
 		t.Errorf("the host's record holds %+v, want the line of lane x", in.Installed)
 	}

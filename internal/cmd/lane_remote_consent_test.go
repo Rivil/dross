@@ -278,7 +278,7 @@ func TestAnUngrantedLaneInstallSendsNothingToTheHost(t *testing.T) {
 name = "x"
 match = ["x/**"]
 command = "bespoke test"
-install = 'cp /bin/echo "$GOBIN/bespoke"'`, "no-such-adapter")
+install = '`+echoToolLine("bespoke")+`'`, "no-such-adapter")
 	if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
 		t.Fatal(err)
 	}
