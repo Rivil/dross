@@ -1,5 +1,34 @@
 # Live check: real downloads on helicon
 
+## Repeated before shipping, 2026-12-30
+
+Run again because t-25..t-30 changed the install scripts after the run below. Code:
+`19b99de4`. Workdir: `/var/lib/buildcache/src/dross-live-ship-1230d`, by itself, with the
+host lock free.
+
+Result: PASS in 48s. 5 installed, 0 refused, 0 failed; the same versions and sizes as
+below. Nothing was left on the host.
+
+| Step | Took |
+|---|---|
+| dry run | 1.0s |
+| `bootstrap --apply` | 21.4s |
+| the lane | 0.9s |
+| second `--apply` (0 installed) | 0.4s |
+| `clean --apply` | 0.8s |
+| `bootstrap --apply` again | 21.1s |
+| `clean --all --apply` | 1.0s |
+
+Three runs before it the same morning did not pass, none because of dross's scripts:
+
+- FAIL: `~/.bashrc.bak-20260912` went from the host during the run. Another session was
+  deleting old backup files on helicon in the same second.
+- Timed out after 9 minutes, waiting for the host lock that a barktime run held.
+- FAIL: a `dross test` started beside it registered itself in the neighbouring `dross`
+  workdir, which the test compares. It needs a host where nothing else changes.
+
+## First run, 2026-12-27
+
 Run on 2026-12-27 against helicon (Fedora Linux 44, x86_64, 13 cores), in a scratch
 workdir that did not exist: `/var/lib/buildcache/src/dross-live-t22`. Code: `8ce9e320`
 plus the test itself.
