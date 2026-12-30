@@ -1,6 +1,6 @@
 {
   "phase": "toolchain-pinning",
-  "generated_at": "2026-12-28T13:32:44.978199Z",
+  "generated_at": "2026-12-30T09:44:31.655738Z",
   "languages": [
     {
       "name": "go",
@@ -1520,9 +1520,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 21,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/lane_install.go": {
@@ -1531,9 +1531,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_bootstrap.go": {
@@ -1542,9 +1542,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 6,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_bootstrap_cmd.go": {
@@ -1553,9 +1553,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 17,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_clean.go": {
@@ -1564,9 +1564,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_grant.go": {
@@ -1575,9 +1575,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_pool.go": {
@@ -1586,9 +1586,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 0,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/remote_toolchain.go": {
@@ -1597,9 +1597,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 3,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/test.go": {
@@ -1608,9 +1608,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 2,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/cmd/test_lane_install.go": {
@@ -1619,9 +1619,9 @@
           "timeout": 0,
           "errors": 0,
           "not_covered": 1,
-          "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
-          "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-          "measured_at": "2026-12-28T12:26:26.800967Z",
+          "tree": "d992aa561af0d2c2bd54422e7a9de5091296d276",
+          "commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+          "measured_at": "2026-12-30T08:53:11.88905Z",
           "measured_on": "helicon"
         },
         "internal/pincheck/bump.go": {
@@ -1645,7 +1645,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/lock.go": {
           "killed": 85,
@@ -1656,7 +1657,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/remote.go": {
           "killed": 185,
@@ -1667,7 +1669,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/runtree.go": {
           "killed": 116,
@@ -1678,7 +1681,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchain.go": {
           "killed": 73,
@@ -1689,7 +1693,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchain_clean.go": {
           "killed": 96,
@@ -1700,7 +1705,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchain_install.go": {
           "killed": 149,
@@ -1711,7 +1717,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchain_status.go": {
           "killed": 52,
@@ -1722,7 +1729,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchain_tools.go": {
           "killed": 139,
@@ -1733,7 +1741,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/toolchainuse.go": {
           "killed": 108,
@@ -1744,7 +1753,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/remote/workdir_clean.go": {
           "killed": 113,
@@ -1755,7 +1765,8 @@
           "tree": "544e1dd4be391a976e7763790134f5e327c8dc08",
           "commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
           "measured_at": "2026-12-28T12:26:26.800967Z",
-          "measured_on": "helicon"
+          "measured_on": "helicon",
+          "carried": true
         },
         "internal/toolchain/noderange.go": {
           "killed": 47,
@@ -1881,6 +1892,7 @@
       ".dross/phases/toolchain-pinning/panel/synthesis.md",
       ".dross/phases/toolchain-pinning/panel/verification.md",
       ".dross/phases/toolchain-pinning/plan.toml",
+      ".dross/phases/toolchain-pinning/pr-body.md",
       ".dross/phases/toolchain-pinning/spec.toml",
       ".dross/phases/toolchain-pinning/tests.json",
       ".dross/phases/toolchain-pinning/verify.toml",
@@ -1998,13 +2010,13 @@
       ".dross/phases/toolchain-pinning/changes.json": [
         {
           "start": 1,
-          "end": 1484
+          "end": 1486
         }
       ],
       ".dross/phases/toolchain-pinning/live-check.md": [
         {
           "start": 1,
-          "end": 60
+          "end": 89
         }
       ],
       ".dross/phases/toolchain-pinning/panel/mvp.md": [
@@ -2037,6 +2049,12 @@
           "end": 525
         }
       ],
+      ".dross/phases/toolchain-pinning/pr-body.md": [
+        {
+          "start": 1,
+          "end": 29
+        }
+      ],
       ".dross/phases/toolchain-pinning/spec.toml": [
         {
           "start": 1,
@@ -2046,13 +2064,13 @@
       ".dross/phases/toolchain-pinning/tests.json": [
         {
           "start": 1,
-          "end": 3921
+          "end": 3953
         }
       ],
       ".dross/phases/toolchain-pinning/verify.toml": [
         {
           "start": 1,
-          "end": 155
+          "end": 151
         }
       ],
       ".dross/project.toml": [
@@ -2073,6 +2091,110 @@
       ],
       "ARCHITECTURE.md": [
         {
+          "start": 284,
+          "end": 284
+        },
+        {
+          "start": 293,
+          "end": 295
+        },
+        {
+          "start": 471,
+          "end": 476
+        },
+        {
+          "start": 479,
+          "end": 482
+        },
+        {
+          "start": 484,
+          "end": 490
+        },
+        {
+          "start": 495,
+          "end": 495
+        },
+        {
+          "start": 528,
+          "end": 528
+        },
+        {
+          "start": 532,
+          "end": 532
+        },
+        {
+          "start": 534,
+          "end": 535
+        },
+        {
+          "start": 586,
+          "end": 586
+        },
+        {
+          "start": 616,
+          "end": 616
+        },
+        {
+          "start": 649,
+          "end": 649
+        },
+        {
+          "start": 778,
+          "end": 778
+        },
+        {
+          "start": 824,
+          "end": 824
+        },
+        {
+          "start": 838,
+          "end": 838
+        },
+        {
+          "start": 977,
+          "end": 977
+        },
+        {
+          "start": 980,
+          "end": 980
+        },
+        {
+          "start": 987,
+          "end": 987
+        },
+        {
+          "start": 991,
+          "end": 991
+        },
+        {
+          "start": 1015,
+          "end": 1015
+        },
+        {
+          "start": 1017,
+          "end": 1017
+        },
+        {
+          "start": 1065,
+          "end": 1065
+        },
+        {
+          "start": 1177,
+          "end": 1178
+        },
+        {
+          "start": 1340,
+          "end": 1345
+        },
+        {
+          "start": 1347,
+          "end": 1348
+        },
+        {
+          "start": 1350,
+          "end": 1351
+        },
+        {
           "start": 1353,
           "end": 1353
         },
@@ -2082,23 +2204,107 @@
         },
         {
           "start": 1358,
-          "end": 1360
+          "end": 1362
         },
         {
           "start": 1367,
           "end": 1367
         },
         {
-          "start": 2045,
-          "end": 2045
+          "start": 1382,
+          "end": 1388
         },
         {
-          "start": 2070,
-          "end": 2075
+          "start": 1391,
+          "end": 1394
         },
         {
-          "start": 2163,
-          "end": 2186
+          "start": 1398,
+          "end": 1398
+        },
+        {
+          "start": 1478,
+          "end": 1478
+        },
+        {
+          "start": 1486,
+          "end": 1487
+        },
+        {
+          "start": 1502,
+          "end": 1502
+        },
+        {
+          "start": 1885,
+          "end": 1885
+        },
+        {
+          "start": 1896,
+          "end": 1896
+        },
+        {
+          "start": 1991,
+          "end": 1992
+        },
+        {
+          "start": 2018,
+          "end": 2021
+        },
+        {
+          "start": 2046,
+          "end": 2046
+        },
+        {
+          "start": 2051,
+          "end": 2052
+        },
+        {
+          "start": 2065,
+          "end": 2065
+        },
+        {
+          "start": 2071,
+          "end": 2076
+        },
+        {
+          "start": 2081,
+          "end": 2083
+        },
+        {
+          "start": 2085,
+          "end": 2085
+        },
+        {
+          "start": 2134,
+          "end": 2134
+        },
+        {
+          "start": 2164,
+          "end": 2196
+        },
+        {
+          "start": 2228,
+          "end": 2228
+        },
+        {
+          "start": 2232,
+          "end": 2236
+        },
+        {
+          "start": 2238,
+          "end": 2238
+        },
+        {
+          "start": 2241,
+          "end": 2241
+        },
+        {
+          "start": 2243,
+          "end": 2244
+        },
+        {
+          "start": 2263,
+          "end": 2265
         }
       ],
       "README.md": [
@@ -2534,7 +2740,7 @@
       "internal/cmd/remote_bootstrap_apply_test.go": [
         {
           "start": 1,
-          "end": 936
+          "end": 945
         }
       ],
       "internal/cmd/remote_bootstrap_cmd.go": [
@@ -3948,6 +4154,6 @@
     "source": "git+changes"
   },
   "measured_on": "helicon",
-  "measured_commit": "868aac1c84edd8475e3ce734be9ce5f50b9ab437",
-  "measured_tree": "544e1dd4be391a976e7763790134f5e327c8dc08"
+  "measured_commit": "a1909900f265bb9e8a6799390a8b5cec96083364",
+  "measured_tree": "d992aa561af0d2c2bd54422e7a9de5091296d276"
 }

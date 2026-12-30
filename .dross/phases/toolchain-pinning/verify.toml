@@ -1,11 +1,11 @@
 [verify]
   phase = "toolchain-pinning"
-  generated_at = 2026-12-28T13:32:44.978199Z
+  generated_at = 2026-12-30T09:44:31.655738Z
   verdict = "pass"
   finalized = true
-  finalized_at = 2026-12-28T13:33:04.346722Z
-  measured_commit = "868aac1c84edd8475e3ce734be9ce5f50b9ab437"
-  measured_tree = "544e1dd4be391a976e7763790134f5e327c8dc08"
+  finalized_at = 2026-12-30T09:44:57.480862Z
+  measured_commit = "a1909900f265bb9e8a6799390a8b5cec96083364"
+  measured_tree = "d992aa561af0d2c2bd54422e7a9de5091296d276"
 
 [summary]
   mutation_status = "measured"
@@ -33,14 +33,14 @@
     file_count = 27
     measured_on = "helicon"
     whole_file = ["cmd/pincheck/main.go — adapter-lacks-range-runner", "internal/cmd/doctor.go — adapter-lacks-range-runner", "internal/cmd/lane_install.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap_cmd.go — adapter-lacks-range-runner", "internal/cmd/remote_clean.go — adapter-lacks-range-runner", "internal/cmd/remote_grant.go — adapter-lacks-range-runner", "internal/cmd/remote_pool.go — adapter-lacks-range-runner", "internal/cmd/remote_toolchain.go — adapter-lacks-range-runner", "internal/cmd/test.go — adapter-lacks-range-runner", "internal/cmd/test_lane_install.go — adapter-lacks-range-runner", "internal/pincheck/bump.go — adapter-lacks-range-runner", "internal/remote/hold.go — adapter-lacks-range-runner", "internal/remote/lock.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/toolchain.go — adapter-lacks-range-runner", "internal/remote/toolchain_clean.go — adapter-lacks-range-runner", "internal/remote/toolchain_install.go — adapter-lacks-range-runner", "internal/remote/toolchain_status.go — adapter-lacks-range-runner", "internal/remote/toolchain_tools.go — adapter-lacks-range-runner", "internal/remote/toolchainuse.go — adapter-lacks-range-runner", "internal/remote/workdir_clean.go — adapter-lacks-range-runner", "internal/toolchain/noderange.go — adapter-lacks-range-runner", "internal/toolchain/pins.go — adapter-lacks-range-runner", "internal/toolchain/release.go — adapter-lacks-range-runner", "internal/toolchain/tools.go — adapter-lacks-range-runner"]
-    measured = ["internal/cmd/doctor.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/lane_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_bootstrap.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_bootstrap_cmd.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_grant.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_pool.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/remote_toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/test.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/cmd/test_lane_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/hold.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/lock.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/remote.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/runtree.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_status.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_tools.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchainuse.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/workdir_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08"]
-    carried = ["cmd/pincheck/main.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/pincheck/bump.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/toolchain/noderange.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/pins.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/release.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/tools.go — 177ff3138fe913d875e84b45f402379f4822168d"]
+    measured = ["internal/cmd/doctor.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/lane_install.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_bootstrap.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_bootstrap_cmd.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_clean.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_grant.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_pool.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_toolchain.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/test.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/test_lane_install.go — d992aa561af0d2c2bd54422e7a9de5091296d276"]
+    carried = ["cmd/pincheck/main.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/pincheck/bump.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/remote/hold.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/lock.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/remote.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/runtree.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_status.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_tools.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchainuse.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/workdir_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/toolchain/noderange.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/pins.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/release.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/tools.go — 177ff3138fe913d875e84b45f402379f4822168d"]
 
 [[criterion]]
   id = "c-1"
   status = "covered"
   tests = ["internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins", "internal/cmd/remote_toolchain_e2e_test.go:TestADetachedRunUsesThePins", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyIsDoneOnce", "internal/remote/toolchain_install_test.go:TestInstallPutsARuntimeInUse"]
-  notes = "Every run kind logs the pinned go, node and dotnet over an older host version. Real downloads were proven on helicon before the amendment (live-check.md); not repeated after it."
+  notes = "Every run kind logs the pinned go, node and dotnet over an older host version. Real downloads were proven again on helicon on 2026-12-30, after the amendment (live-check.md)."
 
 [[criterion]]
   id = "c-2"
@@ -140,7 +140,7 @@
 
 [[finding]]
   severity = "NOTE"
-  text = "The live check with real downloads on helicon ran before t-25..t-29 changed the install scripts and was not repeated. The changed scripts are tested on Linux with stub archives."
+  text = "The live check with real downloads was repeated on helicon on 2026-12-30, after t-25..t-30 changed the install scripts: pass (live-check.md). Only test files have changed since."
 
 [[finding]]
   severity = "NOTE"
@@ -149,3 +149,7 @@
 [[finding]]
   severity = "NOTE"
   text = "Hint text still suggests gremlins@latest (internal/mutationcfg/mutationcfg.go, internal/mutation/gremlins.go). Neither is an install recipe."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Re-verified after a CI fix to three test files: their sample install line copied /bin/echo, which does not run under another name on Ubuntu 26.04. No assertion changed, so the criterion mapping is the one from 2026-12-28; 10 files were re-measured and 17 carried."
