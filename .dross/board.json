@@ -7406,152 +7406,152 @@
     "toolchain-pinning/t-1": {
       "issue": "DRO-2109",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-10": {
       "issue": "DRO-2119",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-11": {
       "issue": "DRO-2120",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-12": {
       "issue": "DRO-2121",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-13": {
       "issue": "DRO-2122",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-14": {
       "issue": "DRO-2123",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-15": {
       "issue": "DRO-2125",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-16": {
       "issue": "DRO-2126",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-17": {
       "issue": "DRO-2127",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-18": {
       "issue": "DRO-2128",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-19": {
       "issue": "DRO-2129",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-2": {
       "issue": "DRO-2110",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-20": {
       "issue": "DRO-2130",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-21": {
       "issue": "DRO-2124",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-22": {
       "issue": "DRO-2131",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-23": {
       "issue": "DRO-2118",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-24": {
       "issue": "DRO-2132",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-25": {
       "issue": "DRO-2133",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-26": {
       "issue": "DRO-2134",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-27": {
       "issue": "DRO-2135",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-28": {
       "issue": "DRO-2136",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-29": {
       "issue": "DRO-2137",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-3": {
       "issue": "DRO-2111",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-30": {
       "issue": "DRO-2138",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-4": {
       "issue": "DRO-2112",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-5": {
       "issue": "DRO-2113",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-6": {
       "issue": "DRO-2114",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-7": {
       "issue": "DRO-2115",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-8": {
       "issue": "DRO-2116",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "toolchain-pinning/t-9": {
       "issue": "DRO-2117",
       "plan_status": "done",
-      "board_state": "task-in-review"
+      "board_state": "task-complete"
     },
     "tracked-path-containment/t-1": {
       "issue": "DRO-356",
