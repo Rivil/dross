@@ -24,7 +24,8 @@ import (
 // one config names, and a surface that reported the config value would name a
 // machine nothing is going to touch. tools is what the caller needs on the far
 // side, asked as part of this same probe — nil when the caller only wants the
-// host.
+// host. also is asked in that same probe and changes nothing else: a host without
+// one of them is still an answer, and the walk does not go on to look for it.
 //
 // The whole pool comes back beside the chosen target, because "the host" is no
 // longer the whole answer for a caller that acts per lane: an install decides
@@ -34,12 +35,12 @@ import (
 // A chosen target of nil means one of two different things, and callers must
 // keep them apart: pool.Fallback reports a grant that exists and could not be
 // reached, while a nil target with no fallback is simply no grant at all.
-func resolveRemoteHost(root, repoDir string, tools []string) (*remote.Target, remotePool, error) {
+func resolveRemoteHost(root, repoDir string, tools []string, also ...string) (*remote.Target, remotePool, error) {
 	targets, err := localstore.ReadRemoteGrants(root, repoDir)
 	if err != nil {
 		return nil, remotePool{}, err
 	}
-	pool, err := probeRemotePool(targets, tools)
+	pool, err := probeRemotePool(targets, tools, also...)
 	if err != nil {
 		// The failing candidate comes back so the caller can name the machine;
 		// the walk bailed there rather than at the end.
@@ -133,8 +134,10 @@ type poolMiss struct {
 // before the tree is pushed (locked one_probe_not_per_lane_probes). Probing per
 // lane would multiply ssh round trips by the lane count on every gate run for
 // information that is the same either way.
-func probeRemotePool(targets []*remote.Target, tools []string) (remotePool, error) {
-	return walkRemotePool(targets, tools, true)
+//
+// also is asked with the tools and never counts towards that complete answer.
+func probeRemotePool(targets []*remote.Target, tools []string, also ...string) (remotePool, error) {
+	return walkRemotePool(targets, tools, also, true)
 }
 
 // probeEveryCandidate is the walk without the early stop: every granted host is
@@ -149,12 +152,14 @@ func probeRemotePool(targets []*remote.Target, tools []string) (remotePool, erro
 // remote-command abort and the fallback reason are all the same rules, and a
 // second walk would drift on the first one either gained.
 func probeEveryCandidate(targets []*remote.Target, tools []string) (remotePool, error) {
-	return walkRemotePool(targets, tools, false)
+	return walkRemotePool(targets, tools, nil, false)
 }
 
 // walkRemotePool is the walk both entry points share. stopWhenCovered ends it
-// as soon as some reachable candidate accounts for every probed tool.
-func walkRemotePool(targets []*remote.Target, tools []string, stopWhenCovered bool) (remotePool, error) {
+// as soon as some reachable candidate accounts for every one of tools. also is
+// asked of each host in the same probe, but a host lacking one of those does not
+// keep the walk going.
+func walkRemotePool(targets []*remote.Target, tools, also []string, stopWhenCovered bool) (remotePool, error) {
 	var pool remotePool
 	if len(targets) == 0 {
 		return pool, nil
@@ -166,8 +171,12 @@ func walkRemotePool(targets []*remote.Target, tools []string, stopWhenCovered bo
 	for _, tool := range tools {
 		unmet[tool] = true
 	}
+	ask := tools
+	if len(also) > 0 {
+		ask = dedupeTools(append(append([]string{}, tools...), also...))
+	}
 	for _, t := range targets {
-		pf, err := preflightRemote(*t, tools)
+		pf, err := preflightRemote(*t, ask)
 		if err != nil {
 			// The host answered and the answer was a failure. Re-trying
 			// elsewhere in the hope of a different one is how a real failure

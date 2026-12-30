@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +38,10 @@ const LockTool = "flock"
 // produces on its own (a usage error is 1, a missing file 1), so "busy" is
 // never confused with "flock did not understand its arguments".
 const lockBusyCode = 75
+
+// unnamedRetries is how often an attempt that does not wait tries again, 0.2s
+// apart, while the lock is held and its record names no live run.
+const unnamedRetries = 10
 
 // Holder is who holds — or is waiting on — the host lock. The holder writes
 // it into the lock file once the lock is held; waiters, `verify status` and
@@ -112,9 +117,11 @@ func (h Holder) validate() error {
 
 // WaitPolicy is how long an acquisition waits for a held lock.
 //
-// The zero value waits not at all (`flock -n`): the lock is taken if free and
-// reported busy otherwise. Forever blocks until the holder releases — the
-// policy of an attached mutation leg, per the locked attached_busy_policy.
+// The zero value does not wait for a run to end (`flock -n`): the lock is taken if
+// free and reported busy otherwise. Only while the record names no live run does it
+// try again, for about two seconds, so that the refusal can say who has the lock.
+// Forever blocks until the holder releases — the policy of an attached mutation
+// leg, per the locked attached_busy_policy.
 // Max bounds the wait — the policy of a suite run, which waits a little for
 // a leg about to finish and then runs alongside rather than holding a task
 // gate for the length of a mutation leg.
@@ -168,10 +175,10 @@ func lockPath() string { return shellQuote(HostLockPath) }
 //     a sticky world-writable directory, so any `>`-shaped open of the path
 //     would fail for user B with EACCES. A read-only open is not O_CREAT and
 //     succeeds for anyone; flock(2) does not care about the open mode.
-//   - After acquisition the path is checked against fd 9 with `-ef`. If the
-//     file was removed and recreated between the open and the lock, the lock
-//     is on a dead inode and excludes nobody; the open is retried a bounded
-//     number of times and then refused.
+//   - After acquisition the path is checked against fd 9 (stillOpenFunc). If
+//     the file was removed and recreated between the open and the lock, the
+//     lock is on a dead inode and excludes nobody; the open is retried a
+//     bounded number of times and then refused.
 //   - The holder record is written through `dd conv=nocreat` fed by a pipe —
 //     never a `>` redirection (O_CREAT again) and never a dd reading stdin,
 //     which in the hold session is the keepalive stream and in the detached
@@ -195,12 +202,13 @@ func LockPrelude(spec LockSpec) (string, error) {
 	b.WriteString("__lock=\n")
 	b.WriteString("if ! command -v " + LockTool + " >/dev/null 2>&1; then __lock=noflock; printf 'lock=noflock\\n'; else\n")
 	b.WriteString(holderFunc())
+	b.WriteString(stillOpenFunc())
 	// Create guard and chmod on ONE line, so a reader can see they travel
 	// together. The stderr redirect covers the race where two first legs both
 	// pass the guard: the second's `: >` fails under protected_regular, and
 	// its `&&` skips the chmod.
 	b.WriteString("[ -e " + p + " ] || { : > " + p + " && chmod 0666 " + p + "; } 2>/dev/null\n")
-	b.WriteString("__w=0; __i=0\n")
+	b.WriteString("__w=0; __i=0; __n=0\n")
 	b.WriteString("while [ -z \"$__lock\" ]; do\n")
 	// A failed exec-redirection returns 1 without exiting a non-posix bash;
 	// the guard makes that explicit rather than relying on it.
@@ -222,12 +230,18 @@ func LockPrelude(spec LockSpec) (string, error) {
 		b.WriteString("if [ \"$__r\" -eq 75 ]; then " + busyLines(p) + "; break; fi\n")
 		b.WriteString("if [ \"$__r\" -ne 0 ]; then __lock=error; printf 'lock=error flock %s\\n' \"$__r\"; break; fi\n")
 	default:
-		b.WriteString(busyLines(p) + "; break\n")
+		// A run that has just taken the lock may not have written its record
+		// yet, and what is there may be an earlier run's. Look again before
+		// refusing without a name.
+		b.WriteString("__dross_holder " + p + "\n")
+		b.WriteString("case \"$__held\" in ''|" + staleLine + "*) if [ \"$__n\" -lt " + strconv.Itoa(unnamedRetries) +
+			" ]; then __n=$((__n + 1)); sleep 0.2; continue; fi ;; esac\n")
+		b.WriteString("__lock=busy; " + printHeld("busy") + "; break\n")
 	}
 	b.WriteString("elif [ \"$__r\" -ne 0 ]; then __lock=error; printf 'lock=error flock %s\\n' \"$__r\"; break; fi\n")
 	// Held. Make sure it is the file at the path that is held, not an inode
 	// someone unlinked out from under the open.
-	b.WriteString("if [ " + p + " -ef /dev/fd/9 ]; then __lock=acquired; " +
+	b.WriteString("if __dross_still_open " + p + " 9; then __lock=acquired; " +
 		"elif [ \"$__i\" -lt 3 ]; then __i=$((__i + 1)); " +
 		"else __lock=error; printf 'lock=error replaced\\n'; break; fi\n")
 	b.WriteString("done\n")
@@ -241,6 +255,32 @@ func LockPrelude(spec LockSpec) (string, error) {
 	b.WriteString("fi\n")
 	b.WriteString("fi\n")
 	return b.String(), nil
+}
+
+// stillOpenFunc defines `__dross_still_open <path> <fd>`: whether the path still
+// leads to the file or directory this shell has open on fd. A lock on anything else
+// excludes nobody. What cannot be read is a no.
+//
+// Where there is a /proc, its fd links lead to the open file itself, and -ef
+// compares device and inode. macOS has only /dev/fd, whose entries have the open
+// file's inode number under a device number of their own, so -ef never holds there
+// and the inode numbers alone decide. That is why /proc goes first: the top
+// directories of two btrfs subvolumes have the same inode number, and only the
+// device tells them apart.
+//
+// ls is what prints an inode number with the same flags on GNU, BusyBox and BSD;
+// stat's differ. It is only asked about what is there, so that it says nothing on
+// stderr, which is the caller's.
+func stillOpenFunc() string {
+	return `__dross_still_open() {
+local fds=` + shellQuote(path.Join(procRoot, "self/fd")) + ` want got
+if [ -d "$fds" ]; then [ "$1" -ef "$fds/$2" ]; return; fi
+[ -e "$1" ] && [ -e "/dev/fd/$2" ] || return 1
+want=$(ls -Ldi "$1" | awk 'NR == 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+got=$(ls -Ldi "/dev/fd/$2" | awk 'NR == 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+[ -n "$want" ] && [ "$want" = "$got" ]
+}
+`
 }
 
 // waitingLines announces the wait once — a re-open after an inode check
@@ -265,7 +305,12 @@ func busyLines(p string) string {
 // waits only holderLull for the record once it has seen the lock line, and the
 // processes the judging starts can take longer than that on a loaded host.
 func heldLines(state, p string) string {
-	return "__dross_holder " + p + "; printf 'lock=" + state + "\\n%s' \"$__held\""
+	return "__dross_holder " + p + "; " + printHeld(state)
+}
+
+// printHeld prints the lock line and the record that __dross_holder left.
+func printHeld(state string) string {
+	return "printf 'lock=" + state + "\\n%s' \"$__held\""
 }
 
 // holderFunc renders the definition of the shell function behind heldLines:

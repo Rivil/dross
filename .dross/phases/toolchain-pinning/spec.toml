@@ -1,0 +1,117 @@
+new = ["global.json"]
+
+[phase]
+  id = "toolchain-pinning"
+  title = "toolchain-pinning"
+  milestone = "v1.10"
+
+[[criteria]]
+  id = "c-1"
+  text = "When a granted host lacks the Go or Node version the repo pins, `dross remote bootstrap --apply` installs that exact version there, and every later dross run on that host (tests, lanes, mutation) executes with it, even if the host has a different version of its own."
+
+[[criteria]]
+  id = "c-2"
+  text = "Every runtime bootstrap plans names the version and the repo file it was read from (go.mod, .nvmrc or package.json engines). A runtime the repo needs but pins nowhere is refused, naming the file to add, and is never installed at 'latest'."
+
+[[criteria]]
+  id = "c-3"
+  text = "A Go or Node that is present on the host at a version other than the repo's pin is reported by the bootstrap dry run and by `dross doctor` as a mismatch, showing the version found and the version pinned, never as already installed."
+
+[[criteria]]
+  id = "c-4"
+  text = "Every tool installed from a built-in recipe (staticcheck, golangci-lint, gotestsum, pnpm, markdownlint, gremlins) lands at an exact version: the repo's own pin where it declares one, otherwise the version dross ships. No built-in recipe resolves 'latest'."
+  deferred = ["b328f16cd8693b82"]
+
+[[criteria]]
+  id = "c-5"
+  text = "A runtime download whose checksum doesn't match the one its publisher lists is refused: bootstrap exits non-zero, names the file, and the host is left with no partial install that a later run could pick up."
+
+[[criteria]]
+  id = "c-6"
+  text = "Everything dross installs on a granted host from a built-in recipe or a runtime pin lands inside one dross-owned directory. The host user's own Go bin, global npm packages, shell profiles and login PATH are the same before and after an install."
+
+[[criteria]]
+  id = "c-7"
+  text = "`dross remote clean` lists what dross installed on the granted host and changes nothing; with --apply it removes all of it, and names each lane install line that ran there, since anything such a line put outside dross's directory must be removed by hand. A tool dross did not install is never removed, and a following bootstrap dry run plans the removed tools again."
+  deferred = ["87008f463c24d5b1"]
+
+[[criteria]]
+  id = "c-8"
+  text = "`dross remote clean --apply` and `dross remote bootstrap --apply` never change the toolchain directory while a dross run is in flight on that host: they refuse and name the run."
+
+[[criteria]]
+  id = "c-9"
+  text = "Re-running `dross remote bootstrap --apply` with unchanged pins installs nothing; after a pin changes, it installs the new version and removes the one it replaced, so old toolchains don't pile up on the host."
+
+[[criteria]]
+  id = "c-10"
+  text = "`dross remote clean --all --apply` also removes the synced repo copy and run directories, so nothing dross put in the granted workdir remains. It refuses, naming the run, while a finished run's results have not been collected."
+
+[[criteria]]
+  id = "c-11"
+  text = "A .NET SDK pinned in `global.json` is planned, version-checked, installed, used by later runs and cleaned under the same rules as Go and Node. A repo that needs .NET but has no `global.json` version is refused, naming that file."
+
+[[decisions]]
+  key = "runtime_install"
+  choice = "Dross installs a language runtime the repo pins (Go, Node, .NET SDK) into a dross-owned directory on the host, on PATH only for dross's own runs. Supersedes install_scope (remote-toolchain-bootstrap) and install_scope_for_lanes (remote-toolchain-install) for pinned runtimes; an unpinned runtime is still refused."
+  why = "The old objections were version policy, PATH ownership and root. The repo's pin sets the version, the host's PATH is untouched, and no root is needed."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "toolchain_location"
+  choice = "The dross-owned directory lives beside the granted workdir, at <workdir parent>/.dross-cache/<workdir name>.toolchain, where mutation run trees already live."
+  why = "Inside the workdir, a lane that walks the tree (gofmt -l .) enters it and fails on Go's own sources. The path is derived from the grant alone, and per-workdir naming keeps two repos' pins apart on one host. Changed at plan time, 2026-12-25."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "node_range"
+  choice = "A Node range installs the newest release of the lowest major the range allows. An installed version that still satisfies the range is kept."
+  why = "Real repos pin ranges (>=24 <25, >=22.22.0), not exact versions. This gets a patched release without an open-ended range jumping to a new major."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "pin_precedence"
+  choice = "go.mod's toolchain line wins over its go line. .nvmrc wins over package.json engines; an .nvmrc outside the engines range is refused, naming both files."
+  why = "The more specific pin is the deliberate one. Two files that contradict each other are a repo mistake dross must not pick a side on."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "matching_runtime"
+  choice = "A host runtime that already satisfies the repo's pin is used as is; nothing is installed for it."
+  why = "A second copy of the same version costs disk and download time and changes no result."
+  locked = true
+  reversibility = "reversible"
+
+[[decisions]]
+  key = "clean_surface"
+  choice = "`dross remote clean` is a dry run, --apply removes installed toolchains, and --all also removes the synced repo copy and run directories, refusing while uncollected results are there."
+  why = "Clearing a bad toolchain should not cost a full re-sync, and --all still leaves the host as dross found it. Dry-run by default matches bootstrap."
+  locked = true
+  reversibility = "one-way"
+  confirmed = "sha256:478de7779f691b16f730d6329bc9350e6bc70e86f40fc5bc000f0449ca090e4a"
+
+[[decisions]]
+  key = "install_line_cleanup"
+  choice = "A lane's install line runs with Go's bin and npm's global prefix pointed into dross's directory. Clean prints every install line that ran and says anything it put elsewhere must be removed by hand."
+  why = "Common lines (go install, npm i -g) then clean up automatically. Arbitrary shell cannot be undone, so the rest is reported, not promised."
+  locked = true
+  reversibility = "reversible"
+
+[[edges]]
+  class = "concurrency"
+  outcome = "covered"
+  criteria = ["c-8"]
+
+[[edges]]
+  class = "adjacency"
+  outcome = "covered"
+  criteria = ["c-1"]
+
+[[edges]]
+  class = "idempotency"
+  outcome = "covered"
+  criteria = ["c-9"]

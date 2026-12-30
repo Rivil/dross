@@ -33,6 +33,17 @@ func unquoted(script string) string {
 	return regexp.MustCompile(`'[^']*'`).ReplaceAllString(s, "''")
 }
 
+// withoutToolchain takes the one command that puts target()'s toolchain directory
+// on PATH out of a script's chain.
+func withoutToolchain(t *testing.T, script string) string {
+	t.Helper()
+	step := " && " + useToolchain("/srv/.dross-cache/x.toolchain")
+	if n := strings.Count(script, step); n != 1 {
+		t.Fatalf("the toolchain is put on PATH %d times, want once:\n%s", n, script)
+	}
+	return strings.Replace(script, step, "", 1)
+}
+
 // contains reports whether argv carries want as one whole element. Substring
 // matching over a joined argv would pass on a value that is split across two
 // elements, which is exactly the bug an argv test exists to catch.
@@ -250,6 +261,24 @@ func TestValidateAcceptsACanonicalScratchBase(t *testing.T) {
 				t.Fatalf("canonical scratch base %q was refused: %v", base, err)
 			}
 		})
+	}
+}
+
+// TestValidateRefusesAnUnsafeGrantedWorkdir: every script names a directory
+// derived from it.
+func TestValidateRefusesAnUnsafeGrantedWorkdir(t *testing.T) {
+	for _, granted := range []string{"srv/x", "/srv/../etc", "/srv/x/", "/srv//x", "/srv/$(id)", "/srv/x\nid"} {
+		tg := Target{Host: host, Workdir: "/srv/x/web", granted: granted}
+		err := tg.Validate()
+		if !errors.Is(err, ErrUnsafeTarget) || !strings.Contains(err.Error(), fmt.Sprintf("%q", granted)) {
+			t.Errorf("granted workdir %q: %v, want a refusal that names it", granted, err)
+		}
+		if script, err := Script(tg, []string{"true"}); err == nil || script != "" {
+			t.Errorf("Script built %q for granted workdir %q", script, granted)
+		}
+	}
+	if err := (Target{Host: host, Workdir: "/srv/x/web", granted: "/srv/x"}).Validate(); err != nil {
+		t.Errorf("a clean granted workdir is refused: %v", err)
 	}
 }
 
@@ -487,6 +516,8 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	calls := fakeExec(t, func(argv []string) (string, int) {
 		cmd := argv[len(argv)-1]
 		switch {
+		case strings.Contains(cmd, probeMark):
+			return probeMark + reportEnd + "=\n", 0
 		case strings.Contains(cmd, "getconf"):
 			return "32\n", 0
 		case strings.Contains(cmd, "gremlins"):
@@ -502,8 +533,8 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	if len(r.Missing) != 1 || r.Missing[0] != "gremlins" {
 		t.Errorf("Missing = %v, want [gremlins]", r.Missing)
 	}
-	if len(*calls) != 3 {
-		t.Errorf("Probe made %d calls, want 3 (cores + one per tool)", len(*calls))
+	if len(*calls) != 4 {
+		t.Errorf("Probe made %d calls, want 4 (runtimes + cores + one per tool)", len(*calls))
 	}
 
 	// An unreachable host must not read as "every tool is missing" — that would
@@ -511,6 +542,58 @@ func TestProbeRecordsMissingToolsButAbortsOnTransport(t *testing.T) {
 	fakeExec(t, func([]string) (string, int) { return "", 255 })
 	if _, err := Probe(target(), []string{"go"}); !errors.Is(err, ErrTransport) {
 		t.Errorf("Probe on an unreachable host = %v, want ErrTransport", err)
+	}
+}
+
+// TestProbeAsksNothingNewWithoutARuntime: no caller pays for a report it did not
+// ask for.
+func TestProbeAsksNothingNewWithoutARuntime(t *testing.T) {
+	calls := fakeExec(t, func([]string) (string, int) { return "8\n", 0 })
+	r, err := Probe(target(), []string{"gremlins", "npx"})
+	if err != nil {
+		t.Fatalf("Probe = %v", err)
+	}
+	if !reflect.DeepEqual(r, Readiness{Cores: 8}) {
+		t.Errorf("Probe = %+v", r)
+	}
+	var want [][]string
+	for _, argv := range [][]string{
+		{"getconf", "_NPROCESSORS_ONLN"},
+		{"sh", "-c", `command -v "$1"`, "sh", "gremlins"},
+		{"sh", "-c", `command -v "$1"`, "sh", "npx"},
+	} {
+		script, err := Script(target(), argv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, []string{"ssh", host, "bash", "-s", script})
+	}
+	if !reflect.DeepEqual(*calls, want) {
+		t.Errorf("Probe ran\n%q\nwant\n%q", *calls, want)
+	}
+}
+
+// TestProbeRefusesAReportCutOff at every byte: what is left can look like a host
+// with nothing installed.
+func TestProbeRefusesAReportCutOff(t *testing.T) {
+	const whole = "Welcome\n" + probeMark + "host.go.present=\n" + probeMark + "host.go=go version go1.20 linux/amd64\n" + probeMark + reportEnd + "="
+	report := ""
+	fakeExec(t, func(argv []string) (string, int) {
+		if strings.Contains(argv[len(argv)-1], probeMark) {
+			return report, 0
+		}
+		return "8\n", 0
+	})
+	for n := range len(whole) {
+		report = whole[:n]
+		r, err := Probe(target(), []string{"go"})
+		if !errors.Is(err, ErrRemoteCommand) || !reflect.DeepEqual(r, Readiness{}) {
+			t.Fatalf("cut at %d: Probe = %+v, %v; want ErrRemoteCommand", n, r, err)
+		}
+	}
+	report = whole
+	if r, err := Probe(target(), []string{"go"}); err != nil || !reflect.DeepEqual(r.Runtimes[0].Host.Versions, []string{"1.20"}) {
+		t.Errorf("the whole report: Probe = %+v, %v", r, err)
 	}
 }
 
@@ -584,6 +667,7 @@ func TestScriptAllChainsWithAndNotSemicolon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScriptAll = %v", err)
 	}
+	script = withoutToolchain(t, script)
 	want := "cd '/srv/x' && 'rm' '-rf' 'reports/gremlins/x.json' && exec 'mkdir' '-p' 'reports/gremlins'\n"
 	if script != want {
 		t.Errorf("script =\n%q\nwant\n%q", script, want)
@@ -636,7 +720,7 @@ func TestScriptStillDelegatesToScriptAll(t *testing.T) {
 	if one != all {
 		t.Errorf("Script and ScriptAll disagree:\n%q\n%q", one, all)
 	}
-	if one != "cd '/srv/x' && exec 'gremlins' 'unleash'\n" {
+	if one := withoutToolchain(t, one); one != "cd '/srv/x' && exec 'gremlins' 'unleash'\n" {
 		t.Errorf("the single-command script shape changed: %q", one)
 	}
 }

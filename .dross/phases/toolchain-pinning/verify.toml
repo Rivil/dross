@@ -1,0 +1,155 @@
+[verify]
+  phase = "toolchain-pinning"
+  generated_at = 2026-12-30T09:44:31.655738Z
+  verdict = "pass"
+  finalized = true
+  finalized_at = 2026-12-30T09:44:57.480862Z
+  measured_commit = "a1909900f265bb9e8a6799390a8b5cec96083364"
+  measured_tree = "d992aa561af0d2c2bd54422e7a9de5091296d276"
+
+[summary]
+  mutation_status = "measured"
+  measured_on = "helicon"
+  mutation_score = 0.9482678983833718
+  mutants_killed = 2053
+  mutants_survived = 112
+  mutants_not_covered = 112
+  mutants_no_block = 111
+  mutants_test_gap = 1
+  mutants_in_scope = 2165
+  unclassified_in_scope = 0
+  criteria_total = 11
+  criteria_covered = 11
+  criteria_uncovered = 0
+
+  [[summary.leg]]
+    language = "go"
+    tool = "gremlins"
+    killed = 2053
+    survived = 112
+    timeout = 0
+    in_scope = 2165
+    score = 0.9482678983833718
+    file_count = 27
+    measured_on = "helicon"
+    whole_file = ["cmd/pincheck/main.go — adapter-lacks-range-runner", "internal/cmd/doctor.go — adapter-lacks-range-runner", "internal/cmd/lane_install.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap.go — adapter-lacks-range-runner", "internal/cmd/remote_bootstrap_cmd.go — adapter-lacks-range-runner", "internal/cmd/remote_clean.go — adapter-lacks-range-runner", "internal/cmd/remote_grant.go — adapter-lacks-range-runner", "internal/cmd/remote_pool.go — adapter-lacks-range-runner", "internal/cmd/remote_toolchain.go — adapter-lacks-range-runner", "internal/cmd/test.go — adapter-lacks-range-runner", "internal/cmd/test_lane_install.go — adapter-lacks-range-runner", "internal/pincheck/bump.go — adapter-lacks-range-runner", "internal/remote/hold.go — adapter-lacks-range-runner", "internal/remote/lock.go — adapter-lacks-range-runner", "internal/remote/remote.go — adapter-lacks-range-runner", "internal/remote/runtree.go — adapter-lacks-range-runner", "internal/remote/toolchain.go — adapter-lacks-range-runner", "internal/remote/toolchain_clean.go — adapter-lacks-range-runner", "internal/remote/toolchain_install.go — adapter-lacks-range-runner", "internal/remote/toolchain_status.go — adapter-lacks-range-runner", "internal/remote/toolchain_tools.go — adapter-lacks-range-runner", "internal/remote/toolchainuse.go — adapter-lacks-range-runner", "internal/remote/workdir_clean.go — adapter-lacks-range-runner", "internal/toolchain/noderange.go — adapter-lacks-range-runner", "internal/toolchain/pins.go — adapter-lacks-range-runner", "internal/toolchain/release.go — adapter-lacks-range-runner", "internal/toolchain/tools.go — adapter-lacks-range-runner"]
+    measured = ["internal/cmd/doctor.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/lane_install.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_bootstrap.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_bootstrap_cmd.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_clean.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_grant.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_pool.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/remote_toolchain.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/test.go — d992aa561af0d2c2bd54422e7a9de5091296d276", "internal/cmd/test_lane_install.go — d992aa561af0d2c2bd54422e7a9de5091296d276"]
+    carried = ["cmd/pincheck/main.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/pincheck/bump.go — ecd65ce550150cbb9c69e0f96bd3058f0c248fcb", "internal/remote/hold.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/lock.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/remote.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/runtree.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_install.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_status.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchain_tools.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/toolchainuse.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/remote/workdir_clean.go — 544e1dd4be391a976e7763790134f5e327c8dc08", "internal/toolchain/noderange.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/pins.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/release.go — 177ff3138fe913d875e84b45f402379f4822168d", "internal/toolchain/tools.go — 177ff3138fe913d875e84b45f402379f4822168d"]
+
+[[criterion]]
+  id = "c-1"
+  status = "covered"
+  tests = ["internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins", "internal/cmd/remote_toolchain_e2e_test.go:TestADetachedRunUsesThePins", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyIsDoneOnce", "internal/remote/toolchain_install_test.go:TestInstallPutsARuntimeInUse"]
+  notes = "Every run kind logs the pinned go, node and dotnet over an older host version. Real downloads were proven again on helicon on 2026-12-30, after the amendment (live-check.md)."
+
+[[criterion]]
+  id = "c-2"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_test.go:TestPlanRefusesMissingRuntime", "internal/cmd/remote_bootstrap_test.go:TestPlanRefusesRuntimeTools", "internal/cmd/remote_toolchain_test.go:TestAnUnpinnedRuntimeIsRefused", "internal/toolchain/pins_test.go:TestNodePin", "internal/toolchain/noderange_test.go:TestNodeRangeBounds", "internal/cmd/remote_toolchain_test.go:TestAVerdictNamesEveryFileThatNarrowedThePin"]
+  notes = "Overlapping Node ranges are now tested, and every file behind a pin is named."
+
+[[criterion]]
+  id = "c-3"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapDryRunShowsAMismatchAndLeavesTheHostAlone", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapMismatchIsExactlyTheVerdicts", "internal/cmd/doctor_remote_test.go:TestDoctorShowsAVersionMismatch", "internal/cmd/doctor_remote_test.go:TestDoctorMismatchIsExactlyTheVerdicts", "internal/cmd/doctor_remote_test.go:TestDoctorNamesTheFileThatNarrowedThePin"]
+  notes = "Both versions and the pin file are asserted; already installed appears only on a match."
+
+[[criterion]]
+  id = "c-4"
+  status = "covered"
+  tests = ["internal/cmd/lane_install_test.go:TestEveryRecipeNamesAnExactVersion", "internal/toolchain/tools_test.go:TestReadTool", "internal/cmd/remote_bootstrap_lane_test.go:TestAToolIsInstalledAtTheReposPin", "internal/remote/toolchain_tools_test.go:TestInstallersRefuseWhatIsNotExact", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyFinishesACutOffTool"]
+  notes = "All six tools are walked for an exact version; golangci-lint, gotestsum and markdownlint are now installed at a repo pin by both commands."
+
+[[criterion]]
+  id = "c-5"
+  status = "covered"
+  tests = ["internal/remote/toolchain_install_test.go:TestAWrongChecksumIsRefused", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyWithABadChecksum", "internal/remote/toolchain_install_test.go:TestAFailedInstallChangesNothing", "internal/toolchain/release_test.go:TestNodeChecksumMustBeListed"]
+  notes = "One wrong digit is refused for go, node (sha256) and dotnet (sha512) before anything is unpacked; the old version stays in use."
+
+[[criterion]]
+  id = "c-6"
+  status = "covered"
+  tests = ["internal/remote/toolchain_install_test.go:TestInstallLeavesTheHostUserAlone", "internal/remote/toolchain_tools_test.go:TestAToolLandsInTheToolchainWhateverTheUserHasSet", "internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins"]
+  notes = "Home, profiles and login PATH are compared before and after."
+
+[[criterion]]
+  id = "c-7"
+  status = "covered"
+  tests = ["internal/cmd/remote_clean_test.go:TestCleanDryRunListsAndLeavesTheHostAlone", "internal/cmd/remote_clean_test.go:TestCleanThenBootstrapPlansTheSameAsAtFirst", "internal/cmd/remote_clean_test.go:TestCleanPrintsEveryInstallLine", "internal/cmd/remote_clean_test.go:TestCleanLeavesTheHostsOwnTools", "internal/remote/toolchain_clean_test.go:TestRemovalTakesTheToolchainAndNothingElse", "internal/remote/toolchain_status_test.go:TestProbeKeepsManifestRowsPrintable"]
+  notes = "Every clause is tested, now with a name whose first character does not print."
+
+[[criterion]]
+  id = "c-8"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyRefusesAHostInUse", "internal/cmd/remote_clean_test.go:TestCleanRefusesAHostInUse", "internal/remote/toolchainuse_test.go:TestExclusiveScriptRefusesWhileARunIsRegistered", "internal/cmd/test_remote_test.go:TestASuiteWithoutTheLockIsRegisteredThroughout", "internal/remote/lock_test.go:TestAnUnnamedHolderIsLookedAtAgain", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyNamesARunThatHasJustTakenTheHost", "internal/cmd/remote_clean_test.go:TestCleanNamesARunThatHasJustTakenTheHost"]
+  notes = "Leg, alongside suite and scheduled run each refuse and are named, and so is a run that writes its record only after the lock is found held. The command tests need flock, so they skip on macOS and run on Linux."
+
+[[criterion]]
+  id = "c-9"
+  status = "covered"
+  tests = ["internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyIsDoneOnce", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyFollowsAMovedPin", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyFinishesACutOffReplacement", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyRetiresAnUnfinishedRuntime", "internal/cmd/remote_bootstrap_apply_test.go:TestBootstrapApplyFinishesACutOffTool", "internal/cmd/remote_bootstrap_lane_test.go:TestADeclaredLineDoesNotFinishACutOffTool"]
+  notes = "A change cut off at any step is now recorded as unfinished and driven through bootstrap itself: the next --apply finishes it, leaves one copy, and one more does nothing."
+
+[[criterion]]
+  id = "c-10"
+  status = "covered"
+  tests = ["internal/cmd/remote_clean_test.go:TestCleanAllWaitsForTheCollect", "internal/remote/workdir_clean_test.go:TestEmptyingAWorkdirTakesItsOwnAndNothingElse", "internal/cmd/remote_toolchain_e2e_test.go:TestRunsFollowAMovedPinAndAClean"]
+  notes = "Refusal names the run and dross verify results; after the collect the workdir is empty and .dross-cache holds nothing of it."
+
+[[criterion]]
+  id = "c-11"
+  status = "covered"
+  tests = ["internal/toolchain/pins_test.go:TestDotnetPin", "internal/toolchain/pins_test.go:TestDotnetPinCommas", "internal/cmd/remote_bootstrap_test.go:TestPlanRefusesRuntimeTools", "internal/cmd/remote_toolchain_e2e_test.go:TestEveryKindOfRunUsesThePins", "internal/cmd/remote_toolchain_e2e_test.go:TestADetachedRunUsesThePins"]
+  notes = "Planned, checked, installed, used, cleaned and refused; the comma handling of global.json is now tested for each kind of space."
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped ARCHITECTURE.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped README.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/prompts/_options.lanes.md: no mutation adapter for .md"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped assets/testdata/prompt_instructions.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped cmd/dross/testdata/cli_tree.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped docs/dross.1: no mutation adapter for .1"
+
+[[finding]]
+  severity = "NOTE"
+  text = "skipped internal/cmd/testdata/pathfence_scan/not_paths.txt: no mutation adapter for .txt"
+
+[[finding]]
+  severity = "NOTE"
+  text = "c-8: a refusal still names no run when the lock is held for the whole two seconds of retries with no live run on record: a holder that writes its record later than that, or a process an ended run left behind. Limit approved with t-30; nothing is changed on the host either way."
+
+[[finding]]
+  severity = "NOTE"
+  text = "1 of 112 survivors was in a coverage block no test ran (doctor.go:1593, an ssh seam body, accepted earlier); 111 have no block."
+
+[[finding]]
+  severity = "NOTE"
+  text = "The live check with real downloads was repeated on helicon on 2026-12-30, after t-25..t-30 changed the install scripts: pass (live-check.md). Only test files have changed since."
+
+[[finding]]
+  severity = "NOTE"
+  text = "A host runtime that changes after bootstrap is used as it is until the next bootstrap: runs do not re-check the pin."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Hint text still suggests gremlins@latest (internal/mutationcfg/mutationcfg.go, internal/mutation/gremlins.go). Neither is an install recipe."
+
+[[finding]]
+  severity = "NOTE"
+  text = "Re-verified after a CI fix to three test files: their sample install line copied /bin/echo, which does not run under another name on Ubuntu 26.04. No assertion changed, so the criterion mapping is the one from 2026-12-28; 10 files were re-measured and 17 carried."

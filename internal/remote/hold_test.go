@@ -91,7 +91,7 @@ func TestHoldSessionDiesWithItsStdin(t *testing.T) {
 		t.Errorf("HoldScript does not end in the lease loop:\n%s", script)
 	}
 
-	useStandIn(t, "printf 'lock=acquired\\n'; "+readLoop)
+	useStandIn(t, "printf 'lock=acquired\\nlock=settled\\n'; "+readLoop)
 	h, err := Acquire(lockedTarget(), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -134,7 +134,7 @@ func TestVanishedLaptopFreesWithinTheLease(t *testing.T) {
 	orig := holdKeepalive
 	holdKeepalive = 10 * time.Millisecond
 	t.Cleanup(func() { holdKeepalive = orig })
-	useStandIn(t, "printf 'lock=acquired\\n'; while read -t 1 -r _; do :; done")
+	useStandIn(t, "printf 'lock=acquired\\nlock=settled\\n'; while read -t 1 -r _; do :; done")
 
 	h, err := Acquire(lockedTarget(), HoldEvents{})
 	if err != nil {
@@ -153,7 +153,7 @@ func TestVanishedLaptopFreesWithinTheLease(t *testing.T) {
 // TestReleaseClosesStdinThenWaits: a Wait before the close would block on a
 // loop that is waiting for the EOF the close delivers.
 func TestReleaseClosesStdinThenWaits(t *testing.T) {
-	useStandIn(t, "printf 'lock=acquired\\n'; cat >/dev/null")
+	useStandIn(t, "printf 'lock=acquired\\nlock=settled\\n'; cat >/dev/null")
 	h, err := Acquire(lockedTarget(), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -178,7 +178,7 @@ func TestReleaseClosesStdinThenWaits(t *testing.T) {
 // TestAcquirePrintsTheHolderOnce is c-3 for an attached leg: the waiter names
 // what it waits on, once.
 func TestAcquirePrintsTheHolderOnce(t *testing.T) {
-	useStandIn(t, waitingThen("sleep 0.2; printf 'lock=acquired\\n'; "+readLoop))
+	useStandIn(t, waitingThen("sleep 0.2; printf 'lock=acquired\\nlock=settled\\n'; "+readLoop))
 	var log bytes.Buffer
 	h, err := Acquire(lockedTarget(), HoldEvents{Log: &log})
 	if err != nil {
@@ -199,7 +199,7 @@ func TestAcquirePrintsTheHolderOnce(t *testing.T) {
 // lock is ours.
 func TestAcquireHeartbeatsWhileWaiting(t *testing.T) {
 	useProbe(t, heldBy("r-1", 7))
-	useStandIn(t, waitingThen("sleep 0.3; printf 'lock=acquired\\n'; "+readLoop))
+	useStandIn(t, waitingThen("sleep 0.3; printf 'lock=acquired\\nlock=settled\\n'; "+readLoop))
 	var log bytes.Buffer
 	h, err := Acquire(lockedTarget(), HoldEvents{Log: &log, HeartbeatEvery: 50 * time.Millisecond})
 	if err != nil {
@@ -230,7 +230,7 @@ func TestAcquireHeartbeatsWhileWaiting(t *testing.T) {
 // TestAcquireEmptyRecordIsNotBlank: a holder that has not written its record
 // yet is a fact worth stating, not a blank to print.
 func TestAcquireEmptyRecordIsNotBlank(t *testing.T) {
-	useStandIn(t, "printf 'lock=waiting\\n'; sleep 0.5; printf 'lock=acquired\\n'; "+readLoop)
+	useStandIn(t, "printf 'lock=waiting\\n'; sleep 0.5; printf 'lock=acquired\\nlock=settled\\n'; "+readLoop)
 	var log bytes.Buffer
 	h, err := Acquire(lockedTarget(), HoldEvents{Log: &log})
 	if err != nil {
@@ -247,7 +247,7 @@ func TestAcquireEmptyRecordIsNotBlank(t *testing.T) {
 // stays uniform. Under the zero policy the same answer is a refusal that
 // leaves no process behind.
 func TestAcquireExpiredRunsAlongside(t *testing.T) {
-	s := useStandIn(t, waitingThen(heldThen("busy", readLoop)))
+	s := useStandIn(t, waitingThen(heldThen("busy", "printf 'lock=settled\\n'; "+readLoop)))
 	h, err := Acquire(waitTarget(WaitPolicy{Max: time.Second}), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -278,6 +278,31 @@ func TestAcquireExpiredRunsAlongside(t *testing.T) {
 	s.mu.Unlock()
 	if last.ProcessState == nil || !last.ProcessState.Exited() {
 		t.Error("a refused Acquire left its session running")
+	}
+}
+
+// TestAcquireWaitsUntilTheSessionHasSettled: the caller relies on its run being
+// registered from the moment Acquire returns, which is after the lock is taken.
+func TestAcquireWaitsUntilTheSessionHasSettled(t *testing.T) {
+	useStandIn(t, "printf 'lock=acquired\\n'; sleep 0.5; printf 'lock=settled\\n'; "+readLoop)
+	begun := time.Now()
+	h, err := Acquire(lockedTarget(), HoldEvents{})
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	defer h.Release()
+	if took := time.Since(begun); h.Outcome != Held || took < 400*time.Millisecond {
+		t.Errorf("Outcome = %v after %s, want held and settled", h.Outcome, took)
+	}
+
+	for end, want := range map[string]error{"expired": ErrToolchainChanging, "unregistered": ErrRemoteCommand} {
+		s := useStandIn(t, "printf 'lock=acquired\\nlock="+end+"\\n'; "+readLoop)
+		if h, err := Acquire(lockedTarget(), HoldEvents{}); !errors.Is(err, want) || h != nil {
+			t.Errorf("%s: Acquire = %+v, %v, want %v", end, h, err, want)
+		}
+		if state := s.cmds[0].ProcessState; state == nil || !state.Exited() {
+			t.Errorf("%s: the session was left running", end)
+		}
 	}
 }
 
@@ -326,7 +351,7 @@ func TestEmptyAnswerIsNotAnAcquisition(t *testing.T) {
 // TestLostFlipsWhenTheSessionDies: a hold that ends early is a measurement
 // that may have been shared; the caller must be able to see it.
 func TestLostFlipsWhenTheSessionDies(t *testing.T) {
-	useStandIn(t, "printf 'lock=acquired\\n'; sleep 0.2; exit 3")
+	useStandIn(t, "printf 'lock=acquired\\nlock=settled\\n'; sleep 0.2; exit 3")
 	h, err := Acquire(lockedTarget(), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -349,7 +374,7 @@ func TestLostFlipsWhenTheSessionDies(t *testing.T) {
 // TestHoldGoesOverStdin: the argv is the same four words every session
 // uses; the script and the holder's identity never reach the host's ps.
 func TestHoldGoesOverStdin(t *testing.T) {
-	s := useStandIn(t, "printf 'lock=acquired\\n'; "+readLoop)
+	s := useStandIn(t, "printf 'lock=acquired\\nlock=settled\\n'; "+readLoop)
 	tt := lockedTarget()
 	h, err := Acquire(tt, HoldEvents{})
 	if err != nil {
@@ -642,7 +667,7 @@ func heldBy(run string, pid int) func() (LockStatus, error) {
 // "still waiting" lines without their elapsed time.
 func heartbeats(t *testing.T) []string {
 	t.Helper()
-	useStandIn(t, waitingThen("sleep 0.5; printf 'lock=acquired\\n'; "+readLoop))
+	useStandIn(t, waitingThen("sleep 0.5; printf 'lock=acquired\\nlock=settled\\n'; "+readLoop))
 	tt := lockedTarget()
 	tt.Lock.Holder.RunID = "r-mine"
 	var log bytes.Buffer
@@ -796,6 +821,16 @@ func TestAcquireSeesAStaleHolder(t *testing.T) {
 			t.Errorf("Acquire = %v, want a refusal naming the stale record", err)
 		}
 	})
+	t.Run("refused, and recorded meanwhile", func(t *testing.T) {
+		h := heldHost(t, record("99"))
+		h.startedAt(livePID, "S", -60)
+		next := strings.Replace(record(fmt.Sprint(livePID)), "run=r-1", "run=r-2", 1)
+		h.put(filepath.Join(h.path, "sleep"), "#!"+h.bash+"\nprintf %s "+shellQuote(next)+" > "+shellQuote(HostLockPath)+"\n")
+		_, err := acquire(t, h, WaitPolicy{}, nil)
+		if !errors.Is(err, ErrHostBusy) || !strings.Contains(err.Error(), "held by dross/p run r-2 ") {
+			t.Errorf("Acquire = %v, want a refusal naming the live r-2", err)
+		}
+	})
 	// Every program the judging runs takes longer than the session waits for
 	// the record. Any of them run between the lock line and the record loses
 	// the holder.
@@ -849,7 +884,7 @@ func TestAcquireSeesAStaleHolder(t *testing.T) {
 // TestExpiredWaitForgetsTheFirstHolder: when the record cannot be read at the
 // end of a wait the holder is unknown, not whoever it was at the beginning.
 func TestExpiredWaitForgetsTheFirstHolder(t *testing.T) {
-	useStandIn(t, waitingThen("printf 'lock=busy\\n'; "+readLoop))
+	useStandIn(t, waitingThen("printf 'lock=busy\\nlock=settled\\n'; "+readLoop))
 	h, err := Acquire(waitTarget(WaitPolicy{Max: time.Second}), HoldEvents{})
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)

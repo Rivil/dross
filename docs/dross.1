@@ -257,26 +257,66 @@ is refused unread, and a remote host in the tracked
 is refused by name.
 .TP
 .B dross remote bootstrap [--apply]
-Install the mutation toolchain the granted host is missing. Probes the host
-for the tools this repo's configured
+Install the toolchain every granted host is missing. Probes each host for what
+this repo's configured
 .B [mutation].adapters
-need, then installs the adapter
-.I packages
-it can into a runtime that already exists there \(em gremlins via a pinned
-.BR "go install" .
-It never installs a language runtime: a host missing
-.BR go ,
-.B node
+and its declared test lanes need, and installs what is missing or at the wrong
+version.
+.IP
+A language runtime is installed at the version the repo pins: Go from
+.I go.mod
+(the
+.B toolchain
+line wins over the
+.B go
+line), Node from
+.I .nvmrc
 or
-.B dotnet
-is reported by name so its owner can install it, since that is version policy
-and PATH ownership rather than a decision a mutation run gets to make.
-Dry-run by default \(em it prints the exact command it would run for each
-missing tool and changes nothing; pass
+.B engines.node
+in
+.I package.json
+(\c
+.I .nvmrc
+wins), and the .NET SDK from
+.I global.json
+(exactly
+.BR sdk.version ;
+.B rollForward
+is ignored). A runtime the repo pins nowhere is refused, naming the file to
+add. A host's own copy that meets the pin is used as it is.
+.IP
+A tool is installed at the version the repo pins, or else the one dross ships.
+A lane's own install line replaces dross's recipe.
+.IP
+Everything dross installs goes into one directory beside the granted workdir,
+.IR <parent>/.dross-cache/<workdir\ name>.toolchain ,
+which is on PATH only for dross's own runs.
+.IP
+Dry-run by default \(em it prints each step with its version and changes
+nothing; pass
 .B --apply
-to install. Re-running over a provisioned host does nothing, one tool's
-failure never aborts the rest, and a run carrying any refusal or failure exits
-non-zero.
+to install. A host with a dross run in flight is left alone. Re-running over a
+provisioned host does nothing, one tool's failure never aborts the rest, and a
+run carrying any refusal or failure exits non-zero.
+.TP
+.B dross remote clean [--all] [--apply]
+List what dross installed on every granted host, or remove it with
+.BR --apply .
+With
+.B --all
+that includes everything in the granted workdir: the synced repo copy and the
+run directories, and the run trees and caches beside it. The workdir itself stays, empty.
+.IP
+Clean does not undo what a lane's install line put outside dross's directory.
+It lists every install line that ran there; the rest must be removed by hand.
+.IP
+A host with a dross run in flight is left alone and the run is named, and so
+with
+.B --all
+is one with a finished run whose results have not been collected. Run clean
+before
+.BR "dross remote revoke" :
+without the grant dross no longer knows the host.
 .TP
 .B dross mutation remote status
 Print the authorized host and workdir, or
@@ -293,6 +333,9 @@ and
 together, leaving
 .B mutation_workers
 and the other tuning keys untouched.
+What dross installed on the host stays there; run
+.B dross remote clean
+first to remove it.
 .SS Shipping
 .TP
 .B dross ship \fR[\fIphase-id\fR] [\fIflags\fR]

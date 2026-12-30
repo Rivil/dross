@@ -220,7 +220,7 @@ func TestGremlinsRemoteRunOrderAndArgv(t *testing.T) {
 	}
 
 	// The tool argv reached the remote as the ssh payload, not as a local argv[0].
-	if script := remoteScript((*rec)[5]); !strings.Contains(script, "'gremlins' 'unleash'") ||
+	if script := withoutRegistration(t, *g.Remote, remoteScript((*rec)[5])); !strings.Contains(script, "'gremlins' 'unleash'") ||
 		!strings.HasPrefix(script, "cd '"+tree+"' && ") {
 		t.Errorf("the gremlins invocation did not reach the remote as a cd'd script: %q", script)
 	}
@@ -314,7 +314,7 @@ func TestStrykerRemoteRunCdsIntoTheJoinedWorkdir(t *testing.T) {
 		t.Fatalf("recorded order = %v, want %v\nfull:\n%v", got, want, *rec)
 	}
 	for _, i := range []int{3, 4, 5} {
-		if script := remoteScript((*rec)[i]); !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
+		if script := withoutRegistration(t, *s.Remote, remoteScript((*rec)[i])); !strings.HasPrefix(script, "cd '"+legDir("/srv/dross", "stryker")+"/web' && ") {
 			t.Errorf("command %d does not cd into the joined workdir: %q", i, script)
 		}
 	}

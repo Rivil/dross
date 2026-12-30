@@ -302,8 +302,8 @@ func TestRemoteRunWithNoCacheVarsCreatesNothing(t *testing.T) {
 	if len(ss) != 1 {
 		t.Fatalf("want the tool's script alone, got:\n%v", ss)
 	}
-	if strings.Contains(ss[0], "mkdir") {
-		t.Errorf("a run with no declared cache var still creates a scratch:\n%s", ss[0])
+	if script := withoutRegistration(t, *target, ss[0]); strings.Contains(script, "mkdir") {
+		t.Errorf("a run with no declared cache var still creates a scratch:\n%s", script)
 	}
 }
 

@@ -1,14 +1,18 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/Rivil/dross/internal/project"
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/toolchain"
 )
 
 var bootstrapTarget = remote.Target{Host: "helicon", Workdir: "/home/rivil/dross"}
@@ -44,25 +48,72 @@ func probeMissing(t *testing.T, missing ...string) *[]string {
 	return &asked
 }
 
+// pinRuntimes makes the repo at dir pin every runtime.
+func pinRuntimes(t *testing.T, dir string) {
+	t.Helper()
+	for _, p := range pinnedRuntimes {
+		mustWrite(t, filepath.Join(dir, p.file), p.body)
+	}
+}
+
+// pinnedReleases offers each runtime at the version pinRuntimes asks for. A
+// runtime in down has a publisher that does not answer.
+type pinnedReleases struct{ down map[toolchain.Runtime]error }
+
+func (r pinnedReleases) Lookup(_ context.Context, pin toolchain.Pin, _ toolchain.Platform) (toolchain.Release, error) {
+	if err := r.down[pin.Runtime]; err != nil {
+		return toolchain.Release{}, err
+	}
+	for _, p := range pinnedRuntimes {
+		if p.rt == pin.Runtime {
+			return toolchain.Release{Runtime: p.rt, Version: p.match}, nil
+		}
+	}
+	return toolchain.Release{}, fmt.Errorf("no release of %s", pin.Runtime)
+}
+
+// withRuntimes completes the answer of a stub that says only what is missing: the
+// host has every other runtime itself, at the version pinRuntimes asks for.
+func withRuntimes(r remote.Readiness, asked []string) remote.Readiness {
+	if r.Runtimes != nil {
+		return r
+	}
+	for _, p := range pinnedRuntimes {
+		if name := string(p.rt); slices.Contains(asked, name) {
+			on := remote.RuntimeStatus{Name: name}
+			if !slices.Contains(r.Missing, name) {
+				on.Host = has(p.match)
+			}
+			r.Runtimes = append(r.Runtimes, on)
+		}
+	}
+	return r
+}
+
 // planBootstrapFor probes target the way the bootstrap COMMAND does — one
-// question over bootstrapProbeSet — and hands the answer to the plan.
+// question over bootstrapProbeSet — and hands the answer to the plan, for a repo
+// that pins every runtime.
 //
-// The probe moved out of planRemoteBootstrap when host resolution started
-// walking the pool, so these tests take it here rather than each building a
-// Readiness by hand. Built from the production derivation, not a copy of it: a
-// helper that assembled its own probe set would keep passing after the real one
-// drifted.
+// Built from the production derivation, not a copy of it: a helper that assembled
+// its own probe set would keep passing after the real one drifted.
 func planBootstrapFor(t *testing.T, target remote.Target, p *project.Project) ([]bootstrapStep, error) {
 	t.Helper()
+	dir := t.TempDir()
+	pinRuntimes(t, dir)
+	withReleases(t, pinnedReleases{})
+	return planBootstrapIn(t, dir, target, p)
+}
+
+// planBootstrapIn is planBootstrapFor for the repo at dir, with whatever it pins.
+func planBootstrapIn(t *testing.T, dir string, target remote.Target, p *project.Project) ([]bootstrapStep, error) {
+	t.Helper()
 	tools, _, _ := remoteProbeTools(p)
-	if len(tools) == 0 {
-		return planRemoteBootstrap(p, remote.Readiness{})
-	}
-	ready, err := remoteProbeFn(target, bootstrapProbeSet(tools))
+	probe := bootstrapProbeSet(tools)
+	ready, err := remoteProbeFn(target, probe)
 	if err != nil {
 		return nil, fmt.Errorf("cannot plan a bootstrap for %s: %w", target.Host, err)
 	}
-	return planRemoteBootstrap(p, ready)
+	return planRemoteBootstrap(context.Background(), filepath.Join(dir, ".dross"), p, withRuntimes(ready, probe))
 }
 
 func stepFor(steps []bootstrapStep, tool string) (bootstrapStep, bool) {
@@ -74,10 +125,9 @@ func stepFor(steps []bootstrapStep, tool string) (bootstrapStep, bool) {
 	return bootstrapStep{}, false
 }
 
-// TestPlanRefusesMissingRuntime: the locked install_scope line. Installing a
-// language runtime is host administration — version policy, PATH ownership,
-// usually root — so bootstrap names it and stops. A refusal that named nothing
-// would leave the host's owner with "it didn't work".
+// TestPlanRefusesMissingRuntime: a missing runtime that the repo pins is no longer
+// refused. It is a step of its own ahead of the tool that needs it, and names the
+// version and the file. Only an unpinned one is refused (locked runtime_install).
 func TestPlanRefusesMissingRuntime(t *testing.T) {
 	probeMissing(t, "gremlins", "go")
 
@@ -85,21 +135,33 @@ func TestPlanRefusesMissingRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, ok := stepFor(steps, "gremlins")
-	if !ok {
-		t.Fatalf("no step for gremlins: %+v", steps)
+	at := func(tool string) int {
+		return slices.IndexFunc(steps, func(s bootstrapStep) bool { return s.Tool == tool })
 	}
-	if len(s.Argv) != 0 {
-		t.Errorf("bootstrap planned %v on a host with no go — install_scope forbids it", s.Argv)
+	if at("go") < 0 || at("gremlins") < at("go") {
+		t.Fatalf("want a go step and then a gremlins step: %+v", steps)
 	}
-	if s.Refusal == "" {
-		t.Fatal("a missing runtime produced neither an install nor a refusal")
+	v := steps[at("go")].Runtime
+	if v == nil || v.Action != runtimeInstall || v.Release.Version != "1.27.5" || v.Pin.File != "go.mod" {
+		t.Errorf("the go step does not install what go.mod pins: %+v", steps[at("go")])
 	}
-	if !strings.Contains(s.Refusal, "go") {
-		t.Errorf("the refusal does not name the runtime to install: %q", s.Refusal)
+	s := steps[at("gremlins")]
+	if s.Refusal != "" || s.Present || !slices.Equal(s.Argv, []string{"go", "install", gremlinsPin}) {
+		t.Errorf("gremlins is not planned behind go: %+v", s)
 	}
-	if s.Present {
-		t.Error("a missing tool was reported as present")
+	if !slices.Equal(s.Needs, []toolchain.Runtime{toolchain.Go}) {
+		t.Errorf("gremlins needs %v, want go", s.Needs)
+	}
+
+	// The same host for a repo with no go.mod.
+	steps, err = planBootstrapIn(t, t.TempDir(), bootstrapTarget, bootstrapProject("gremlins"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"go", "gremlins"} {
+		if s, _ := stepFor(steps, tool); !strings.Contains(s.Refusal, "go.mod") || s.Argv != nil || s.Runtime != nil {
+			t.Errorf("%s: want a refusal naming go.mod: %+v", tool, s)
+		}
 	}
 }
 
@@ -177,10 +239,16 @@ func TestPlanUsesConfiguredAdapters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// Doctor's adapter set plus the host lock's tool, which every
-			// remote mutation leg needs regardless of adapter.
-			want, _ := remoteMutationTools(p)
-			want = append(want, remote.LockTool)
+			// Doctor's adapter set, with the runtime in place of a program that
+			// comes with it, plus the host lock's tool, which every remote
+			// mutation leg needs regardless of adapter.
+			tools, _ := remoteMutationTools(p)
+			want := append([]string{remote.LockTool}, runtimeNames(tools)...)
+			for _, tool := range tools {
+				if _, comes := toolRuntimes[tool]; !comes {
+					want = append(want, tool)
+				}
+			}
 			var got []string
 			for _, s := range steps {
 				got = append(got, s.Tool)
@@ -194,10 +262,8 @@ func TestPlanUsesConfiguredAdapters(t *testing.T) {
 	}
 }
 
-// TestPlanStepsNameTheirTool: the vocabulary is exactly three states, and a
-// step must be in one of them. A step with neither an argv nor a refusal is a
-// tool the run would silently skip; one with both is a plan that contradicts
-// itself.
+// TestPlanStepsNameTheirTool: a step is in exactly one state. One in none is a
+// tool the run would silently skip; one in two is a plan that contradicts itself.
 func TestPlanStepsNameTheirTool(t *testing.T) {
 	for _, missing := range [][]string{
 		{},
@@ -231,38 +297,63 @@ func TestPlanStepsNameTheirTool(t *testing.T) {
 				if len(s.Argv) > 0 {
 					has++
 				}
+				if s.Runtime != nil {
+					has++
+				}
 				if s.Refusal != "" {
 					has++
 				}
 				if has != 1 {
-					t.Errorf("%s: %d of present/argv/refusal set, want exactly 1: %+v", s.Tool, has, s)
+					t.Errorf("%s: %d of present/argv/runtime/refusal set, want exactly 1: %+v", s.Tool, has, s)
 				}
 			}
 		})
 	}
 }
 
-// TestPlanRefusesRuntimeTools: npx and dotnet are runtimes wearing a tool name.
-// Planning an install for either would be bootstrap installing Node or the .NET
-// SDK, which install_scope forbids outright.
+// TestPlanRefusesRuntimeTools: npx and dotnet come with a runtime, so neither is
+// ever installed by a command. The runtime is a step under its own name, and is
+// refused, naming the file to add, when the repo does not pin it.
 func TestPlanRefusesRuntimeTools(t *testing.T) {
-	probeMissing(t, "npx", "dotnet")
+	probeMissing(t, "npx", "node", "dotnet")
+	p := bootstrapProject("stryker", "stryker-net")
 
-	steps, err := planBootstrapFor(t, bootstrapTarget, bootstrapProject("stryker", "stryker-net"))
+	pinned, err := planBootstrapFor(t, bootstrapTarget, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tool := range []string{"npx", "dotnet"} {
-		s, ok := stepFor(steps, tool)
-		if !ok {
-			t.Fatalf("no step for %s: %+v", tool, steps)
+	unpinned, err := planBootstrapIn(t, t.TempDir(), bootstrapTarget, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, steps := range [][]bootstrapStep{pinned, unpinned} {
+		if s, ok := stepFor(steps, "npx"); ok {
+			t.Errorf("npx has a step beside node's: %+v", s)
 		}
-		if len(s.Argv) != 0 {
-			t.Errorf("%s: bootstrap planned %v — that is installing a language runtime", tool, s.Argv)
+	}
+	for runtime, file := range map[string]string{"node": ".nvmrc", "dotnet": "global.json"} {
+		if s, _ := stepFor(pinned, runtime); s.Runtime == nil || !s.Runtime.Installs() || s.Runtime.Pin.File != file {
+			t.Errorf("%s: want an install of what %s pins: %+v", runtime, file, s)
 		}
-		if s.Refusal == "" {
-			t.Errorf("%s: refused silently", tool)
+		if s, _ := stepFor(unpinned, runtime); s.Runtime != nil || s.Argv != nil || !strings.Contains(s.Refusal, file) {
+			t.Errorf("%s: want a refusal naming %s: %+v", runtime, file, s)
 		}
+	}
+}
+
+// TestPlanRefusesAProgramItsRuntimeLacks: the host's node is the pinned one and
+// stays, so nothing dross does would bring npx.
+func TestPlanRefusesAProgramItsRuntimeLacks(t *testing.T) {
+	probeMissing(t, "npx")
+	steps, err := planBootstrapFor(t, bootstrapTarget, bootstrapProject("stryker"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := stepFor(steps, "node"); !s.Present {
+		t.Errorf("the pinned node is there: %+v", s)
+	}
+	if s, _ := stepFor(steps, "npx"); !strings.Contains(s.Refusal, "npx comes with node") {
+		t.Errorf("a missing npx is not reported: %+v", s)
 	}
 }
 
@@ -355,5 +446,128 @@ func TestBootstrapRefusesToInstallFlock(t *testing.T) {
 	}
 	if s, _ := stepFor(steps, "flock"); !s.Present {
 		t.Errorf("flock present on the host is not a Present step: %+v", s)
+	}
+}
+
+// TestPlanJudgesAToolByItsRecord: what dross installed is replaced when the wanted
+// version or the runtime behind it moves, and at no other time. What it did not
+// install is left alone.
+func TestPlanJudgesAToolByItsRecord(t *testing.T) {
+	const newer = "github.com/go-gremlins/gremlins/cmd/gremlins@v0.7.0"
+	none := remote.RuntimeCopy{}
+	row := func(spec, with string) []remote.Installed {
+		_, version, _ := strings.Cut(spec, "@")
+		return []remote.Installed{{Kind: remote.InstalledTool, Name: "gremlins", Version: version, Spec: spec, With: with}}
+	}
+	requires := "require github.com/go-gremlins/gremlins v0.7.0\n"
+	for _, tc := range []struct {
+		name        string
+		goMod       string
+		host, dross remote.RuntimeCopy
+		installed   []remote.Installed
+		gone        bool
+		want        string // the spec to install, or empty for a tool that stays
+	}{
+		{"nothing moved", "go 1.27.5\n", none, has("1.27.5"), row(gremlinsPin, "1.27.5"), false, ""},
+		{"the repo pins another version", "go 1.27.5\n" + requires, none, has("1.27.5"), row(gremlinsPin, "1.27.5"), false, newer},
+		{"the repo's version is there", "go 1.27.5\n" + requires, none, has("1.27.5"), row(newer, "1.27.5"), false, ""},
+		{"the repo no longer pins it", "go 1.27.5\n", none, has("1.27.5"), row(newer, "1.27.5"), false, gremlinsPin},
+		{"dross's Go is to be replaced", "go 1.27.5\n", none, has("1.27.4"), row(gremlinsPin, "1.27.4"), false, gremlinsPin},
+		{"dross's Go was replaced and the tool was not", "go 1.27\n", none, has("1.27.5"), row(gremlinsPin, "1.27.4"), false, gremlinsPin},
+		{"dross's Go gives way to the host's", "go 1.27.5\n", has("1.27.5"), has("1.27.4"), row(gremlinsPin, "1.27.4"), false, gremlinsPin},
+		{"the host's Go moved within the pin", "go 1.27\n", has("1.27.5"), none, row(gremlinsPin, "1.27.4"), false, ""},
+		{"recorded but gone", "go 1.27.5\n", none, has("1.27.5"), row(gremlinsPin, "1.27.5"), true, gremlinsPin},
+		{"the host's own", "go 1.27.5\n" + requires, has("1.27.5"), none, nil, false, ""},
+		{"the host's own beside a new Go", "go 1.27.5\n" + requires, has("1.24.1"), none, nil, false, ""},
+		{"a lane's line of that name is no record of it", "go 1.27.5\n" + requires, has("1.27.5"), none,
+			[]remote.Installed{{Kind: remote.InstalledLine, Name: "gremlins", Spec: "make gremlins"}}, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			mustWrite(t, filepath.Join(dir, "go.mod"), "module x\n\n"+tc.goMod)
+			withReleases(t, pinnedReleases{})
+			ready := remote.Readiness{Installed: tc.installed, Runtimes: []remote.RuntimeStatus{{Name: "go", Host: tc.host, Dross: tc.dross}}}
+			if tc.gone {
+				ready.Missing = []string{"gremlins"}
+			}
+			steps, err := planRemoteBootstrap(context.Background(), filepath.Join(dir, ".dross"), bootstrapProject("gremlins"), ready)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, _ := stepFor(steps, "gremlins")
+			if tc.want == "" {
+				if !s.Present || s.Argv != nil {
+					t.Errorf("got %+v, want the tool left alone", s)
+				}
+				return
+			}
+			if want := []string{"go", "install", tc.want}; s.Present || !slices.Equal(s.Argv, want) {
+				t.Errorf("got %+v, want %v", s, want)
+			}
+		})
+	}
+	if bootstrapRecipes["gremlins"].argv[2] != gremlinsPin {
+		t.Error("planning a repo's own version changed the table")
+	}
+}
+
+// TestPlanJudgesALaneToolByItsRecord: a tool from the lanes' table is held to its
+// record as an adapter's is.
+func TestPlanJudgesALaneToolByItsRecord(t *testing.T) {
+	const repoSpec = "honnef.co/go/tools/cmd/staticcheck@v0.6.1"
+	for _, tc := range []struct {
+		name, requires, goInT string
+		want                  string // the spec to install, or empty for a tool that stays
+	}{
+		{"nothing moved", "", "1.27.5", ""},
+		{"dross's Go is to be replaced", "", "1.27.4", staticcheckPin},
+		{"the repo pins another version", "\nrequire honnef.co/go/tools v0.6.1\n", "1.27.5", repoSpec},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			mustWrite(t, filepath.Join(dir, "go.mod"), "module x\n\ngo 1.27.5\n"+tc.requires)
+			withReleases(t, pinnedReleases{})
+			p := bootstrapProject("gremlins")
+			p.Runtime.TestLane = []project.TestLane{{Name: "lint", Command: "staticcheck ./..."}}
+			_, version, _ := strings.Cut(staticcheckPin, "@")
+			ready := remote.Readiness{
+				Runtimes: []remote.RuntimeStatus{{Name: "go", Dross: has(tc.goInT)}},
+				Installed: []remote.Installed{{
+					Kind: remote.InstalledTool, Name: "staticcheck", Version: version, Spec: staticcheckPin, With: tc.goInT,
+				}},
+			}
+			steps, err := planRemoteBootstrap(context.Background(), filepath.Join(dir, ".dross"), p, ready)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, _ := stepFor(steps, "staticcheck")
+			if s.Lane != "lint" {
+				t.Fatalf("got %+v, want a step for the lane", s)
+			}
+			if tc.want == "" {
+				if !s.Present || s.Argv != nil {
+					t.Errorf("got %+v, want the tool left alone", s)
+				}
+				return
+			}
+			if want := []string{"go", "install", tc.want}; s.Present || !slices.Equal(s.Argv, want) {
+				t.Errorf("got %+v, want %v", s, want)
+			}
+		})
+	}
+}
+
+// TestPlanRefusesAToolWhosePinCannotBeRead: the shipped version must not stand in
+// for one the repo asks for and dross cannot read.
+func TestPlanRefusesAToolWhosePinCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "go.mod"), "module x\n\ngo 1.27.5\n\nrequire (\n")
+	probeMissing(t, "gremlins")
+	steps, err := planBootstrapIn(t, dir, bootstrapTarget, bootstrapProject("gremlins"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := stepFor(steps, "gremlins"); s.Argv != nil || !strings.Contains(s.Refusal, "go.mod") {
+		t.Errorf("got %+v, want a refusal naming go.mod", s)
 	}
 }

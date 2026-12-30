@@ -95,6 +95,20 @@ type Target struct {
 	// is a valid target for commands that do not lock (a probe, a status
 	// read); the callers that DO lock refuse a zero holder themselves.
 	Lock LockSpec
+	// granted is the workdir the grant names, once In or RunTree has moved
+	// Workdir off it. Empty means Workdir is still that one. What belongs to the
+	// grant and not to one directory is derived from it (see ToolchainDir).
+	granted string
+	// changesToolchain is set by ForToolchainChange.
+	changesToolchain bool
+}
+
+// grantedWorkdir is the workdir the grant names, wherever t is rooted now.
+func (t Target) grantedWorkdir() string {
+	if t.granted != "" {
+		return t.granted
+	}
+	return t.Workdir
 }
 
 // EnvVar is one variable to export on the remote.
@@ -157,6 +171,9 @@ func (t Target) Validate() error {
 	if t.Workdir != path.Clean(t.Workdir) {
 		return fmt.Errorf("remote workdir %q is not in canonical form (want %q): %w", t.Workdir, path.Clean(t.Workdir), ErrUnsafeTarget)
 	}
+	if t.granted != "" && (!workdirRe.MatchString(t.granted) || t.granted != path.Clean(t.granted)) {
+		return fmt.Errorf("granted remote workdir %q is not a clean absolute path: %w", t.granted, ErrUnsafeTarget)
+	}
 	for _, e := range t.Env {
 		if !envNameRe.MatchString(e.Name) {
 			return fmt.Errorf("remote environment name %q is not a plain variable name: %w", e.Name, ErrUnsafeTarget)
@@ -167,6 +184,7 @@ func (t Target) Validate() error {
 
 // In returns the same target rooted at a subdirectory of its workdir — the
 // monorepo case, where an adapter runs in `web/` rather than at the repo root.
+// It remembers the granted workdir.
 //
 // It refuses a sub that escapes the workdir. cmd.Dir on the LOCAL ssh process
 // is meaningless for a remote run, so this is the only thing standing between
@@ -190,6 +208,7 @@ func (t Target) In(sub string) (Target, error) {
 		return Target{}, fmt.Errorf("remote subdirectory %q escapes workdir %q: %w", sub, t.Workdir, ErrUnsafeTarget)
 	}
 	out := t
+	out.granted = t.grantedWorkdir()
 	out.Workdir = joined
 	if err := out.Validate(); err != nil {
 		return Target{}, err
@@ -224,9 +243,11 @@ func SSHArgs(t Target) ([]string, error) {
 }
 
 // Script builds what is piped to that shell's stdin: the exports, then the cd,
-// then the command.
+// then the toolchain directory on PATH, then the command. For a target with a
+// lock holder the run is registered ahead of all that, and the command does not
+// start unless it is (see registerOrStop).
 //
-// Exports come FIRST, each on its own line, so the command runs with them
+// Exports come before the command, each on its own line, so it runs with them
 // already set. Names are validated (see envNameRe) rather than quoted, because
 // `export 'X'=v` is not an assignment; values are single-quoted, which suspends
 // every expansion — a value containing `$(`, a backtick, a quote or a newline
@@ -259,7 +280,12 @@ func ScriptAll(t Target, cmds [][]string) (string, error) {
 	if len(cmds) == 0 {
 		return "", fmt.Errorf("remote: empty command for host %q", t.Host)
 	}
+	register, err := registerOrStop(t)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
+	b.WriteString(register)
 	writePreamble(&b, t)
 	for n, argv := range cmds {
 		if len(argv) == 0 {
@@ -296,8 +322,13 @@ func ScriptAll(t Target, cmds [][]string) (string, error) {
 	return b.String(), nil
 }
 
-// writePreamble emits the exports and the cd that every remote script starts
-// with, leaving the builder positioned at the end of the `cd` line.
+// writePreamble emits the exports, the cd and the toolchain directory that every
+// remote script starts with, leaving the builder positioned at the end of the
+// `cd` line.
+//
+// The toolchain comes after the exports, so that a PATH or a GOTOOLCHAIN among
+// them does not hide the versions the repo pins. A workdir with no place for a
+// toolchain beside it gets the exports and the cd alone.
 //
 // Extracted so the env-export quoting has ONE implementation. It is the line
 // where a value carrying `$(` or a backtick would become execution rather than
@@ -314,6 +345,9 @@ func writePreamble(b *strings.Builder, t Target) {
 	}
 	b.WriteString("cd ")
 	b.WriteString(shellQuote(t.Workdir))
+	if dir := toolchainDir(t); dir != "" {
+		b.WriteString(" && " + useToolchain(dir))
+	}
 }
 
 // RunsDirName is the host-side directory, relative to the target's workdir,
@@ -395,6 +429,11 @@ func RunDir(runID string) (string, error) {
 // is belt and braces — but the belt is on the laptop and the braces are here,
 // and a refusal that only lived on one side would be lost the day the other
 // side's check was refactored away.
+//
+// The run is registered by the outer script, before anything is started, and the
+// job inherits that. So a run that is waiting for its instant or for the lock
+// already keeps the toolchain as it is, and a dispatch that could not register
+// fails while somebody is there to see it.
 //
 // push is optional: at most one PushSpec, for a run whose end the host announces
 // itself (see pushFunc). Without one the script is the same as it ever was. With
@@ -509,7 +548,16 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time, p
 
 	initial := "scheduled"
 
+	register, err := registerOrStop(t)
+	if err != nil {
+		return "", err
+	}
+	addJob, err := registerJob(t)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
+	b.WriteString(register)
 	writePreamble(&b, t)
 	// Each setup step is its own statement guarded by `|| exit 1`, NOT an `&&`
 	// chain ending in `&`.
@@ -536,8 +584,9 @@ func DetachScript(t Target, runDir string, argv []string, notBefore time.Time, p
 	b.WriteString("setsid nohup bash -c " + q(inner.String()) +
 		" > " + logPath + " 2>&1 < /dev/null &\n")
 	// `$!` is the detached job's pid, recorded so a cancel has a process group
-	// to signal. It is only that pid on the line immediately after the `&`, and
+	// to signal. It is only that pid until something else is backgrounded, and
 	// only because the `&` now applies to that single command.
+	b.WriteString(addJob)
 	b.WriteString(writeWhole("printf '%s\\n' \"$!\"", path.Join(runDir, "pid")) + "\n")
 	return b.String(), nil
 }
@@ -1236,6 +1285,18 @@ type Readiness struct {
 	// Missing names the requested tools the host does not have, in the order
 	// they were asked for. Empty means every one resolved.
 	Missing []string
+
+	// The rest is filled in only when a runtime was asked for: go, node or dotnet.
+
+	// Runtimes has one entry per runtime asked for, in that order. It tells the
+	// host's own copy from dross's; Missing means that there is neither.
+	Runtimes []RuntimeStatus
+	// OS and Arch are what uname -s and uname -m print, or empty when that is
+	// not a plain word.
+	OS, Arch string
+	// Installed is the toolchain directory's manifest. A version in it that is
+	// not a plain word is empty.
+	Installed []Installed
 }
 
 // Probe reads the target's core count and checks which of tools are present.
@@ -1251,7 +1312,25 @@ type Readiness struct {
 // A tool that is absent is recorded, not returned as an error — doctor wants
 // the whole list in one pass. A TRANSPORT failure aborts immediately, because
 // "the host is unreachable" must never be reported as "every tool is missing".
+//
+// A runtime among tools costs one more round trip, which reads its versions, the
+// platform and the manifest. That probe also works on a host whose workdir no
+// sync has made yet, since installing a runtime there is what may come first.
+//
+// A probe is not a run, whoever t names: it registers nothing on the host, and it
+// does not wait for a toolchain change.
 func Probe(t Target, tools []string) (Readiness, error) {
+	t.Lock = LockSpec{}
+	var r Readiness
+	if runtimes := askedRuntimes(tools); len(runtimes) > 0 {
+		noWorkdir, err := probeToolchain(t, runtimes, &r)
+		if err != nil {
+			return Readiness{}, err
+		}
+		if noWorkdir {
+			t.granted, t.Workdir = t.grantedWorkdir(), "/"
+		}
+	}
 	out, err := Exec(t, []string{"getconf", "_NPROCESSORS_ONLN"})
 	if err != nil {
 		return Readiness{}, err
@@ -1260,7 +1339,7 @@ func Probe(t Target, tools []string) (Readiness, error) {
 	if err != nil {
 		return Readiness{}, err
 	}
-	r := Readiness{Cores: cores}
+	r.Cores = cores
 	for _, tool := range tools {
 		// Through sh, because Exec ends in `exec` and `command` is a shell
 		// builtin. Fedora and macOS also ship it as a program, Debian and Ubuntu

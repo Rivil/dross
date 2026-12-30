@@ -91,7 +91,8 @@ func forbidMeasuring(t *testing.T) {
 	swap("detachFetchLog", &detachFetchLog)
 	swap("cleanupScript", &cleanupScript)
 	swap("remoteProbeFn", &remoteProbeFn)
-	swap("remoteExecFn", &remoteExecFn)
+	swap("toolchainHoldFn", &toolchainHoldFn)
+	swap("bootstrapRunFn", &bootstrapRunFn)
 }
 
 // TestForbidMeasuringCoversTheTreeScripts: a prepare or a seed refresh reaches a

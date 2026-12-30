@@ -573,11 +573,12 @@ func runPlannedLanes(tr *testRun, root, repoDir string, tree runTree, proj *proj
 		}
 	}()
 	for _, host := range plannedHosts(verdicts) {
-		target := *byHost[host]
-		h, err := holdHostForSuite(root, repoDir, proj.Project.Name, target, wait)
+		target, h, err := holdHostForSuite(root, repoDir, proj.Project.Name, *byHost[host], wait)
 		if err != nil {
 			return err
 		}
+		// Every line a lane sends to this host carries the run from here on.
+		byHost[host] = &target
 		if h != nil {
 			holds = append(holds, h)
 		}
@@ -989,7 +990,7 @@ func runTest(tr *testRun, root, repoDir string, tree runTree, projectName, line 
 // The host lock comes first — before the sync, because the sync is already
 // work on the host — and is released after the suite, whatever it returned.
 func runTestRemotely(tr *testRun, root, repoDir string, tree runTree, projectName string, t remote.Target, line string, wait time.Duration) error {
-	h, err := holdHostForSuite(root, repoDir, projectName, t, wait)
+	t, h, err := holdHostForSuite(root, repoDir, projectName, t, wait)
 	if err != nil {
 		return err
 	}
@@ -1028,7 +1029,8 @@ func parseTestWait(s string) (time.Duration, error) {
 }
 
 // suiteHold is the part of a remote.Hold the suite run needs, carried as
-// data so a test can stand one in.
+// data so a test can stand one in. Its session has the host lock, or only keeps
+// the suite registered.
 type suiteHold struct {
 	Outcome remote.HoldOutcome
 	Other   remote.Holder
@@ -1038,7 +1040,16 @@ type suiteHold struct {
 // testHold is the host-lock seam for a suite run: remote.Acquire behind a
 // var, so tests record the acquisition in sequence with the sync and the ssh.
 var testHold = func(t remote.Target, ev remote.HoldEvents) (*suiteHold, error) {
-	h, err := remote.Acquire(t, ev)
+	return asSuiteHold(remote.Acquire(t, ev))
+}
+
+// testRegister is the same seam for the session of a suite that goes on without
+// the host lock.
+var testRegister = func(t remote.Target, ev remote.HoldEvents) (*suiteHold, error) {
+	return asSuiteHold(remote.Register(t, ev))
+}
+
+func asSuiteHold(h *remote.Hold, err error) (*suiteHold, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -1050,20 +1061,29 @@ var testHold = func(t remote.Target, ev remote.HoldEvents) (*suiteHold, error) {
 // printed after the wait has resolved would be a lie.
 var suiteWarn = func(msg string) { fmt.Fprintln(os.Stderr, msg) }
 
-// holdHostForSuite takes the host lock for a suite run with a bounded wait,
-// and returns nil when there is nothing to release.
+// holdHostForSuite takes the host lock for a suite run with a bounded wait. It
+// returns the target the suite's lines go to, which names the run so that each of
+// them registers it, and the session to release after the last one, nil when
+// there is none.
 //
 // This is the locked suite_participation decision executed. The lock exists
 // to keep mutation measurements honest; a suite run under load is slow, not
 // wrong. So an expired wait — and a busy host under --wait 0, which is the
 // same answer with a zero cap — SPAWNS ANYWAY, naming the holder, and exits
 // with the suite's own code; no new code is ever minted for it. A host
-// without flock is warned about once and the suite runs unlocked. Only a
-// host that could not be reached at all refuses, because the sync that
-// follows could not reach it either.
+// without flock is warned about once and the suite runs unlocked.
+//
+// Being registered is not optional in the same way: a toolchain change that
+// cannot see the suite would swap the toolchain under it. The lines alone do not
+// cover the sync or the time between two of them, so a suite that goes on
+// without the lock keeps a session that only registers it. Where that session
+// cannot be had, or the toolchain is still being changed, the suite does not
+// start. Nor does it on a host that could not be reached at all, because the
+// sync that follows could not reach it either. Without flock there is nothing to
+// register with, and no change gets past that either.
 //
 // The in-flight warning is printed first, before the wait it describes.
-func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait time.Duration) (*suiteHold, error) {
+func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait time.Duration) (remote.Target, *suiteHold, error) {
 	if runs, rerr := localstore.ReadDetachedRuns(root, repoDir); rerr == nil {
 		if w := inFlightRunWarning(runs, t, wait, askRunStatus); w != "" {
 			suiteWarn(w)
@@ -1073,32 +1093,56 @@ func holdHostForSuite(root, repoDir, projectName string, t remote.Target, wait t
 		Holder: remote.Holder{Project: projectName, RunID: "t-" + time.Now().UTC().Format("20060102-150405")},
 		Wait:   remote.WaitPolicy{Max: wait},
 	}
-	h, err := testHold(t, remote.HoldEvents{Log: os.Stderr, HeartbeatEvery: time.Minute})
+	ev := remote.HoldEvents{Log: os.Stderr, HeartbeatEvery: time.Minute}
+	h, err := testHold(t, ev)
+	var unlocked string
 	switch {
 	case err == nil:
 		if h.Outcome == remote.Alongside {
 			suiteWarn(alongsideLine(t.Host, wait, h.Other))
 		}
-		return h, nil
+		return t, h, nil
+	case errors.Is(err, remote.ErrLockTool):
+		suiteWarn(noLockLine(t.Host, err))
+		return t, nil, nil
+	case errors.Is(err, remote.ErrTransport):
+		return t, nil, &ExitCodeError{Code: exitTransport, Err: fmt.Errorf(
+			"could not reach %s to take the host lock — the suite did not run: %w", t.Host, err)}
+	case errors.Is(err, remote.ErrToolchainChanging):
+		return t, nil, suiteNotStarted(t.Host, err)
 	case errors.Is(err, remote.ErrHostBusy):
 		// The zero policy's answer for a held host: the same alongside path
-		// as an expired wait, with nothing to release.
+		// as an expired wait, except that the refusal ended the session.
 		var be *remote.BusyError
 		var other remote.Holder
 		if errors.As(err, &be) {
 			other = be.Holder
 		}
-		suiteWarn(alongsideLine(t.Host, wait, other))
-		return nil, nil
-	case errors.Is(err, remote.ErrTransport):
-		return nil, &ExitCodeError{Code: exitTransport, Err: fmt.Errorf(
-			"could not reach %s to take the host lock — the suite did not run: %w", t.Host, err)}
+		unlocked = alongsideLine(t.Host, wait, other)
 	default:
-		// No flock, or the lock could not be taken: said once, then the
-		// suite runs unlocked — slow under a leg, never wrong.
-		suiteWarn(fmt.Sprintf("warning: the host lock on %s could not be taken (%v) — running the suite without it; see `dross remote bootstrap`", t.Host, err))
-		return nil, nil
+		// The lock could not be taken, or the run could not be registered,
+		// which the error does not tell apart. Registering alone does: it needs
+		// no lock, and what stopped the registration stops it again.
+		unlocked = noLockLine(t.Host, err)
 	}
+	// Ahead of the line that says the suite is running, which it may yet not.
+	if h, err = testRegister(t, ev); err != nil {
+		return t, nil, suiteNotStarted(t.Host, err)
+	}
+	suiteWarn(unlocked)
+	return t, h, nil
+}
+
+// suiteNotStarted is the refusal of a suite that a toolchain change could not
+// see. Nothing was measured, which is what the transport's code says.
+func suiteNotStarted(host string, err error) error {
+	return &ExitCodeError{Code: exitTransport, Err: fmt.Errorf(
+		"the suite did not run on %s, because it could not be registered there as a run that is using the toolchain: %w", host, err)}
+}
+
+// noLockLine is the one line a suite that runs without the host lock prints.
+func noLockLine(host string, err error) string {
+	return fmt.Sprintf("warning: the host lock on %s could not be taken (%v) — running the suite without it; see `dross remote bootstrap`", host, err)
 }
 
 // alongsideLine is the one line an expired wait prints. A stale holder gets its

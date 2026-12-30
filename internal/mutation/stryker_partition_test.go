@@ -725,7 +725,7 @@ func TestStrykerRemoteScopeRunsAfterRestoreBeforeTool(t *testing.T) {
 	if fh.releases != 1 {
 		t.Errorf("released %d times, want 1", fh.releases)
 	}
-	script := remoteScript(rec[5])
+	script := withoutRegistration(t, *s.Remote, remoteScript(rec[5]))
 	cmdLine, payload, ok := strings.Cut(script, " || exit\n")
 	if !ok {
 		t.Fatalf("the scope script does not end its command line before the payload: %q", script)

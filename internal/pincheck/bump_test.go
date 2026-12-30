@@ -21,7 +21,11 @@ var realPinFiles = []string{
 	"go.mod",
 	"internal/cmd/remote_bootstrap.go",
 	"internal/mutation/stryker.go",
+	"internal/cmd/lane_install.go",
 }
+
+// strykerPackage is the one npm pin the bumper must leave alone.
+const strykerPackage = "@stryker-mutator/core"
 
 // copyRealPins copies realPinFiles from the repo into a temp tree.
 func copyRealPins(t *testing.T) (root string, originals map[string][]byte) {
@@ -45,7 +49,7 @@ func copyRealPins(t *testing.T) (root string, originals map[string][]byte) {
 	return root, originals
 }
 
-// treeSites is what cmd/pincheck checks in a tree: the scan plus the two
+// treeSites is what cmd/pincheck checks in a tree: the scan plus the
 // Go-source pins.
 func treeSites(t *testing.T, root string) []Site {
 	t.Helper()
@@ -59,6 +63,11 @@ func treeSites(t *testing.T, root string) []Site {
 	}{
 		{"internal/cmd/remote_bootstrap.go", "gremlinsPin", KindGoInstall},
 		{"internal/mutation/stryker.go", "strykerPin", KindNPM},
+		{"internal/cmd/lane_install.go", "staticcheckPin", KindGoInstall},
+		{"internal/cmd/lane_install.go", "golangciLintPin", KindGoInstall},
+		{"internal/cmd/lane_install.go", "gotestsumPin", KindGoInstall},
+		{"internal/cmd/lane_install.go", "pnpmPin", KindNPM},
+		{"internal/cmd/lane_install.go", "markdownlintPin", KindNPM},
 	} {
 		v, line, err := GoConst(filepath.Join(root, filepath.FromSlash(p.file)), p.name)
 		if err != nil {
@@ -102,8 +111,8 @@ func upstreamAhead(t *testing.T, sites []Site, include func(Site) bool) fakeReso
 func TestBumpRewritesOnlyStaleSites(t *testing.T) {
 	root, originals := copyRealPins(t)
 	sites := treeSites(t, root)
-	if len(sites) != 6 {
-		t.Fatalf("scanned %d sites from the real pin files, want 6: %+v", len(sites), sites)
+	if len(sites) != 11 {
+		t.Fatalf("scanned %d sites from the real pin files, want 11: %+v", len(sites), sites)
 	}
 	rep := Check(context.Background(), sites, upstreamAhead(t, sites, func(Site) bool { return true }), Strict, classifyNow)
 	outcomes, err := Bump(root, rep.Results)
@@ -111,17 +120,22 @@ func TestBumpRewritesOnlyStaleSites(t *testing.T) {
 		t.Fatalf("Bump: %v", err)
 	}
 
-	bumped := map[string]BumpOutcome{}
+	bumped := map[string]map[int]BumpOutcome{} // file → line → outcome
+	count := 0
 	for _, o := range outcomes {
 		switch o.Status {
 		case Bumped:
-			bumped[o.File] = o
+			if bumped[o.File] == nil {
+				bumped[o.File] = map[int]BumpOutcome{}
+			}
+			bumped[o.File][o.Line] = o
+			count++
 			if want := patchPlus(t, o.Version, 1); o.Target != want {
 				t.Errorf("%s: target %s, want %s — the newest release past the cooldown", o.File, o.Target, want)
 			}
 		case Skipped:
-			if o.Kind != KindNPM {
-				t.Errorf("skipped a non-npm pin: %s", o)
+			if o.Name != strykerPackage {
+				t.Errorf("skipped a pin nothing else moves: %s", o)
 			}
 		default:
 			t.Errorf("unexpected outcome %s", o)
@@ -133,20 +147,24 @@ func TestBumpRewritesOnlyStaleSites(t *testing.T) {
 		"internal/mutation/testdata/ts-project/.node-version",
 		"go.mod",
 		"internal/cmd/remote_bootstrap.go",
+		"internal/cmd/lane_install.go",
 	} {
 		if _, ok := bumped[want]; !ok {
 			t.Errorf("%s was not bumped", want)
 		}
 	}
+	if count != len(sites)-1 {
+		t.Errorf("bumped %d of %d stale pins, want every one but strykerPin", count, len(sites))
+	}
 
 	// Byte diff: a file with no bumped site is identical; a bumped file
-	// differs on the site's line alone, and only by the version token.
+	// differs on its sites' lines alone, and only by the version token.
 	for _, rel := range realPinFiles {
 		got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		o, ok := bumped[rel]
+		byLine, ok := bumped[rel]
 		if !ok {
 			if !bytes.Equal(got, originals[rel]) {
 				t.Errorf("%s changed though nothing in it was bumped", rel)
@@ -160,7 +178,7 @@ func TestBumpRewritesOnlyStaleSites(t *testing.T) {
 		}
 		for i := range before {
 			want := before[i]
-			if i == o.Line-1 {
+			if o, ok := byLine[i+1]; ok {
 				want = strings.Replace(want, o.Version, o.Target, 1)
 			}
 			if after[i] != want {
@@ -193,7 +211,7 @@ func TestBumpRefusesWorkflowFiles(t *testing.T) {
 func TestBumpSkipsStrykerPin(t *testing.T) {
 	root, originals := copyRealPins(t)
 	sites := treeSites(t, root)
-	rep := Check(context.Background(), sites, upstreamAhead(t, sites, func(s Site) bool { return s.Kind == KindNPM }), Strict, classifyNow)
+	rep := Check(context.Background(), sites, upstreamAhead(t, sites, func(s Site) bool { return s.Name == strykerPackage }), Strict, classifyNow)
 	if !rep.Stale() {
 		t.Fatal("setup: strykerPin is not stale under the stub")
 	}
@@ -201,7 +219,7 @@ func TestBumpSkipsStrykerPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(outcomes) != 1 || outcomes[0].Status != Skipped || outcomes[0].Name != "@stryker-mutator/core" {
+	if len(outcomes) != 1 || outcomes[0].Status != Skipped || outcomes[0].Name != strykerPackage {
 		t.Fatalf("outcomes = %v, want strykerPin reported skipped", outcomes)
 	}
 	got, _ := os.ReadFile(filepath.Join(root, "internal/mutation/stryker.go"))
@@ -210,10 +228,47 @@ func TestBumpSkipsStrykerPin(t *testing.T) {
 	}
 }
 
+// TestBumpMovesNPMPinsWithNoLockfile: pnpm and markdownlint-cli are npm pins
+// Dependabot never sees, so a stale one is rewritten on its own line in the same
+// run that still skips strykerPin.
+func TestBumpMovesNPMPinsWithNoLockfile(t *testing.T) {
+	root, originals := copyRealPins(t)
+	sites := treeSites(t, root)
+	rep := Check(context.Background(), sites, upstreamAhead(t, sites, func(s Site) bool { return s.Kind == KindNPM }), Strict, classifyNow)
+	outcomes, err := Bump(root, rep.Results)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const file = "internal/cmd/lane_install.go"
+	want := strings.SplitAfter(string(originals[file]), "\n")
+	status := map[string]BumpStatus{}
+	for _, o := range outcomes {
+		status[o.Name] = o.Status
+		if o.File == file {
+			want[o.Line-1] = strings.Replace(want[o.Line-1], "@"+o.Version, "@"+patchPlus(t, o.Version, 1), 1)
+		}
+	}
+	for name, st := range map[string]BumpStatus{"pnpm": Bumped, "markdownlint-cli": Bumped, strykerPackage: Skipped} {
+		if status[name] != st {
+			t.Errorf("%s: %q, want %q", name, status[name], st)
+		}
+	}
+	if len(outcomes) != 3 {
+		t.Errorf("outcomes = %v, want the three npm pins", outcomes)
+	}
+	if got, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(file))); string(got) != strings.Join(want, "") {
+		t.Errorf("%s does not carry exactly the two new versions", file)
+	}
+	if got, _ := os.ReadFile(filepath.Join(root, "internal/mutation/stryker.go")); !bytes.Equal(got, originals["internal/mutation/stryker.go"]) {
+		t.Error("stryker.go changed — the bump job must never touch strykerPin")
+	}
+}
+
 func TestBumpIsIdempotent(t *testing.T) {
 	root, _ := copyRealPins(t)
 	sites := treeSites(t, root)
-	stub := upstreamAhead(t, sites, func(s Site) bool { return s.Kind != KindNPM })
+	stub := upstreamAhead(t, sites, func(s Site) bool { return s.Name != strykerPackage })
 	if _, err := Bump(root, Check(context.Background(), sites, stub, Strict, classifyNow).Results); err != nil {
 		t.Fatal(err)
 	}
@@ -267,9 +322,9 @@ func TestBumpOutcomeString(t *testing.T) {
 			BumpOutcome{
 				Site:   Site{File: "internal/mutation/stryker.go", Line: 21, Kind: KindNPM, Name: "@stryker-mutator/core", Version: "9.1.0", Pinned: true},
 				Target: "9.2.0", Status: Skipped,
-				Reason: "npm pins move with Dependabot's lockfile bump, never the pin-currency bot",
+				Reason: "this npm pin moves with Dependabot's lockfile bump, never the pin-currency bot",
 			},
-			"skipped  internal/mutation/stryker.go:21 @stryker-mutator/core 9.1.0 → 9.2.0 — npm pins move with Dependabot's lockfile bump, never the pin-currency bot",
+			"skipped  internal/mutation/stryker.go:21 @stryker-mutator/core 9.1.0 → 9.2.0 — this npm pin moves with Dependabot's lockfile bump, never the pin-currency bot",
 		},
 		{
 			BumpOutcome{

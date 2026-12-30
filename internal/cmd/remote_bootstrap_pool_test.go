@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,16 +45,16 @@ command = "pnpm test"`, "gremlins")
 type hostExecRecorder struct {
 	calls []string // "<host> <argv[0]> <argv[1]>..."
 	errOn map[string]error
+	hold  fakeHold
 }
 
 func (r *hostExecRecorder) install(t *testing.T) {
 	t.Helper()
-	orig := remoteExecFn
-	remoteExecFn = func(tgt remote.Target, argv []string) (string, error) {
-		r.calls = append(r.calls, tgt.Host+" "+strings.Join(argv, " "))
-		return "", r.errOn[tgt.Host]
-	}
-	t.Cleanup(func() { remoteExecFn = orig })
+	r.hold.install(t)
+	stubBootstrapRun(t, func(tgt remote.Target, s bootstrapStep) error {
+		r.calls = append(r.calls, tgt.Host+" "+strings.Join(stepArgv(s), " "))
+		return r.errOn[tgt.Host]
+	})
 }
 
 func (r *hostExecRecorder) hostsTouched() []string {
@@ -111,8 +112,9 @@ func TestBootstrapProvisionsEveryCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bootstrap --apply: %v\n%s", err, out)
 	}
-	if len(*probed) != 2 {
-		t.Errorf("probed %v, want both candidates — a walk that stopped at the first leaves beta alone", *probed)
+	// Both to see what they need, and each again once its lock is held.
+	if want := []string{"alpha", "beta", "alpha", "beta"}; !slices.Equal(*probed, want) {
+		t.Errorf("probed %v, want %v — a walk that stopped at the first leaves beta alone", *probed, want)
 	}
 	got := rec.hostsTouched()
 	if len(got) != 2 || got[0] != "alpha" || got[1] != "beta" {
@@ -126,8 +128,8 @@ func TestBootstrapProvisionsEveryCandidate(t *testing.T) {
 func TestBootstrapReportsEachHostSeparately(t *testing.T) {
 	poolBootstrapFixture(t)
 	poolProbe(t, map[string][]string{
-		"alpha": {"gremlins"},       // installable: go is present
-		"beta":  {"gremlins", "go"}, // refused: no runtime to install into
+		"alpha": {"gremlins"},
+		"beta":  {"gremlins", remote.LockTool}, // refused: a system package
 	}, nil)
 	rec := &hostExecRecorder{}
 	rec.install(t)
@@ -239,6 +241,30 @@ func TestEveryGrantedHostAnsweringNothingIsStillAnError(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "no remote granted") {
 		t.Errorf("an unreachable pool was reported as ungranted: %v", err)
+	}
+}
+
+// TestABusyHostDoesNotStopTheRest: it is left alone, the run that has it is named
+// and moves the exit code, and the next host is still provisioned.
+func TestABusyHostDoesNotStopTheRest(t *testing.T) {
+	poolBootstrapFixture(t)
+	poolProbe(t, map[string][]string{"alpha": {"go", "gremlins"}, "beta": {"go", "gremlins"}}, nil)
+	busy := &remote.BusyError{Host: "alpha", Holder: remote.Holder{Project: "other", RunID: "leg-7", PID: 4}}
+	rec := &hostExecRecorder{hold: fakeHold{refuse: map[string]error{"alpha": busy}}}
+	rec.install(t)
+
+	out, err := runBootstrap(t, "--apply")
+	if err == nil || !strings.Contains(err.Error(), "alpha") || strings.Contains(err.Error(), "beta") {
+		t.Errorf("err = %v, want one that names alpha alone:\n%s", err, out)
+	}
+	if alpha := sectionFor(t, out, "alpha"); !strings.Contains(alpha, "nothing was changed") || !strings.Contains(alpha, "leg-7") {
+		t.Errorf("alpha's section does not name the run:\n%s", alpha)
+	}
+	if want := []string{"beta go 1.27.5", "beta go install " + gremlinsPin}; !slices.Equal(rec.calls, want) {
+		t.Errorf("ran %q, want %q", rec.calls, want)
+	}
+	if rec.hold.taken != 1 || rec.hold.released != 1 {
+		t.Errorf("beta's lock was taken %d and released %d time(s)", rec.hold.taken, rec.hold.released)
 	}
 }
 

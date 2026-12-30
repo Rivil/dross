@@ -10,6 +10,8 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -262,12 +264,14 @@ command = "bespoke-runner test"`, "stryker")
 }
 
 // TestLaneRuntimeRefusalIsCountedRefusedNotFailed is c-8 on the bootstrap
-// surface: only one of the two has a remedy dross can perform.
+// surface: a runtime the repo does not pin is a gap in the repo, and no attempt
+// was made that could have failed.
 func TestLaneRuntimeRefusalIsCountedRefusedNotFailed(t *testing.T) {
-	bootstrapLaneFixture(t, `[[runtime.test_lane]]
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
 name = "web"
 match = ["web/**"]
-command = "node run.js"`)
+command = "node run.js"`, "gremlins")
+	unpin(t, root, ".nvmrc")
 	probeMissing(t, "node")
 	rec := &execRecorder{}
 	rec.install(t)
@@ -355,5 +359,362 @@ func TestBootstrapDryRunNeverInstallsALaneTool(t *testing.T) {
 	}
 	if !strings.Contains(out, "would install") {
 		t.Errorf("the dry run does not show what it would do:\n%s", out)
+	}
+}
+
+// TestOneNodeStepForEveryProgramOfNode: three lanes that need npx, npm and node
+// have one gap between them.
+func TestOneNodeStepForEveryProgramOfNode(t *testing.T) {
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
+name = "a"
+match = ["a/**"]
+command = "npx vitest"
+
+[[runtime.test_lane]]
+name = "b"
+match = ["b/**"]
+command = "npm test"
+
+[[runtime.test_lane]]
+name = "c"
+match = ["c/**"]
+command = "node run.js"`, "gremlins")
+	probeMissing(t, "npx", "npm", "node")
+
+	nodeSteps := func(out string) []string {
+		var lines []string
+		for _, line := range strings.Split(out, "\n") {
+			for _, name := range []string{" node (", " npm (", " npx ("} {
+				if strings.Contains(line, name) {
+					lines = append(lines, line)
+				}
+			}
+		}
+		return lines
+	}
+	out, err := runBootstrap(t)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := nodeSteps(out); len(got) != 1 || !strings.Contains(got[0], "node (lane a) would install 24.20.0") || !strings.Contains(got[0], ".nvmrc") {
+		t.Errorf("want one node step with the version and its file, got %q:\n%s", got, out)
+	}
+
+	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"engines": {"node": ">=26"}}`)
+	out, err = runBootstrap(t)
+	if err == nil {
+		t.Errorf("pins that contradict each other exited 0:\n%s", out)
+	}
+	if got := nodeSteps(out); len(got) != 1 || !strings.Contains(got[0], "refused") || !strings.Contains(got[0], ".nvmrc") || !strings.Contains(got[0], "package.json") {
+		t.Errorf("want one refusal naming both files, got %q:\n%s", got, out)
+	}
+}
+
+// TestALaneToolTakesTheReposPin, and the shipped version without one.
+func TestALaneToolTakesTheReposPin(t *testing.T) {
+	root := bootstrapLaneFixture(t, bootstrapTwoLanes, "gremlins")
+	probeMissing(t, "pnpm")
+
+	if out, err := runBootstrap(t); err != nil || !strings.Contains(out, "npm install -g "+pnpmPin) {
+		t.Errorf("no pin: want %s (%v):\n%s", pnpmPin, err, out)
+	}
+	mustWrite(t, filepath.Join(filepath.Dir(root), "package.json"), `{"packageManager": "pnpm@9.1.0"}`)
+	if out, err := runBootstrap(t); err != nil || !strings.Contains(out, "npm install -g pnpm@9.1.0") {
+		t.Errorf("want the repo's pnpm@9.1.0 (%v):\n%s", err, out)
+	}
+}
+
+// TestAToolIsInstalledAtTheReposPin, by either command, and the line that installs
+// it names the file of the pin.
+func TestAToolIsInstalledAtTheReposPin(t *testing.T) {
+	for _, tc := range []struct{ tool, file, body, spec, with string }{
+		// v2 is another package than the v1 dross ships.
+		{"golangci-lint", "go.mod", "module x\n\ngo 1.27.5\n\nrequire github.com/golangci/golangci-lint/v2 v2.1.6\n",
+			"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6", "go 1.27.5"},
+		{"gotestsum", "go.mod", "module x\n\ngo 1.27.5\n\nrequire gotest.tools/gotestsum v1.12.0\n",
+			"gotest.tools/gotestsum@v1.12.0", "go 1.27.5"},
+		{"markdownlint", "package.json", `{"devDependencies": {"markdownlint-cli": "0.41.0"}}`,
+			"markdownlint-cli@0.41.0", "node 24.20.0"},
+	} {
+		for name, install := range map[string]func(*testing.T, ...string) (string, error){
+			"dross test lane install": func(t *testing.T, args ...string) (string, error) {
+				return installLane(t, append([]string{"x"}, args...)...)
+			},
+			"dross remote bootstrap": runBootstrap,
+		} {
+			t.Run(tc.tool+"/"+name, func(t *testing.T) {
+				b := newBootHost(t, "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \""+tc.tool+" x\"\n", "no-such-adapter")
+				b.host.Tool(t, "go", b.goProgram("1.27.5"))
+				b.host.Tool(t, "node", "#!/bin/sh\necho v24.20.0\n")
+				b.host.Tool(t, "npm", b.npmProgram("24.20.0"))
+				mustWrite(t, filepath.Join(b.repo, tc.file), tc.body)
+
+				_, version, _ := strings.Cut(tc.spec, "@")
+				for _, args := range [][]string{nil, {"--apply"}} {
+					out, err := install(t, args...)
+					if err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+					line, want := lineContaining(t, out, "→ "+tc.tool+" ("), " "+tc.spec+" — "+version+", pinned by "+tc.file
+					if !strings.HasSuffix(line, want) {
+						t.Errorf("%v: %q, want it to end in %q", args, line, want)
+					}
+					b.wantDid(0, len(args)) // the dry run installs nothing
+				}
+				if got, want := b.says(tc.tool), tc.spec+" by "+tc.with; got != want {
+					t.Errorf("a run gets %q, want %q", got, want)
+				}
+				// By bootstrap for both: with nothing left to do on the host, the lane
+				// install turns to this machine.
+				if out, err := runBootstrap(t, "--apply"); err != nil || !strings.Contains(out, "✓ "+tc.tool+" (lane x) already installed") {
+					t.Errorf("once more: %v\n%s", err, out)
+				}
+				b.wantDid(0, 1)
+			})
+		}
+	}
+}
+
+// TestLaneInstallAndBootstrapInstallTheSame: the tool is in the toolchain directory
+// and nowhere in the host user's home, and the record does not say which of the two
+// commands put it there.
+func TestLaneInstallAndBootstrapInstallTheSame(t *testing.T) {
+	b := newBootHost(t, staticcheckLane, "no-such-adapter")
+	b.host.Tool(t, "go", b.goProgram("1.27.5"))
+	dir, err := remote.ToolchainDir(b.tgt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "manifest")
+	home := filepath.Join(b.host.Root, "home")
+	mustWrite(t, filepath.Join(home, "go", "bin", "mine"), "the user's own")
+	t.Setenv("HOME", home)
+	homeNow := func() map[string]string {
+		got := b.disk()
+		for path := range got {
+			if path != home && !strings.HasPrefix(path, home+"/") {
+				delete(got, path)
+			}
+		}
+		return got
+	}
+	before := homeNow()
+
+	out, err := installLane(t, "lint", "--apply")
+	if err != nil || !strings.Contains(out, "1 installed, 0 refused, 0 failed") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := b.toolchain("bin"); !slices.Equal(got, []string{"staticcheck"}) {
+		t.Errorf("the toolchain's bin has %v, want staticcheck", got)
+	}
+	if got, want := b.says("staticcheck"), staticcheckPin+" by go 1.27.5"; got != want {
+		t.Errorf("a run gets %q, want %q", got, want)
+	}
+	if after := homeNow(); !reflect.DeepEqual(after, before) {
+		t.Errorf("the host user's home went from\n%v\nto\n%v", before, after)
+	}
+	byLane := mustRead(t, manifest)
+
+	// Bootstrap finds nothing left to do, and does the same from scratch.
+	b.apply()
+	b.wantDid(0, 1)
+	mustClean(t, "--apply")
+	b.apply()
+	b.wantDid(0, 2)
+	if got := mustRead(t, manifest); got != byLane {
+		t.Errorf("bootstrap recorded\n%s\nand the lane install\n%s", got, byLane)
+	}
+}
+
+// TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces, and clean names it, since
+// it may have put something elsewhere.
+func TestADeclaredLineIsPointedAtTheToolchainOnBothSurfaces(t *testing.T) {
+	line := echoToolLine("bespoke") + ` && echo "$GOBIN $npm_config_prefix" > where`
+	lane := "[[runtime.test_lane]]\nname = \"x\"\nmatch = [\"x/**\"]\ncommand = \"bespoke test\"\ninstall = '" + line + "'\n"
+	for name, install := range map[string]func(*testing.T) (string, error){
+		"dross test lane install": func(t *testing.T) (string, error) { return installLane(t, "x", "--apply") },
+		"dross remote bootstrap":  func(t *testing.T) (string, error) { return runBootstrap(t, "--apply") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, lane, "no-such-adapter")
+			// The probe makes do without a workdir only when it asks for a runtime.
+			if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mustGrantLaneInstall(t, "x")
+			if out, err := install(t); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			dir, err := remote.ToolchainDir(b.tgt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := mustRead(t, filepath.Join(b.tgt.Workdir, "where")), dir+"/bin "+dir+"/npm\n"; got != want {
+				t.Errorf("the line was pointed at %q, want %q", got, want)
+			}
+			if got := b.says("bespoke", "it", "runs"); got != "it runs" {
+				t.Errorf("the lane's tool says %q", got)
+			}
+			if out := mustClean(t); !strings.Contains(out, "lane x ran this install line") || !strings.Contains(out, line) {
+				t.Errorf("clean does not name the line:\n%s", out)
+			}
+		})
+	}
+}
+
+// TestADeclaredLineDoesNotFinishACutOffTool: the lane got its line after dross's own
+// install was cut off, before or after the tool could be run. The line leaves the
+// tool's row as it is, so bootstrap does not run it, and what it says to do instead
+// works. A tool that was finished is installed, line or no line.
+func TestADeclaredLineDoesNotFinishACutOffTool(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cutOffAt string // empty for an install that finished
+		live     bool
+	}{
+		"cut off before it is live": {"/manifest", false},
+		"cut off once it is live":   {"/bin/staticcheck", true},
+		"finished":                  {"", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBootHost(t, staticcheckLane, "no-such-adapter")
+			b.host.Tool(t, "go", b.goProgram("1.27.5"))
+			if err := os.MkdirAll(b.tgt.Workdir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tc.cutOffAt == "" {
+				b.apply()
+			} else {
+				b.applyFails("mv", diesAfterMoveTo(tc.cutOffAt))
+			}
+			if got := slices.Contains(b.toolchain("bin"), "staticcheck"); got != tc.live {
+				t.Fatalf("staticcheck is live: %t, want %t", got, tc.live)
+			}
+
+			// The lane is the last thing in the file.
+			config := filepath.Join(b.repo, ".dross", project.File)
+			mustWrite(t, config, mustRead(t, config)+"install = 'echo ran >> ran; "+echoToolLine("staticcheck")+"'\n")
+			mustGrantLaneInstall(t, "lint")
+			ran := filepath.Join(b.tgt.Workdir, "ran")
+
+			for _, args := range [][]string{nil, {"--apply"}} {
+				out, err := runBootstrap(t, args...)
+				line := lineContaining(t, out, " staticcheck (lane lint)")
+				if tc.cutOffAt == "" {
+					if err != nil || !strings.Contains(line, "already installed") {
+						t.Errorf("%v: err = %v, and it says %q of a finished tool", args, err, line)
+					}
+				} else {
+					wantExit1(t, err, out)
+					for _, want := range []string{"refused", "last change of it did not finish", "`dross remote clean --apply`", "`dross remote bootstrap --apply`"} {
+						if !strings.Contains(line, want) {
+							t.Errorf("%v: missing %q from %q", args, want, line)
+						}
+					}
+					if strings.Contains(line, "already installed") {
+						t.Errorf("%v: an unfinished tool is called installed: %q", args, line)
+					}
+				}
+				if _, err := os.Stat(ran); !os.IsNotExist(err) {
+					t.Fatalf("%v: the line was run (%v)", args, err)
+				}
+			}
+			if tc.cutOffAt == "" {
+				return
+			}
+
+			mustClean(t, "--apply")
+			b.apply()
+			if got := mustRead(t, ran); got != "ran\n" {
+				t.Errorf("after the clean the line left %q, want it run once", got)
+			}
+			if got := b.says("staticcheck", "the", "line's"); got != "the line's" {
+				t.Errorf("staticcheck says %q, want the one the line put there", got)
+			}
+			b.wantDone()
+		})
+	}
+}
+
+// TestAnUnpinnedDotnetIsRefused, and moves the exit code either way. What needs it
+// can still be installed with the host's own copy, and without one it cannot.
+func TestAnUnpinnedDotnetIsRefused(t *testing.T) {
+	root := bootstrapLaneFixture(t, `[[runtime.test_lane]]
+name = "db"
+match = ["db/**"]
+command = "dotnet-ef database update"
+toolchain = ["dotnet", "dotnet-ef"]
+install = "dotnet tool install dotnet-ef"`, "gremlins")
+	unpin(t, root, "global.json")
+	mustGrantLaneInstall(t, "db")
+
+	for _, tc := range []struct {
+		name    string
+		missing []string
+		tool    string
+	}{
+		{"on the host", []string{"dotnet-ef", "gremlins"}, "→ dotnet-ef (lane db) would install: sh -c dotnet tool install dotnet-ef"},
+		{"not on the host", []string{"dotnet-ef", "gremlins", "dotnet"}, "✗ dotnet-ef (lane db) refused — dotnet: the repo needs it but pins no version: add a global.json"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probeMissing(t, tc.missing...)
+			out, err := runBootstrap(t)
+			if err == nil {
+				t.Errorf("an unpinned runtime exited 0:\n%s", out)
+			}
+			for _, want := range []string{
+				"✗ dotnet (lane db) refused — dotnet: the repo needs it but pins no version: add a global.json",
+				tc.tool,
+				"→ gremlins (gremlins) would install", // has nothing to do with dotnet
+			} {
+				if !strings.Contains(out, want) {
+					t.Errorf("missing %q from:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+// TestADeclaredLineSuppliesAProgramItsRuntimeLacks: the runtime stays as it is and
+// is there without the program. The lane's own line is how to get it, once it is
+// trusted, and without a line somebody has to install it on the host.
+func TestADeclaredLineSuppliesAProgramItsRuntimeLacks(t *testing.T) {
+	for _, tc := range []struct {
+		name, program, install string
+		granted                bool
+		unpinned               string
+		want                   string
+	}{
+		{"granted", "npm", "make npm", true, "", "→ npm (lane x) would install: sh -c make npm"},
+		{"granted, npx", "npx", "make npx", true, "", "→ npx (lane x) would install: sh -c make npx"},
+		{"granted, gofmt", "gofmt", "make gofmt", true, "", "→ gofmt (lane x) would install: sh -c make gofmt"},
+		{"granted, the host's node is not pinned", "npm", "make npm", true, ".nvmrc", "→ npm (lane x) would install: sh -c make npm"},
+		{"not granted", "npm", "make npm", false, "", "✗ npm (lane x) refused — lane x's install line is not trusted"},
+		{"no line", "npm", "", false, "", "✗ npm (lane x) refused — npm comes with node"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lane := `[[runtime.test_lane]]
+name = "x"
+match = ["x/**"]
+command = "` + tc.program + ` test"
+toolchain = ["` + tc.program + `"]`
+			if tc.install != "" {
+				lane += "\ninstall = \"" + tc.install + "\""
+			}
+			root := bootstrapLaneFixture(t, lane, "gremlins")
+			if tc.unpinned != "" {
+				unpin(t, root, tc.unpinned)
+			}
+			if tc.granted {
+				mustGrantLaneInstall(t, "x")
+			}
+			probeMissing(t, tc.program)
+			out, err := runBootstrap(t)
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("missing %q from:\n%s", tc.want, out)
+			}
+			if ok := tc.granted && tc.unpinned == ""; (err == nil) != ok {
+				t.Errorf("err = %v, want success %t:\n%s", err, ok, out)
+			}
+		})
 	}
 }

@@ -101,6 +101,7 @@ func TestRemoteEnvExportsPrecedeTheCommand(t *testing.T) {
 		t.Fatal("no gremlins script was recorded")
 	}
 
+	script = withoutRegistration(t, *g.Remote, script)
 	lines := strings.Split(strings.TrimRight(script, "\n"), "\n")
 	want := []string{
 		`export DATABASE_URL='postgres://u:p@h/db'`,
@@ -176,6 +177,9 @@ func TestNothingIsWrittenToTheRemoteFilesystemToCarryEnv(t *testing.T) {
 			}
 			continue
 		}
+		// The registration writes one file. withoutRegistration holds it to its pid,
+		// and it is the same text for a run with no environment.
+		script = withoutRegistration(t, *g.Remote, script)
 		for _, forbidden := range []string{"> ", ">>", "tee", ".env", ".bashrc", ".profile"} {
 			if strings.Contains(script, forbidden) {
 				t.Errorf("the remote script writes env to the filesystem via %q: %q", forbidden, script)
@@ -281,6 +285,72 @@ func TestRemoteNilCarriesNoScript(t *testing.T) {
 	}
 }
 
+// withoutRegistration takes the step that registers tgt's run off the front of a
+// script, and fails unless it is there, once.
+//
+// The step is what a script gains when its target names a run. It is read off a
+// target with no environment, so one that carried any would not be the same text
+// and would fail here. The only thing it may write is the shell's pid, into the
+// registration: any other redirection fails too, rather than being taken out with
+// the rest.
+func withoutRegistration(t *testing.T, tgt remote.Target, script string) string {
+	t.Helper()
+	build := func(tgt remote.Target) string {
+		t.Helper()
+		tgt.Env = nil
+		s, err := remote.Script(tgt, []string{"true"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	unnamed := tgt
+	unnamed.Lock = remote.LockSpec{}
+	step, ok := strings.CutSuffix(build(tgt), build(unnamed))
+	if !ok || !strings.HasPrefix(step, "__dross_use() {\n") {
+		t.Fatalf("a run's script is not its registration and then the script of no run: %q", build(tgt))
+	}
+	const pid = `printf '%s\n' "$$" >> "$file"`
+	if n := strings.Count(step, pid); n != 1 {
+		t.Fatalf("the registration writes its pid %d times, want once: %q", n, step)
+	}
+	if rest := strings.NewReplacer(pid, "", ">/dev/null 2>&1", "", ">&2", "").Replace(step); strings.Contains(rest, ">") || strings.Contains(rest, "tee") {
+		t.Fatalf("the registration writes more than its pid: %q", step)
+	}
+	rest, first := strings.CutPrefix(script, step)
+	if !first || strings.Contains(rest, "__dross_use") {
+		t.Fatalf("the script does not begin with the one registration of its run: %q", script)
+	}
+	return rest
+}
+
+// toolchainStep is the exact text that puts tgt's toolchain directory on PATH in
+// every script of a run. It holds exports and tool names that are not the run's
+// own, so a test about those takes it out first.
+//
+// It is read off a script that does nothing else, and has to be that one command:
+// anything beside it fails here, rather than being taken out as well.
+func toolchainStep(t *testing.T, tgt remote.Target) string {
+	t.Helper()
+	tgt.Env = nil
+	script, err := remote.Script(tgt, []string{"true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script = withoutRegistration(t, tgt, script)
+	dir, err := remote.ToolchainDir(tgt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, before := strings.CutPrefix(script, "cd '"+tgt.Workdir+"'")
+	step, after := strings.CutSuffix(step, " && exec 'true'\n")
+	if !before || !after || strings.Contains(step, "\n") || strings.Count(step, " && ") != 1 ||
+		!strings.HasPrefix(step, " && if [ -d '"+dir+"' ]; then ") || !strings.HasSuffix(step, "; fi") {
+		t.Fatalf("a script holds more than the cd, the toolchain and its command: %q", script)
+	}
+	return step
+}
+
 // TestNoEnvConfiguredStillRuns: env is optional. A Go remote run needs none,
 // and a grant without mutation_remote_env must proceed with no export lines.
 func TestNoEnvConfiguredStillRuns(t *testing.T) {
@@ -291,8 +361,9 @@ func TestNoEnvConfiguredStillRuns(t *testing.T) {
 	if _, err := g.Run([]string{"a/x.go"}); err != nil {
 		t.Fatalf("a grant with no env configured failed: %v", err)
 	}
+	step := toolchainStep(t, *g.Remote)
 	for _, entry := range *rec {
-		if script := remoteScript(entry); strings.Contains(script, "export ") {
+		if script := strings.Replace(remoteScript(entry), step, "", 1); strings.Contains(script, "export ") {
 			t.Errorf("an unconfigured env produced an export line: %q", script)
 		}
 	}

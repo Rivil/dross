@@ -51,6 +51,8 @@ const (
 	// Alongside: a bounded wait expired and the caller runs beside the
 	// holder with nothing held. The session is kept so Release is uniform.
 	Alongside
+	// Registered: the session never asked for the lock. See Register.
+	Registered
 )
 
 // HoldEvents is where an Acquire reports what it is waiting on.
@@ -103,9 +105,14 @@ const holdLease = 120
 // the empty-record case, where there is nothing to wait for.
 var holderLull = 300 * time.Millisecond
 
-// HoldScript renders what the hold session's shell runs: the lock prelude,
-// then a loop that holds the shell — and with it fd 9 — open for as long as
-// its stdin delivers a byte every couple of minutes.
+// HoldScript renders what the hold session's shell runs: the lock prelude, the
+// run's registration, then a loop that holds the shell — and with it fds 9 and
+// 7 — open for as long as its stdin delivers a byte every couple of minutes.
+//
+// The registration comes after the lock, so a run that is still waiting for a
+// toolchain change to let go of the host does not stop that change half-way. It
+// is made with or without the lock, but not after a refusal: under the zero
+// policy a busy host ends the session.
 //
 // No preamble, no cd: the lock is taken before the workdir is synced and may
 // be taken for a workdir that does not exist yet. No setsid, no nohup: the
@@ -119,8 +126,19 @@ func HoldScript(t Target) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return lock + fmt.Sprintf("while read -t %d -r _; do :; done\n", holdLease), nil
+	settle, err := settleText(t)
+	if err != nil {
+		return "", err
+	}
+	goesOn := "acquired|busy"
+	if t.Lock.Wait == (WaitPolicy{}) {
+		goesOn = "acquired"
+	}
+	return lock + "case \"$__lock\" in " + goesOn + ")\n" + settle + ";;\nesac\n" + leaseLoop(), nil
 }
+
+// leaseLoop ends every session's script.
+func leaseLoop() string { return fmt.Sprintf("while read -t %d -r _; do :; done\n", holdLease) }
 
 // WaitLine renders the one line a waiter prints about who it waits on. A
 // stale holder's since is left out: it says when a run that is over began.
@@ -133,7 +151,7 @@ func WaitLine(h Holder) string {
 
 // Hold is a live hold session: an ssh whose remote shell holds fd 9.
 type Hold struct {
-	// Outcome is Held or Alongside.
+	// Outcome is Held or Alongside, and Registered for a session Register opened.
 	Outcome HoldOutcome
 	// Other is the holder recorded when this session began to wait (Held
 	// after a wait), or the one it is running beside (Alongside). Zero when
@@ -161,11 +179,17 @@ type Hold struct {
 // every user on it. Stdin is then KEPT open — the session's lifetime is the
 // lock's lifetime, and a local process that dies takes the lock with it.
 func Acquire(t Target, ev HoldEvents) (*Hold, error) {
-	argv, err := SSHArgs(t)
+	script, err := HoldScript(t)
 	if err != nil {
 		return nil, err
 	}
-	script, err := HoldScript(t)
+	return openSession(t, ev, script)
+}
+
+// openSession runs script, which HoldScript or RegisterScript built for t, in a
+// session of its own and returns it once it is settled.
+func openSession(t Target, ev HoldEvents, script string) (*Hold, error) {
+	argv, err := SSHArgs(t)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +365,8 @@ func awaited(st LockStatus, err error, own Holder) string {
 	return h.Name()
 }
 
-// drive reads protocol events until the session reports an outcome.
+// drive reads protocol events until the session has an outcome and has settled.
+// Only then is the run registered, which the caller relies on from here on.
 //
 // The holder can change while the session waits, so every heartbeat asks the
 // host again and names whoever holds the lock then, or nobody. The holder
@@ -371,7 +396,7 @@ func (h *Hold) drive(t Target, ev HoldEvents) error {
 					LockTool, h.host, ErrLockTool)
 			case e.State == "acquired":
 				h.Outcome = Held
-				return nil
+				hb, answer = nil, nil
 			case e.State == "waiting":
 				h.Other = e.Holder
 				if h.Other.IsZero() {
@@ -393,7 +418,18 @@ func (h *Hold) drive(t Target, ev HoldEvents) error {
 					return &BusyError{Host: h.host, Holder: h.Other}
 				}
 				h.Outcome = Alongside
+				hb, answer = nil, nil
+			case e.State == stateChanging:
+				logf("waiting on a toolchain change on %s", h.host)
+			case e.State == stateSettled:
+				if h.Outcome == 0 {
+					h.Outcome = Registered
+				}
 				return nil
+			case e.State == stateExpired:
+				return fmt.Errorf("gave up on %s after %s: %w", h.host, ToolchainWait, ErrToolchainChanging)
+			case e.State == stateUnregistered:
+				return fmt.Errorf("the run could not be registered in %s on %s: %w", t.useRoot(), h.host, ErrRemoteCommand)
 			case strings.HasPrefix(e.State, "error"):
 				return fmt.Errorf("host lock on %s: %s: %w", h.host, e.State, ErrRemoteCommand)
 			}

@@ -221,7 +221,7 @@ func TestLockPreludeWaitForms(t *testing.T) {
 func TestLockPreludeChecksTheInode(t *testing.T) {
 	p := shellQuote(HostLockPath)
 	s := prelude(t, Forever)
-	if !strings.Contains(s, "[ "+p+" -ef /dev/fd/9 ]") {
+	if !strings.Contains(s, "if __dross_still_open "+p+" 9; then __lock=acquired") {
 		t.Errorf("no inode check of the path against fd 9:\n%s", s)
 	}
 	if !strings.Contains(s, `[ "$__i" -lt 3 ]`) {
@@ -229,6 +229,115 @@ func TestLockPreludeChecksTheInode(t *testing.T) {
 	}
 	if !strings.Contains(s, "printf 'lock=error replaced\\n'") {
 		t.Errorf("an exhausted re-open does not report `lock=error replaced`:\n%s", s)
+	}
+}
+
+// eachProc runs f on a host with a /proc and on one without, where only /dev/fd
+// tells what a shell has open. A Mac is the second kind in either case.
+func eachProc(t *testing.T, f func(t *testing.T, h *fakeHost)) {
+	t.Helper()
+	for name, with := range map[string]bool{"proc": true, "no proc": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newFakeHost(t) // its /proc has no self/fd
+			if with {
+				procRoot = "/proc" // newFakeHost's cleanup puts the old value back
+			}
+			f(t, h)
+		})
+	}
+}
+
+// TestStillOpen: what happens to a path while the shell has it open on fd 9.
+func TestStillOpen(t *testing.T) {
+	const noInode = "ls() { echo \"? $2\"; }\n"
+	eachProc(t, func(t *testing.T, h *fakeHost) {
+		for kind, create := range map[string]string{"file": ": >", "directory": "mkdir"} {
+			for _, c := range []struct{ name, then, want string }{
+				{"unchanged", "", "yes"},
+				{"through a link", `mv "$p" "$p.real"; ln -s "$p.real" "$p"`, "yes"},
+				{"removed", `rm -r "$p"`, "no"},
+				{"replaced", `rm -r "$p"; ` + create + ` "$p"`, "no"},
+				{"renamed away", `mv "$p" "$p.old"`, "no"},
+				{"renamed away and replaced", `mv "$p" "$p.old"; ` + create + ` "$p"`, "no"},
+				{"fd closed", "exec 9<&-", "no"},
+				{"removed and fd closed", `rm -r "$p"; exec 9<&-`, "no"},
+			} {
+				p := filepath.Join(tempWorkdir(t), "it")
+				got := h.exec("p=" + shellQuote(p) + "\n" + create + " \"$p\"\nexec 9< \"$p\"\n" + stillOpenFunc() + c.then +
+					"\nif __dross_still_open \"$p\" 9; then echo yes; else echo no; fi\n")
+				if got != c.want+"\n" {
+					t.Errorf("%s, %s: %q, want %s", kind, c.name, got, c.want)
+				}
+			}
+		}
+	})
+	t.Run("no inode number", func(t *testing.T) {
+		h := newFakeHost(t)
+		for name, ls := range map[string]string{"a question mark": noInode, "nothing": "ls() { :; }\n", "a failure": "ls() { return 1; }\n"} {
+			got := h.exec("exec 9< /dev/null\n" + stillOpenFunc() + ls + "if __dross_still_open /dev/null 9; then echo yes; else echo no; fi\n")
+			if got != "no\n" {
+				t.Errorf("ls gives %s twice: %q, want no", name, got)
+			}
+		}
+	})
+}
+
+// TestATakenLockIsSeenAsHeld, by each of the scripts that look.
+func TestATakenLockIsSeenAsHeld(t *testing.T) {
+	eachProc(t, func(t *testing.T, h *fakeHost) {
+		h.put(filepath.Join(h.path, LockTool), "#!"+h.bash+"\nexit 0\n")
+		if got := h.exec(prelude(t, Forever)); got != "lock=acquired\n" {
+			t.Errorf("the host lock: %q, want it acquired", got)
+		}
+		tgt := Target{Host: host, Workdir: h.work, Lock: LockSpec{Holder: holder()}}
+		line, err := Script(tgt, []string{"echo", "ran"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := h.exec(line); got != "ran\n" {
+			t.Errorf("a registered line: %q, want it to run", got)
+		}
+		if b, err := os.ReadFile(filepath.Join(h.work, RunsDirName, useDir, "r-1")); err != nil || len(b) == 0 {
+			t.Errorf("the line is not registered: %q, %v", b, err)
+		}
+	})
+}
+
+// TestAReplacedLockFileIsRetriedThreeTimes: every flock here is on a file that is
+// no longer at the path once it returns.
+func TestAReplacedLockFileIsRetriedThreeTimes(t *testing.T) {
+	eachProc(t, func(t *testing.T, h *fakeHost) {
+		calls := filepath.Join(h.work, "calls")
+		p := shellQuote(HostLockPath)
+		h.put(filepath.Join(h.path, LockTool), "#!"+h.bash+"\necho >> "+shellQuote(calls)+"\nrm "+p+"\n: > "+p+"\n")
+		if got := h.exec(prelude(t, Forever)); got != "lock=error replaced\n" {
+			t.Errorf("a lock file that keeps being replaced: %q", got)
+		}
+		if b, err := os.ReadFile(calls); err != nil || len(b) != 4 {
+			t.Errorf("locked %d times (%v), want once and 3 retries", len(b), err)
+		}
+	})
+}
+
+// TestNoScriptComparesWithDevFd: -ef with a /dev/fd entry is never true on macOS.
+// Every script is a string in this package or one that composes it, so the sources
+// are what is searched.
+func TestNoScriptComparesWithDevFd(t *testing.T) {
+	bad := regexp.MustCompile(`-ef\s+["']?/dev/fd/|/dev/fd/\S+\s+-ef\b`)
+	seen := 0
+	err := filepath.WalkDir("..", func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return err
+		}
+		seen++
+		src, err := os.ReadFile(p)
+		if m := bad.Find(src); m != nil {
+			t.Errorf("%s compares with %q; use stillOpenFunc", p, m)
+		}
+		return err
+	})
+	if err != nil || seen == 0 {
+		t.Errorf("searched %d files: %v", seen, err)
 	}
 }
 
@@ -851,6 +960,63 @@ func TestEmptyRecordIsNotStale(t *testing.T) {
 	st, err = ParseLockStatus("tool=yes\nlock=busy\nstale=yes\n")
 	if err != nil || !st.Held || st.Holder != (Holder{}) {
 		t.Errorf("a verdict on no record parsed as %+v, %v", st, err)
+	}
+}
+
+// TestAnUnnamedHolderIsLookedAtAgain: an attempt that does not wait refuses at once
+// when the record names a live run. While it names none it tries again, a bounded
+// number of times. Each try takes one sleep, which is what the host counts here.
+func TestAnUnnamedHolderIsLookedAtAgain(t *testing.T) {
+	alive := strings.Replace(record("4242"), "run=r-1", "run=r-2", 1)
+	busy := func(rec string) string {
+		out := "lock=busy\n"
+		for _, l := range strings.SplitAfter(rec, "\n") {
+			if l != "" {
+				out += "holder." + l
+			}
+		}
+		return out
+	}
+	stale := strings.Replace(busy(record("99")), "\n", "\nstale=yes\n", 1)
+	for name, tc := range map[string]struct {
+		record string
+		wait   WaitPolicy
+		second string // what happens during the second sleep
+		sleeps int
+		want   string
+	}{
+		"recorded late":                      {"", WaitPolicy{}, "recorded", 2, busy(alive)},
+		"recorded late over an earlier run":  {record("99"), WaitPolicy{}, "recorded", 2, busy(alive)},
+		"never recorded":                     {"", WaitPolicy{}, "", unnamedRetries, "lock=busy\n"},
+		"stale to the end":                   {record("99"), WaitPolicy{}, "", unnamedRetries, stale},
+		"named":                              {alive, WaitPolicy{}, "", 0, busy(alive)},
+		"let go":                             {"", WaitPolicy{}, "let go", 2, "lock=acquired\n"},
+		"a bounded wait has its own waiting": {"", WaitPolicy{Max: time.Second}, "", 0, "lock=waiting\nlock=busy\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := heldHost(t, tc.record)
+			h.startedAt(4242, "S", -60)
+			slept, free := filepath.Join(h.path, "slept"), filepath.Join(h.path, "free")
+			second := map[string]string{
+				"recorded": "printf %s " + shellQuote(alive) + " > " + shellQuote(HostLockPath),
+				"let go":   ": > " + shellQuote(free),
+			}[tc.second]
+			h.put(slept, "")
+			h.put(filepath.Join(h.path, "sleep"), "#!"+h.bash+"\necho \"$1\" >> "+shellQuote(slept)+
+				"\nif [ $(wc -l < "+shellQuote(slept)+") -eq 2 ]; then "+second+"\n:; fi\n")
+			h.put(filepath.Join(h.path, "flock"), "#!"+h.bash+"\n[ -e "+shellQuote(free)+" ] || exit 75\n")
+
+			if got := h.exec(prelude(t, tc.wait)); got != tc.want {
+				t.Errorf("the host says %q, want %q", got, tc.want)
+			}
+			b, err := os.ReadFile(slept)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := string(b), strings.Repeat("0.2\n", tc.sleeps); got != want {
+				t.Errorf("it slept %q, want %q", got, want)
+			}
+		})
 	}
 }
 

@@ -6,7 +6,7 @@
 // It reads the generic sites internal/pincheck scans — run-block `go install`
 // pins in workflows and composite actions, setup-node's version, goreleaser-
 // action's version, go.mod's toolchain — plus the pins this repo holds in Go
-// source (gremlinsPin, strykerPin), and prints one line per pin. The check is
+// source (sourcePins, below), and prints one line per pin. The check is
 // strict: a stale pin (a newer release on its line, out longer than the 7-day
 // cooldown), an upstream that could not be read, or an unpinned site each fail
 // the run. A newer major is a line of information, never a failure.
@@ -21,8 +21,8 @@
 //	go run ./cmd/pincheck bump
 //
 // rewrites each stale pin in place to its bump target — the newest release on
-// its line past the cooldown — and prints what changed. It never touches an npm
-// pin (strykerPin moves with Dependabot's fixture bump) and never writes under
+// its line past the cooldown — and prints what changed. It never touches
+// strykerPin (that moves with Dependabot's fixture bump) and never writes under
 // .github/workflows/; both are reported as not bumped. The weekly workflow's
 // bump job runs it, then scripts/pin-bump-pr.sh opens or updates the PR.
 package main
@@ -50,6 +50,11 @@ var sourcePins = []struct {
 }{
 	{"internal/cmd/remote_bootstrap.go", "gremlinsPin", pincheck.KindGoInstall},
 	{"internal/mutation/stryker.go", "strykerPin", pincheck.KindNPM},
+	{"internal/cmd/lane_install.go", "staticcheckPin", pincheck.KindGoInstall},
+	{"internal/cmd/lane_install.go", "golangciLintPin", pincheck.KindGoInstall},
+	{"internal/cmd/lane_install.go", "gotestsumPin", pincheck.KindGoInstall},
+	{"internal/cmd/lane_install.go", "pnpmPin", pincheck.KindNPM},
+	{"internal/cmd/lane_install.go", "markdownlintPin", pincheck.KindNPM},
 }
 
 // deps are what a run reads outside the tree: upstream, the clock, the

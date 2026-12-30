@@ -1,15 +1,19 @@
 package cmd
 
 import (
+	"bufio"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Rivil/dross/internal/remote"
+	"github.com/Rivil/dross/internal/remotetest"
 )
 
 // remoteRecorder replaces the remote-spawn seam and records every argv and
@@ -493,4 +497,355 @@ func TestSyncTreeToReportsAStagedGitItCouldNotRemove(t *testing.T) {
 	if len(warned) != 1 || !strings.Contains(warned[0], filepath.Join(tmp, "dross-gitsync-")) || !strings.Contains(warned[0], "credentials") {
 		t.Errorf("warnings = %q, want one naming the directory left behind and why it matters", warned)
 	}
+}
+
+// suiteHost is a fake host that `dross test` runs against with every seam real.
+type suiteHost struct {
+	t    *testing.T
+	tgt  remote.Target
+	args []string
+	// before is called ahead of every remote spawn, when no line is running.
+	before   func()
+	bins     []string
+	scripts  []string
+	warnings []string
+	// id is the run id the suite was given.
+	id string
+}
+
+// newSuiteHost makes the current directory a repo with repo's fixture and grants
+// it the host. Nothing excludes anything there without a real flock.
+func newSuiteHost(t *testing.T, repo func(), args ...string) *suiteHost {
+	t.Helper()
+	h := remotetest.New(t)
+	h.NeedFlock(t)
+	s := &suiteHost{t: t, tgt: h.Target("dross"), args: args, before: func() {}}
+	if err := os.MkdirAll(s.tgt.Workdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repo()
+	fakeProbe(t, func(remote.Target, []string) (remote.Readiness, error) { return remote.Readiness{Cores: 8}, nil })
+	if err := runCmd(t, Remote(), "grant", s.tgt.Host, s.tgt.Workdir); err != nil {
+		t.Fatalf("dross remote grant: %v", err)
+	}
+
+	origHold, origRegister, origWarn, origSpawn := testHold, testRegister, suiteWarn, spawnRemote
+	t.Cleanup(func() {
+		testHold, testRegister, suiteWarn, spawnRemote = origHold, origRegister, origWarn, origSpawn
+	})
+	testHold = func(tg remote.Target, ev remote.HoldEvents) (*suiteHold, error) {
+		s.id = tg.Lock.Holder.RunID
+		return realTestHold(tg, ev)
+	}
+	testRegister = realTestRegister
+	suiteWarn = func(msg string) { s.warnings = append(s.warnings, msg) }
+	spawnRemote = func(argv []string, script string, stdout, stderr io.Writer) error {
+		s.before()
+		s.bins = append(s.bins, argv[0])
+		if argv[0] == "ssh" {
+			s.scripts = append(s.scripts, script)
+		}
+		return runRemoteCommand(argv, script, stdout, stderr)
+	}
+	return s
+}
+
+func (s *suiteHost) run() error {
+	s.t.Helper()
+	return runCmd(s.t, Test(), s.args...)
+}
+
+// change tries to change the toolchain, and returns what that said.
+func (s *suiteHost) change() (string, error) {
+	s.t.Helper()
+	script, err := remote.ExclusiveScript(s.tgt, "echo changed")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return remote.ExecScript(s.tgt, script)
+}
+
+func (s *suiteHost) wantRefused(id, when string) {
+	s.t.Helper()
+	if out, err := s.change(); err == nil || out != "toolchain: run "+id+" is in progress on this host\n" {
+		s.t.Errorf("a change %s: %q, %v; want a refusal that names %s", when, out, err, id)
+	}
+}
+
+func (s *suiteHost) wantAllowed(when string) {
+	s.t.Helper()
+	if out, err := s.change(); err != nil || out != "changed\n" {
+		s.t.Errorf("a change %s: %q, %v; want it to run", when, out, err)
+	}
+}
+
+// suiteLanes are a lane with a line of each kind and a plain one. Each runs a
+// script of the repo's.
+const suiteLanes = `[[runtime.test_lane]]
+name = "web"
+match = ["src/**"]
+prepare = "sh prepare.sh"
+command = "sh web.sh"
+selector = "path"
+vouch = true
+relate = "sh relate.sh"
+
+[[runtime.test_lane]]
+name = "go"
+match = ["internal/**"]
+command = "sh go.sh"
+empty_exit = [5]`
+
+// bothLanes is a file set that selects both of suiteLanes.
+var bothLanes = []string{"--wait", "0", "--files", "src/a.ts", "--files", "internal/a.go"}
+
+// suiteLanesRepo is the fixture of a repo with suiteLanes, whose go lane is goLane.
+func suiteLanesRepo(t *testing.T, goLane string) func() {
+	return func() {
+		t.Helper()
+		filesFixture(t, suiteLanes)
+		grantLaneLines(t)
+		for _, f := range []string{"src/a.ts", "src/a.test.ts", "internal/a.go"} {
+			touchFile(t, f)
+		}
+		mustWrite(t, "prepare.sh", "exit 0\n")
+		mustWrite(t, "relate.sh", "printf 'src/a.ts\\tsrc/a.test.ts\\n'\n")
+		mustWrite(t, "web.sh", "exit 0\n")
+		mustWrite(t, "go.sh", goLane+"\n")
+	}
+}
+
+// TestASuiteWithoutTheLockIsRegisteredThroughout: whoever had the host lock has
+// gone by the first spawn, so nothing but the suite's own session is in the way of
+// a change that comes during the sync or between two lines.
+func TestASuiteWithoutTheLockIsRegisteredThroughout(t *testing.T) {
+	for _, tc := range []struct {
+		name, goLane string
+		exit         int
+	}{
+		{"green", "exit 0", 0},
+		{"red", "exit 1", exitSuiteFailed},
+		{"a red that is another code of dross's", "exit 3", exitSuiteFailed},
+		{"transport failure", "exit 255", exitTransport},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSuiteHost(t, suiteLanesRepo(t, tc.goLane), bothLanes...)
+			free := holdLock(t, remote.HostLockPath)
+			s.before = func() {
+				free()
+				s.wantRefused(s.id, "after "+strings.Join(append([]string{"the hold"}, s.bins...), ", "))
+			}
+			if err := s.run(); ExitCode(err) != tc.exit {
+				t.Errorf("exit = %d (%v), want %d", ExitCode(err), err, tc.exit)
+			}
+			// The sync, then prepare, relate and command of the one lane, and the
+			// other's command.
+			if want := []string{"rsync", "ssh", "ssh", "ssh", "ssh"}; !reflect.DeepEqual(s.bins, want) {
+				t.Errorf("spawned %v, want %v", s.bins, want)
+			}
+			for i, script := range s.scripts {
+				if !strings.Contains(script, "/.use/"+s.id+"'") {
+					t.Errorf("line %d does not register run %s:\n%s", i+1, s.id, script)
+				}
+			}
+			if len(s.warnings) != 1 || !strings.Contains(s.warnings[0], "running alongside") {
+				t.Errorf("warnings = %q, want one about running alongside", s.warnings)
+			}
+			s.wantAllowed("after the suite")
+		})
+	}
+}
+
+// TestASelectorMissKeepsItsExitCode: the lane's own code for no tests still reads
+// as one when its line is registered.
+func TestASelectorMissKeepsItsExitCode(t *testing.T) {
+	s := newSuiteHost(t, suiteLanesRepo(t, "exit 5"), "--files", "internal/a.go")
+	if err := s.run(); ExitCode(err) != exitNothingMeasured {
+		t.Errorf("exit = %d (%v), want %d", ExitCode(err), err, exitNothingMeasured)
+	}
+	s.wantAllowed("after the suite")
+}
+
+// TestASuiteThatCouldNotTakeTheLockIsRegistered: the lock file cannot be opened,
+// which only costs the suite the lock.
+func TestASuiteThatCouldNotTakeTheLockIsRegistered(t *testing.T) {
+	s := newSuiteHost(t, suiteLanesRepo(t, "exit 0"), bothLanes...)
+	remote.HostLockPath = filepath.Join(filepath.Dir(remote.HostLockPath), "missing", "host.lock")
+	s.before = func() { s.wantRefused(s.id, "during the suite") }
+	if err := s.run(); err != nil {
+		t.Errorf("dross test: %v", err)
+	}
+	if len(s.warnings) != 1 || !strings.Contains(s.warnings[0], "running the suite without it") {
+		t.Errorf("warnings = %q, want one about the lock", s.warnings)
+	}
+	s.wantAllowed("after the suite")
+}
+
+// TestASuiteNoChangeCouldSeeDoesNotStart: on a free host the hold finds that out,
+// and on a busy one the session that only registers does.
+func TestASuiteNoChangeCouldSeeDoesNotStart(t *testing.T) {
+	for _, host := range []string{"free", "busy"} {
+		for _, tc := range []struct {
+			name, say string
+			prepare   func(s *suiteHost)
+		}{
+			{"a change does not end", "being changed", func(s *suiteHost) { holdLock(s.t, s.tgt.Workdir) }},
+			{"nowhere to register", "could not be registered in ", func(s *suiteHost) {
+				mustWrite(s.t, filepath.Join(s.tgt.Workdir, remote.RunsDirName, ".use"), "a file\n")
+			}},
+		} {
+			t.Run(host+", "+tc.name, func(t *testing.T) {
+				s := newSuiteHost(t, suiteLanesRepo(t, "exit 0"), bothLanes...)
+				old := remote.ToolchainWait
+				remote.ToolchainWait = time.Second
+				t.Cleanup(func() { remote.ToolchainWait = old })
+				if err := os.MkdirAll(filepath.Join(s.tgt.Workdir, remote.RunsDirName), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				tc.prepare(s)
+				if host == "busy" {
+					holdLock(t, remote.HostLockPath)
+				}
+				err := s.run()
+				if ExitCode(err) != exitTransport || !strings.Contains(err.Error(), tc.say) {
+					t.Errorf("exit %d, %v; want %d and an error that says %q", ExitCode(err), err, exitTransport, tc.say)
+				}
+				if len(s.bins) != 0 {
+					t.Errorf("the suite started: %v", s.bins)
+				}
+			})
+		}
+	}
+}
+
+// TestAFirstSuiteOnAHostRegistersItsLines: the hold finds no workdir to register
+// in, and the sync makes it. The suite's command is what looks at its own
+// registration: it is red if it can take that lock.
+func TestAFirstSuiteOnAHostRegistersItsLines(t *testing.T) {
+	for _, host := range []string{"free", "busy"} {
+		t.Run(host, func(t *testing.T) {
+			s := newSuiteHost(t, func() {
+				testFixture(t, "! flock -x -n "+remote.RunsDirName+"/.use/t-* true")
+				trustFixture(t)
+			}, "--wait", "0")
+			if err := os.Remove(s.tgt.Workdir); err != nil {
+				t.Fatal(err)
+			}
+			if host == "busy" {
+				holdLock(t, remote.HostLockPath)
+			}
+			if err := s.run(); err != nil {
+				t.Errorf("dross test: %v", err)
+			}
+			if want := []string{"rsync", "ssh"}; !reflect.DeepEqual(s.bins, want) {
+				t.Errorf("spawned %v, want %v", s.bins, want)
+			}
+			if _, err := os.Stat(filepath.Join(s.tgt.Workdir, remote.RunsDirName, ".use", s.id)); err != nil {
+				t.Errorf("the line registered no run %s: %v", s.id, err)
+			}
+			s.wantAllowed("after the suite")
+		})
+	}
+}
+
+// TestASuiteOnAHostWithoutFlockRuns: every program but flock is there.
+func TestASuiteOnAHostWithoutFlockRuns(t *testing.T) {
+	s := newSuiteHost(t, func() {
+		testFixture(t, "echo > ran")
+		trustFixture(t)
+	})
+	bin := t.TempDir()
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		programs, err := os.ReadDir(dir)
+		if err != nil {
+			continue // a PATH may name a directory that is not there
+		}
+		for _, p := range programs {
+			if p.Name() == remote.LockTool {
+				continue
+			}
+			// The first directory that has a program is the one that counts.
+			if err := os.Symlink(filepath.Join(dir, p.Name()), filepath.Join(bin, p.Name())); err != nil && !os.IsExist(err) {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Setenv("PATH", bin)
+
+	if err := s.run(); err != nil {
+		t.Errorf("dross test: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(s.tgt.Workdir, "ran")); err != nil {
+		t.Errorf("the suite did not run: %v", err)
+	}
+	if len(s.warnings) != 1 || !strings.Contains(s.warnings[0], "flock is not installed") {
+		t.Errorf("warnings = %q, want the one about flock", s.warnings)
+	}
+}
+
+// interruptedSuiteEnv tells TestInterruptedSuiteHelper that it is wanted.
+const interruptedSuiteEnv = "DROSS_TEST_INTERRUPTED_SUITE"
+
+// TestInterruptedSuiteHelper is not a test. It is the process that
+// TestAnInterruptedSuiteIsNotRegistered kills: a suite that says its run id once
+// it is at the sync, and stays there.
+func TestInterruptedSuiteHelper(t *testing.T) {
+	workdir := os.Getenv(interruptedSuiteEnv)
+	if workdir == "" {
+		t.Skip("only runs as another test's process")
+	}
+	remote.HostLockPath = os.Getenv(interruptedSuiteEnv + "_LOCK")
+	testHold, testRegister = realTestHold, realTestRegister
+	dir := t.TempDir()
+	tree := runTree{dir: dir, sync: func(_ *testRun, tg remote.Target) error {
+		// To stdout, which is all the other process reads.
+		if _, err := os.Stdout.WriteString("syncing " + tg.Lock.Holder.RunID + "\n"); err != nil {
+			return err
+		}
+		time.Sleep(10 * time.Minute)
+		return nil
+	}}
+	tgt := remote.Target{Host: remotetest.HostName, Workdir: workdir}
+	t.Fatal(runTestRemotely(openTestRun(dir), filepath.Join(dir, RootDirName), dir, tree, "x", tgt, "true", 0))
+}
+
+// TestAnInterruptedSuiteIsNotRegistered: the killed process releases nothing, and
+// its session on the host ends with it. It is killed at the sync, where no line
+// of the suite's is registered as well.
+func TestAnInterruptedSuiteIsNotRegistered(t *testing.T) {
+	s := newSuiteHost(t, suiteLanesRepo(t, "exit 0"))
+	free := holdLock(t, remote.HostLockPath)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(self, "-test.run=^TestInterruptedSuiteHelper$")
+	cmd.Env = append(os.Environ(), interruptedSuiteEnv+"="+s.tgt.Workdir, interruptedSuiteEnv+"_LOCK="+remote.HostLockPath,
+		// Its own temp files are left behind too.
+		"TMPDIR="+t.TempDir())
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	kill := func() {
+		// Both fail once it has been killed, or when it ended by itself, and
+		// neither says anything about the session.
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	}
+	t.Cleanup(kill)
+	id, found := "", false
+	for lines := bufio.NewScanner(out); !found && lines.Scan(); {
+		id, found = strings.CutPrefix(lines.Text(), "syncing ")
+	}
+	if !found {
+		t.Fatal("the suite never got to its sync")
+	}
+	free()
+	s.wantRefused(id, "during the sync")
+	kill()
+	waitFor(t, "the end of the session", func() bool { _, err := s.change(); return err == nil })
 }

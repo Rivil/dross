@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,10 +87,6 @@ func newToldHost(t *testing.T, id string) *toldHost {
 			return "", err
 		}
 		defer func() { err = errors.Join(err, os.Unsetenv(toldJobEnv)) }()
-		if runtime.GOOS == "darwin" {
-			// See newResumeHosts: no lock ever looks held there.
-			script = strings.ReplaceAll(script, "-ef /dev/fd/9", "-nt /dev/null/none")
-		}
 		return spawn(tg, script)
 	}
 	installWatcher = func(string, string) error { return nil }

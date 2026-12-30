@@ -10,11 +10,116 @@ package cmd
 
 import (
 	"fmt"
-	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// exactPackage is what an exactly pinned package looks like to each installer.
+var exactPackage = map[string]*regexp.Regexp{
+	"go":  regexp.MustCompile(`^.+@v\d+\.\d+\.\d+$`),
+	"npm": regexp.MustCompile(`^.+@\d+\.\d+\.\d+$`),
+}
+
+// inexactPackages returns what an install argv asks for without an exact
+// version: every package after `install`, flags aside. An argv it cannot read —
+// another installer, no `install`, no package — is returned whole, so a row in a
+// new shape is red until this learns to judge it.
+func inexactPackages(argv []string) []string {
+	whole := []string{strings.Join(argv, " ")}
+	if len(argv) < 3 || exactPackage[argv[0]] == nil || argv[1] != "install" {
+		return whole
+	}
+	var bad []string
+	packages := 0
+	for _, a := range argv[2:] {
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		packages++
+		if !exactPackage[argv[0]].MatchString(a) {
+			bad = append(bad, a)
+		}
+	}
+	if packages == 0 {
+		return whole
+	}
+	return bad
+}
+
+// TestEveryRecipeNamesAnExactVersion walks both built-in tables: no recipe may
+// leave the version to whatever the registry serves when it runs (c-4).
+func TestEveryRecipeNamesAnExactVersion(t *testing.T) {
+	rows := map[string][]string{}
+	for tool, r := range laneInstallRecipes {
+		if r.argv != nil {
+			rows["laneInstallRecipes["+tool+"]"] = r.argv
+		}
+	}
+	for tool, r := range bootstrapRecipes {
+		if r.argv != nil {
+			rows["bootstrapRecipes["+tool+"]"] = r.argv
+		}
+	}
+	if len(rows) < 6 {
+		t.Errorf("walked %d installable rows, want at least the six built-in tools: %v", len(rows), rows)
+	}
+	for row, argv := range rows {
+		for _, pkg := range inexactPackages(argv) {
+			t.Errorf("%s installs %q, which names no exact version", row, pkg)
+		}
+	}
+
+	// The walk must tell the shapes apart, or a table of bad rows would pass it.
+	for _, bad := range []string{
+		"go install example.com/x@latest",
+		"go install example.com/x",
+		"go install example.com/x@v1.2",
+		"go install example.com/x@1.2.3",
+		"npm install -g pnpm",
+		"npm install -g pnpm@latest",
+		"npm install -g pnpm@12",
+		"npm install -g pnpm@^12.30.1",
+		"npm install -g pnpm@12.30.1 markdownlint-cli",
+		"npm install -g",
+		"corepack enable pnpm@12.30.1",
+	} {
+		if len(inexactPackages(strings.Fields(bad))) == 0 {
+			t.Errorf("%q passed as an exact install", bad)
+		}
+	}
+}
+
+// TestLocalInstallRunsThePinnedArgv: `--local` puts the pinned recipe on this
+// machine, not a bare package name. The host has the gap too, so only the flag
+// sends the install here.
+func TestLocalInstallRunsThePinnedArgv(t *testing.T) {
+	remoteCalls, _ := laneInstallVerbFixture(t, pnpmLane, []string{"pnpm"}, []string{"pnpm"})
+	var ran [][]string
+	localInstallFn = func(argv []string) error { // restored by the fixture's cleanup
+		ran = append(ran, append([]string{}, argv...))
+		return nil
+	}
+
+	var out string
+	if err := runCmdCapturing(t, &out, Test(), "lane", "install", "web", "--local", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	if *remoteCalls != 0 {
+		t.Errorf("--local reached the host %d time(s)", *remoteCalls)
+	}
+	if len(ran) != 1 {
+		t.Fatalf("local installs = %q, want one", ran)
+	}
+	if want := laneInstallRecipes["pnpm"].argv; !reflect.DeepEqual(ran[0], want) {
+		t.Errorf("ran %q, want the recipe %q", ran[0], want)
+	}
+	if bad := inexactPackages(ran[0]); len(bad) != 0 {
+		t.Errorf("this machine installed %q with no exact version", bad)
+	}
+}
 
 // TestResolveInstallRefusesRuntimes pins the locked install_scope_for_lanes
 // line. The runtime rows are not gaps waiting to be filled: deleting one turns
@@ -192,18 +297,62 @@ func TestInstallArgvIsTheOneRenderer(t *testing.T) {
 
 // TestLaneInstallReusesTheRemoteSeam: two remote seams means each surface's
 // tests stub a different one, and a test that proved "nothing was installed"
-// would be watching the variable the code does not use.
+// would be watching the variable the code does not use. The one seam is
+// bootstrap's.
 func TestLaneInstallReusesTheRemoteSeam(t *testing.T) {
-	src, err := os.ReadFile("lane_install.go")
+	grantedLaneFixture(t, pnpmLane)
+	probeWithRuntimes(t, "pnpm")
+	_, locals := installSeamRecorder(t)
+	rec := &execRecorder{} // in place of that recorder's host half: this one keeps the argv
+	rec.install(t)
+
+	if err := runCmd(t, Test(), "lane", "install", "web", "--apply"); err != nil {
+		t.Fatal(err)
+	}
+	if want := laneInstallRecipes["pnpm"].argv; len(rec.argvs) != 1 || !reflect.DeepEqual(rec.argvs[0], want) {
+		t.Errorf("bootstrap's seam ran %q, want %q alone", rec.argvs, want)
+	}
+	if *locals != 0 {
+		t.Errorf("a host install reached this machine's seam %d time(s)", *locals)
+	}
+	if rec.hold.taken != 1 || rec.hold.released != 1 {
+		t.Errorf("the host lock was taken %d and released %d time(s), want once each", rec.hold.taken, rec.hold.released)
+	}
+}
+
+// TestLocalInstallTakesTheReposPin, and a pin that cannot be read installs nothing.
+func TestLocalInstallTakesTheReposPin(t *testing.T) {
+	laneInstallVerbFixture(t, pnpmLane, nil, []string{"pnpm"})
+	var ran [][]string
+	localInstallFn = func(argv []string) error { // restored by the fixture's cleanup
+		ran = append(ran, argv)
+		return nil
+	}
+	root, err := FindRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := string(src)
-	if !strings.Contains(body, "remoteExecFn") {
-		t.Error("lane_install.go does not reach the existing remote exec seam")
+	pkg := filepath.Join(filepath.Dir(root), "package.json")
+
+	mustWrite(t, pkg, `{"packageManager": "pnpm@9.1.0"}`)
+	if err := runCmd(t, Test(), "lane", "install", "web", "--local", "--apply"); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(body, "= remote.Exec") {
-		t.Error("lane_install.go declares a remote exec seam of its own — there must be exactly one")
+	if want := [][]string{{"npm", "install", "-g", "pnpm@9.1.0"}}; !reflect.DeepEqual(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+	if got := laneInstallRecipes["pnpm"].argv[3]; got != pnpmPin {
+		t.Errorf("the repo's version got into the table: %q", got)
+	}
+
+	ran = nil
+	mustWrite(t, pkg, `{"packageManager": "pnpm@latest"}`)
+	out, err := installLane(t, "web", "--local", "--apply")
+	if err == nil || !strings.Contains(out, "package.json") {
+		t.Errorf("err = %v, want a refusal naming package.json:\n%s", err, out)
+	}
+	if len(ran) != 0 {
+		t.Errorf("ran %q in place of a pin nobody can read", ran)
 	}
 }
 

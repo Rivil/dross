@@ -174,9 +174,33 @@ cat '/proc/sys/kernel/random/boot_id' 2>/dev/null > '.dross-runs/r1/boot.tmp' &&
 setsid nohup bash -c ` + shellQuote(inner) + ` > '.dross-runs/r1/log' 2>&1 < /dev/null &
 printf '%s\n' "$!" > '.dross-runs/r1/pid.tmp' && mv -f '.dross-runs/r1/pid.tmp' '.dross-runs/r1/pid'
 `
-	if got != want {
+	if got := withoutToolchain(t, withoutRegistration(t, got)); got != want {
 		t.Errorf("the script is\n%s\nwant\n%s", got, want)
 	}
+}
+
+// withoutRegistration takes the two steps that register lockedTarget()'s run out
+// of a dispatch: the one it begins with, and the one that adds the job.
+func withoutRegistration(t *testing.T, script string) string {
+	t.Helper()
+	register, err := registerOrStop(lockedTarget())
+	if err != nil {
+		t.Fatal(err)
+	}
+	addJob, err := registerJob(lockedTarget())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(script, register) {
+		t.Fatalf("the script does not begin with the registration:\n%s", script)
+	}
+	for _, step := range []string{register, addJob} {
+		if n := strings.Count(script, step); step == "" || n != 1 {
+			t.Fatalf("a registration step is there %d times, want once:\n%s\nin\n%s", n, step, script)
+		}
+		script = strings.Replace(script, step, "", 1)
+	}
+	return script
 }
 
 // TestDetachScriptKeepsTheChannelOutOfTheJob: the job's text is an argv, which
